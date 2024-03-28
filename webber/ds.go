@@ -3,7 +3,14 @@ package main
 import (
 	"errors"
 
+	"github.com/google/uuid"
 	"github.com/jdkato/prose/v2"
+
+	"bytes"
+	"fmt"
+	"log"
+
+	"github.com/goccy/go-graphviz"
 )
 
 // https://universaldependencies.org/u/pos/
@@ -39,6 +46,47 @@ const ( //Parts of Speech
 
 type Tag int32
 
+func TagToString(tag Tag) string {
+	switch tag {
+	case POS_ADJ:
+		return "ADJ"
+	case POS_ADP:
+		return "ADP"
+	case POS_ADV:
+		return "ADV"
+	case POS_AUX:
+		return "AUX"
+	case POS_CCONJ:
+		return "CCONJ"
+	case POS_DET:
+		return "DET"
+	case POS_INTJ:
+		return "INTJ"
+	case POS_NOUN:
+		return "NOUN"
+	case POS_NUM:
+		return "NUM"
+	case POS_PART:
+		return "PART"
+	case POS_PRON:
+		return "PRON"
+	case POS_PROPN:
+		return "PROPN"
+	case POS_PUNCT:
+		return "PUNCT"
+	case POS_SCONJ:
+		return "SCONJ"
+	case POS_SYM:
+		return "SYM"
+	case POS_VERB:
+		return "VERB"
+	case POS_X:
+		return "X"
+	}
+
+	panic("Not a valid tag")
+}
+
 type Word struct {
 	Text string
 	POS  Tag
@@ -47,14 +95,35 @@ type Word struct {
 
 const ( //Nodes
 	N_NOMINAL = iota
-	N_VERB    = iota
+	N_VERBAL  = iota
 
 	N_SPECIFIER  = iota
 	N_DESCRIPTOR = iota
 	N_MODIFIER   = iota
+
+	N_PREP = iota
 )
 
 type NodeType int32
+
+func NodeTypeToString(nodeType NodeType) string {
+	switch nodeType {
+	case N_NOMINAL:
+		return "NOMINAL"
+	case N_VERBAL:
+		return "VERBAL"
+	case N_SPECIFIER:
+		return "SPECIFIER"
+	case N_DESCRIPTOR:
+		return "DESCRIPTOR"
+	case N_MODIFIER:
+		return "MODIFIER"
+	case N_PREP:
+		return "PREP"
+	}
+
+	panic("Not a node type")
+}
 
 type Node struct {
 	Type  NodeType
@@ -62,6 +131,14 @@ type Node struct {
 	POS   Tag
 
 	Connections []*Connection
+}
+
+func NewNode(tp NodeType, text string, POS Tag) *Node {
+	return &Node{tp, Word{text, POS}, POS, []*Connection{}}
+}
+
+func (n *Node) AddConnection(connection *Connection) {
+	n.Connections = append(n.Connections, connection)
 }
 
 //Connections:
@@ -92,17 +169,65 @@ const (
 
 	C_COORDINATION = iota
 
-	C_SUBOORDINATION = iota
-	C_PREPOSITION    = iota
+	C_SUBOORDINATION_FROM = iota
+	C_SUBOORDINATION_TO   = iota
+	C_PREPOSITION_FROM    = iota
+	C_PREPOSITION_TO      = iota
 )
 
 type ConnectionType int32
 
-type Connection struct {
-	Type  ConnectionType
-	Value Word
+func ConnectionTypeToString(connectionType ConnectionType) string {
+	switch connectionType {
+	case C_SUBJECT:
+		return "SUBJECT"
+	case C_PREDICATE:
+		return "PREDICATE"
+	case C_OBJECT:
+		return "OBJECT"
+	case C_INDIRECT_OBJECT:
+		return "INDIRECT_OBJECT"
+	case C_SUBJECT_COMPLEMENT:
+		return "SUBJECT_COMPLEMENT"
+	case C_OBJECT_COMPLEMENT:
+		return "OBJECT_COMPLEMENT"
+	case C_SPECIFICATION:
+		return "SPECIFICATION"
+	case C_DESCRIPTION:
+		return "DESCRIPTION"
+	case C_MODIFICATION:
+		return "MODIFICATION"
+	case C_COORDINATION:
+		return "COORDINATION"
+	case C_SUBOORDINATION_FROM:
+		return "SUBOORDINATION_FROM"
+	case C_SUBOORDINATION_TO:
+		return "SUBOORDINATION_TO"
+	case C_PREPOSITION_FROM:
+		return "PREPOSITION_FROM"
+	case C_PREPOSITION_TO:
+		return "PREPOSITION_TO"
+	}
 
-	Nodes []*Node
+	panic("Not a valid connection type")
+}
+
+type Connection struct {
+	Type ConnectionType
+
+	A *Node
+	B *Node
+	//Nodes []*Node
+}
+
+func NewConnection(tp ConnectionType, a *Node, b *Node) *Connection {
+	return &Connection{tp, a, b}
+}
+
+func Connect(tp ConnectionType, a *Node, b *Node) {
+	c1 := NewConnection(tp, a, b)
+	a.AddConnection(c1)
+	b.AddConnection(c1)
 }
 
 type Graph struct {
@@ -130,5 +255,51 @@ func NewGraph(sentence string) (Graph, error) {
 }
 
 func Parse(sentence []*Word) (*Node, error) {
+	//TODO: This is where we plug my parser
 	return nil, errors.New("not implemented")
+}
+
+func PrintGraph(web Graph) {
+	g := graphviz.New()
+	graph, _ := g.Graph()
+
+	defer func() {
+		if err := graph.Close(); err != nil {
+			log.Fatal(err)
+		}
+		g.Close()
+	}()
+
+	root := web.Root
+
+	var AddNode func(root *Node, parent *Node)
+	AddNode = func(root *Node, parent *Node) {
+		n, _ := graph.CreateNode(root.Value.Text)
+		for _, connection := range root.Connections {
+			if connection.A != root && connection.A != parent {
+				m, _ := graph.CreateNode(connection.A.Value.Text)
+				e, _ := graph.CreateEdge(uuid.New().String(), n, m)
+				e.SetLabel(ConnectionTypeToString(connection.Type))
+				AddNode(connection.A, root)
+			}
+			if connection.B != root && connection.B != parent {
+				m, _ := graph.CreateNode(connection.B.Value.Text)
+				e, _ := graph.CreateEdge(uuid.New().String(), n, m)
+				e.SetLabel(ConnectionTypeToString(connection.Type))
+				AddNode(connection.B, root)
+			}
+		}
+	}
+	AddNode(root, nil)
+
+	// n, _ := graph.CreateNode("n")
+	// m, _ := graph.CreateNode("m")
+	// e, _ := graph.CreateEdge("e", n, m)
+	// e.SetLabel("e")
+
+	var buf bytes.Buffer
+	if err := g.Render(graph, "dot", &buf); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(buf.String())
 }
