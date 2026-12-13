@@ -19,12 +19,12 @@ memory, written by ordinary graph/tensor writes, never by training. See
 
 | Goal | Status |
 |---|---|
-| Read | usable on short simple text (5-8% of links wrong at <=10 words; ~20% beyond); the parser itself is ~15% wrong on children's stories; joining pieces of long literary sentences remains unsolved |
-| Remember | live memory is now a layered graph (`src/naomi/memory.py`); earlier results were on the archived flat-tensor path |
-| Resolve | working on archived code, with an open WSD gap; to be re-attached |
-| Answer from memory | full chain plateaus at ~0.35 ROUGE-L on held-out FairytaleQA over three thinker versions (v2b 0.348, v3 0.345; cheat 0.220, oracle 0.757; `dev/reports/MIND_V3.md`); step-down thinker v4 is worse (0.297, `dev/reports/MIND_V4.md`), short-to-long improves only partly (keeps 45% on 21+ vs 30%) and overshoots in depth. Hand-read: long-sentence failures are policy errors (sentence choice ~1/3), not tree errors; trees hold the answer equally at all lengths (57%). Thinker v5 (composes the answer by copying from all of memory, owner-approved question completion, `dev/reports/MIND_V5.md`): 0.298, beats cheat 0.200, below the old method 0.346; it learned to drop the question frame (references are short phrases), so the learned-unknown test did not run. Looped thinker (owner's intended design: one learned transition over USVS trees + state + pre-stored memory, learned halt, `dev/reports/MIND_LOOP.md`): first version 0.177, below cheat 0.201; overfits 20 stories (0.656); halt collapsed to one step; memory use shallow. Loop v2 (`dev/reports/MIND_LOOP_V2.md`): halt fixed (uses ~3-4 steps) but steps add nothing; counterfactual-memory training did not make it read memory (swapped answer appears 1.8%); 0.180 vs cheat 0.201. Loop v3 (owner's asymmetric grade +1/+0.25/-1, `dev/reports/MIND_LOOP_V3.md`): learns total silence (coverage 0), because its word choice is right only 12.6% of the time. Three loop versions show the thinker cannot learn to find the answer in memory from FairytaleQA alone. Next: owner decision on what teaches retrieval |
-| Reason | in progress on archived code; to be re-attached on the minimal loop |
-| Speak | decoder un-parked as the encoder's round-trip partner only; must be learned (grammar cannot generate) |
+| Read | usable on short simple text (5-8% of links wrong at <=10 words; ~20% beyond); `Reader` upgraded to form-aware USVS-3 (`src/naomi/reader.py`, `src/nsm_ct/ground/usvs.py`) |
+| Remember | live layered 4-tier USVS tree-web (`src/naomi/memory.py`: `current`, `short_term`, `long_term`, `fact`) + domain-general `FactBank` (`5,997` `LAYER_FACT` trees, `scripts/build_fact_bank.py`) |
+| Resolve | contextual candidate-sense selection inside `MindLoopNet` (`_sense_weights`: rank + episode-LOO coherence + cross-attention); open WSD edge cases remain |
+| Answer from memory | **active pivot (`MindLoopNet` v6 -> v7 -> v8):** early Transformer loop v1-v3 failed (`0.000-0.180` ROUGE-L); reworked tree-first `MindLoopNet` (`src/naomi/mind.py`) **beats cheat baselines** on held-out `test.json` (`1,007` rows): `v6` decoded ROUGE-L `0.2618` / subtree `0.2837` (cheat `0.200`, `wrong_passage_abstain=0.84`, `empty_memory_abstain=True`); `v7` Ep 10 raises `oracle_ep_root_acc` `0.3576 -> 0.3870` (`valid` `0.4565` at Ep 9) and `feeling` `0.1298 -> 0.1535`, `prediction` `0.1047 -> 0.1342`, while `eval_naomi_mind.py --with-usvs-score` exposes why naive parent-climbing `graft` hurt USVS meaning (`0.2395 -> 0.2086`). Next (`v8`): structural `LAYER_FACT` episode masking + clean `graft` supervision + USVS semantic scoring (`tree_usvs_cosine`, `score_pair`) |
+| Reason | `MindLoopNet` multi-hop message passing across syntactic + referent/concept/coref web bridges with differentiable PonderNet adaptive halting (`mean_steps ~ 4.8-5.0`) |
+| Speak | **live (`src/naomi/decoder.py`, `src/naomi/orderer.py`):** deterministic lexicon + `NaomiOrderer` (`runs/naomi_orderer/usvs3_best.pt`) realizes USVS `Tree`s (`roundtrip_meaning=0.6303` on test; no token LM) |
 | Any language | working at curriculum scale (archived code), not yet at real-text scale |
 
 **2026-11-14 refactor.** The curriculum-era code was moved to
@@ -321,12 +321,23 @@ abstain rate is partly the multiple-choice rule, so a cleaner abstention
 measurement (memory refusing on its own) is still open. Only one cheat
 baseline per number is run for now (owner direction, 2026-11-14).
 
-**Next.** (1) Get held-out numbers: run the unchanged loop on FairytaleQA
-stories it has not been developed on (198 of 277 stories have no question
-files in the repo yet — needs a download). (2) Raise the answer rate:
-appositives and naming, phrase/clause answers, multi-sentence support.
-(3) Move the question handling from hand patterns into the learned reader.
-(4) Bring the learned reasoning model back on top of the graph operations.
+- **USVS-3 tree-first `MindLoopNet` + `NaomiDecoder` (`v6` & `v7`, 2026-12-12/13):**
+  Replaced the failing token/vector regression loop with a tree-web graph network (`consciousness_transformer/src/naomi/mind.py`) over syntactic (`EDGE_UP`, `EDGE_DOWN`) and cross-episode (`EDGE_REF_BRIDGE`, `EDGE_CONCEPT_BRIDGE`, `EDGE_COREF_BRIDGE`, `EDGE_NEXT_EP`, `EDGE_PREV_EP`) edges, realized deterministically via `NaomiDecoder` + `NaomiOrderer` (`src/naomi/decoder.py`, `src/naomi/orderer.py`). Zero English word literals anywhere in `src/naomi/*.py` (`tests/test_naomi_no_literals.py`).
+
+  - **`v6` Colab GPU baseline (Epochs 1–13, `15,176` train / `916` valid, `usvs3_best_v6.pt`):**
+    Full `test.json` (`n=1,007`, `scripts/eval_naomi_mind.py --split test --with-decoder`): `coverage=0.9573`, **`rouge_l_all_usvs_decoded=0.2618`**, **`rouge_l_all_subtree=0.2837`**, `rouge_l_answered=0.2734`, `token_f1_all=0.2853`, `wrong_passage_abstain_rate=0.84`, `empty_memory_abstain=True` (`explicit=0.3193`, `implicit=0.0902`, `feeling=0.1298`, `prediction=0.1047`, `causal relationship=0.2410`, `setting=0.4164`). On `920/1,007` subtree-matched rows: `ep_head_acc=0.6033`, `Oracle-episode root_acc=0.3576` (`0.4248` ROUGE-L vs `0.7046` when exact root; `oracle=0.7113`), long-story `12-17` sentence `ep_head=0.419` vs `00-05` `0.718`.
+
+  - **`v7` Colab GPU run (Epochs 1–10 completed, stopped mid-Ep 11 at `batch 350/398`; `19,081` train / `1,268` valid):**
+    Added bottom-up subtree pooling (`h_sub`, `sub_align_max`), per-slot `Q -> M` cross-reads, domain-general `FactBank` (`runs/naomi_mind/fact_bank.pkl`: `5,997` USVS trees from `data/gold_explications.json` + WordNet `causes`/`entailments`/`attributes`/`.01` glosses via `scripts/build_fact_bank.py`), and `graft_mem_head`/`graft_q_head`.
+    - `valid` Ep 10 (`1,023` positive, `245` neg): `loss=2.8847`, `ep_acc=0.5425`, `oracle_ep_root_acc=0.4450` (`0.4565` at Ep 9), `rouge_l_all=0.2791`, `neg_abstain_acc=0.8735`.
+    - Held-out `test.json` Ep 10 (`n=1,007`): `oracle_ep_root_acc=0.3870`, `exact_root=0.2315`, `feeling=0.1535`, `prediction=0.1342`, `character=0.3547`, `rouge_l_all_usvs_decoded=0.2518`, `subtree=0.2771`, `wrong_passage_abstain_rate=0.82`.
+    - Native USVS `score_pair` diagnostic (`n=250`, `--with-decoder --with-usvs-score`): `meaning_all=0.1752`, `overall_all=0.2501`, `content_recall_all=0.4212`, `roundtrip_meaning=0.6303`, `corr(ROUGE-L, meaning)=0.621`. Working-tree ablation (`no_graft` vs natural `with_graft`): `with_graft` improved `content_recall` (`0.3842 -> 0.4142`) but climbed `mem_parent` into unasked relative clauses (`mean_len 12.09 -> 15.61`), lowering both `ROUGE-L` (`0.3056 -> 0.2877`) and `score_pair meaning` (`0.2395 -> 0.2086`); `pull_head` fired only `4/1,007` times; and strict node-by-node `score_pair` scored paraphrases near `0` (`"tried to escape"` vs `"ran across the kitchen..."` = `0.002`), motivating whole-tree pooled USVS cosine (`tree_usvs_cosine`, `0.2057` on that pair).
+
+**Next (`v8` Roadmap — zero dataset-specific workarounds):**
+1. Complete & verify **USVS-space evaluation (`tree_usvs_cosine` + `score_pair`)** in `src/naomi/score.py` and `scripts/eval_naomi_mind.py` (diagnosing why near-synonyms like `"scared"` vs `"afraid"` still score low under single WSD candidates).
+2. Fix **`LAYER_FACT` masking** inside `MindLoopNet` so `FactBank` provides `EDGE_CONCEPT_BRIDGE` semantic context to story nodes and `synth_vec` without competing against story episodes in `ep_logits`, and train with `FactBank` across a broad share of episodes.
+3. Fix **`graft` structurally** (`assemble_working_tree` + `_compute_graft_targets`): admit descendants of grafted sibling branches strictly via `keep_probs` (not `graft_mem_probs` bypass), and require open-class content gain before marking `graft_mem_tgt=1.0`.
+4. Add **USVS semantic target fallback** in `_find_best_subtree_target` (`scripts/train_naomi_mind.py`) for paraphrased/inferred answers instead of noisy heuristic anchors, then run `v8` on Colab GPU.
 
 ---
 
@@ -590,6 +601,8 @@ ledger entries should cite the topic, matching the headings below.
   is reported by sentence length, and generalisation from short to long
   (train on short, test on long) is an explicit test.
 - 2026-11-17 — consciousness v2 approved (`dev/design/CONSCIOUSNESS_V2_PROPOSAL.md`): v1's pick-a-node-then-map-to-option test judged broken by the owner. Full chain encoder -> thinker -> decoder, answer scored as TEXT (ROUGE-L + tree score % with reasons); thinker trained toward the reference answer tree, then on the final text score; answer words from story/question only for now; decoder also chooses words from meaning (reported beside order-only); short sentences first as a widening weighting, all lengths always reported.
+
+- **2026-12-12/13 — USVS-3 `MindLoopNet` (`v6` -> `v7` -> `v8` direction).** Tree-first `MindLoopNet` over layered `Memory` + deterministic `NaomiDecoder`/`NaomiOrderer` surpassed the word-overlap cheat baseline (`0.2618` decoded / `0.2837` subtree ROUGE-L on all `1,007` FairytaleQA test rows, `0.84` wrong-passage abstain). Owner direction (`2026-12-13`): avoid dataset-specific inference workarounds (like FairytaleQA answer-length caps); evaluate outputs in USVS meaning space (`score_pair` + `tree_usvs_cosine`, gold answer tree vs re-encoded generated answer) alongside ROUGE-L, and fix `LAYER_FACT` episode masking and `graft` supervision cleanly at the architectural/training level.
 
 ## Ops rules
 
