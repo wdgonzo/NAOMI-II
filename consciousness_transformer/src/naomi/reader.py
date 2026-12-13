@@ -37,6 +37,7 @@ _WN_POS = {"NOUN": "n", "VERB": "v", "ADJ": "a", "ADV": "r"}
 _NAME_POS = ("PROPN", "NUM")
 _PUNCT_POS = "PUNCT"
 FN_PREFIX = "fn."  # id prefix of closed-class lexicon senses (see nsm_ct.ground.usvs)
+_INFLECTED_SUBS = frozenset({"PAST", "PAST_PARTICIPLE", "PRESENT_PARTICIPLE", "PLURAL"})
 
 
 class _ParserTimeout(Exception):
@@ -51,16 +52,24 @@ def normalize(text: str) -> str:
 
 # --------------------------------------------------------------------------- wordnet
 @lru_cache(maxsize=50000)
-def _wn_lemma(token: str, pos: Optional[str]) -> str:
+def _wn_lemmas(token: str, pos: Optional[str]) -> Tuple[str, ...]:
     try:
         from nltk.corpus import wordnet as wn
+        out: List[str] = []
         for p in ([pos] if pos else ["v", "n", "a", "r"]):
-            m = wn.morphy(token, p)
-            if m:
-                return m
+            for m in wn._morphy(token, p):
+                if m not in out:
+                    out.append(m)
+        if out:
+            return tuple(out)
     except Exception:
         pass
-    return token
+    return (token,)
+
+
+@lru_cache(maxsize=50000)
+def _wn_lemma(token: str, pos: Optional[str]) -> str:
+    return _wn_lemmas(token, pos)[0]
 
 
 @lru_cache(maxsize=50000)
@@ -90,33 +99,55 @@ def _sense_space():
 
 
 def sense_candidates(token: str, lemma: str, wn_pos: Optional[str], pos: Optional[str] = None,
-                     lang: str = "en") -> List[str]:
+                     lang: str = "en", extra_lemmas: Tuple[str, ...] = ()) -> List[str]:
     """THE single seam for candidate senses (best-first, uncommitted). Called for every non-name
     token, function words included; empty list if the lexicon knows nothing.
 
     The per-language closed-class lexicon is consulted first through USVS (``senses_of_surface``
     with the node's part of speech as the hint): a word it defines gets its lexicon sense(s)
-    (ids carry the lexicon prefix). Every other word keeps its WordNet candidates, best-first."""
+    (ids carry the lexicon prefix). Every other word keeps its WordNet candidates across all
+    morphological lemmas, best-first and interleaved when multiple stems apply."""
     try:
         cands, _ = _sense_space().senses_of_surface(token, pos, lang)
         if cands and all(c.startswith(FN_PREFIX) for c in cands):
             return list(cands)
     except Exception:
         pass
-    return list(_wn_senses(lemma, wn_pos))
+    lemmas: List[str] = []
+    for lm in (lemma, *extra_lemmas):
+        if lm and lm not in lemmas:
+            lemmas.append(lm)
+    if len(lemmas) <= 1:
+        return list(_wn_senses(lemma, wn_pos))
+    per_lemma = [list(_wn_senses(lm, wn_pos)) for lm in lemmas]
+    merged: List[str] = []
+    max_len = max((len(xs) for xs in per_lemma), default=0)
+    for idx in range(max_len):
+        for xs in per_lemma:
+            if idx < len(xs) and xs[idx] not in merged:
+                merged.append(xs[idx])
+                if len(merged) >= 6:
+                    return merged
+    return merged
 
 
 def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optional[str] = None,
               subtypes: Optional[List[str]] = None, lang: str = "en") -> Node:
     token = (token or "").lower()
+    subs = list(subtypes or [])
     if pos in _NAME_POS:
         return Node(rel=rel, token=token, token_index=idx, lemma=token, pos=pos, kind=KIND_NAME,
-                    label=label, subtypes=list(subtypes or []))
+                    label=label, subtypes=subs)
     lemma_pos = _WN_POS.get(pos) or ("v" if pos == "AUX" else None)
-    lemma = _wn_lemma(token, lemma_pos) if lemma_pos else token
+    lemmas = _wn_lemmas(token, lemma_pos) if lemma_pos else (token,)
+    if len(lemmas) > 1 and any(st in _INFLECTED_SUBS for st in subs):
+        non_surf = [lm for lm in lemmas if lm != token]
+        surf = [lm for lm in lemmas if lm == token]
+        lemmas = tuple(non_surf + surf)
+    lemma = lemmas[0]
     return Node(rel=rel, token=token, token_index=idx, lemma=lemma, pos=pos, kind=KIND_WORD,
-                senses=sense_candidates(token, lemma, _WN_POS.get(pos), pos, lang), label=label,
-                subtypes=list(subtypes or []))
+                senses=sense_candidates(token, lemma, _WN_POS.get(pos), pos, lang, lemmas[1:]),
+                label=label, subtypes=subs)
 
 
 def synthetic_root() -> Node:

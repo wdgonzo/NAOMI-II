@@ -28,6 +28,7 @@ from nsm_ct.corpus_text import iter_sentences
 
 from .memory import (
     LAYER_CURRENT,
+    LAYER_FACT,
     LAYER_LONG,
     LAYER_RANK,
     Memory,
@@ -36,10 +37,11 @@ from .memory import (
     _norm_vec,
 )
 from .reader import CT_DIR, FN_PREFIX, Reader
-from .score import DEFAULT_ANTONYM_TIERS, axis_weights, sense_opposite
+from .score import axis_weights
 from .tree import compact, walk
 from .types import (
     KIND_NAME,
+    KIND_WORD,
     LAYERS,
     REL_ROOT,
     REL_UNATTACHED,
@@ -49,21 +51,27 @@ from .types import (
 )
 
 AX_UNKNOWN = "UNKNOWN"
-AX_NOT = "NOT"
-SUB_PREDICATE_FIRST = "PREDICATE_FIRST"
-OP_FOLD_RELS = ("SPECIFICATION", "MODIFICATION", "DESCRIPTION")
-STRUCT_KEEP_RELS = ("COORDINATION", "PREPOSITION", "COMPLEMENT", "OBJECT", "APPOSITION")
+AX_SINGULAR = "SINGULAR"
+AX_PLURAL = "PLURAL"
+AX_INANIMATE = "INANIMATE"
+AX_HUMAN = "HUMAN"
+SUB_PLURAL = "PLURAL"
 POS_PRON = "PRON"
 POS_NOUN = "NOUN"
+CONTENT_POS = frozenset({"NOUN", "VERB", "ADJ", "ADV", "PROPN"})
 UNK_TAG = "<UNK>"
 DEFAULT_MIND_CKPT = CT_DIR / "runs" / "naomi_mind" / "usvs3_best.pt"
+DEFAULT_FACT_BANK = CT_DIR / "runs" / "naomi_mind" / "fact_bank.pkl"
 
+K_SENSE = 4
 EDGE_DOWN = 0
 EDGE_UP = 1
 EDGE_REF_BRIDGE = 2
 EDGE_CONCEPT_BRIDGE = 3
 EDGE_COREF_BRIDGE = 4
-N_EDGE_TYPES = 5
+EDGE_NEXT_EP = 5
+EDGE_PREV_EP = 6
+N_EDGE_TYPES = 7
 
 
 def split_sentences(text: str) -> List[str]:
@@ -104,29 +112,12 @@ def _node_usvs_vec(usvs, sw: np.ndarray, node: Node) -> Optional[np.ndarray]:
     return _norm_vec(np.mean(vecs, axis=0))
 
 
-def _has_block_a(usvs, node: Node, axis_name: str) -> bool:
-    idx = usvs._axis_index.get(axis_name)
-    if idx is None or node.kind == KIND_NAME:
-        return False
-    for sid in ([node.sense] if node.sense else list(node.senses[:1])):
-        if not sid:
-            continue
-        v = usvs.sense_dense(sid)
-        if v is not None and v[idx] > 0.0:
-            return True
-    return False
-
-
-def _node_negated(usvs, head: Node) -> bool:
-    return any(c.rel in OP_FOLD_RELS and _has_block_a(usvs, c, AX_NOT) for c in head.children)
-
-
 def _is_fn(n: Node) -> bool:
     return bool(n.senses and n.senses[0].startswith(FN_PREFIX))
 
 
 class UsvsVecCache:
-    """Shared deduplicated cache of IDF-weighted node USVS vectors, Block-A flags, and WordNet antonyms."""
+    """Shared deduplicated cache of IDF-weighted node USVS vectors and Block-A operator flags."""
 
     def __init__(self, usvs, sw: np.ndarray):
         self.usvs = usvs
@@ -136,7 +127,6 @@ class UsvsVecCache:
         self._vecs: List[np.ndarray] = [np.zeros(self.d_axes, dtype=np.float32)]
         self._table: Optional[np.ndarray] = None
         self._table_tensor: Optional[torch.Tensor] = None
-        self._opp: Dict[Tuple[str, str], bool] = {}
         self._block_a: Dict[Tuple[str, str], bool] = {}
 
     def row_id(self, node: Node) -> int:
@@ -161,6 +151,47 @@ class UsvsVecCache:
             self._row_of[key] = rid
         return rid
 
+    def single_row_id(self, sid: str, subtypes: Sequence[str] = ()) -> int:
+        if not sid:
+            return 0
+        use_form = hasattr(self.usvs, "form_dense") and bool(subtypes) and not sid.startswith(FN_PREFIX)
+        st_key = tuple(sorted(set(subtypes))) if use_form else ()
+        key = ((sid,), st_key)
+        rid = self._row_of.get(key)
+        if rid is None:
+            v = self.usvs.form_dense(sid, subtypes) if use_form else self.usvs.sense_dense(sid)
+            nv = _norm_vec(v.astype(np.float32) * self.sw) if v is not None else None
+            if nv is None:
+                rid = 0
+            else:
+                rid = len(self._vecs)
+                self._vecs.append(nv)
+                self._table = None
+                self._table_tensor = None
+            self._row_of[key] = rid
+        return rid
+
+    def cand_row_ids(self, node: Node, k: int = K_SENSE) -> Tuple[List[int], List[float]]:
+        if node.kind == KIND_NAME:
+            return [0] * k, [1.0] + [0.0] * (k - 1)
+        sids_raw = ([node.sense] if node.sense else []) + [s for s in node.senses if s != node.sense]
+        rids: List[int] = []
+        seen_rids: Set[int] = set()
+        for sid in sids_raw:
+            if not sid:
+                continue
+            rid = self.single_row_id(sid, node.subtypes)
+            if rid > 0 and rid not in seen_rids:
+                rids.append(rid)
+                seen_rids.add(rid)
+                if len(rids) >= k:
+                    break
+        if not rids:
+            return [0] * k, [1.0] + [0.0] * (k - 1)
+        mask = [1.0] * len(rids) + [0.0] * (k - len(rids))
+        rids = rids + [0] * (k - len(rids))
+        return rids, mask
+
     def has_block_a(self, node: Node, axis_name: str) -> bool:
         if node.kind == KIND_NAME:
             return False
@@ -178,18 +209,6 @@ class UsvsVecCache:
                 hit = bool(v is not None and v[idx] > 0.0)
             self._block_a[k] = hit
         return hit
-
-    def is_opposite(self, qa: Sequence[str], ca: Sequence[str]) -> bool:
-        for qs in qa[:2]:
-            for cs in ca:
-                k = (qs, cs) if qs <= cs else (cs, qs)
-                hit = self._opp.get(k)
-                if hit is None:
-                    hit = bool(sense_opposite(qs, cs, DEFAULT_ANTONYM_TIERS))
-                    self._opp[k] = hit
-                if hit:
-                    return True
-        return False
 
     def vectors(self, row_ids: Sequence[int]) -> np.ndarray:
         """Dense meaning vectors for ``row_ids`` without re-stacking the full cache table."""
@@ -211,39 +230,6 @@ class UsvsVecCache:
             self._table_tensor = torch.from_numpy(t_np).to(device)
         return self._table_tensor
 
-    def sim_matrix(self, q_nodes: Sequence[Node], q_rids: Sequence[int], ep_nodes: Sequence[Node], ep_rids: Sequence[int]) -> np.ndarray:
-        """Vectorized similarity matrix ``[len(ep_nodes), len(q_nodes)]`` with exact name/antonym handling."""
-        nq, ne = len(q_nodes), len(ep_nodes)
-        if nq == 0 or ne == 0:
-            return np.zeros((ne, nq), dtype=np.float32)
-        mat = (self.vectors(ep_rids) @ self.vectors(q_rids).T).astype(np.float32)
-        for ei, cn in enumerate(ep_nodes):
-            cn_fn = _is_fn(cn)
-            ca = [cn.sense] if cn.sense else list(cn.senses[:2])
-            for qi, qn in enumerate(q_nodes):
-                if qn.kind == KIND_NAME or cn.kind == KIND_NAME:
-                    mat[ei, qi] = (1.0 if qn.token == cn.token else -1.0) if (qn.kind == KIND_NAME and cn.kind == KIND_NAME) else 0.0
-                    continue
-                if _is_fn(qn) != cn_fn:
-                    mat[ei, qi] = 0.0
-                    continue
-                qa = [qn.sense] if qn.sense else list(qn.senses)
-                if not qa or not ca:
-                    mat[ei, qi] = 1.0 if qn.lemma == cn.lemma else 0.0
-                    continue
-                if set(qa) & set(ca):
-                    mat[ei, qi] = 1.0
-                    continue
-                if set(qa[:2]) & set(cn.senses):
-                    mat[ei, qi] = 0.80
-                    continue
-                if self.is_opposite(qa, ca):
-                    mat[ei, qi] = -1.0
-                    continue
-                if ep_rids[ei] == 0 or q_rids[qi] == 0:
-                    mat[ei, qi] = 1.0 if qn.lemma == cn.lemma else 0.0
-        return mat
-
 
 @dataclass
 class MindLoopOut:
@@ -259,6 +245,86 @@ class MindLoopOut:
     synth_gate: Optional[torch.Tensor] = None
     synth_vec: Optional[torch.Tensor] = None
     synth_pos_logits: Optional[torch.Tensor] = None
+    graft_mem_logits: Optional[torch.Tensor] = None
+    graft_q_logits: Optional[torch.Tensor] = None
+
+
+class FactBank:
+    """Domain-general USVS factual tree index backing ``LAYER_FACT`` pull retrieval."""
+
+    def __init__(self, trees: Sequence[Tree], usvs, sw: np.ndarray):
+        self.trees: List[Tree] = list(trees)
+        d = len(usvs.axes)
+        if not self.trees:
+            self.vecs = np.zeros((0, d), dtype=np.float32)
+            return
+        rows = []
+        for tr in self.trees:
+            rows.append(self._tree_vec(tr, usvs, sw, d))
+        self.vecs = np.stack(rows).astype(np.float32)
+
+    @staticmethod
+    def _tree_vec(tree: Tree, usvs, sw: np.ndarray, d: int) -> np.ndarray:
+        acc = np.zeros(d, dtype=np.float32)
+        for n, depth, _ in walk(tree.root):
+            if n.token_index is None or n.kind == KIND_NAME or _is_fn(n):
+                continue
+            v = _node_usvs_vec(usvs, sw, n)
+            if v is not None:
+                acc += (1.0 / max(1, depth + 1)) * v
+        nv = _norm_vec(acc)
+        return nv if nv is not None else np.zeros(d, dtype=np.float32)
+
+    @classmethod
+    def load(cls, path: str | Path, usvs, sw: np.ndarray) -> "FactBank":
+        import pickle
+        blob = pickle.loads(Path(path).read_bytes())
+        trees = blob["trees"] if isinstance(blob, dict) else list(blob)
+        return cls(trees, usvs, sw)
+
+    def retrieve(
+        self,
+        episodes: Sequence[Stored],
+        q_tree: Tree,
+        usvs,
+        sw: np.ndarray,
+        k: int = 3,
+        min_sim: float = 0.08,
+    ) -> List[Stored]:
+        if len(self.trees) == 0:
+            return []
+        d = len(usvs.axes)
+        qv = self._tree_vec(q_tree, usvs, sw, d)
+        if episodes:
+            ev_sum = np.zeros(d, dtype=np.float32)
+            for st in episodes[:8]:
+                ev_sum += self._tree_vec(st.tree, usvs, sw, d)
+            ev = _norm_vec(ev_sum)
+            qry = _norm_vec(qv + (0.65 * ev if ev is not None else 0.0))
+        else:
+            qry = qv
+        if qry is None:
+            return []
+        sims = self.vecs @ qry
+        top_idx = np.argsort(-sims)[:k]
+        out: List[Stored] = []
+        seen_s = {st.tree.sentence for st in episodes}
+        for rank, ti in enumerate(top_idx):
+            sc = float(sims[int(ti)])
+            if sc < min_sim:
+                continue
+            tr = self.trees[int(ti)]
+            if tr.sentence in seen_s:
+                continue
+            seen_s.add(tr.sentence)
+            out.append(Stored(
+                nid=100000 + rank,
+                tree=tr,
+                layer=LAYER_FACT,
+                provenance={"source": LAYER_FACT, "score": round(sc, 4)},
+                handle=self.vecs[int(ti)],
+            ))
+        return out
 
 
 @dataclass
@@ -276,7 +342,6 @@ class MindGraph:
     mem_rel: List[str]
     mem_is_name: np.ndarray       # [N_m] float
     mem_layers: np.ndarray        # [N_m] int
-    mem_align: np.ndarray         # [N_m, 8] float
     edge_src: np.ndarray          # [E] int
     edge_dst: np.ndarray          # [E] int
     edge_type: np.ndarray         # [E] int
@@ -286,12 +351,15 @@ class MindGraph:
     q_rel: List[str]
     q_is_name: np.ndarray
     q_is_unk: np.ndarray
-    has_polarity_conflict: bool
     vec_cache: UsvsVecCache
     q_depths: List[int] = field(default_factory=list)
     q_edge_src: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
     q_edge_dst: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
     q_edge_type: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    mem_cand_ids: Optional[np.ndarray] = None
+    mem_cand_mask: Optional[np.ndarray] = None
+    q_cand_ids: Optional[np.ndarray] = None
+    q_cand_mask: Optional[np.ndarray] = None
 
 
 def build_mind_graph(
@@ -327,25 +395,15 @@ def build_mind_graph(
             q_etype.extend((EDGE_DOWN, EDGE_UP))
 
     q_rids = [cache.row_id(qn) for qn in q_nodes] if q_nodes else [0]
+    if q_nodes:
+        q_c_pairs = [cache.cand_row_ids(qn) for qn in q_nodes]
+        q_cids = [p[0] for p in q_c_pairs]
+        q_cmask = [p[1] for p in q_c_pairs]
+    else:
+        q_cids = [[0] * K_SENSE]
+        q_cmask = [[1.0] + [0.0] * (K_SENSE - 1)]
     q_is_unk_l = [float(cache.has_block_a(qn, AX_UNKNOWN)) for qn in q_nodes]
     q_is_unk = np.array(q_is_unk_l if q_is_unk_l else [0.0], dtype=np.float32)
-    q_anchor_indices = [idx for idx, unk in enumerate(q_is_unk_l) if unk < 0.5]
-    q_unk_indices = [idx for idx, unk in enumerate(q_is_unk_l) if unk >= 0.5]
-    q_unk_i = q_unk_indices[0] if q_unk_indices else None
-    q_unk_head_node = q_parent.get(id(q_nodes[q_unk_i])) if q_unk_i is not None else None
-    q_unk_head_i = q_node_idx.get(id(q_unk_head_node)) if q_unk_head_node is not None else None
-    q_refs = {q_nodes[idx].token for idx in q_anchor_indices if q_nodes[idx].kind == KIND_NAME}
-    q_not_flags = [cache.has_block_a(qn, AX_NOT) for qn in q_nodes]
-    q_head_neg = [_node_negated(usvs, qn) for qn in q_nodes]
-    is_yesno_q = (not q_unk_indices) and (
-        SUB_PREDICATE_FIRST in q_tree.root.subtypes
-        or any(SUB_PREDICATE_FIRST in qn.subtypes for qn in q_nodes)
-    )
-    content_anchor_indices = [
-        idx for idx in q_anchor_indices
-        if (q_nodes[idx].kind == KIND_NAME or not _is_fn(q_nodes[idx]))
-        and not q_not_flags[idx]
-    ]
 
     mem_nodes: List[Node] = []
     mem_tree_idx: List[int] = []
@@ -353,11 +411,12 @@ def build_mind_graph(
     mem_parent: List[int] = []
     mem_children: List[List[int]] = []
     mem_vec_ids_l: List[int] = []
+    mem_cand_ids_l: List[List[int]] = []
+    mem_cand_mask_l: List[List[float]] = []
     mem_pos: List[str] = []
     mem_rel: List[str] = []
     mem_is_name_l: List[float] = []
     mem_layers_l: List[int] = []
-    mem_align_l: List[List[float]] = []
 
     edge_src: List[int] = []
     edge_dst: List[int] = []
@@ -366,24 +425,26 @@ def build_mind_graph(
     ref_buckets: Dict[str, List[int]] = {}
     concept_buckets: Dict[str, List[int]] = {}
     recent_referents: List[Tuple[int, int]] = []  # (episode_idx, node_idx)
-    any_polarity_conflict = False
+    ep_root_gids: List[Optional[int]] = []
 
     for ep_i, st in enumerate(stored):
         local_idx: Dict[int, int] = {}
         ep_nodes: List[Node] = []
         ep_depths: List[int] = []
         ep_parents: List[Optional[Node]] = []
-        ep_rids: List[int] = []
+        ep_first_gid: Optional[int] = None
         for n, d, p in walk(st.tree.root):
             if n.token_index is None:
                 continue
             gid = len(mem_nodes)
+            if ep_first_gid is None or d == 0:
+                ep_first_gid = gid if ep_first_gid is None else ep_first_gid
             local_idx[id(n)] = gid
             ep_nodes.append(n)
             ep_depths.append(d)
             ep_parents.append(p)
             rid = cache.row_id(n)
-            ep_rids.append(rid)
+            crids, cmask = cache.cand_row_ids(n)
 
             mem_nodes.append(n)
             mem_tree_idx.append(ep_i)
@@ -391,6 +452,8 @@ def build_mind_graph(
             mem_parent.append(-1)
             mem_children.append([])
             mem_vec_ids_l.append(rid)
+            mem_cand_ids_l.append(crids)
+            mem_cand_mask_l.append(cmask)
             mem_pos.append(n.pos)
             mem_rel.append(n.rel)
             mem_is_name_l.append(float(n.kind == KIND_NAME))
@@ -406,53 +469,23 @@ def build_mind_graph(
                     if n.pos == POS_NOUN:
                         recent_referents.append((ep_i, gid))
                 elif n.pos == POS_PRON and recent_referents:
-                    for prev_ep, prev_gid in recent_referents[-4:]:
+                    p_pl = cache.has_block_a(n, AX_PLURAL)
+                    p_sg = cache.has_block_a(n, AX_SINGULAR)
+                    p_inan = cache.has_block_a(n, AX_INANIMATE)
+                    for prev_ep, prev_gid in recent_referents[-6:]:
                         if abs(ep_i - prev_ep) <= 3 and prev_gid != gid:
+                            cn = mem_nodes[prev_gid]
+                            c_pl = SUB_PLURAL in cn.subtypes
+                            if (p_pl and not c_pl) or (p_sg and c_pl):
+                                continue
+                            if p_inan and (cn.kind == KIND_NAME or cache.has_block_a(cn, AX_HUMAN)):
+                                continue
                             edge_src.extend((prev_gid, gid))
                             edge_dst.extend((gid, prev_gid))
                             edge_type.extend((EDGE_COREF_BRIDGE, EDGE_COREF_BRIDGE))
 
-        # Vectorized question-to-episode similarity matrix [len(ep_nodes), len(q_nodes)]
-        sim_mat = cache.sim_matrix(q_nodes, q_rids if q_nodes else [], ep_nodes, ep_rids)
-        ep_head_neg = [_node_negated(usvs, cn) for cn in ep_nodes]
-
-        matched_q = 0
-        ep_sims: List[float] = []
-        ep_conflict = False
-        for qi in content_anchor_indices:
-            qn = q_nodes[qi]
-            best_s, best_ei = -2.0, -1
-            for ei, cn in enumerate(ep_nodes):
-                if qn.kind == KIND_NAME and cn.kind != KIND_NAME:
-                    continue
-                if qn.kind != KIND_NAME and (cn.kind == KIND_NAME or _is_fn(cn)):
-                    continue
-                s = float(sim_mat[ei, qi])
-                if s > best_s:
-                    best_s, best_ei = s, ei
-            if best_ei >= 0:
-                if qn.kind != KIND_NAME and best_s <= -0.95:
-                    ep_conflict = True
-                if best_s >= 0.35:
-                    matched_q += 1
-                    qn_neg, cn_neg = q_head_neg[qi], ep_head_neg[best_ei]
-                    q_unk_node = q_nodes[q_unk_i] if q_unk_i is not None else None
-                    is_q_pred = (
-                        (qi == q_unk_head_i)
-                        or (q_unk_node is not None and q_parent.get(id(qn)) is q_unk_node)
-                        or (qn.rel == REL_ROOT)
-                    )
-                    if (is_yesno_q and qn_neg != cn_neg) or (is_q_pred and cn_neg and not qn_neg):
-                        ep_conflict = True
-                ep_sims.append(max(0.0, best_s))
-        if ep_conflict:
-            any_polarity_conflict = True
-        sent_cov = matched_q / max(1, len(content_anchor_indices))
-        sent_ref_match = 1.0 if (not q_refs or q_refs <= set(st.referents)) else 0.0
-        sent_mean_sim = float(np.mean(ep_sims)) if ep_sims else 0.0
-
         ep_local_pos = {id(n): ei for ei, n in enumerate(ep_nodes)}
-        for ei, (n, d, p) in enumerate(zip(ep_nodes, ep_depths, ep_parents)):
+        for n, _d, p in zip(ep_nodes, ep_depths, ep_parents):
             gid = local_idx[id(n)]
             p_ei = ep_local_pos.get(id(p)) if p is not None else None
             if p_ei is not None:
@@ -462,29 +495,21 @@ def build_mind_graph(
                 edge_src.extend((pid, gid))
                 edge_dst.extend((gid, pid))
                 edge_type.extend((EDGE_DOWN, EDGE_UP))
+        ep_root_gids.append(ep_first_gid)
 
-            max_qs = 0.0
-            pol_bad = float(ep_conflict)
-            for qi in q_anchor_indices:
-                qn = q_nodes[qi]
-                if qn.kind == KIND_NAME and n.kind != KIND_NAME:
-                    continue
-                s = float(sim_mat[ei, qi])
-                if s > max_qs:
-                    max_qs = s
-            head_qs = float(sim_mat[p_ei, q_unk_head_i]) if (q_unk_head_i is not None and p_ei is not None) else 0.0
-            wh_rel = 1.0 if (q_unk_i is not None and n.rel == q_nodes[q_unk_i].rel) else 0.0
-            wh_sim = float(sim_mat[ei, q_unk_i]) if q_unk_i is not None else 0.0
-            mem_align_l.append([
-                max_qs,
-                max(-1.0, head_qs),
-                wh_rel,
-                wh_sim,
-                pol_bad,
-                sent_cov if sent_ref_match > 0.5 else 0.0,
-                sent_mean_sim,
-                1.0 / (d + 1),
-            ])
+    for ei in range(len(ep_root_gids) - 1):
+        ra, rb = ep_root_gids[ei], ep_root_gids[ei + 1]
+        if ra is None or rb is None:
+            continue
+        sa, sb = stored[ei], stored[ei + 1]
+        if sa.layer != sb.layer:
+            continue
+        sia = (sa.provenance or {}).get("sentence_index")
+        sib = (sb.provenance or {}).get("sentence_index")
+        if sia is None or sib is None or sib == sia + 1:
+            edge_src.extend((ra, rb))
+            edge_dst.extend((rb, ra))
+            edge_type.extend((EDGE_NEXT_EP, EDGE_PREV_EP))
 
     for bucket, etype in ((ref_buckets, EDGE_REF_BRIDGE), (concept_buckets, EDGE_CONCEPT_BRIDGE)):
         for gids in bucket.values():
@@ -508,7 +533,6 @@ def build_mind_graph(
         mem_rel=mem_rel,
         mem_is_name=np.array(mem_is_name_l, dtype=np.float32),
         mem_layers=np.array(mem_layers_l, dtype=np.int64),
-        mem_align=np.array(mem_align_l, dtype=np.float32) if mem_align_l else np.zeros((0, 8), dtype=np.float32),
         edge_src=np.array(edge_src, dtype=np.int64),
         edge_dst=np.array(edge_dst, dtype=np.int64),
         edge_type=np.array(edge_type, dtype=np.int64),
@@ -518,13 +542,55 @@ def build_mind_graph(
         q_rel=[n.rel for n in q_nodes] if q_nodes else [REL_ROOT],
         q_is_name=np.array([float(n.kind == KIND_NAME) for n in q_nodes] if q_nodes else [0.0], dtype=np.float32),
         q_is_unk=q_is_unk,
-        has_polarity_conflict=any_polarity_conflict,
         vec_cache=cache,
         q_depths=q_depths,
         q_edge_src=np.array(q_esrc, dtype=np.int64),
         q_edge_dst=np.array(q_edst, dtype=np.int64),
         q_edge_type=np.array(q_etype, dtype=np.int64),
+        mem_cand_ids=np.array(mem_cand_ids_l, dtype=np.int64) if mem_cand_ids_l else np.zeros((0, K_SENSE), dtype=np.int64),
+        mem_cand_mask=np.array(mem_cand_mask_l, dtype=np.float32) if mem_cand_mask_l else np.zeros((0, K_SENSE), dtype=np.float32),
+        q_cand_ids=np.array(q_cids, dtype=np.int64),
+        q_cand_mask=np.array(q_cmask, dtype=np.float32),
     )
+
+
+def _graft_question_nodes(
+    root: Node,
+    graph: MindGraph,
+    graft_q_probs: Optional[Sequence[float]],
+    graft_thr: float = 0.55,
+) -> Node:
+    """Attach selected non-WH question context nodes onto ``root`` to form fuller USVS trees."""
+    if graft_q_probs is None or not graph.q_nodes:
+        return root
+    have_toks = {n.lemma or n.token for n, _, _ in walk(root) if n.token_index is not None}
+    min_ti = min((n.token_index for n, _, _ in walk(root) if n.token_index is not None), default=0)
+    added: List[Node] = []
+    for qi, qn in enumerate(graph.q_nodes):
+        if qi >= len(graft_q_probs) or qi >= len(graph.q_is_unk):
+            continue
+        if float(graph.q_is_unk[qi]) >= 0.5 or float(graft_q_probs[qi]) < graft_thr:
+            continue
+        key = qn.lemma or qn.token
+        if not key or key in have_toks:
+            continue
+        have_toks.add(key)
+        added.append(Node(
+            rel=qn.rel if qn.rel != REL_ROOT else REL_UNATTACHED,
+            token=qn.token,
+            token_index=min_ti - 100 + len(added),
+            lemma=qn.lemma,
+            pos=qn.pos,
+            kind=qn.kind,
+            senses=list(qn.senses),
+            sense=qn.sense,
+            label=qn.label,
+            subtypes=list(qn.subtypes),
+            children=[],
+        ))
+    if added:
+        root.children = added + list(root.children)
+    return root
 
 
 def assemble_working_tree(
@@ -532,20 +598,45 @@ def assemble_working_tree(
     root_idx: int,
     keep_probs: Sequence[float],
     keep_thr: float = 0.45,
+    graft_mem_probs: Optional[Sequence[float]] = None,
+    graft_q_probs: Optional[Sequence[float]] = None,
+    graft_thr: float = 0.55,
 ) -> Tree:
-    """Compose a working answer ``Tree`` rooted at ``root_idx`` preserving structural dependents."""
+    """Compose a multi-node working USVS ``Tree`` rooted at ``root_idx`` via keep + context grafting."""
     allowed: Set[int] = {root_idx}
     stack = [root_idx]
     while stack:
         cur = stack.pop()
         for ch in graph.mem_children[cur]:
-            ch_rel = graph.mem_nodes[ch].rel
-            if ch_rel == REL_UNATTACHED:
+            if graph.mem_nodes[ch].rel == REL_UNATTACHED:
                 continue
-            eff_thr = (keep_thr * 0.45) if ch_rel in STRUCT_KEEP_RELS else keep_thr
-            if float(keep_probs[ch]) >= eff_thr:
+            if float(keep_probs[ch]) >= keep_thr:
                 allowed.add(ch)
                 stack.append(ch)
+
+    top_idx = root_idx
+    if graft_mem_probs is not None:
+        cur = graph.mem_parent[root_idx]
+        while 0 <= cur < len(graph.mem_nodes):
+            if graph.mem_nodes[cur].rel == REL_UNATTACHED:
+                break
+            if float(graft_mem_probs[cur]) < graft_thr:
+                break
+            allowed.add(cur)
+            top_idx = cur
+            for sib in graph.mem_children[cur]:
+                if sib not in allowed and graph.mem_nodes[sib].rel != REL_UNATTACHED and float(graft_mem_probs[sib]) >= graft_thr:
+                    allowed.add(sib)
+                    s_stack = [sib]
+                    while s_stack:
+                        sc = s_stack.pop()
+                        for ch in graph.mem_children[sc]:
+                            if graph.mem_nodes[ch].rel == REL_UNATTACHED:
+                                continue
+                            if float(keep_probs[ch]) >= keep_thr or float(graft_mem_probs[ch]) >= graft_thr:
+                                allowed.add(ch)
+                                s_stack.append(ch)
+            cur = graph.mem_parent[cur]
 
     def _clone(gid: int, is_root: bool) -> Node:
         src = graph.mem_nodes[gid]
@@ -565,8 +656,9 @@ def assemble_working_tree(
         n.children = [_clone(ch, False) for ch in graph.mem_children[gid] if ch in allowed]
         return n
 
-    ep_tree = graph.stored[graph.mem_tree_idx[root_idx]].tree
-    return Tree(sentence=ep_tree.sentence, root=_clone(root_idx, True), source=ep_tree.source)
+    ep_tree = graph.stored[graph.mem_tree_idx[top_idx]].tree
+    root_node = _graft_question_nodes(_clone(top_idx, True), graph, graft_q_probs, graft_thr=graft_thr)
+    return Tree(sentence=ep_tree.sentence, root=root_node, source=ep_tree.source)
 
 
 class MindLoopNet(nn.Module):
@@ -586,18 +678,26 @@ class MindLoopNet(nn.Module):
         self.pos_vocab = dict(pos_vocab)
         self.rel_vocab = dict(rel_vocab)
         self.d_model = d_model
+        self.usvs_dim = min(64, d_model)
         self.max_hops = max_hops
 
-        self.usvs_proj = nn.Linear(d_axes, d_model, bias=False)
+        self.usvs_proj = nn.Linear(d_axes, self.usvs_dim, bias=False)
+        self.usvs_norm = nn.LayerNorm(self.usvs_dim)
+        self.usvs_drop = nn.Dropout(0.35)
+        self.sense_prior = nn.Parameter(torch.tensor([0.35, 0.0, -0.15, -0.25]))
+        self.sense_proj = nn.Sequential(nn.Linear(self.usvs_dim, 8), nn.GELU(), nn.Dropout(0.30))
+        self.sense_ctx_norm = nn.LayerNorm(4)
+        self.sense_scorer = nn.Sequential(nn.Linear(12, 32), nn.GELU(), nn.Linear(32, 1))
+        self.null_q_score = nn.Parameter(torch.tensor(0.25))
         self.pos_emb = nn.Embedding(len(pos_vocab), 32)
         self.rel_emb = nn.Embedding(len(rel_vocab), 32)
         self.layer_emb = nn.Embedding(len(LAYERS) + 1, 16)
         self.kind_emb = nn.Embedding(2, 16)
         self.unk_emb = nn.Embedding(2, 16)
-        self.align_proj = nn.Linear(11, 48)
+        self.align_proj = nn.Linear(6, 32)
 
-        in_m = d_model + 32 + 32 + 16 + 16 + 48
-        in_q = d_model + 32 + 32 + 16 + 16
+        in_m = self.usvs_dim + 32 + 32 + 16 + 16 + 32
+        in_q = self.usvs_dim + 32 + 32 + 16 + 16
         self.mem_in = nn.Sequential(nn.Linear(in_m, d_model), nn.LayerNorm(d_model), nn.GELU(), nn.Dropout(dropout))
         self.q_in = nn.Sequential(nn.Linear(in_q, d_model), nn.LayerNorm(d_model), nn.GELU(), nn.Dropout(dropout))
         self.q_up = nn.Linear(d_model, d_model, bias=False)
@@ -605,8 +705,11 @@ class MindLoopNet(nn.Module):
         self.q_gru = nn.GRUCell(d_model, d_model)
         self.q_norm = nn.LayerNorm(d_model)
         self.q_pool = nn.Linear(d_model, 1)
+        self.q_cov_attn = nn.Linear(d_model * 3, 1)
         self.q_key = nn.Linear(d_model, d_model, bias=False)
         self.slot_proj = nn.Linear(d_model, d_model)
+        self.usvs_attn_scale = nn.Parameter(torch.tensor(4.0))
+        self.name_attn_scale = nn.Parameter(torch.tensor(4.0))
 
         self.edge_msgs = nn.ModuleList([nn.Linear(d_model, d_model, bias=False) for _ in range(N_EDGE_TYPES)])
         self.state_to_node = nn.Linear(d_model, d_model)
@@ -615,36 +718,60 @@ class MindLoopNet(nn.Module):
 
         self.attn_q = nn.Linear(d_model, d_model, bias=False)
         self.attn_k = nn.Linear(d_model, d_model, bias=False)
+        self.state_mix = nn.Linear(d_model * 2, d_model)
         self.state_gru = nn.GRUCell(d_model, d_model)
         self.deficit_proj = nn.Linear(d_model, d_model)
 
         self.pull_head = nn.Linear(d_model * 2, 1)
         self.halt_head = nn.Linear(d_model * 2, 1)
         hd = max(16, d_model // 2)
-        self.ep_head = nn.Sequential(nn.Linear(d_model * 4, hd), nn.GELU(), nn.Linear(hd, 1))
-        self.abstain_head = nn.Sequential(nn.Linear(d_model * 5 + 11, hd), nn.GELU(), nn.Linear(hd, 1))
-        self.root_head = nn.Sequential(nn.Linear(d_model * 4, hd), nn.GELU(), nn.Linear(hd, 1))
-        self.keep_head = nn.Sequential(nn.Linear(d_model * 3, hd), nn.GELU(), nn.Linear(hd, 1))
+        self.ep_lat_proj = nn.Sequential(nn.LayerNorm(d_model * 4), nn.Linear(d_model * 4, 32), nn.GELU(), nn.Dropout(0.25))
+        self.ep_cov_proj = nn.Sequential(nn.LayerNorm(12), nn.Linear(12, 32), nn.GELU())
+        self.ep_pos_proj = nn.Linear(3, 64)
+        self.ep_nbr_proj = nn.Sequential(nn.Linear(64 * 3, 64), nn.GELU())
+        self.ep_attn = nn.MultiheadAttention(64, num_heads=4, dropout=0.1, batch_first=True)
+        self.ep_ctx_norm = nn.LayerNorm(64)
+        self.ep_head = nn.Sequential(nn.Linear(64, 32), nn.GELU(), nn.Linear(32, 1))
+        self.abs_lat_proj = nn.Sequential(nn.LayerNorm(d_model * 5), nn.Linear(d_model * 5, 32), nn.GELU(), nn.Dropout(0.30))
+        self.abs_cov_proj = nn.Sequential(nn.LayerNorm(28), nn.Linear(28, 32), nn.GELU())
+        self.abstain_head = nn.Sequential(nn.Linear(64, 32), nn.GELU(), nn.Linear(32, 1))
+        self.root_compat = nn.Linear(d_model, d_model, bias=False)
+        self.root_head = nn.Sequential(nn.Linear(d_model * 5 + 19, hd), nn.GELU(), nn.Dropout(0.20), nn.Linear(hd, 1))
+        self.keep_head = nn.Sequential(nn.Linear(d_model * 3, hd), nn.GELU(), nn.Dropout(0.20), nn.Linear(hd, 1))
+        self.graft_mem_head = nn.Sequential(nn.Linear(d_model * 3, hd), nn.GELU(), nn.Dropout(0.20), nn.Linear(hd, 1))
+        self.graft_q_head = nn.Sequential(nn.Linear(d_model * 3, hd), nn.GELU(), nn.Dropout(0.20), nn.Linear(hd, 1))
         self.synth_gate = nn.Linear(d_model * 2, 1)
         self.synth_q_attn = nn.Linear(d_model * 3, 1)
         self.synth_m_attn = nn.Linear(d_model * 3, 1)
-        self.synth_vec_proj = nn.Sequential(nn.Linear(d_model * 2, hd), nn.GELU(), nn.Linear(hd, d_model))
+        self.synth_vec_proj = nn.Sequential(nn.Linear(d_model * 2, hd), nn.GELU(), nn.Linear(hd, self.usvs_dim))
         self.synth_pos_head = nn.Linear(d_model * 2, len(pos_vocab))
+
+    def _sense_weights(
+        self,
+        cand_proj: torch.Tensor,
+        cmask: torch.Tensor,
+        coh: torch.Tensor,
+        cross_max: torch.Tensor,
+    ) -> torch.Tensor:
+        n_tok, k_s, _ = cand_proj.shape
+        rank_f = (
+            1.0 / (torch.arange(k_s, device=cand_proj.device, dtype=torch.float32) + 1.0)
+        ).view(1, k_s).expand(n_tok, -1)
+        inv_cnt = (1.0 / cmask.sum(dim=1, keepdim=True).clamp(min=1.0)).expand(-1, k_s)
+        c_small = self.sense_proj(cand_proj)
+        ctx_f = self.sense_ctx_norm(torch.stack([rank_f, coh, cross_max, inv_cnt], dim=-1))
+        logits = self.sense_scorer(torch.cat([c_small, ctx_f], dim=-1)).squeeze(-1) + self.sense_prior[:k_s].unsqueeze(0)
+        logits = logits.masked_fill(cmask < 0.5, -1e9)
+        return torch.softmax(logits, dim=1)
 
     def _encode_q(
         self,
         g: MindGraph,
         device: torch.device,
-        vec_table: Optional[torch.Tensor] = None,
-        proj_table: Optional[torch.Tensor] = None,
-        raw_table: Optional[torch.Tensor] = None,
-    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, Optional[torch.Tensor]]:
+        q_proj: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         unk_p = self.pos_vocab[UNK_TAG]
         unk_r = self.rel_vocab[UNK_TAG]
-        q_idx = torch.from_numpy(g.q_vec_ids).to(device)
-        q_proj = proj_table[q_idx] if proj_table is not None else self.usvs_proj(vec_table[q_idx])
-        src_tbl = raw_table if raw_table is not None else vec_table
-        q_raw = src_tbl[q_idx] if src_tbl is not None else None
         qpos = torch.tensor([self.pos_vocab.get(p, unk_p) for p in g.q_pos], dtype=torch.long, device=device)
         qrel = torch.tensor([self.rel_vocab.get(r, unk_r) for r in g.q_rel], dtype=torch.long, device=device)
         qnm = torch.from_numpy(g.q_is_name).to(device).long()
@@ -658,54 +785,131 @@ class MindLoopNet(nn.Module):
         ], dim=-1))
         n_q = h.shape[0]
         if n_q > 1 and len(g.q_edge_src) > 0:
-            q_esrc = torch.from_numpy(g.q_edge_src).to(device)
-            q_edst = torch.from_numpy(g.q_edge_dst).to(device)
-            q_etype = torch.from_numpy(g.q_edge_type).to(device)
+            q_esrc_np = g.q_edge_src
+            q_edst_np = g.q_edge_dst
+            q_et_np = g.q_edge_type
+            q_d_np = np.array(g.q_depths if len(g.q_depths) == n_q else [0] * n_q, dtype=np.int64)
             q_deg = torch.ones(n_q, 1, device=device)
-            q_deg = q_deg.scatter_add(0, q_edst.unsqueeze(-1), torch.ones(len(q_edst), 1, device=device))
-            max_qd = max(g.q_depths) if g.q_depths else 0
-            q_depth_t = torch.tensor(g.q_depths if len(g.q_depths) == n_q else [0] * n_q, dtype=torch.long, device=device)
-            up_m = q_etype == EDGE_UP
-            dn_m = q_etype == EDGE_DOWN
-            # Bottom-up sweep: compose modifiers into heads
+            q_deg = q_deg.scatter_add(0, torch.from_numpy(q_edst_np).to(device).unsqueeze(-1), torch.ones(len(q_edst_np), 1, device=device))
+            max_qd = int(q_d_np.max()) if n_q > 0 else 0
+            up_q = q_et_np == EDGE_UP
+            dn_q = q_et_np == EDGE_DOWN
+            # Bottom-up sweep: compose modifiers into heads (no CUDA->CPU sync checks)
             for d in range(max_qd, 0, -1):
-                m = up_m & (q_depth_t[q_esrc] == d)
-                if m.any():
+                m_np = up_q & (q_d_np[q_esrc_np] == d)
+                if m_np.any():
                     buf = torch.zeros_like(h)
-                    buf.index_add_(0, q_edst[m], self.q_up(h[q_esrc[m]]))
+                    buf.index_add_(0, torch.from_numpy(q_edst_np[m_np]).to(device), self.q_up(h[torch.from_numpy(q_esrc_np[m_np]).to(device)]))
                     h = self.q_norm(self.q_gru(buf / q_deg, h))
             # Top-down sweep: propagate predicate intent back down to wh-slot
             for d in range(0, max_qd):
-                m = dn_m & (q_depth_t[q_esrc] == d)
-                if m.any():
+                m_np = dn_q & (q_d_np[q_esrc_np] == d)
+                if m_np.any():
                     buf = torch.zeros_like(h)
-                    buf.index_add_(0, q_edst[m], self.q_down(h[q_esrc[m]]))
+                    buf.index_add_(0, torch.from_numpy(q_edst_np[m_np]).to(device), self.q_down(h[torch.from_numpy(q_esrc_np[m_np]).to(device)]))
                     h = self.q_norm(self.q_gru(buf / q_deg, h))
         w = torch.softmax(self.q_pool(h), dim=0)
         q_state = (w * h).sum(dim=0)
-        if float(qunk.sum()) > 0:
+        if bool(g.q_is_unk.any()):
             q_unk = h[qunk > 0].mean(dim=0)
         else:
             q_unk = q_state
-        return h, q_state, q_unk, q_raw
+        return h, q_state, q_unk
 
-    def _pool_episodes(self, h: torch.Tensor, ep_id: torch.Tensor, n_ep: int, mem_depths: torch.Tensor) -> torch.Tensor:
+    def _pool_episodes(
+        self,
+        h: torch.Tensor,
+        ep_id: torch.Tensor,
+        n_ep: int,
+        root_idx_t: Optional[torch.Tensor],
+        root_ep_t: Optional[torch.Tensor],
+    ) -> torch.Tensor:
         device = h.device
         ep_sum = torch.zeros(n_ep, self.d_model, device=device)
         ep_cnt = torch.zeros(n_ep, 1, device=device)
         ep_sum.index_add_(0, ep_id, h)
         ep_cnt.index_add_(0, ep_id, torch.ones(h.shape[0], 1, device=device))
         ep_mean = ep_sum / ep_cnt.clamp(min=1.0)
-        ep_root = torch.zeros(n_ep, self.d_model, device=device)
-        root_m = mem_depths == 0
-        if root_m.any():
+        if root_idx_t is not None and root_ep_t is not None:
+            ep_root = torch.zeros(n_ep, self.d_model, device=device)
             r_cnt = torch.zeros(n_ep, 1, device=device)
-            ep_root.index_add_(0, ep_id[root_m], h[root_m])
-            r_cnt.index_add_(0, ep_id[root_m], torch.ones(int(root_m.sum()), 1, device=device))
+            ep_root.index_add_(0, root_ep_t, h[root_idx_t])
+            r_cnt.index_add_(0, root_ep_t, torch.ones(root_idx_t.shape[0], 1, device=device))
             ep_root = torch.where(r_cnt > 0, ep_root / r_cnt.clamp(min=1.0), ep_mean)
         else:
             ep_root = ep_mean
         return torch.cat([ep_mean, ep_root], dim=-1)
+
+    def _ep_q_coverage(
+        self,
+        h: torch.Tensor,
+        ep_id: torch.Tensor,
+        n_ep: int,
+        s_usvs: torch.Tensor,
+        name_eq: torch.Tensor,
+        q_keys: torch.Tensor,
+        sel_t: torch.Tensor,
+        q_imp: torch.Tensor,
+        q_mem_probs: torch.Tensor,
+    ) -> torch.Tensor:
+        device = h.device
+        raw_m = (s_usvs + name_eq)[:, sel_t]
+        hop_m = (torch.matmul(h, q_keys.T) / (self.d_model ** 0.5))[:, sel_t] * 0.25
+        slot_m = q_mem_probs[sel_t].T
+        n_qs = int(sel_t.shape[0])
+        idx = ep_id.unsqueeze(1).expand(-1, n_qs)
+        ep_raw = torch.zeros((n_ep, n_qs), device=device).scatter_reduce_(0, idx, raw_m, reduce="amax", include_self=False)
+        ep_hop = torch.zeros((n_ep, n_qs), device=device).scatter_reduce_(0, idx, hop_m, reduce="amax", include_self=False)
+        ep_slot = torch.zeros((n_ep, n_qs), device=device).index_add(0, ep_id, slot_m)
+        return torch.stack([
+            ep_raw.min(dim=1).values,
+            ep_raw.mean(dim=1),
+            ep_raw.max(dim=1).values,
+            (ep_raw * q_imp.unsqueeze(0)).sum(dim=1),
+            ep_hop.min(dim=1).values,
+            ep_hop.mean(dim=1),
+            ep_hop.max(dim=1).values,
+            (ep_hop * q_imp.unsqueeze(0)).sum(dim=1),
+            ep_slot.min(dim=1).values,
+            ep_slot.mean(dim=1),
+            ep_slot.max(dim=1).values,
+            (ep_slot * q_imp.unsqueeze(0)).sum(dim=1),
+        ], dim=-1)
+
+    def _score_episodes(
+        self,
+        ep_repr: torch.Tensor,
+        ep_cov: torch.Tensor,
+        s_t: torch.Tensor,
+        q_unk: torch.Tensor,
+    ) -> torch.Tensor:
+        n_ep = ep_repr.shape[0]
+        device = ep_repr.device
+        ep_lat = self.ep_lat_proj(torch.cat([
+            ep_repr,
+            s_t.unsqueeze(0).expand(n_ep, -1),
+            q_unk.unsqueeze(0).expand(n_ep, -1),
+        ], dim=-1))
+        ep_c = self.ep_cov_proj(ep_cov)
+        ep_h = torch.cat([ep_lat, ep_c], dim=-1)
+        pos_f = torch.arange(n_ep, device=device, dtype=torch.float32) / float(max(1, n_ep - 1))
+        inv_n = torch.full((n_ep,), 1.0 / float(max(1, n_ep)), device=device, dtype=torch.float32)
+        ep_pos = self.ep_pos_proj(torch.stack([pos_f, 1.0 - pos_f, inv_n], dim=-1))
+        ep_prev = torch.cat([ep_h[:1].new_zeros(1, ep_h.shape[1]), ep_h[:-1]], dim=0)
+        ep_next = torch.cat([ep_h[1:], ep_h[:1].new_zeros(1, ep_h.shape[1])], dim=0)
+        ep_h = ep_h + ep_pos + self.ep_nbr_proj(torch.cat([ep_prev, ep_h, ep_next], dim=-1))
+        ep_seq = ep_h.unsqueeze(0)
+        attn_out, _ = self.ep_attn(ep_seq, ep_seq, ep_seq, need_weights=False)
+        ep_h = self.ep_ctx_norm(ep_h + attn_out.squeeze(0))
+        return self.ep_head(ep_h).squeeze(-1)
+
+    def _segment_log_softmax(self, logits: torch.Tensor, seg_id: torch.Tensor, n_seg: int) -> torch.Tensor:
+        seg_max = torch.zeros(n_seg, device=logits.device).scatter_reduce_(
+            0, seg_id, logits, reduce="amax", include_self=False
+        )
+        shifted = logits - seg_max[seg_id]
+        seg_sum = torch.zeros(n_seg, device=logits.device).index_add(0, seg_id, torch.exp(shifted))
+        return shifted - torch.log(seg_sum.clamp(min=1e-12))[seg_id]
 
     def forward(
         self,
@@ -720,54 +924,138 @@ class MindLoopNet(nn.Module):
         device = self.usvs_proj.weight.device
         tbl = None if proj_table is not None else (vec_table if vec_table is not None else g.vec_cache.table_tensor(device))
         raw_tbl = raw_table if raw_table is not None else tbl
-        h_q, q_state, q_unk, q_raw = self._encode_q(g, device, tbl, proj_table, raw_tbl)
+
+        if g.q_cand_ids is not None and g.q_cand_mask is not None:
+            q_cids = torch.from_numpy(g.q_cand_ids).to(device)
+            q_cmask = torch.from_numpy(g.q_cand_mask).to(device)
+        else:
+            q_cids = torch.from_numpy(g.q_vec_ids).to(device).unsqueeze(1)
+            q_cmask = torch.ones_like(q_cids, dtype=torch.float32)
+        cand_proj_q = self.usvs_norm(proj_table[q_cids] if proj_table is not None else self.usvs_proj(tbl[q_cids]))
+        n_q, k_q = int(q_cids.shape[0]), int(q_cids.shape[1])
+
         n_m = len(g.mem_nodes)
         if n_m == 0:
+            with torch.no_grad():
+                q_raw_c = raw_tbl[q_cids.to(raw_tbl.device)].to(device) if raw_tbl is not None else F.normalize(cand_proj_q, dim=-1)
+                q_base = q_raw_c[:, 0, :]
+                if n_q > 1:
+                    q_loo = (q_base.sum(dim=0, keepdim=True) - q_base) / float(n_q - 1)
+                    q_coh = (q_raw_c * q_loo.unsqueeze(1)).sum(dim=-1)
+                else:
+                    q_coh = torch.zeros(n_q, k_q, device=device)
+                q_cross = torch.zeros_like(q_coh)
+            w_q = self._sense_weights(cand_proj_q, q_cmask, q_coh, q_cross)
+            q_proj = self.usvs_drop((w_q.unsqueeze(-1) * cand_proj_q).sum(dim=1))
+            _hq, q_state, q_unk = self._encode_q(g, device, q_proj)
             z = torch.zeros(0, device=device)
+            p_empty = self.pull_head(torch.cat([q_state, q_unk], dim=-1)).squeeze(-1)
             return MindLoopOut(
                 root_logits=z,
                 keep_logits=z,
                 abstain_logit=torch.tensor(5.0, device=device),
-                pull_logits=[],
+                pull_logits=[p_empty],
                 halt_logits=[],
                 steps_run=0,
             )
 
         unk_p = self.pos_vocab[UNK_TAG]
         unk_r = self.rel_vocab[UNK_TAG]
-        m_idx = torch.from_numpy(g.mem_vec_ids).to(device)
-        m_proj = proj_table[m_idx] if proj_table is not None else self.usvs_proj(tbl[m_idx])
-        m_raw = raw_tbl[m_idx] if raw_tbl is not None else None
-
-        # Exact lossless 17,334-d USVS-3 + referent-name similarity matrix [N_m, N_q]
-        if m_raw is not None and q_raw is not None:
-            s_usvs = torch.matmul(m_raw, q_raw.T)
+        ep_id = torch.tensor(g.mem_tree_idx, dtype=torch.long, device=device)
+        n_ep = max(len(g.stored), (max(g.mem_tree_idx) + 1) if g.mem_tree_idx else 1)
+        if g.mem_cand_ids is not None and g.mem_cand_mask is not None:
+            m_cids = torch.from_numpy(g.mem_cand_ids).to(device)
+            m_cmask = torch.from_numpy(g.mem_cand_mask).to(device)
         else:
-            s_usvs = torch.matmul(F.normalize(m_proj, dim=-1), F.normalize(h_q, dim=-1).T)
+            m_cids = torch.from_numpy(g.mem_vec_ids).to(device).unsqueeze(1)
+            m_cmask = torch.ones_like(m_cids, dtype=torch.float32)
+        k_m = int(m_cids.shape[1])
+        cand_proj_m = self.usvs_norm(proj_table[m_cids] if proj_table is not None else self.usvs_proj(tbl[m_cids]))
+
+        with torch.no_grad():
+            q_raw_c = raw_tbl[q_cids.to(raw_tbl.device)].to(device) if raw_tbl is not None else F.normalize(cand_proj_q, dim=-1)
+            m_raw_c = raw_tbl[m_cids.to(raw_tbl.device)].to(device) if raw_tbl is not None else F.normalize(cand_proj_m, dim=-1)
+            q_base = q_raw_c[:, 0, :]
+            if n_q > 1:
+                q_loo = (q_base.sum(dim=0, keepdim=True) - q_base) / float(n_q - 1)
+                q_coh = (q_raw_c * q_loo.unsqueeze(1)).sum(dim=-1)
+            else:
+                q_coh = torch.zeros(n_q, k_q, device=device)
+            m_base = m_raw_c[:, 0, :]
+            ep_sum = torch.zeros(n_ep, m_base.shape[1], device=device).index_add(0, ep_id, m_base)
+            ep_cnt = torch.zeros(n_ep, 1, device=device).index_add(0, ep_id, torch.ones(n_m, 1, device=device))
+            m_den = (ep_cnt[ep_id] - 1.0).clamp(min=1.0)
+            m_loo = torch.where(ep_cnt[ep_id] > 1.0, (ep_sum[ep_id] - m_base) / m_den, torch.zeros_like(m_base))
+            m_coh = (m_raw_c * m_loo.unsqueeze(1)).sum(dim=-1)
+            s_cand = torch.matmul(
+                m_raw_c.reshape(n_m * k_m, -1),
+                q_raw_c.reshape(n_q * k_q, -1).T,
+            ).view(n_m, k_m, n_q, k_q)
+            m_cross = (s_cand * q_cmask.view(1, 1, n_q, k_q)).amax(dim=(2, 3))
+            q_cross = (s_cand * m_cmask.view(n_m, k_m, 1, 1)).amax(dim=(0, 1))
+
+        w_q = self._sense_weights(cand_proj_q, q_cmask, q_coh, q_cross)
+        w_m = self._sense_weights(cand_proj_m, m_cmask, m_coh, m_cross)
+        q_proj = self.usvs_drop((w_q.unsqueeze(-1) * cand_proj_q).sum(dim=1))
+        m_proj = self.usvs_drop((w_m.unsqueeze(-1) * cand_proj_m).sum(dim=1))
+        h_q, q_state, q_unk = self._encode_q(g, device, q_proj)
+        s_usvs = (w_m[:, :, None, None] * s_cand * w_q[None, None, :, :]).sum(dim=(1, 3))
+        q_raw = (w_q.unsqueeze(-1) * q_raw_c).sum(dim=1) if (compute_synth_vec and raw_tbl is not None) else None
+        m_raw = (w_m.unsqueeze(-1) * m_raw_c).sum(dim=1) if (compute_synth_vec and raw_tbl is not None) else None
         if g.q_nodes and any(qn.kind == KIND_NAME for qn in g.q_nodes) and any(mn.kind == KIND_NAME for mn in g.mem_nodes):
             name_eq = torch.tensor(
                 [[1.0 if (mn.kind == KIND_NAME and qn.kind == KIND_NAME and mn.token == qn.token) else 0.0 for qn in g.q_nodes] for mn in g.mem_nodes],
                 dtype=torch.float32,
                 device=device,
             )
-            s_exact = s_usvs + 1.5 * name_eq
         else:
-            s_exact = s_usvs
+            name_eq = torch.zeros_like(s_usvs)
 
-        q_unk_f = torch.from_numpy(g.q_is_unk).to(device)
-        s_non_unk = s_exact * (1.0 - q_unk_f).unsqueeze(0)
+        q_unk_np = g.q_is_unk
+        q_is_content_np = np.array(
+            [1.0 if (qp in CONTENT_POS or qn.kind == KIND_NAME) else 0.0 for qp, qn in zip(g.q_pos, g.q_nodes)]
+            if g.q_nodes else [1.0],
+            dtype=np.float32,
+        )
+        q_cov_np = (1.0 - q_unk_np) * q_is_content_np
+        if float(q_cov_np.sum()) <= 0.0:
+            q_cov_np = 1.0 - q_unk_np
+        if float(q_cov_np.sum()) <= 0.0:
+            q_cov_np = np.ones_like(q_unk_np)
+        sel_np = np.flatnonzero(q_cov_np > 0.5)
+        if len(sel_np) == 0:
+            sel_np = np.arange(len(q_cov_np), dtype=np.int64)
+        sel_t = torch.from_numpy(sel_np).to(device)
+        q_cov_mask = torch.from_numpy(q_cov_np).to(device)
+        q_unk_f = torch.from_numpy(q_unk_np).to(device)
+        n_sel = int(sel_t.shape[0])
+        q_cov_in = torch.cat([
+            h_q[sel_t],
+            q_state.unsqueeze(0).expand(n_sel, -1),
+            q_unk.unsqueeze(0).expand(n_sel, -1),
+        ], dim=-1)
+        q_imp = torch.softmax(self.q_cov_attn(q_cov_in).squeeze(-1), dim=0)
+
+        s_non_unk = s_usvs * q_cov_mask.unsqueeze(0)
+        mem_depths_np = np.array(g.mem_depths, dtype=np.int64)
+        mem_depths = torch.from_numpy(mem_depths_np).to(device)
+        root_src_np = np.flatnonzero(mem_depths_np == 0)
+        root_idx_t = torch.from_numpy(root_src_np).to(device) if len(root_src_np) > 0 else None
+        root_ep_t = ep_id[root_idx_t] if root_idx_t is not None else None
         sim_feats = torch.stack([
             s_non_unk.max(dim=1).values,
-            s_non_unk.clamp(min=0.0).mean(dim=1),
-            (s_exact * q_unk_f.unsqueeze(0)).max(dim=1).values,
+            s_non_unk.min(dim=1).values,
+            s_non_unk.mean(dim=1),
+            (s_usvs * q_unk_f.unsqueeze(0)).max(dim=1).values,
+            name_eq.max(dim=1).values,
+            1.0 / (mem_depths.float() + 1.0),
         ], dim=-1)
 
         mpos = torch.tensor([self.pos_vocab.get(p, unk_p) for p in g.mem_pos], dtype=torch.long, device=device)
         mrel = torch.tensor([self.rel_vocab.get(r, unk_r) for r in g.mem_rel], dtype=torch.long, device=device)
         mnm = torch.from_numpy(g.mem_is_name).to(device).long()
         mlay = torch.from_numpy(g.mem_layers).to(device).clamp(0, len(LAYERS))
-        malign_raw = torch.from_numpy(g.mem_align).to(device)
-        malign = torch.cat([malign_raw, sim_feats], dim=-1)
+        malign = sim_feats
 
         h = self.mem_in(torch.cat([
             m_proj,
@@ -778,33 +1066,32 @@ class MindLoopNet(nn.Module):
             self.align_proj(malign),
         ], dim=-1))
 
-        esrc = torch.from_numpy(g.edge_src).to(device)
-        edst = torch.from_numpy(g.edge_dst).to(device)
-        etype = torch.from_numpy(g.edge_type).to(device)
         deg = torch.ones(n_m, 1, device=device)
-        if len(edst) > 0:
-            deg = deg.scatter_add(0, edst.unsqueeze(-1), torch.ones(len(edst), 1, device=device))
-
-        mem_depths = torch.tensor(g.mem_depths, dtype=torch.long, device=device)
-        max_d = max(g.mem_depths) if g.mem_depths else 0
-        ep_id = torch.tensor(g.mem_tree_idx, dtype=torch.long, device=device)
-        n_ep = max(len(g.stored), int(ep_id.max().item()) + 1)
-
-        up_masks: List[Optional[torch.Tensor]] = []
-        dn_masks: List[Optional[torch.Tensor]] = []
-        if len(esrc) > 0:
-            up_all = etype == EDGE_UP
-            dn_all = etype == EDGE_DOWN
-            src_d = mem_depths[esrc]
+        up_pairs: List[Tuple[torch.Tensor, torch.Tensor]] = []
+        dn_pairs: List[Tuple[torch.Tensor, torch.Tensor]] = []
+        bridge_pairs: List[Tuple[int, torch.Tensor, torch.Tensor]] = []
+        if len(g.edge_src) > 0:
+            esrc_np = g.edge_src
+            edst_np = g.edge_dst
+            et_np = g.edge_type
+            edst_t = torch.from_numpy(edst_np).to(device)
+            deg = deg.scatter_add(0, edst_t.unsqueeze(-1), torch.ones(len(edst_np), 1, device=device))
+            max_d = int(mem_depths_np.max()) if len(mem_depths_np) > 0 else 0
+            up_all = et_np == EDGE_UP
+            dn_all = et_np == EDGE_DOWN
+            src_d = mem_depths_np[esrc_np]
             for d in range(max_d, 0, -1):
-                m = up_all & (src_d == d)
-                up_masks.append(m if m.any() else None)
+                m_np = up_all & (src_d == d)
+                if m_np.any():
+                    up_pairs.append((torch.from_numpy(esrc_np[m_np]).to(device), torch.from_numpy(edst_np[m_np]).to(device)))
             for d in range(0, max_d):
-                m = dn_all & (src_d == d)
-                dn_masks.append(m if m.any() else None)
-            bridge_masks = [(et, (etype == et)) for et in (EDGE_REF_BRIDGE, EDGE_CONCEPT_BRIDGE, EDGE_COREF_BRIDGE)]
-        else:
-            bridge_masks = []
+                m_np = dn_all & (src_d == d)
+                if m_np.any():
+                    dn_pairs.append((torch.from_numpy(esrc_np[m_np]).to(device), torch.from_numpy(edst_np[m_np]).to(device)))
+            for et in (EDGE_REF_BRIDGE, EDGE_CONCEPT_BRIDGE, EDGE_COREF_BRIDGE, EDGE_NEXT_EP, EDGE_PREV_EP):
+                m_np = et_np == et
+                if m_np.any():
+                    bridge_pairs.append((et, torch.from_numpy(esrc_np[m_np]).to(device), torch.from_numpy(edst_np[m_np]).to(device)))
 
         q_keys = self.q_key(h_q)
         s_t = q_state
@@ -816,44 +1103,50 @@ class MindLoopNet(nn.Module):
         step_ep_logits: List[torch.Tensor] = []
 
         for step_i in range(n_steps):
-            # 1. Bottom-up tree sweep: leaves -> parents -> episode roots (1 projection + O(depth) vector scatters)
+            # 1. Bottom-up tree sweep: leaves -> parents -> episode roots (no CUDA->CPU sync checks)
             up_msg = self.edge_msgs[EDGE_UP](h)
-            for um in up_masks:
-                if um is not None:
-                    up_msg = up_msg.index_add(0, edst[um], up_msg[esrc[um]] * 0.5)
+            for us, ud in up_pairs:
+                up_msg = up_msg.index_add(0, ud, up_msg[us] * 0.5)
 
             # 2. Cross-episode web bridges + exact USVS-3 question-slot cross-alignment
             br_msg = torch.zeros_like(h)
-            if bridge_masks:
-                for et, bm in bridge_masks:
-                    if bm.any():
-                        br_msg.index_add_(0, edst[bm], self.edge_msgs[et](h[esrc[bm]]))
+            for et, bs_t, bd_t in bridge_pairs:
+                br_msg.index_add_(0, bd_t, self.edge_msgs[et](h[bs_t]))
 
-            attn_mq = torch.matmul(h, q_keys.T) / (self.d_model ** 0.5) + 4.0 * s_exact
-            slot_ctx = self.slot_proj(torch.matmul(torch.softmax(attn_mq, dim=1), h_q))
+            attn_mq = torch.matmul(h, q_keys.T) / (self.d_model ** 0.5) + self.usvs_attn_scale * s_usvs + self.name_attn_scale * name_eq
+            attn_full = torch.cat([attn_mq, self.null_q_score.expand(n_m, 1)], dim=1)
+            slot_ctx = self.slot_proj(torch.matmul(torch.softmax(attn_full, dim=1)[:, :-1], h_q))
             ctrl = self.state_to_node(d_t).unsqueeze(0)
 
             # 3. Top-down tree sweep: episode roots -> answer subtree leaves
             dn_msg = self.edge_msgs[EDGE_DOWN](h + 0.5 * (up_msg / deg) + slot_ctx + ctrl)
-            for dm in dn_masks:
-                if dm is not None:
-                    dn_msg = dn_msg.index_add(0, edst[dm], dn_msg[esrc[dm]] * 0.5)
+            for ds, dd in dn_pairs:
+                dn_msg = dn_msg.index_add(0, dd, dn_msg[ds] * 0.5)
 
             # 4. Single node GRU update per hop + controller state update
             msg = (up_msg + br_msg + dn_msg) / deg + slot_ctx + ctrl
             h = self.node_norm(self.node_gru(msg, h))
 
-            # 4. Controller focus read + deficit update
-            scores = (self.attn_q(s_t) @ self.attn_k(h).T) / (self.d_model ** 0.5)
+            # 4. Controller global focus read + per-slot Q->M cross-read
+            h_keys = self.attn_k(h)
+            scores = (self.attn_q(s_t) @ h_keys.T) / (self.d_model ** 0.5)
             alpha = torch.softmax(scores, dim=0)
             read_t = (alpha.unsqueeze(-1) * h).sum(dim=0)
-            s_t = self.state_gru(read_t, s_t)
+            q_mem_logits = (
+                torch.matmul(q_keys, h_keys.T) / (self.d_model ** 0.5)
+                + self.usvs_attn_scale * s_usvs.T
+                + self.name_attn_scale * name_eq.T
+            )
+            q_mem_probs = torch.softmax(q_mem_logits, dim=1)
+            q_read_slots = torch.matmul(q_mem_probs, h)
+            slot_read_t = (q_imp.unsqueeze(-1) * q_read_slots[sel_t]).sum(dim=0)
+            s_t = self.state_gru(self.state_mix(torch.cat([read_t, slot_read_t], dim=-1)), s_t)
             d_t = s_t - self.deficit_proj(read_t)
 
-            # 5. Hierarchical episode score at current step (node readout runs once after loop)
-            ep_repr = self._pool_episodes(h, ep_id, n_ep, mem_depths)
-            ep_ctx = torch.cat([ep_repr, s_t.unsqueeze(0).expand(n_ep, -1), q_unk.unsqueeze(0).expand(n_ep, -1)], dim=-1)
-            ep_logits_t = self.ep_head(ep_ctx).squeeze(-1)
+            # 5. Episode sequence + competition attention readout
+            ep_repr = self._pool_episodes(h, ep_id, n_ep, root_idx_t, root_ep_t)
+            ep_cov = self._ep_q_coverage(h, ep_id, n_ep, s_usvs, name_eq, q_keys, sel_t, q_imp, q_mem_probs)
+            ep_logits_t = self._score_episodes(ep_repr, ep_cov, s_t, q_unk)
             step_ep_logits.append(ep_logits_t)
 
             sd = torch.cat([s_t, d_t], dim=-1)
@@ -863,19 +1156,45 @@ class MindLoopNet(nn.Module):
             if steps is None and step_i + 1 >= 2 and torch.sigmoid(halt_logit).item() >= 0.5:
                 break
 
-        ep_repr = self._pool_episodes(h, ep_id, n_ep, mem_depths)
         ep_logits = step_ep_logits[-1]
+        sub_sum = h.clone()
+        sub_cnt = torch.ones(n_m, 1, device=device)
+        sub_align_max = malign.clone()
+        for us, ud in up_pairs:
+            sub_sum = sub_sum.index_add(0, ud, sub_sum[us])
+            sub_cnt = sub_cnt.index_add(0, ud, sub_cnt[us])
+            ud_exp = ud.unsqueeze(-1).expand(-1, malign.shape[1])
+            sub_align_max = sub_align_max.scatter_reduce(0, ud_exp, sub_align_max[us], reduce="amax")
+        h_sub = sub_sum / sub_cnt.clamp(min=1.0)
+
         s_broad = s_t.unsqueeze(0).expand(n_m, -1)
         u_broad = q_unk.unsqueeze(0).expand(n_m, -1)
-        node_ctx = torch.cat([h, s_broad, u_broad, ep_repr[:, :self.d_model][ep_id]], dim=-1)
-        root_logits = self.root_head(node_ctx).squeeze(-1) + ep_logits[ep_id]
+        p_arr = [p if 0 <= p < n_m else i for i, p in enumerate(g.mem_parent)]
+        has_parent = torch.tensor([1.0 if 0 <= p < n_m else 0.0 for p in g.mem_parent], dtype=torch.float32, device=device).unsqueeze(-1)
+        p_idx = torch.tensor(p_arr, dtype=torch.long, device=device)
+        h_parent = h[p_idx] * has_parent
+        malign_parent = malign[p_idx] * has_parent
+        is_root_f = 1.0 - has_parent
+        h_qcompat = h * self.root_compat(u_broad)
+        node_ctx = torch.cat([
+            h, h_sub, h_parent, h_qcompat, s_broad,
+            malign, sub_align_max, malign_parent, is_root_f,
+        ], dim=-1)
+        ep_logp = F.log_softmax(ep_logits, dim=0)
+        raw_root = self.root_head(node_ctx).squeeze(-1)
+        root_logits = self._segment_log_softmax(raw_root, ep_id, n_ep) + ep_logp[ep_id]
         step_root_logits.append(root_logits)
 
         h_max = h.max(dim=0).values
         h_mean = h.mean(dim=0)
         ep_max = ep_repr.max(dim=0).values
         m_max_align = malign.max(dim=0).values
-        abstain_logit = self.abstain_head(torch.cat([s_t, h_max, h_mean, ep_max, m_max_align], dim=-1)).squeeze(-1)
+        m_min_align = malign.min(dim=0).values
+        cov_max = ep_cov[:, :8].max(dim=0).values
+        cov_min = ep_cov[:, :8].min(dim=0).values
+        abs_lat = self.abs_lat_proj(torch.cat([s_t, h_max, h_mean, ep_max], dim=-1))
+        abs_c = self.abs_cov_proj(torch.cat([m_max_align, m_min_align, cov_max, cov_min], dim=-1))
+        abstain_logit = self.abstain_head(torch.cat([abs_lat, abs_c], dim=-1)).squeeze(-1)
 
         if teacher_root_idx is not None and 0 <= teacher_root_idx < n_m:
             root_ctx = h[teacher_root_idx]
@@ -885,6 +1204,12 @@ class MindLoopNet(nn.Module):
         s_broad = s_t.unsqueeze(0).expand(n_m, -1)
         rc_broad = root_ctx.unsqueeze(0).expand(n_m, -1)
         keep_logits = self.keep_head(torch.cat([h, rc_broad, s_broad], dim=-1)).squeeze(-1)
+        graft_mem_logits = self.graft_mem_head(torch.cat([h, rc_broad, s_broad], dim=-1)).squeeze(-1)
+        graft_q_logits = self.graft_q_head(torch.cat([
+            h_q,
+            root_ctx.unsqueeze(0).expand(n_q, -1),
+            s_t.unsqueeze(0).expand(n_q, -1),
+        ], dim=-1)).squeeze(-1)
 
         synth_ctx = torch.cat([s_t, h_max], dim=-1)
         synth_gate = self.synth_gate(synth_ctx).squeeze(-1)
@@ -912,6 +1237,8 @@ class MindLoopNet(nn.Module):
             synth_gate=synth_gate,
             synth_vec=synth_vec,
             synth_pos_logits=synth_pos_logits,
+            graft_mem_logits=graft_mem_logits,
+            graft_q_logits=graft_q_logits,
         )
 
     def save(self, path: str | Path) -> None:
@@ -954,6 +1281,7 @@ class Mind:
         decoder=None,
         cache_path: Optional[str] = None,
         ckpt_path: Optional[str | Path] = DEFAULT_MIND_CKPT,
+        fact_bank_path: Optional[str | Path] = DEFAULT_FACT_BANK,
         use_model: bool = True,
         abstain_threshold: float = 0.5,
         trust_fact_ingest: bool = False,
@@ -965,9 +1293,17 @@ class Mind:
         self.last_trace: Optional[dict] = None
         self._sw: Optional[np.ndarray] = None
         self._vec_cache: Optional[UsvsVecCache] = None
+        self._fact_bank_path: Optional[Path] = Path(fact_bank_path) if fact_bank_path is not None else None
+        self._fact_bank: Optional[FactBank] = None
         self.net: Optional[MindLoopNet] = None
         if use_model and ckpt_path is not None and Path(ckpt_path).exists():
             self.net = MindLoopNet.load(ckpt_path)
+
+    @property
+    def fact_bank(self) -> Optional[FactBank]:
+        if self._fact_bank is None and self._fact_bank_path is not None and self._fact_bank_path.exists():
+            self._fact_bank = FactBank.load(self._fact_bank_path, self.memory.usvs, self._sqrt_idf())
+        return self._fact_bank
 
     def _sqrt_idf(self) -> np.ndarray:
         if self._sw is None:
@@ -1025,26 +1361,21 @@ class Mind:
     def dump(self) -> str:
         return self.memory.dump()
 
-    def _realize_tree(self, working_tree: Tree) -> str:
+    def _realize_tree(self, working_tree: Tree) -> Optional[str]:
         if self.decoder is not None:
             res = self.decoder.decode_tree(working_tree, preserve_tokens=False)
-            if res.text:
-                return res.text
+            return res.text or None
         return _subtree_tokens_in_order(working_tree.root)
 
     def _gather_working_episodes(
-        self, q_tree: Tree, layers: Optional[Sequence[str]], k_pull: int = 6,
+        self, q_tree: Tree, layers: Optional[Sequence[str]],
     ) -> List[Stored]:
-        """Collect working episodes: respect explicit ``layers``, else pull relevant upper layers into ``current``."""
+        """Collect working episodes: respect explicit ``layers``, else read active ``current`` layer."""
         if layers is not None:
             allowed = set(layers)
             pool = [st for st in self.memory.trees(None) if st.layer in allowed]
         else:
-            cur = self.memory.trees(LAYER_CURRENT)
-            if any(len(self.memory.trees(L)) > 0 for L in LAYERS if L != LAYER_CURRENT):
-                self.memory.pull(q_tree, to_layer=LAYER_CURRENT, k=k_pull)
-                cur = self.memory.trees(LAYER_CURRENT)
-            pool = cur
+            pool = self.memory.trees(LAYER_CURRENT)
         if len(pool) <= 24:
             return pool
         ranked = self.memory.similar(q_tree, k=20, layers=[st.layer for st in pool] if layers is not None else [LAYER_CURRENT])
@@ -1056,84 +1387,6 @@ class Mind:
                 keep_ids.add(st.nid)
         return [st for st in pool if st.nid in keep_ids]
 
-    def _baseline_pick(self, graph: MindGraph, max_hops: int) -> Tuple[Optional[int], List[float], float, bool]:
-        """Zero-parameter fallback scorer used only when no trained ``MindLoopNet`` checkpoint exists."""
-        if not graph.mem_nodes:
-            return None, [], 0.0, True
-        q_refs = {n.token for n in graph.q_nodes if n.kind == KIND_NAME and not _has_block_a(self.memory.usvs, n, AX_UNKNOWN)}
-        has_unk = any(float(x) >= 0.5 for x in graph.q_is_unk)
-
-        # Propagate anchor activation across tree and cross-episode web bridges
-        ep_act = np.where(graph.mem_align[:, 4] > 0.5, 0.0, 0.55 * graph.mem_align[:, 5] + 0.35 * graph.mem_align[:, 6])
-        act = ep_act.copy()
-        bridge_entry = np.zeros(len(graph.mem_nodes), dtype=np.float32)
-        for _ in range(max(4, max_hops * 3)):
-            nxt = act.copy()
-            if len(graph.edge_src) > 0:
-                for s, d, t in zip(graph.edge_src, graph.edge_dst, graph.edge_type):
-                    if graph.mem_align[d, 4] > 0.5:
-                        continue
-                    is_br = t in (EDGE_REF_BRIDGE, EDGE_CONCEPT_BRIDGE, EDGE_COREF_BRIDGE)
-                    w = 0.96 if t in (EDGE_REF_BRIDGE, EDGE_COREF_BRIDGE) else (0.75 if t == EDGE_CONCEPT_BRIDGE else 0.90)
-                    cand_v = w * act[s]
-                    if cand_v > nxt[d]:
-                        nxt[d] = cand_v
-                        if is_br and cand_v > ep_act[d] + 0.05:
-                            bridge_entry[d] = 1.0
-            act = nxt
-
-        # Reject if a question referent/noun never appears or connects anywhere in active memory
-        mem_tokens = {mn.token for mn in graph.mem_nodes}
-        for qn, q_vid, qunk in zip(graph.q_nodes, graph.q_vec_ids, graph.q_is_unk):
-            if float(qunk) >= 0.5 or _is_fn(qn):
-                continue
-            if qn.kind == KIND_NAME and qn.token not in mem_tokens:
-                return None, [0.0] * len(graph.mem_nodes), 0.0, True
-            if qn.pos == POS_NOUN and qn.token not in mem_tokens:
-                best_ns = float(graph.vec_cache.sim_matrix([qn], [int(q_vid)], graph.mem_nodes, graph.mem_vec_ids.tolist()).max())
-                if best_ns < 0.20:
-                    return None, [0.0] * len(graph.mem_nodes), 0.0, True
-        if q_refs and float(act.max()) < 0.25:
-            return None, [0.0] * len(graph.mem_nodes), 0.0, True
-
-        # Score candidate answer roots: prefer higher episode support (content + predicate match),
-        # head alignment to the wh-governor, non-anchor target arguments, and head over leaf modifier
-        scores = np.full(len(graph.mem_nodes), -1.0, dtype=np.float32)
-        ep_head_match = np.zeros(len(graph.stored), dtype=np.float32)
-        for i in range(len(graph.mem_nodes)):
-            ti = graph.mem_tree_idx[i]
-            if graph.mem_align[i, 1] >= 0.35 or (graph.mem_nodes[i].rel == REL_ROOT and graph.mem_align[i, 0] >= 0.35):
-                ep_head_match[ti] = 1.0
-
-        for i, node in enumerate(graph.mem_nodes):
-            if node.rel == REL_UNATTACHED or graph.mem_align[i, 4] > 0.5:
-                continue
-            ti = graph.mem_tree_idx[i]
-            support = float(act[i]) + 0.35 * float(ep_head_match[ti])
-            if support < 0.22:
-                continue
-            q_match = max(0.0, float(graph.mem_align[i, 0]))
-            if has_unk and (q_match >= 0.45 or bridge_entry[i] > 0.5):
-                continue
-            is_fn = _is_fn(node)
-            novelty = max(0.0, 1.0 - q_match) if has_unk else q_match
-            head_match = float(graph.mem_align[i, 1] >= 0.35)
-            # An episode ROOT whose children contain the matched anchor (e.g. `gave` in `mary gave apple to john`
-            # when asking `where is the apple ?`) is less specific than an unmatched argument or bridged location
-            root_penalty = -0.35 if (has_unk and node.rel == REL_ROOT and not head_match) else 0.0
-            rel_bonus = 0.25 * graph.mem_align[i, 2] + 0.35 * head_match
-            has_kids = 0.12 if (graph.mem_children[i] and not is_fn and node.rel != REL_ROOT) else 0.0
-            arg_bonus = 0.12 if (has_unk and node.rel != REL_ROOT and (node.kind == KIND_NAME or not is_fn)) else 0.0
-            depth_bias = 0.08 * graph.mem_align[i, 7]
-            scores[i] = support + 0.25 * novelty + rel_bonus + has_kids + arg_bonus + depth_bias + root_penalty - (0.35 if is_fn else 0.0)
-
-        best_idx = int(np.argmax(scores))
-        best_sc = float(scores[best_idx])
-        if best_sc < 0.35:
-            return None, [0.0] * len(graph.mem_nodes), max(0.0, best_sc), True
-        keep = [1.0 if graph.mem_align[j, 4] < 0.5 else 0.0 for j in range(len(graph.mem_nodes))]
-        return best_idx, keep, min(1.0, best_sc), False
-
     @torch.no_grad()
     def ask(
         self,
@@ -1142,10 +1395,13 @@ class Mind:
         layers: Optional[Sequence[str]] = None,
         max_hops: int = 4,
     ) -> Answer:
-        """Reason over Memory via ``MindLoopNet`` (or fallback) and realize via ``NaomiDecoder``."""
-        del options
+        """Reason over Memory via ``MindLoopNet`` and realize via ``NaomiDecoder``."""
+        del options, max_hops
+        if self.net is None:
+            raise RuntimeError("MindLoopNet missing: heuristic fallback removed")
         rr = self.reader.read_question(question)
-        if rr.tree is None or not self.memory.trees(None):
+        has_any_mem = bool(self.memory.trees(None))
+        if rr.tree is None or not has_any_mem:
             self.last_trace = {
                 "question": question,
                 "stated": False,
@@ -1158,7 +1414,7 @@ class Mind:
             return Answer(text=None, stated=False, trace=[json.dumps(self.last_trace)])
 
         episodes = self._gather_working_episodes(rr.tree, layers)
-        if not episodes:
+        if not episodes and (layers is not None or not any(len(self.memory.trees(L)) > 0 for L in LAYERS if L != LAYER_CURRENT)):
             self.last_trace = {
                 "question": question,
                 "stated": False,
@@ -1171,58 +1427,63 @@ class Mind:
             return Answer(text=None, stated=False, trace=[json.dumps(self.last_trace)])
 
         graph = build_mind_graph(episodes, rr.tree, self.memory.usvs, self._sqrt_idf(), vec_cache=self._cache())
-        steps_run = max_hops
-
-        if self.net is not None:
-            # Dynamic multi-step recall: loop adaptively until halt_head signals ready
-            out = self.net(graph, steps=None)
-            steps_run = int(out.steps_run)
-            if (
-                layers is None
-                and out.pull_logits
-                and float(torch.sigmoid(out.pull_logits[0]).item()) >= 0.5
-                and any(len(self.memory.trees(L)) > 0 for L in LAYERS if L != LAYER_CURRENT)
-            ):
-                before_n = len(episodes)
+        out = self.net(graph, steps=None)
+        steps_run = int(out.steps_run)
+        pull_sig = float(torch.sigmoid(out.pull_logits[0]).item()) if out.pull_logits else 0.0
+        synth_sig = float(torch.sigmoid(out.synth_gate).item()) if out.synth_gate is not None else 0.0
+        has_upper = any(len(self.memory.trees(L)) > 0 for L in LAYERS if L != LAYER_CURRENT)
+        if layers is None and (pull_sig >= 0.5 or synth_sig >= 0.55):
+            changed = False
+            before_n = len(episodes)
+            if pull_sig >= 0.5 and has_upper:
                 self.memory.pull(rr.tree, to_layer=LAYER_CURRENT, k=10)
-                episodes = self._gather_working_episodes(rr.tree, None, k_pull=10)
-                if len(episodes) != before_n:
-                    graph = build_mind_graph(episodes, rr.tree, self.memory.usvs, self._sqrt_idf(), vec_cache=self._cache())
-                    out = self.net(graph, steps=None)
-                    steps_run = int(out.steps_run)
+                episodes = self._gather_working_episodes(rr.tree, None)
+                changed = len(episodes) != before_n
+            if self.fact_bank is not None:
+                fact_eps = self.fact_bank.retrieve(episodes, rr.tree, self.memory.usvs, self._sqrt_idf(), k=2)
+                if fact_eps:
+                    episodes = list(episodes) + fact_eps
+                    changed = True
+            if changed:
+                graph = build_mind_graph(episodes, rr.tree, self.memory.usvs, self._sqrt_idf(), vec_cache=self._cache())
+                out = self.net(graph, steps=None)
+                steps_run = int(out.steps_run)
 
-            abstain_p = float(torch.sigmoid(out.abstain_logit).item())
-            root_probs = torch.softmax(out.root_logits, dim=0) if len(graph.mem_nodes) > 0 else torch.zeros(0)
-            best_idx = int(torch.argmax(root_probs).item()) if len(root_probs) > 0 else None
-            keep_probs = torch.sigmoid(out.keep_logits).tolist() if len(graph.mem_nodes) > 0 else []
-            score_val = float(1.0 - abstain_p)
-            pol_conflict = best_idx is not None and float(graph.mem_align[best_idx, 4]) > 0.5
-            stated = (abstain_p < self.abstain_threshold) and (best_idx is not None) and (not pol_conflict)
-            use_synth = (
-                stated
-                and self.decoder is not None
-                and out.synth_gate is not None
-                and out.synth_vec is not None
-                and out.synth_pos_logits is not None
-                and float(torch.sigmoid(out.synth_gate).item()) >= 0.55
-            )
-        else:
-            best_idx, keep_probs, score_val, abstain = self._baseline_pick(graph, max_hops=max_hops)
-            stated = (not abstain) and (best_idx is not None)
-            steps_run = max_hops
-            use_synth = False
+        abstain_p = float(torch.sigmoid(out.abstain_logit).item())
+        root_probs = torch.softmax(out.root_logits, dim=0) if len(graph.mem_nodes) > 0 else torch.zeros(0)
+        best_idx = int(torch.argmax(root_probs).item()) if len(root_probs) > 0 else None
+        keep_probs = torch.sigmoid(out.keep_logits).tolist() if len(graph.mem_nodes) > 0 else []
+        graft_mem_probs = torch.sigmoid(out.graft_mem_logits).tolist() if out.graft_mem_logits is not None and len(graph.mem_nodes) > 0 else None
+        graft_q_probs = torch.sigmoid(out.graft_q_logits).tolist() if out.graft_q_logits is not None and len(graph.q_nodes) > 0 else None
+        score_val = float(1.0 - abstain_p)
+        stated = (abstain_p < self.abstain_threshold) and (best_idx is not None)
+        use_synth = (
+            stated
+            and self.decoder is not None
+            and out.synth_gate is not None
+            and out.synth_vec is not None
+            and out.synth_pos_logits is not None
+            and float(torch.sigmoid(out.synth_gate).item()) >= 0.55
+        )
 
         ans_text: Optional[str] = None
         support: Optional[Tree] = None
         fact_entry: List[dict] = []
         if stated and best_idx is not None:
             st = graph.stored[graph.mem_tree_idx[best_idx]]
-            if st.parent_nid is not None:
+            if st.parent_nid is not None and st.layer != LAYER_FACT:
                 self.memory.decouple(st.nid)
             if use_synth:
                 inv_pos = {v: k for k, v in self.net.pos_vocab.items() if k != UNK_TAG}
                 pred_pos = inv_pos.get(int(torch.argmax(out.synth_pos_logits).item()), POS_NOUN)
                 s_vec = out.synth_vec.detach().cpu().numpy().astype(np.float32)
+                excl = [
+                    sid
+                    for qn in graph.q_nodes
+                    if not _is_fn(qn)
+                    for sid in ([qn.sense] if qn.sense else qn.senses[:2])
+                    if sid
+                ]
                 synth_root = Node(
                     rel=REL_ROOT,
                     token="",
@@ -1233,11 +1494,23 @@ class Mind:
                     senses=[],
                     sense=None,
                 )
+                _graft_question_nodes(synth_root, graph, graft_q_probs)
                 support = Tree(sentence="", root=synth_root, source=st.tree.source)
-                res = self.decoder.decode_tree(support, preserve_tokens=False, node_vectors={id(synth_root): s_vec})
-                ans_text = res.text if res.text else self._realize_tree(assemble_working_tree(graph, best_idx, keep_probs))
+                res = self.decoder.decode_tree(
+                    support,
+                    preserve_tokens=False,
+                    node_vectors={id(synth_root): s_vec},
+                    exclude_senses=excl,
+                )
+                ans_text = res.text or None
             else:
-                support = assemble_working_tree(graph, best_idx, keep_probs)
+                support = assemble_working_tree(
+                    graph,
+                    best_idx,
+                    keep_probs,
+                    graft_mem_probs=graft_mem_probs,
+                    graft_q_probs=graft_q_probs,
+                )
                 ans_text = self._realize_tree(support)
             fact_entry = [{"sentence": st.tree.sentence, "layer": st.layer}]
 
