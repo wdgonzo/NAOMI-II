@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from naomi.decoder import DEFAULT_ORDERER_CKPT, NaomiDecoder  # noqa: E402
 from naomi.mind import DEFAULT_MIND_CKPT, Mind, _subtree_tokens_in_order  # noqa: E402
 from naomi.reader import Reader, normalize  # noqa: E402
+from naomi.score import score_pair  # noqa: E402
 from naomi.types import Tree  # noqa: E402
 from nsm_ct.corpus_text import iter_sentences  # noqa: E402
 
@@ -87,6 +88,7 @@ def main():
     ap.add_argument("--split", default="test", choices=("valid", "test"))
     ap.add_argument("--max-rows", type=int, default=None)
     ap.add_argument("--with-decoder", action="store_true")
+    ap.add_argument("--with-usvs-score", action="store_true")
     ap.add_argument("--ckpt", default=str(DEFAULT_MIND_CKPT))
     ap.add_argument("--abstain-thr", type=float, default=0.5)
     ap.add_argument("--live-reader", action="store_true")
@@ -123,8 +125,15 @@ def main():
     cov = 0
     dec_rl_all, sub_rl_all, f1_all = [], [], []
     dec_rl_ans = []
+    usvs_meaning_all, usvs_overall_all, usvs_crec_all, usvs_rt_all = [], [], [], []
+    reenc_cache: Dict[str, Optional[Tree]] = {}
     by_exim: Dict[str, List[float]] = defaultdict(list)
     by_attr: Dict[str, List[float]] = defaultdict(list)
+
+    def _get_tree(txt: str) -> Optional[Tree]:
+        if txt not in reenc_cache:
+            reenc_cache[txt] = reader.read(txt, 0).tree
+        return reenc_cache[txt]
 
     for idx, row in enumerate(rows, 1):
         if row["content"] != last_content:
@@ -138,8 +147,27 @@ def main():
             sub_str = _subtree_tokens_in_order(ans.support.root) if ans.support is not None else ans.text
             rl_sub, _ = rouge_l_and_f1(sub_str, row["answer"])
             dec_rl_ans.append(rl_dec)
+            if args.with_usvs_score:
+                gt = _get_tree(row["answer"])
+                pt = _get_tree(ans.text)
+                if gt is not None and pt is not None:
+                    ps = score_pair(gt, pt, usvs, best_candidate=True)
+                    usvs_meaning_all.append(ps.meaning / 100.0)
+                    usvs_overall_all.append(ps.overall / 100.0)
+                    crec = (ps.content_words.node_recall / 100.0) if ps.content_words is not None else (ps.figures.node_recall / 100.0)
+                    usvs_crec_all.append(crec)
+                    if ans.support is not None:
+                        usvs_rt_all.append(score_pair(ans.support, pt, usvs, best_candidate=True).meaning / 100.0)
+                else:
+                    usvs_meaning_all.append(0.0)
+                    usvs_overall_all.append(0.0)
+                    usvs_crec_all.append(0.0)
         else:
             rl_dec, f1_dec, rl_sub = 0.0, 0.0, 0.0
+            if args.with_usvs_score:
+                usvs_meaning_all.append(0.0)
+                usvs_overall_all.append(0.0)
+                usvs_crec_all.append(0.0)
         dec_rl_all.append(rl_dec)
         sub_rl_all.append(rl_sub)
         f1_all.append(f1_dec)
@@ -177,6 +205,20 @@ def main():
         "empty_memory_abstain": empty_abs,
         "seconds": round(time.time() - t0, 1),
     }
+    if args.with_usvs_score and usvs_meaning_all:
+        rl_arr = np.array(dec_rl_all, dtype=np.float64)
+        um_arr = np.array(usvs_meaning_all, dtype=np.float64)
+        uo_arr = np.array(usvs_overall_all, dtype=np.float64)
+        corr_m = float(np.corrcoef(rl_arr, um_arr)[0, 1]) if rl_arr.std() > 1e-9 and um_arr.std() > 1e-9 else 0.0
+        corr_o = float(np.corrcoef(rl_arr, uo_arr)[0, 1]) if rl_arr.std() > 1e-9 and uo_arr.std() > 1e-9 else 0.0
+        summary["usvs_score"] = {
+            "meaning_all": round(float(np.mean(usvs_meaning_all)), 4),
+            "overall_all": round(float(np.mean(usvs_overall_all)), 4),
+            "content_recall_all": round(float(np.mean(usvs_crec_all)), 4),
+            "roundtrip_meaning": round(float(np.mean(usvs_rt_all)) if usvs_rt_all else 0.0, 4),
+            "corr_with_rouge_l_meaning": round(corr_m, 4),
+            "corr_with_rouge_l_overall": round(corr_o, 4),
+        }
     print(json.dumps(summary, indent=2))
     if args.out:
         Path(args.out).write_text(json.dumps(summary, indent=2))

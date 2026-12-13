@@ -340,7 +340,12 @@ class NaomiDecoder:
                 best_word = word
         return best_word
 
-    def _nearest_open_sense(self, vec: np.ndarray, pos: str) -> Optional[str]:
+    def _nearest_open_sense(
+        self,
+        vec: np.ndarray,
+        pos: str,
+        exclude_senses: Sequence[str] = (),
+    ) -> Optional[str]:
         u = self.usvs
         built = _open_synset_matrix(u)
         if built is None:
@@ -351,6 +356,7 @@ class NaomiDecoder:
         if qn <= 1e-8:
             return None
         scores = mat @ (q / qn)
+        excl = set(exclude_senses)
         wn_pos = _WN_POS.get(pos)
         if wn_pos:
             allowed_p = ("a", "s") if wn_pos == "a" else (wn_pos,)
@@ -358,6 +364,8 @@ class NaomiDecoder:
             best_s = -2.0
             for k in np.argsort(-scores, kind="stable")[:64]:
                 sid = u.sense_ids[row_sids[int(k)]]
+                if sid in excl:
+                    continue
                 parts = sid.rsplit(".", 2)
                 if len(parts) == 3 and parts[1] in allowed_p:
                     return sid
@@ -365,6 +373,10 @@ class NaomiDecoder:
                     best_i = int(k)
                     best_s = float(scores[k])
             return u.sense_ids[row_sids[best_i]] if best_i >= 0 and best_s > -1.0 else None
+        for k in np.argsort(-scores, kind="stable")[:64]:
+            sid = u.sense_ids[row_sids[int(k)]]
+            if sid not in excl:
+                return sid
         top = int(np.argmax(scores))
         return u.sense_ids[row_sids[top]]
 
@@ -426,6 +438,7 @@ class NaomiDecoder:
         *,
         preserve_tokens: bool = False,
         vector: Optional[np.ndarray] = None,
+        exclude_senses: Sequence[str] = (),
     ) -> str:
         """Realize a single ``Node`` as a surface word without hardcoded word lists."""
         if preserve_tokens or node.kind == KIND_NAME:
@@ -457,7 +470,7 @@ class NaomiDecoder:
 
         # 2. Open-class WordNet sense or Block-B/C vector
         if sid is None and vec is not None:
-            sid = self._nearest_open_sense(vec, node.pos)
+            sid = self._nearest_open_sense(vec, node.pos, exclude_senses=exclude_senses)
 
         lemma = self._lemma_for_sense(sid, hint=node.lemma) if sid is not None else (node.lemma or node.token)
         if not lemma:
@@ -479,6 +492,7 @@ class NaomiDecoder:
         *,
         preserve_tokens: bool = False,
         node_vectors: Optional[Dict[int, np.ndarray]] = None,
+        exclude_senses: Sequence[str] = (),
     ) -> DecodedText:
         """Order ``tree`` and realize its surface tokens into :class:`DecodedText`."""
         real = [n for n, _, _ in walk(tree.root) if n.token_index is not None]
@@ -498,7 +512,7 @@ class NaomiDecoder:
                 vec = node_vectors.get(id(n))
                 if vec is None and n.token_index is not None:
                     vec = node_vectors.get(n.token_index)
-            tok = self.realize_node(n, preserve_tokens=preserve_tokens, vector=vec)
+            tok = self.realize_node(n, preserve_tokens=preserve_tokens, vector=vec, exclude_senses=exclude_senses)
             if tok:
                 tokens.append(tok)
         return DecodedText(text=" ".join(tokens), tokens=tokens, nodes=ordered)
