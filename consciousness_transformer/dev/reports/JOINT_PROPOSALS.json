@@ -1,0 +1,1347 @@
+[
+  {
+    "passage": "They saw her duck.",
+    "proposals": [
+      {
+        "score": -0.6189885037456406,
+        "arcs": [
+          {
+            "token": "they",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.they.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "her",
+            "index": 2,
+            "role": "INDIRECT_OBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.her.2"
+            ],
+            "selected": null
+          },
+          {
+            "token": "duck",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "duck.v.01",
+              "duck.v.02",
+              "dip.v.10",
+              "hedge.v.01",
+              "duck.n.01"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -0.8892025483510224,
+        "arcs": [
+          {
+            "token": "they",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.they.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "her",
+            "index": 2,
+            "role": "DESCRIPTION",
+            "parent": 3,
+            "senses": [
+              "fn.en.her.2"
+            ],
+            "selected": null
+          },
+          {
+            "token": "duck",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "duck.v.01",
+              "duck.v.02",
+              "dip.v.10",
+              "hedge.v.01",
+              "duck.n.01"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -8.27426467119949,
+        "arcs": [
+          {
+            "token": "they",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 3,
+            "senses": [
+              "fn.en.they.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "her",
+            "index": 2,
+            "role": "INDIRECT_OBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.her.2"
+            ],
+            "selected": null
+          },
+          {
+            "token": "duck",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "duck.v.01",
+              "duck.v.02",
+              "dip.v.10",
+              "hedge.v.01",
+              "duck.n.01"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -9.853688465474988,
+        "arcs": [
+          {
+            "token": "they",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.they.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "DESCRIPTION",
+            "parent": 3,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "her",
+            "index": 2,
+            "role": "INDIRECT_OBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.her.2"
+            ],
+            "selected": null
+          },
+          {
+            "token": "duck",
+            "index": 3,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "duck.v.01",
+              "duck.v.02",
+              "dip.v.10",
+              "hedge.v.01",
+              "duck.n.01"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -13.10533573916473,
+        "arcs": [
+          {
+            "token": "they",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.they.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "DESCRIPTION",
+            "parent": 2,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "her",
+            "index": 2,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "fn.en.her.2"
+            ],
+            "selected": null
+          },
+          {
+            "token": "duck",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "duck.v.01",
+              "duck.v.02",
+              "dip.v.10",
+              "hedge.v.01",
+              "duck.n.01"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -22.5824394133233,
+        "arcs": [
+          {
+            "token": "they",
+            "index": 0,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "fn.en.they.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "SUBORDINATION",
+            "parent": 0,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "her",
+            "index": 2,
+            "role": "INDIRECT_OBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.her.2"
+            ],
+            "selected": null
+          },
+          {
+            "token": "duck",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "duck.v.01",
+              "duck.v.02",
+              "dip.v.10",
+              "hedge.v.01",
+              "duck.n.01"
+            ],
+            "selected": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "passage": "I watched her trip.",
+    "proposals": [
+      {
+        "score": -0.5508868634933606,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "watched",
+            "index": 1,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "watch.v.01",
+              "watch.v.02",
+              "watch.v.03",
+              "watch.v.04",
+              "watch.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "her",
+            "index": 2,
+            "role": "INDIRECT_OBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.her.2"
+            ],
+            "selected": null
+          },
+          {
+            "token": "trip",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "trip.n.01",
+              "trip.n.02",
+              "slip.n.07",
+              "trip.n.04",
+              "tripper.n.04"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -0.892588032205822,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "watched",
+            "index": 1,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "watch.v.01",
+              "watch.v.02",
+              "watch.v.03",
+              "watch.v.04",
+              "watch.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "her",
+            "index": 2,
+            "role": "DESCRIPTION",
+            "parent": 3,
+            "senses": [
+              "fn.en.her.2"
+            ],
+            "selected": null
+          },
+          {
+            "token": "trip",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "trip.n.01",
+              "trip.n.02",
+              "slip.n.07",
+              "trip.n.04",
+              "tripper.n.04"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -10.952363360098389,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 3,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "watched",
+            "index": 1,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "watch.v.01",
+              "watch.v.02",
+              "watch.v.03",
+              "watch.v.04",
+              "watch.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "her",
+            "index": 2,
+            "role": "INDIRECT_OBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.her.2"
+            ],
+            "selected": null
+          },
+          {
+            "token": "trip",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "trip.n.01",
+              "trip.n.02",
+              "slip.n.07",
+              "trip.n.04",
+              "tripper.n.04"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -13.41644259509485,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "watched",
+            "index": 1,
+            "role": "DESCRIPTION",
+            "parent": 3,
+            "senses": [
+              "watch.v.01",
+              "watch.v.02",
+              "watch.v.03",
+              "watch.v.04",
+              "watch.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "her",
+            "index": 2,
+            "role": "INDIRECT_OBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.her.2"
+            ],
+            "selected": null
+          },
+          {
+            "token": "trip",
+            "index": 3,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "trip.n.01",
+              "trip.n.02",
+              "slip.n.07",
+              "trip.n.04",
+              "tripper.n.04"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -16.73385249979765,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "watched",
+            "index": 1,
+            "role": "DESCRIPTION",
+            "parent": 2,
+            "senses": [
+              "watch.v.01",
+              "watch.v.02",
+              "watch.v.03",
+              "watch.v.04",
+              "watch.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "her",
+            "index": 2,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "fn.en.her.2"
+            ],
+            "selected": null
+          },
+          {
+            "token": "trip",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "trip.n.01",
+              "trip.n.02",
+              "slip.n.07",
+              "trip.n.04",
+              "tripper.n.04"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -25.538549205986783,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "watched",
+            "index": 1,
+            "role": "SUBORDINATION",
+            "parent": 0,
+            "senses": [
+              "watch.v.01",
+              "watch.v.02",
+              "watch.v.03",
+              "watch.v.04",
+              "watch.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "her",
+            "index": 2,
+            "role": "INDIRECT_OBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.her.2"
+            ],
+            "selected": null
+          },
+          {
+            "token": "trip",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "trip.n.01",
+              "trip.n.02",
+              "slip.n.07",
+              "trip.n.04",
+              "tripper.n.04"
+            ],
+            "selected": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "passage": "I saw the man with the telescope.",
+    "proposals": [
+      {
+        "score": -0.05552166410691939,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 2,
+            "role": "DESCRIPTION",
+            "parent": 3,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "man",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "man.n.01",
+              "serviceman.n.01",
+              "man.n.03",
+              "homo.n.02",
+              "man.n.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "with",
+            "index": 4,
+            "role": "MODIFICATION",
+            "parent": 3,
+            "senses": [
+              "fn.en.with.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 5,
+            "role": "DESCRIPTION",
+            "parent": 6,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "telescope",
+            "index": 6,
+            "role": "PREPOSITION",
+            "parent": 4,
+            "senses": [
+              "telescope.n.01",
+              "telescope.v.01",
+              "telescope.v.02"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -3.2060910434360324,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 2,
+            "role": "DESCRIPTION",
+            "parent": 3,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "man",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "man.n.01",
+              "serviceman.n.01",
+              "man.n.03",
+              "homo.n.02",
+              "man.n.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "with",
+            "index": 4,
+            "role": "MODIFICATION",
+            "parent": 1,
+            "senses": [
+              "fn.en.with.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 5,
+            "role": "DESCRIPTION",
+            "parent": 6,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "telescope",
+            "index": 6,
+            "role": "PREPOSITION",
+            "parent": 4,
+            "senses": [
+              "telescope.n.01",
+              "telescope.v.01",
+              "telescope.v.02"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -6.1468838930641425,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 2,
+            "role": "COMPLEMENT",
+            "parent": 1,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "man",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "man.n.01",
+              "serviceman.n.01",
+              "man.n.03",
+              "homo.n.02",
+              "man.n.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "with",
+            "index": 4,
+            "role": "MODIFICATION",
+            "parent": 3,
+            "senses": [
+              "fn.en.with.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 5,
+            "role": "DESCRIPTION",
+            "parent": 6,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "telescope",
+            "index": 6,
+            "role": "PREPOSITION",
+            "parent": 4,
+            "senses": [
+              "telescope.n.01",
+              "telescope.v.01",
+              "telescope.v.02"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -13.580791608158535,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "DESCRIPTION",
+            "parent": 3,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 2,
+            "role": "DESCRIPTION",
+            "parent": 3,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "man",
+            "index": 3,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "man.n.01",
+              "serviceman.n.01",
+              "man.n.03",
+              "homo.n.02",
+              "man.n.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "with",
+            "index": 4,
+            "role": "MODIFICATION",
+            "parent": 3,
+            "senses": [
+              "fn.en.with.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 5,
+            "role": "DESCRIPTION",
+            "parent": 6,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "telescope",
+            "index": 6,
+            "role": "PREPOSITION",
+            "parent": 4,
+            "senses": [
+              "telescope.n.01",
+              "telescope.v.01",
+              "telescope.v.02"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -15.389808234562736,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 2,
+            "role": "DESCRIPTION",
+            "parent": 3,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "man",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "man.n.01",
+              "serviceman.n.01",
+              "man.n.03",
+              "homo.n.02",
+              "man.n.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "with",
+            "index": 4,
+            "role": "MODIFICATION",
+            "parent": 3,
+            "senses": [
+              "fn.en.with.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 5,
+            "role": "PREPOSITION",
+            "parent": 4,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "telescope",
+            "index": 6,
+            "role": "PREPOSITION",
+            "parent": 4,
+            "senses": [
+              "telescope.n.01",
+              "telescope.v.01",
+              "telescope.v.02"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -15.422877994263644,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 2,
+            "role": "DESCRIPTION",
+            "parent": 3,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "man",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "man.n.01",
+              "serviceman.n.01",
+              "man.n.03",
+              "homo.n.02",
+              "man.n.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "with",
+            "index": 4,
+            "role": "MODIFICATION",
+            "parent": 3,
+            "senses": [
+              "fn.en.with.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 5,
+            "role": "DESCRIPTION",
+            "parent": 6,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "telescope",
+            "index": 6,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "telescope.n.01",
+              "telescope.v.01",
+              "telescope.v.02"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -22.10973153170474,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "SUBORDINATION",
+            "parent": 0,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 2,
+            "role": "DESCRIPTION",
+            "parent": 3,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "man",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "man.n.01",
+              "serviceman.n.01",
+              "man.n.03",
+              "homo.n.02",
+              "man.n.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "with",
+            "index": 4,
+            "role": "MODIFICATION",
+            "parent": 3,
+            "senses": [
+              "fn.en.with.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 5,
+            "role": "DESCRIPTION",
+            "parent": 6,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "telescope",
+            "index": 6,
+            "role": "PREPOSITION",
+            "parent": 4,
+            "senses": [
+              "telescope.n.01",
+              "telescope.v.01",
+              "telescope.v.02"
+            ],
+            "selected": null
+          }
+        ]
+      },
+      {
+        "score": -26.4627724248667,
+        "arcs": [
+          {
+            "token": "i",
+            "index": 0,
+            "role": "SUBJECT",
+            "parent": 1,
+            "senses": [
+              "fn.en.i.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "saw",
+            "index": 1,
+            "role": "SPECIFICATION",
+            "parent": 2,
+            "senses": [
+              "see.v.01",
+              "saw.v.01",
+              "understand.v.02",
+              "witness.v.02",
+              "visualize.v.01",
+              "see.v.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 2,
+            "role": "ROOT",
+            "parent": null,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "man",
+            "index": 3,
+            "role": "OBJECT",
+            "parent": 1,
+            "senses": [
+              "man.n.01",
+              "serviceman.n.01",
+              "man.n.03",
+              "homo.n.02",
+              "man.n.05"
+            ],
+            "selected": null
+          },
+          {
+            "token": "with",
+            "index": 4,
+            "role": "MODIFICATION",
+            "parent": 3,
+            "senses": [
+              "fn.en.with.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "the",
+            "index": 5,
+            "role": "DESCRIPTION",
+            "parent": 6,
+            "senses": [
+              "fn.en.the.1"
+            ],
+            "selected": null
+          },
+          {
+            "token": "telescope",
+            "index": 6,
+            "role": "PREPOSITION",
+            "parent": 4,
+            "senses": [
+              "telescope.n.01",
+              "telescope.v.01",
+              "telescope.v.02"
+            ],
+            "selected": null
+          }
+        ]
+      }
+    ]
+  }
+]
