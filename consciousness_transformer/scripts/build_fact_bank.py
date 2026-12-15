@@ -185,7 +185,13 @@ def main() -> None:
     ap.add_argument("--out", type=str, default=str(DEFAULT_FACT_BANK))
     ap.add_argument("--max-facts", type=int, default=2000)
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--typed-only", action="store_true", help="Build the companion WordNet type index only")
     args = ap.parse_args()
+    from naomi.typed_fact_bank import build_typed_bank
+    roots = json.loads((ROOT/'data/thought_loop/semantic_goal_grounding.json').read_text())['kind_senses']
+    build_typed_bank(Path(args.out).with_suffix('.types.json'), roots)
+    if args.typed_only:
+        return
     build_fact_bank(Path(args.out), max_facts=args.max_facts, workers=args.workers)
 
 

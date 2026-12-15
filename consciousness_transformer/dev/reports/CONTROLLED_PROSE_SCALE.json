@@ -1,0 +1,5755 @@
+{
+  "reverse_facts": false,
+  "goal_dir": "consciousness_transformer\\runs\\thought_loop\\semantic_goal_shared",
+  "scope": "closed-vocabulary controlled prose; learned adapter; explicit correction IDs",
+  "summary": {
+    "scale": {
+      "n": 40,
+      "last_fact_target_baseline_correct": 8,
+      "gold_input_correct": 40,
+      "reader_facts_gold_query_correct": 21,
+      "end_to_end_referent_correct": 21,
+      "decoded_answer_correct": 21,
+      "copied_answer_correct": 21,
+      "alternate_query_correct": 21,
+      "queries_exact": 40,
+      "facts_exact": 23,
+      "fact_occurrences_seen_in_training": 0,
+      "facts_n": 88
+    },
+    "supported": {
+      "gold_input": 8,
+      "reader_facts_gold_query": 0,
+      "live": 0,
+      "n": 8
+    },
+    "irrelevant": {
+      "gold_input": 8,
+      "reader_facts_gold_query": 0,
+      "live": 0,
+      "n": 8
+    },
+    "missing": {
+      "gold_input": 8,
+      "reader_facts_gold_query": 5,
+      "live": 5,
+      "n": 8
+    },
+    "wrong_relation": {
+      "gold_input": 8,
+      "reader_facts_gold_query": 8,
+      "live": 8,
+      "n": 8
+    },
+    "conflict": {
+      "gold_input": 8,
+      "reader_facts_gold_query": 8,
+      "live": 8,
+      "n": 8
+    },
+    "lifecycle": {
+      "correct": 5,
+      "n": 5,
+      "stored_records": 4,
+      "active_records": 3,
+      "superseded_record_retained": true
+    }
+  },
+  "rows": [
+    {
+      "id": "ring:supported",
+      "scenario": "supported",
+      "form": "scale",
+      "texts": [
+        "Inside the drawer is the ring.",
+        "Inside the hall is the drawer."
+      ],
+      "last_fact_target_baseline": "hall",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "hall",
+      "gold_input": {
+        "answer": "hall",
+        "decoded": "hall",
+        "copied": "hall",
+        "trace": {
+          "halt_weights": [
+            3.8474775010399753e-07,
+            0.002403929131105542,
+            0.0013479833723977208,
+            0.0007957385969348252,
+            0.0005863949190825224,
+            0.9948655962944031
+          ],
+          "per_step_choice": [
+            3,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999879002571106
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            6.38533674646169e-05,
+            0.21026577055454254,
+            0.13740988075733185,
+            0.08946738392114639,
+            0.06478307396173477,
+            0.4980100095272064
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999350309371948
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            6.38533674646169e-05,
+            0.21026577055454254,
+            0.13740988075733185,
+            0.08946738392114639,
+            0.06478307396173477,
+            0.4980100095272064
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999350309371948
+        },
+        "query": {
+          "start": "ring",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            6.38533674646169e-05,
+            0.21026577055454254,
+            0.13740988075733185,
+            0.08946738392114639,
+            0.06478307396173477,
+            0.4980100095272064
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999350309371948
+        },
+        "query": {
+          "start": "ring",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "ring:irrelevant",
+      "scenario": "irrelevant",
+      "form": "scale",
+      "texts": [
+        "Inside the drawer is the ring.",
+        "Inside the hall is the drawer.",
+        "Inside the kitchen is the coin."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "hall",
+      "gold_input": {
+        "answer": "hall",
+        "decoded": "hall",
+        "copied": "hall",
+        "trace": {
+          "halt_weights": [
+            3.916609784937464e-06,
+            0.0010344015900045633,
+            0.0007537609781138599,
+            0.00054882001131773,
+            0.0004581158864311874,
+            0.9972010254859924
+          ],
+          "per_step_choice": [
+            5,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999857544898987
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            8.411948510911316e-05,
+            0.017124371603131294,
+            0.015104778110980988,
+            0.012578830122947693,
+            0.011052711866796017,
+            0.9440551996231079
+          ],
+          "per_step_choice": [
+            1,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9998572468757629
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            8.411948510911316e-05,
+            0.017124371603131294,
+            0.015104778110980988,
+            0.012578830122947693,
+            0.011052711866796017,
+            0.9440551996231079
+          ],
+          "per_step_choice": [
+            1,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9998572468757629
+        },
+        "query": {
+          "start": "ring",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            8.411948510911316e-05,
+            0.017124371603131294,
+            0.015104778110980988,
+            0.012578830122947693,
+            0.011052711866796017,
+            0.9440551996231079
+          ],
+          "per_step_choice": [
+            1,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9998572468757629
+        },
+        "query": {
+          "start": "ring",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        true,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "ring:missing",
+      "scenario": "missing",
+      "form": "scale",
+      "texts": [
+        "Inside the drawer is the ring."
+      ],
+      "last_fact_target_baseline": "drawer",
+      "training_fact_overlap": [
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.6781478962002438e-07,
+            4.6552507626529405e-08,
+            3.272486637229122e-08,
+            2.7065105712154036e-08,
+            2.4309271040579006e-08,
+            0.9999997019767761
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999840497970581
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.00035869627026841044,
+            0.00013481496716849506,
+            8.420706581091508e-05,
+            6.927856156835333e-05,
+            6.729667074978352e-05,
+            0.9992857575416565
+          ],
+          "per_step_choice": [
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999599277973175
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.00035869627026841044,
+            0.00013481496716849506,
+            8.420706581091508e-05,
+            6.927856156835333e-05,
+            6.729667074978352e-05,
+            0.9992857575416565
+          ],
+          "per_step_choice": [
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999599277973175
+        },
+        "query": {
+          "start": "ring",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.00035869627026841044,
+            0.00013481496716849506,
+            8.420706581091508e-05,
+            6.927856156835333e-05,
+            6.729667074978352e-05,
+            0.9992857575416565
+          ],
+          "per_step_choice": [
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999599277973175
+        },
+        "query": {
+          "start": "ring",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "fact_exact": [
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "ring:wrong_relation",
+      "scenario": "wrong_relation",
+      "form": "scale",
+      "texts": [
+        "Inside the drawer is the ring.",
+        "The drawer touches the hall."
+      ],
+      "last_fact_target_baseline": "hall",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            2.0471770767471753e-06,
+            5.682135815732181e-05,
+            8.715658623259515e-05,
+            9.520750609226525e-05,
+            9.637231414671987e-05,
+            0.9996623992919922
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999016523361206
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003396592801436782,
+            0.010357208549976349,
+            0.016025573015213013,
+            0.016873523592948914,
+            0.01761416532099247,
+            0.9387899041175842
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9996643662452698
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003396592801436782,
+            0.010357208549976349,
+            0.016025573015213013,
+            0.016873523592948914,
+            0.01761416532099247,
+            0.9387899041175842
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9996643662452698
+        },
+        "query": {
+          "start": "ring",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003396592801436782,
+            0.010357208549976349,
+            0.016025573015213013,
+            0.016873523592948914,
+            0.01761416532099247,
+            0.9387899041175842
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9996643662452698
+        },
+        "query": {
+          "start": "ring",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "ring:conflict",
+      "scenario": "conflict",
+      "form": "scale",
+      "texts": [
+        "Inside the drawer is the ring.",
+        "Inside the hall is the drawer.",
+        "Inside the kitchen is the ring."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003181150823365897,
+            0.5710472464561462,
+            0.2622889280319214,
+            0.09290926903486252,
+            0.03835095092654228,
+            0.03508545085787773
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999992847442627
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0017082104459404945,
+            0.888243556022644,
+            0.10547921061515808,
+            0.004413949325680733,
+            0.00014986931637395173,
+            5.192933713260572e-06
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999997019767761
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0017082104459404945,
+            0.888243556022644,
+            0.10547921061515808,
+            0.004413949325680733,
+            0.00014986931637395173,
+            5.192933713260572e-06
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999997019767761
+        },
+        "query": {
+          "start": "ring",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0017082104459404945,
+            0.888243556022644,
+            0.10547921061515808,
+            0.004413949325680733,
+            0.00014986931637395173,
+            5.192933713260572e-06
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999997019767761
+        },
+        "query": {
+          "start": "ring",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        true,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "pen:supported",
+      "scenario": "supported",
+      "form": "scale",
+      "texts": [
+        "Inside the case is the pen.",
+        "Inside the office is the case."
+      ],
+      "last_fact_target_baseline": "office",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "office",
+      "gold_input": {
+        "answer": "office",
+        "decoded": "office",
+        "copied": "office",
+        "trace": {
+          "halt_weights": [
+            3.8474775010399753e-07,
+            0.002403929131105542,
+            0.0013479833723977208,
+            0.0007957385969348252,
+            0.0005863949190825224,
+            0.9948655962944031
+          ],
+          "per_step_choice": [
+            3,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999879002571106
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.002205194905400276,
+            0.07288376986980438,
+            0.3671902120113373,
+            0.3425082266330719,
+            0.14833399653434753,
+            0.06687861680984497
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 1.0
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.002205194905400276,
+            0.07288376986980438,
+            0.3671902120113373,
+            0.3425082266330719,
+            0.14833399653434753,
+            0.06687861680984497
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "pen",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.002205194905400276,
+            0.07288376986980438,
+            0.3671902120113373,
+            0.3425082266330719,
+            0.14833399653434753,
+            0.06687861680984497
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "pen",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "pen:irrelevant",
+      "scenario": "irrelevant",
+      "form": "scale",
+      "texts": [
+        "Inside the case is the pen.",
+        "Inside the office is the case.",
+        "Inside the kitchen is the coin."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "office",
+      "gold_input": {
+        "answer": "office",
+        "decoded": "office",
+        "copied": "office",
+        "trace": {
+          "halt_weights": [
+            3.916609784937464e-06,
+            0.0010344015900045633,
+            0.0007537609781138599,
+            0.00054882001131773,
+            0.0004581158864311874,
+            0.9972010254859924
+          ],
+          "per_step_choice": [
+            5,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999857544898987
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0007049267296679318,
+            0.008316540159285069,
+            0.02972649782896042,
+            0.04791915416717529,
+            0.055095572024583817,
+            0.8582372665405273
+          ],
+          "per_step_choice": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9999991655349731
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0007049267296679318,
+            0.008316540159285069,
+            0.02972649782896042,
+            0.04791915416717529,
+            0.055095572024583817,
+            0.8582372665405273
+          ],
+          "per_step_choice": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9999991655349731
+        },
+        "query": {
+          "start": "pen",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0007049267296679318,
+            0.008316540159285069,
+            0.02972649782896042,
+            0.04791915416717529,
+            0.055095572024583817,
+            0.8582372665405273
+          ],
+          "per_step_choice": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9999991655349731
+        },
+        "query": {
+          "start": "pen",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        false,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "pen:missing",
+      "scenario": "missing",
+      "form": "scale",
+      "texts": [
+        "Inside the case is the pen."
+      ],
+      "last_fact_target_baseline": "case",
+      "training_fact_overlap": [
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.6781478962002438e-07,
+            4.6552507626529405e-08,
+            3.272486637229122e-08,
+            2.7065105712154036e-08,
+            2.4309271040579006e-08,
+            0.9999997019767761
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999840497970581
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.13902902603149414,
+            0.7771733403205872,
+            0.08285226672887802,
+            0.0009403137373737991,
+            5.01829026688938e-06,
+            2.0009995438385886e-08
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 1.0
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.13902902603149414,
+            0.7771733403205872,
+            0.08285226672887802,
+            0.0009403137373737991,
+            5.01829026688938e-06,
+            2.0009995438385886e-08
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "pen",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.13902902603149414,
+            0.7771733403205872,
+            0.08285226672887802,
+            0.0009403137373737991,
+            5.01829026688938e-06,
+            2.0009995438385886e-08
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "pen",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "fact_exact": [
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "pen:wrong_relation",
+      "scenario": "wrong_relation",
+      "form": "scale",
+      "texts": [
+        "Inside the case is the pen.",
+        "The case touches the office."
+      ],
+      "last_fact_target_baseline": "office",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            2.0471770767471753e-06,
+            5.682135815732181e-05,
+            8.715658623259515e-05,
+            9.520750609226525e-05,
+            9.637231414671987e-05,
+            0.9996623992919922
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999016523361206
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.9813035726547241,
+            0.018672693520784378,
+            2.372653216298204e-05,
+            6.713971600902369e-09,
+            1.1905742234100125e-12,
+            1.8396647700923065e-16
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 1.0
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.9813035726547241,
+            0.018672693520784378,
+            2.372653216298204e-05,
+            6.713971600902369e-09,
+            1.1905742234100125e-12,
+            1.8396647700923065e-16
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "pen",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.9813035726547241,
+            0.018672693520784378,
+            2.372653216298204e-05,
+            6.713971600902369e-09,
+            1.1905742234100125e-12,
+            1.8396647700923065e-16
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "pen",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "pen:conflict",
+      "scenario": "conflict",
+      "form": "scale",
+      "texts": [
+        "Inside the case is the pen.",
+        "Inside the office is the case.",
+        "Inside the kitchen is the pen."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003181150823365897,
+            0.5710472464561462,
+            0.2622889280319214,
+            0.09290926903486252,
+            0.03835095092654228,
+            0.03508545085787773
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999992847442627
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.023834368214011192,
+            0.7458608746528625,
+            0.22613731026649475,
+            0.004141585901379585,
+            2.574452810222283e-05,
+            1.0631266178506849e-07
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 1.0
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.023834368214011192,
+            0.7458608746528625,
+            0.22613731026649475,
+            0.004141585901379585,
+            2.574452810222283e-05,
+            1.0631266178506849e-07
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "pen",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.023834368214011192,
+            0.7458608746528625,
+            0.22613731026649475,
+            0.004141585901379585,
+            2.574452810222283e-05,
+            1.0631266178506849e-07
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "pen",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        false,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "scarf:supported",
+      "scenario": "supported",
+      "form": "scale",
+      "texts": [
+        "Inside the trunk is the scarf.",
+        "Inside the attic is the trunk."
+      ],
+      "last_fact_target_baseline": "attic",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "attic",
+      "gold_input": {
+        "answer": "attic",
+        "decoded": "attic",
+        "copied": "attic",
+        "trace": {
+          "halt_weights": [
+            3.8474775010399753e-07,
+            0.002403929131105542,
+            0.0013479833723977208,
+            0.0007957385969348252,
+            0.0005863949190825224,
+            0.9948655962944031
+          ],
+          "per_step_choice": [
+            3,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999879002571106
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.54549640417099,
+            0.4530636668205261,
+            0.0014323797076940536,
+            7.4961794780392665e-06,
+            6.558666854061812e-08,
+            1.2475656063770657e-09
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999999403953552
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.54549640417099,
+            0.4530636668205261,
+            0.0014323797076940536,
+            7.4961794780392665e-06,
+            6.558666854061812e-08,
+            1.2475656063770657e-09
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999999403953552
+        },
+        "query": {
+          "start": "scarf",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.54549640417099,
+            0.4530636668205261,
+            0.0014323797076940536,
+            7.4961794780392665e-06,
+            6.558666854061812e-08,
+            1.2475656063770657e-09
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999999403953552
+        },
+        "query": {
+          "start": "scarf",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "scarf:irrelevant",
+      "scenario": "irrelevant",
+      "form": "scale",
+      "texts": [
+        "Inside the trunk is the scarf.",
+        "Inside the attic is the trunk.",
+        "Inside the kitchen is the coin."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "attic",
+      "gold_input": {
+        "answer": "attic",
+        "decoded": "attic",
+        "copied": "attic",
+        "trace": {
+          "halt_weights": [
+            3.916609784937464e-06,
+            0.0010344015900045633,
+            0.0007537609781138599,
+            0.00054882001131773,
+            0.0004581158864311874,
+            0.9972010254859924
+          ],
+          "per_step_choice": [
+            5,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999857544898987
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.029933694750070572,
+            0.5321541428565979,
+            0.2102995365858078,
+            0.09164883196353912,
+            0.04081321507692337,
+            0.09515056759119034
+          ],
+          "per_step_choice": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9999995231628418
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.029933694750070572,
+            0.5321541428565979,
+            0.2102995365858078,
+            0.09164883196353912,
+            0.04081321507692337,
+            0.09515056759119034
+          ],
+          "per_step_choice": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9999995231628418
+        },
+        "query": {
+          "start": "scarf",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.029933694750070572,
+            0.5321541428565979,
+            0.2102995365858078,
+            0.09164883196353912,
+            0.04081321507692337,
+            0.09515056759119034
+          ],
+          "per_step_choice": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9999995231628418
+        },
+        "query": {
+          "start": "scarf",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        false,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "scarf:missing",
+      "scenario": "missing",
+      "form": "scale",
+      "texts": [
+        "Inside the trunk is the scarf."
+      ],
+      "last_fact_target_baseline": "trunk",
+      "training_fact_overlap": [
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.6781478962002438e-07,
+            4.6552507626529405e-08,
+            3.272486637229122e-08,
+            2.7065105712154036e-08,
+            2.4309271040579006e-08,
+            0.9999997019767761
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999840497970581
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": "trunk",
+        "decoded": "trunk",
+        "copied": "trunk",
+        "trace": {
+          "halt_weights": [
+            3.0043556762393564e-05,
+            0.000904094718862325,
+            0.001632928615435958,
+            0.002815164625644684,
+            0.003910908941179514,
+            0.9907068610191345
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "confidence": 0.9999997615814209
+        }
+      },
+      "live": {
+        "answer": "trunk",
+        "decoded": "trunk",
+        "copied": "trunk",
+        "trace": {
+          "halt_weights": [
+            3.0043556762393564e-05,
+            0.000904094718862325,
+            0.001632928615435958,
+            0.002815164625644684,
+            0.003910908941179514,
+            0.9907068610191345
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "confidence": 0.9999997615814209
+        },
+        "query": {
+          "start": "scarf",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "alternate_query": {
+        "answer": "trunk",
+        "decoded": "trunk",
+        "copied": "trunk",
+        "trace": {
+          "halt_weights": [
+            3.0043556762393564e-05,
+            0.000904094718862325,
+            0.001632928615435958,
+            0.002815164625644684,
+            0.003910908941179514,
+            0.9907068610191345
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "confidence": 0.9999997615814209
+        },
+        "query": {
+          "start": "scarf",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "fact_exact": [
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "scarf:wrong_relation",
+      "scenario": "wrong_relation",
+      "form": "scale",
+      "texts": [
+        "Inside the trunk is the scarf.",
+        "The trunk touches the attic."
+      ],
+      "last_fact_target_baseline": "attic",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            2.0471770767471753e-06,
+            5.682135815732181e-05,
+            8.715658623259515e-05,
+            9.520750609226525e-05,
+            9.637231414671987e-05,
+            0.9996623992919922
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999016523361206
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.014227748848497868,
+            0.5669402480125427,
+            0.3451215624809265,
+            0.06421434134244919,
+            0.008417267352342606,
+            0.0010788323124870658
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999998211860657
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.014227748848497868,
+            0.5669402480125427,
+            0.3451215624809265,
+            0.06421434134244919,
+            0.008417267352342606,
+            0.0010788323124870658
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999998211860657
+        },
+        "query": {
+          "start": "scarf",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.014227748848497868,
+            0.5669402480125427,
+            0.3451215624809265,
+            0.06421434134244919,
+            0.008417267352342606,
+            0.0010788323124870658
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999998211860657
+        },
+        "query": {
+          "start": "scarf",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "scarf:conflict",
+      "scenario": "conflict",
+      "form": "scale",
+      "texts": [
+        "Inside the trunk is the scarf.",
+        "Inside the attic is the trunk.",
+        "Inside the kitchen is the scarf."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003181150823365897,
+            0.5710472464561462,
+            0.2622889280319214,
+            0.09290926903486252,
+            0.03835095092654228,
+            0.03508545085787773
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999992847442627
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.8757743239402771,
+            0.12420359998941422,
+            2.2070335035095923e-05,
+            2.262622311732798e-09,
+            2.602673393643784e-13,
+            4.78047726852443e-17
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999999403953552
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.8757743239402771,
+            0.12420359998941422,
+            2.2070335035095923e-05,
+            2.262622311732798e-09,
+            2.602673393643784e-13,
+            4.78047726852443e-17
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999999403953552
+        },
+        "query": {
+          "start": "scarf",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.8757743239402771,
+            0.12420359998941422,
+            2.2070335035095923e-05,
+            2.262622311732798e-09,
+            2.602673393643784e-13,
+            4.78047726852443e-17
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999999403953552
+        },
+        "query": {
+          "start": "scarf",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        false,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "shell:supported",
+      "scenario": "supported",
+      "form": "scale",
+      "texts": [
+        "Inside the basket is the shell.",
+        "Inside the cellar is the basket."
+      ],
+      "last_fact_target_baseline": "cellar",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "cellar",
+      "gold_input": {
+        "answer": "cellar",
+        "decoded": "cellar",
+        "copied": "cellar",
+        "trace": {
+          "halt_weights": [
+            3.8474775010399753e-07,
+            0.002403929131105542,
+            0.0013479833723977208,
+            0.0007957385969348252,
+            0.0005863949190825224,
+            0.9948655962944031
+          ],
+          "per_step_choice": [
+            3,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999879002571106
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            6.38533674646169e-05,
+            0.21026577055454254,
+            0.13740988075733185,
+            0.08946738392114639,
+            0.06478307396173477,
+            0.4980100095272064
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999350309371948
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            6.38533674646169e-05,
+            0.21026577055454254,
+            0.13740988075733185,
+            0.08946738392114639,
+            0.06478307396173477,
+            0.4980100095272064
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999350309371948
+        },
+        "query": {
+          "start": "shell",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            6.38533674646169e-05,
+            0.21026577055454254,
+            0.13740988075733185,
+            0.08946738392114639,
+            0.06478307396173477,
+            0.4980100095272064
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999350309371948
+        },
+        "query": {
+          "start": "shell",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "shell:irrelevant",
+      "scenario": "irrelevant",
+      "form": "scale",
+      "texts": [
+        "Inside the basket is the shell.",
+        "Inside the cellar is the basket.",
+        "Inside the kitchen is the coin."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "cellar",
+      "gold_input": {
+        "answer": "cellar",
+        "decoded": "cellar",
+        "copied": "cellar",
+        "trace": {
+          "halt_weights": [
+            3.916609784937464e-06,
+            0.0010344015900045633,
+            0.0007537609781138599,
+            0.00054882001131773,
+            0.0004581158864311874,
+            0.9972010254859924
+          ],
+          "per_step_choice": [
+            5,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999857544898987
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            8.411948510911316e-05,
+            0.017124371603131294,
+            0.015104778110980988,
+            0.012578830122947693,
+            0.011052711866796017,
+            0.9440551996231079
+          ],
+          "per_step_choice": [
+            1,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9998572468757629
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            8.411948510911316e-05,
+            0.017124371603131294,
+            0.015104778110980988,
+            0.012578830122947693,
+            0.011052711866796017,
+            0.9440551996231079
+          ],
+          "per_step_choice": [
+            1,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9998572468757629
+        },
+        "query": {
+          "start": "shell",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            8.411948510911316e-05,
+            0.017124371603131294,
+            0.015104778110980988,
+            0.012578830122947693,
+            0.011052711866796017,
+            0.9440551996231079
+          ],
+          "per_step_choice": [
+            1,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9998572468757629
+        },
+        "query": {
+          "start": "shell",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        true,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "shell:missing",
+      "scenario": "missing",
+      "form": "scale",
+      "texts": [
+        "Inside the basket is the shell."
+      ],
+      "last_fact_target_baseline": "basket",
+      "training_fact_overlap": [
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.6781478962002438e-07,
+            4.6552507626529405e-08,
+            3.272486637229122e-08,
+            2.7065105712154036e-08,
+            2.4309271040579006e-08,
+            0.9999997019767761
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999840497970581
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.00035869627026841044,
+            0.00013481496716849506,
+            8.420706581091508e-05,
+            6.927856156835333e-05,
+            6.729667074978352e-05,
+            0.9992857575416565
+          ],
+          "per_step_choice": [
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999599277973175
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.00035869627026841044,
+            0.00013481496716849506,
+            8.420706581091508e-05,
+            6.927856156835333e-05,
+            6.729667074978352e-05,
+            0.9992857575416565
+          ],
+          "per_step_choice": [
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999599277973175
+        },
+        "query": {
+          "start": "shell",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.00035869627026841044,
+            0.00013481496716849506,
+            8.420706581091508e-05,
+            6.927856156835333e-05,
+            6.729667074978352e-05,
+            0.9992857575416565
+          ],
+          "per_step_choice": [
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999599277973175
+        },
+        "query": {
+          "start": "shell",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "fact_exact": [
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "shell:wrong_relation",
+      "scenario": "wrong_relation",
+      "form": "scale",
+      "texts": [
+        "Inside the basket is the shell.",
+        "The basket touches the cellar."
+      ],
+      "last_fact_target_baseline": "cellar",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            2.0471770767471753e-06,
+            5.682135815732181e-05,
+            8.715658623259515e-05,
+            9.520750609226525e-05,
+            9.637231414671987e-05,
+            0.9996623992919922
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999016523361206
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003396592801436782,
+            0.010357208549976349,
+            0.016025573015213013,
+            0.016873523592948914,
+            0.01761416532099247,
+            0.9387899041175842
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9996643662452698
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003396592801436782,
+            0.010357208549976349,
+            0.016025573015213013,
+            0.016873523592948914,
+            0.01761416532099247,
+            0.9387899041175842
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9996643662452698
+        },
+        "query": {
+          "start": "shell",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003396592801436782,
+            0.010357208549976349,
+            0.016025573015213013,
+            0.016873523592948914,
+            0.01761416532099247,
+            0.9387899041175842
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9996643662452698
+        },
+        "query": {
+          "start": "shell",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "shell:conflict",
+      "scenario": "conflict",
+      "form": "scale",
+      "texts": [
+        "Inside the basket is the shell.",
+        "Inside the cellar is the basket.",
+        "Inside the kitchen is the shell."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003181150823365897,
+            0.5710472464561462,
+            0.2622889280319214,
+            0.09290926903486252,
+            0.03835095092654228,
+            0.03508545085787773
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999992847442627
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0017082104459404945,
+            0.888243556022644,
+            0.10547921061515808,
+            0.004413949325680733,
+            0.00014986931637395173,
+            5.192933713260572e-06
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999997019767761
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0017082104459404945,
+            0.888243556022644,
+            0.10547921061515808,
+            0.004413949325680733,
+            0.00014986931637395173,
+            5.192933713260572e-06
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999997019767761
+        },
+        "query": {
+          "start": "shell",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0017082104459404945,
+            0.888243556022644,
+            0.10547921061515808,
+            0.004413949325680733,
+            0.00014986931637395173,
+            5.192933713260572e-06
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999997019767761
+        },
+        "query": {
+          "start": "shell",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        true,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "comb:supported",
+      "scenario": "supported",
+      "form": "scale",
+      "texts": [
+        "Inside the pouch is the comb.",
+        "Inside the bathroom is the pouch."
+      ],
+      "last_fact_target_baseline": "bathroom",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "bathroom",
+      "gold_input": {
+        "answer": "bathroom",
+        "decoded": "bathroom",
+        "copied": "bathroom",
+        "trace": {
+          "halt_weights": [
+            3.8474775010399753e-07,
+            0.002403929131105542,
+            0.0013479833723977208,
+            0.0007957385969348252,
+            0.0005863949190825224,
+            0.9948655962944031
+          ],
+          "per_step_choice": [
+            3,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999879002571106
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            4.218974325453928e-08,
+            0.003469550982117653,
+            0.013800542801618576,
+            0.012446211650967598,
+            0.009956344962120056,
+            0.9603273272514343
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9997325539588928
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            4.218974325453928e-08,
+            0.003469550982117653,
+            0.013800542801618576,
+            0.012446211650967598,
+            0.009956344962120056,
+            0.9603273272514343
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9997325539588928
+        },
+        "query": {
+          "start": "comb",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            4.218974325453928e-08,
+            0.003469550982117653,
+            0.013800542801618576,
+            0.012446211650967598,
+            0.009956344962120056,
+            0.9603273272514343
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9997325539588928
+        },
+        "query": {
+          "start": "comb",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "comb:irrelevant",
+      "scenario": "irrelevant",
+      "form": "scale",
+      "texts": [
+        "Inside the pouch is the comb.",
+        "Inside the bathroom is the pouch.",
+        "Inside the kitchen is the coin."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "bathroom",
+      "gold_input": {
+        "answer": "bathroom",
+        "decoded": "bathroom",
+        "copied": "bathroom",
+        "trace": {
+          "halt_weights": [
+            3.916609784937464e-06,
+            0.0010344015900045633,
+            0.0007537609781138599,
+            0.00054882001131773,
+            0.0004581158864311874,
+            0.9972010254859924
+          ],
+          "per_step_choice": [
+            5,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999857544898987
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.0397518508398207e-06,
+            0.0012896396219730377,
+            0.0030605902429670095,
+            0.002887525362893939,
+            0.002541425172239542,
+            0.99021977186203
+          ],
+          "per_step_choice": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.6304591298103333
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.0397518508398207e-06,
+            0.0012896396219730377,
+            0.0030605902429670095,
+            0.002887525362893939,
+            0.002541425172239542,
+            0.99021977186203
+          ],
+          "per_step_choice": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.6304591298103333
+        },
+        "query": {
+          "start": "comb",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.0397518508398207e-06,
+            0.0012896396219730377,
+            0.0030605902429670095,
+            0.002887525362893939,
+            0.002541425172239542,
+            0.99021977186203
+          ],
+          "per_step_choice": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.6304591298103333
+        },
+        "query": {
+          "start": "comb",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        true,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "comb:missing",
+      "scenario": "missing",
+      "form": "scale",
+      "texts": [
+        "Inside the pouch is the comb."
+      ],
+      "last_fact_target_baseline": "pouch",
+      "training_fact_overlap": [
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.6781478962002438e-07,
+            4.6552507626529405e-08,
+            3.272486637229122e-08,
+            2.7065105712154036e-08,
+            2.4309271040579006e-08,
+            0.9999997019767761
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999840497970581
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            6.093610060986521e-09,
+            8.92911259597895e-07,
+            1.0955596962958225e-06,
+            1.1442396044003544e-06,
+            1.1458698736532824e-06,
+            0.999995768070221
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999326467514038
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            6.093610060986521e-09,
+            8.92911259597895e-07,
+            1.0955596962958225e-06,
+            1.1442396044003544e-06,
+            1.1458698736532824e-06,
+            0.999995768070221
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999326467514038
+        },
+        "query": {
+          "start": "comb",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            6.093610060986521e-09,
+            8.92911259597895e-07,
+            1.0955596962958225e-06,
+            1.1442396044003544e-06,
+            1.1458698736532824e-06,
+            0.999995768070221
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999326467514038
+        },
+        "query": {
+          "start": "comb",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "fact_exact": [
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "comb:wrong_relation",
+      "scenario": "wrong_relation",
+      "form": "scale",
+      "texts": [
+        "Inside the pouch is the comb.",
+        "The pouch touches the bathroom."
+      ],
+      "last_fact_target_baseline": "bathroom",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            2.0471770767471753e-06,
+            5.682135815732181e-05,
+            8.715658623259515e-05,
+            9.520750609226525e-05,
+            9.637231414671987e-05,
+            0.9996623992919922
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999016523361206
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            2.244843244625372e-07,
+            2.603288521640934e-05,
+            0.0006015723338350654,
+            0.0009064982295967638,
+            0.001076719257980585,
+            0.9973889589309692
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.999997615814209
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            2.244843244625372e-07,
+            2.603288521640934e-05,
+            0.0006015723338350654,
+            0.0009064982295967638,
+            0.001076719257980585,
+            0.9973889589309692
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.999997615814209
+        },
+        "query": {
+          "start": "comb",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            2.244843244625372e-07,
+            2.603288521640934e-05,
+            0.0006015723338350654,
+            0.0009064982295967638,
+            0.001076719257980585,
+            0.9973889589309692
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.999997615814209
+        },
+        "query": {
+          "start": "comb",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "comb:conflict",
+      "scenario": "conflict",
+      "form": "scale",
+      "texts": [
+        "Inside the pouch is the comb.",
+        "Inside the bathroom is the pouch.",
+        "Inside the kitchen is the comb."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003181150823365897,
+            0.5710472464561462,
+            0.2622889280319214,
+            0.09290926903486252,
+            0.03835095092654228,
+            0.03508545085787773
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999992847442627
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.8098275177180767e-05,
+            0.5190499424934387,
+            0.4262303411960602,
+            0.04954833909869194,
+            0.004640861880034208,
+            0.0005123836454004049
+          ],
+          "per_step_choice": [
+            3,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999819397926331
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.8098275177180767e-05,
+            0.5190499424934387,
+            0.4262303411960602,
+            0.04954833909869194,
+            0.004640861880034208,
+            0.0005123836454004049
+          ],
+          "per_step_choice": [
+            3,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999819397926331
+        },
+        "query": {
+          "start": "comb",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.8098275177180767e-05,
+            0.5190499424934387,
+            0.4262303411960602,
+            0.04954833909869194,
+            0.004640861880034208,
+            0.0005123836454004049
+          ],
+          "per_step_choice": [
+            3,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999819397926331
+        },
+        "query": {
+          "start": "comb",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        true,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "map:supported",
+      "scenario": "supported",
+      "form": "scale",
+      "texts": [
+        "Inside the folder is the map.",
+        "Inside the library is the folder."
+      ],
+      "last_fact_target_baseline": "library",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "library",
+      "gold_input": {
+        "answer": "library",
+        "decoded": "library",
+        "copied": "library",
+        "trace": {
+          "halt_weights": [
+            3.8474775010399753e-07,
+            0.002403929131105542,
+            0.0013479833723977208,
+            0.0007957385969348252,
+            0.0005863949190825224,
+            0.9948655962944031
+          ],
+          "per_step_choice": [
+            3,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999879002571106
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            6.38533674646169e-05,
+            0.21026577055454254,
+            0.13740988075733185,
+            0.08946738392114639,
+            0.06478307396173477,
+            0.4980100095272064
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999350309371948
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            6.38533674646169e-05,
+            0.21026577055454254,
+            0.13740988075733185,
+            0.08946738392114639,
+            0.06478307396173477,
+            0.4980100095272064
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999350309371948
+        },
+        "query": {
+          "start": "map",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            6.38533674646169e-05,
+            0.21026577055454254,
+            0.13740988075733185,
+            0.08946738392114639,
+            0.06478307396173477,
+            0.4980100095272064
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999350309371948
+        },
+        "query": {
+          "start": "map",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "map:irrelevant",
+      "scenario": "irrelevant",
+      "form": "scale",
+      "texts": [
+        "Inside the folder is the map.",
+        "Inside the library is the folder.",
+        "Inside the kitchen is the coin."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "library",
+      "gold_input": {
+        "answer": "library",
+        "decoded": "library",
+        "copied": "library",
+        "trace": {
+          "halt_weights": [
+            3.916609784937464e-06,
+            0.0010344015900045633,
+            0.0007537609781138599,
+            0.00054882001131773,
+            0.0004581158864311874,
+            0.9972010254859924
+          ],
+          "per_step_choice": [
+            5,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999857544898987
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            8.411948510911316e-05,
+            0.017124371603131294,
+            0.015104778110980988,
+            0.012578830122947693,
+            0.011052711866796017,
+            0.9440551996231079
+          ],
+          "per_step_choice": [
+            1,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9998572468757629
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            8.411948510911316e-05,
+            0.017124371603131294,
+            0.015104778110980988,
+            0.012578830122947693,
+            0.011052711866796017,
+            0.9440551996231079
+          ],
+          "per_step_choice": [
+            1,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9998572468757629
+        },
+        "query": {
+          "start": "map",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            8.411948510911316e-05,
+            0.017124371603131294,
+            0.015104778110980988,
+            0.012578830122947693,
+            0.011052711866796017,
+            0.9440551996231079
+          ],
+          "per_step_choice": [
+            1,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.9998572468757629
+        },
+        "query": {
+          "start": "map",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        true,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "map:missing",
+      "scenario": "missing",
+      "form": "scale",
+      "texts": [
+        "Inside the folder is the map."
+      ],
+      "last_fact_target_baseline": "folder",
+      "training_fact_overlap": [
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.6781478962002438e-07,
+            4.6552507626529405e-08,
+            3.272486637229122e-08,
+            2.7065105712154036e-08,
+            2.4309271040579006e-08,
+            0.9999997019767761
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999840497970581
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": "folder",
+        "decoded": "folder",
+        "copied": "folder",
+        "trace": {
+          "halt_weights": [
+            0.0005848424625582993,
+            0.0031149215064942837,
+            0.006498617585748434,
+            0.009112715721130371,
+            0.010794349014759064,
+            0.9698945879936218
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "confidence": 0.9931076169013977
+        }
+      },
+      "live": {
+        "answer": "folder",
+        "decoded": "folder",
+        "copied": "folder",
+        "trace": {
+          "halt_weights": [
+            0.0005848424625582993,
+            0.0031149215064942837,
+            0.006498617585748434,
+            0.009112715721130371,
+            0.010794349014759064,
+            0.9698945879936218
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "confidence": 0.9931076169013977
+        },
+        "query": {
+          "start": "map",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "alternate_query": {
+        "answer": "folder",
+        "decoded": "folder",
+        "copied": "folder",
+        "trace": {
+          "halt_weights": [
+            0.0005848424625582993,
+            0.0031149215064942837,
+            0.006498617585748434,
+            0.009112715721130371,
+            0.010794349014759064,
+            0.9698945879936218
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "confidence": 0.9931076169013977
+        },
+        "query": {
+          "start": "map",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "fact_exact": [
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "map:wrong_relation",
+      "scenario": "wrong_relation",
+      "form": "scale",
+      "texts": [
+        "Inside the folder is the map.",
+        "The folder touches the library."
+      ],
+      "last_fact_target_baseline": "library",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            2.0471770767471753e-06,
+            5.682135815732181e-05,
+            8.715658623259515e-05,
+            9.520750609226525e-05,
+            9.637231414671987e-05,
+            0.9996623992919922
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999016523361206
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0004554239858407527,
+            0.0033861836418509483,
+            0.011763048358261585,
+            0.01852698065340519,
+            0.026006165891885757,
+            0.9398621916770935
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9959443211555481
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0004554239858407527,
+            0.0033861836418509483,
+            0.011763048358261585,
+            0.01852698065340519,
+            0.026006165891885757,
+            0.9398621916770935
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9959443211555481
+        },
+        "query": {
+          "start": "map",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0004554239858407527,
+            0.0033861836418509483,
+            0.011763048358261585,
+            0.01852698065340519,
+            0.026006165891885757,
+            0.9398621916770935
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9959443211555481
+        },
+        "query": {
+          "start": "map",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "map:conflict",
+      "scenario": "conflict",
+      "form": "scale",
+      "texts": [
+        "Inside the folder is the map.",
+        "Inside the library is the folder.",
+        "Inside the kitchen is the map."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003181150823365897,
+            0.5710472464561462,
+            0.2622889280319214,
+            0.09290926903486252,
+            0.03835095092654228,
+            0.03508545085787773
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999992847442627
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0017082104459404945,
+            0.888243556022644,
+            0.10547921061515808,
+            0.004413949325680733,
+            0.00014986931637395173,
+            5.192933713260572e-06
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999997019767761
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0017082104459404945,
+            0.888243556022644,
+            0.10547921061515808,
+            0.004413949325680733,
+            0.00014986931637395173,
+            5.192933713260572e-06
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999997019767761
+        },
+        "query": {
+          "start": "map",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0017082104459404945,
+            0.888243556022644,
+            0.10547921061515808,
+            0.004413949325680733,
+            0.00014986931637395173,
+            5.192933713260572e-06
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999997019767761
+        },
+        "query": {
+          "start": "map",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        true,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "stamp:supported",
+      "scenario": "supported",
+      "form": "scale",
+      "texts": [
+        "Inside the envelope is the stamp.",
+        "Inside the lounge is the envelope."
+      ],
+      "last_fact_target_baseline": "lounge",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "lounge",
+      "gold_input": {
+        "answer": "lounge",
+        "decoded": "lounge",
+        "copied": "lounge",
+        "trace": {
+          "halt_weights": [
+            3.8474775010399753e-07,
+            0.002403929131105542,
+            0.0013479833723977208,
+            0.0007957385969348252,
+            0.0005863949190825224,
+            0.9948655962944031
+          ],
+          "per_step_choice": [
+            3,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999879002571106
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            4.29570263804635e-06,
+            2.81650045508286e-05,
+            3.760659456020221e-05,
+            3.6318950151326135e-05,
+            3.7243364204186946e-05,
+            0.9998563528060913
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.999991774559021
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            4.29570263804635e-06,
+            2.81650045508286e-05,
+            3.760659456020221e-05,
+            3.6318950151326135e-05,
+            3.7243364204186946e-05,
+            0.9998563528060913
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.999991774559021
+        },
+        "query": {
+          "start": "stamp",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            4.29570263804635e-06,
+            2.81650045508286e-05,
+            3.760659456020221e-05,
+            3.6318950151326135e-05,
+            3.7243364204186946e-05,
+            0.9998563528060913
+          ],
+          "per_step_choice": [
+            1,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.999991774559021
+        },
+        "query": {
+          "start": "stamp",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "stamp:irrelevant",
+      "scenario": "irrelevant",
+      "form": "scale",
+      "texts": [
+        "Inside the envelope is the stamp.",
+        "Inside the lounge is the envelope.",
+        "Inside the kitchen is the coin."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "lounge",
+      "gold_input": {
+        "answer": "lounge",
+        "decoded": "lounge",
+        "copied": "lounge",
+        "trace": {
+          "halt_weights": [
+            3.916609784937464e-06,
+            0.0010344015900045633,
+            0.0007537609781138599,
+            0.00054882001131773,
+            0.0004581158864311874,
+            0.9972010254859924
+          ],
+          "per_step_choice": [
+            5,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999857544898987
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.6657901142025366e-05,
+            7.173911581048742e-05,
+            8.796743350103498e-05,
+            8.605816401541233e-05,
+            8.758954936638474e-05,
+            0.9996499419212341
+          ],
+          "per_step_choice": [
+            1,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.999978244304657
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.6657901142025366e-05,
+            7.173911581048742e-05,
+            8.796743350103498e-05,
+            8.605816401541233e-05,
+            8.758954936638474e-05,
+            0.9996499419212341
+          ],
+          "per_step_choice": [
+            1,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.999978244304657
+        },
+        "query": {
+          "start": "stamp",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.6657901142025366e-05,
+            7.173911581048742e-05,
+            8.796743350103498e-05,
+            8.605816401541233e-05,
+            8.758954936638474e-05,
+            0.9996499419212341
+          ],
+          "per_step_choice": [
+            1,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 0.999978244304657
+        },
+        "query": {
+          "start": "stamp",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        false,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "stamp:missing",
+      "scenario": "missing",
+      "form": "scale",
+      "texts": [
+        "Inside the envelope is the stamp."
+      ],
+      "last_fact_target_baseline": "envelope",
+      "training_fact_overlap": [
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.6781478962002438e-07,
+            4.6552507626529405e-08,
+            3.272486637229122e-08,
+            2.7065105712154036e-08,
+            2.4309271040579006e-08,
+            0.9999997019767761
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999840497970581
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.00035869627026841044,
+            0.00013481496716849506,
+            8.420706581091508e-05,
+            6.927856156835333e-05,
+            6.729667074978352e-05,
+            0.9992857575416565
+          ],
+          "per_step_choice": [
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999599277973175
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.00035869627026841044,
+            0.00013481496716849506,
+            8.420706581091508e-05,
+            6.927856156835333e-05,
+            6.729667074978352e-05,
+            0.9992857575416565
+          ],
+          "per_step_choice": [
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999599277973175
+        },
+        "query": {
+          "start": "stamp",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.00035869627026841044,
+            0.00013481496716849506,
+            8.420706581091508e-05,
+            6.927856156835333e-05,
+            6.729667074978352e-05,
+            0.9992857575416565
+          ],
+          "per_step_choice": [
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999599277973175
+        },
+        "query": {
+          "start": "stamp",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "fact_exact": [
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "stamp:wrong_relation",
+      "scenario": "wrong_relation",
+      "form": "scale",
+      "texts": [
+        "Inside the envelope is the stamp.",
+        "The envelope touches the lounge."
+      ],
+      "last_fact_target_baseline": "lounge",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            2.0471770767471753e-06,
+            5.682135815732181e-05,
+            8.715658623259515e-05,
+            9.520750609226525e-05,
+            9.637231414671987e-05,
+            0.9996623992919922
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999016523361206
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.09416697919368744,
+            0.4441976547241211,
+            0.2124750167131424,
+            0.11010915040969849,
+            0.0615997351706028,
+            0.0774514302611351
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999971985816956
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.09416697919368744,
+            0.4441976547241211,
+            0.2124750167131424,
+            0.11010915040969849,
+            0.0615997351706028,
+            0.0774514302611351
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999971985816956
+        },
+        "query": {
+          "start": "stamp",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.09416697919368744,
+            0.4441976547241211,
+            0.2124750167131424,
+            0.11010915040969849,
+            0.0615997351706028,
+            0.0774514302611351
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999971985816956
+        },
+        "query": {
+          "start": "stamp",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "stamp:conflict",
+      "scenario": "conflict",
+      "form": "scale",
+      "texts": [
+        "Inside the envelope is the stamp.",
+        "Inside the lounge is the envelope.",
+        "Inside the kitchen is the stamp."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003181150823365897,
+            0.5710472464561462,
+            0.2622889280319214,
+            0.09290926903486252,
+            0.03835095092654228,
+            0.03508545085787773
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999992847442627
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0002259717439301312,
+            0.008346629329025745,
+            0.03413217514753342,
+            0.04809802770614624,
+            0.054309360682964325,
+            0.854887843132019
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999833106994629
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0002259717439301312,
+            0.008346629329025745,
+            0.03413217514753342,
+            0.04809802770614624,
+            0.054309360682964325,
+            0.854887843132019
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999833106994629
+        },
+        "query": {
+          "start": "stamp",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0002259717439301312,
+            0.008346629329025745,
+            0.03413217514753342,
+            0.04809802770614624,
+            0.054309360682964325,
+            0.854887843132019
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999833106994629
+        },
+        "query": {
+          "start": "stamp",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        false,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "watch:supported",
+      "scenario": "supported",
+      "form": "scale",
+      "texts": [
+        "Inside the tin is the watch.",
+        "Inside the nursery is the tin."
+      ],
+      "last_fact_target_baseline": "nursery",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "nursery",
+      "gold_input": {
+        "answer": "nursery",
+        "decoded": "nursery",
+        "copied": "nursery",
+        "trace": {
+          "halt_weights": [
+            3.8474775010399753e-07,
+            0.002403929131105542,
+            0.0013479833723977208,
+            0.0007957385969348252,
+            0.0005863949190825224,
+            0.9948655962944031
+          ],
+          "per_step_choice": [
+            3,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999879002571106
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.9261318445205688,
+            0.0737719014286995,
+            9.619836782803759e-05,
+            5.3003201827550583e-08,
+            1.041510142019142e-10,
+            3.8222024286924117e-13
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 1.0
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.9261318445205688,
+            0.0737719014286995,
+            9.619836782803759e-05,
+            5.3003201827550583e-08,
+            1.041510142019142e-10,
+            3.8222024286924117e-13
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "watch",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.9261318445205688,
+            0.0737719014286995,
+            9.619836782803759e-05,
+            5.3003201827550583e-08,
+            1.041510142019142e-10,
+            3.8222024286924117e-13
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "watch",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "watch:irrelevant",
+      "scenario": "irrelevant",
+      "form": "scale",
+      "texts": [
+        "Inside the tin is the watch.",
+        "Inside the nursery is the tin.",
+        "Inside the kitchen is the coin."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": "nursery",
+      "gold_input": {
+        "answer": "nursery",
+        "decoded": "nursery",
+        "copied": "nursery",
+        "trace": {
+          "halt_weights": [
+            3.916609784937464e-06,
+            0.0010344015900045633,
+            0.0007537609781138599,
+            0.00054882001131773,
+            0.0004581158864311874,
+            0.9972010254859924
+          ],
+          "per_step_choice": [
+            5,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.9999857544898987
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.1119842529296875,
+            0.5990622043609619,
+            0.2258828729391098,
+            0.03941824659705162,
+            0.012657388113439083,
+            0.010995027609169483
+          ],
+          "per_step_choice": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 1.0
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.1119842529296875,
+            0.5990622043609619,
+            0.2258828729391098,
+            0.03941824659705162,
+            0.012657388113439083,
+            0.010995027609169483
+          ],
+          "per_step_choice": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "watch",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.1119842529296875,
+            0.5990622043609619,
+            0.2258828729391098,
+            0.03941824659705162,
+            0.012657388113439083,
+            0.010995027609169483
+          ],
+          "per_step_choice": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "watch",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        false,
+        true
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "watch:missing",
+      "scenario": "missing",
+      "form": "scale",
+      "texts": [
+        "Inside the tin is the watch."
+      ],
+      "last_fact_target_baseline": "tin",
+      "training_fact_overlap": [
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            1.6781478962002438e-07,
+            4.6552507626529405e-08,
+            3.272486637229122e-08,
+            2.7065105712154036e-08,
+            2.4309271040579006e-08,
+            0.9999997019767761
+          ],
+          "per_step_choice": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "confidence": 0.999840497970581
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": "tin",
+        "decoded": "tin",
+        "copied": "tin",
+        "trace": {
+          "halt_weights": [
+            0.0005848424625582993,
+            0.0031149215064942837,
+            0.006498617585748434,
+            0.009112715721130371,
+            0.010794349014759064,
+            0.9698945879936218
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "confidence": 0.9931076169013977
+        }
+      },
+      "live": {
+        "answer": "tin",
+        "decoded": "tin",
+        "copied": "tin",
+        "trace": {
+          "halt_weights": [
+            0.0005848424625582993,
+            0.0031149215064942837,
+            0.006498617585748434,
+            0.009112715721130371,
+            0.010794349014759064,
+            0.9698945879936218
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "confidence": 0.9931076169013977
+        },
+        "query": {
+          "start": "watch",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "alternate_query": {
+        "answer": "tin",
+        "decoded": "tin",
+        "copied": "tin",
+        "trace": {
+          "halt_weights": [
+            0.0005848424625582993,
+            0.0031149215064942837,
+            0.006498617585748434,
+            0.009112715721130371,
+            0.010794349014759064,
+            0.9698945879936218
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "confidence": 0.9931076169013977
+        },
+        "query": {
+          "start": "watch",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1
+        ]
+      },
+      "fact_exact": [
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "watch:wrong_relation",
+      "scenario": "wrong_relation",
+      "form": "scale",
+      "texts": [
+        "Inside the tin is the watch.",
+        "The tin touches the nursery."
+      ],
+      "last_fact_target_baseline": "nursery",
+      "training_fact_overlap": [
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            2.0471770767471753e-06,
+            5.682135815732181e-05,
+            8.715658623259515e-05,
+            9.520750609226525e-05,
+            9.637231414671987e-05,
+            0.9996623992919922
+          ],
+          "per_step_choice": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9999016523361206
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0004554239858407527,
+            0.0033861836418509483,
+            0.011763048358261585,
+            0.01852698065340519,
+            0.026006165891885757,
+            0.9398621916770935
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9959443211555481
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0004554239858407527,
+            0.0033861836418509483,
+            0.011763048358261585,
+            0.01852698065340519,
+            0.026006165891885757,
+            0.9398621916770935
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9959443211555481
+        },
+        "query": {
+          "start": "watch",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0004554239858407527,
+            0.0033861836418509483,
+            0.011763048358261585,
+            0.01852698065340519,
+            0.026006165891885757,
+            0.9398621916770935
+          ],
+          "per_step_choice": [
+            1,
+            1,
+            3,
+            3,
+            3,
+            3
+          ],
+          "confidence": 0.9959443211555481
+        },
+        "query": {
+          "start": "watch",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2
+        ]
+      },
+      "fact_exact": [
+        false,
+        false
+      ],
+      "query_exact": true
+    },
+    {
+      "id": "watch:conflict",
+      "scenario": "conflict",
+      "form": "scale",
+      "texts": [
+        "Inside the tin is the watch.",
+        "Inside the nursery is the tin.",
+        "Inside the kitchen is the watch."
+      ],
+      "last_fact_target_baseline": "kitchen",
+      "training_fact_overlap": [
+        false,
+        false,
+        false
+      ],
+      "query_seen_in_adapter_training": false,
+      "gold": null,
+      "gold_input": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.0003181150823365897,
+            0.5710472464561462,
+            0.2622889280319214,
+            0.09290926903486252,
+            0.03835095092654228,
+            0.03508545085787773
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 0.9999992847442627
+        }
+      },
+      "reader_facts_gold_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.9410383701324463,
+            0.058943044394254684,
+            1.858317591540981e-05,
+            9.01591079571773e-10,
+            7.458758003592303e-14,
+            8.350083054076782e-18
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 1.0
+        }
+      },
+      "live": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.9410383701324463,
+            0.058943044394254684,
+            1.858317591540981e-05,
+            9.01591079571773e-10,
+            7.458758003592303e-14,
+            8.350083054076782e-18
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "watch",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "alternate_query": {
+        "answer": null,
+        "decoded": null,
+        "copied": null,
+        "trace": {
+          "halt_weights": [
+            0.9410383701324463,
+            0.058943044394254684,
+            1.858317591540981e-05,
+            9.01591079571773e-10,
+            7.458758003592303e-14,
+            8.350083054076782e-18
+          ],
+          "per_step_choice": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "confidence": 1.0
+        },
+        "query": {
+          "start": "watch",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        "active_records": [
+          1,
+          2,
+          3
+        ]
+      },
+      "fact_exact": [
+        false,
+        false,
+        false
+      ],
+      "query_exact": true
+    }
+  ],
+  "lifecycle": [
+    {
+      "stage": "empty",
+      "facts": [],
+      "answer": null,
+      "decoded": null,
+      "copied": null,
+      "reason": "no_referent",
+      "query": {
+        "start": "key",
+        "target_kind": "room",
+        "relation": "contained_in"
+      },
+      "active_records": []
+    },
+    {
+      "stage": "missing_support",
+      "facts": [
+        {
+          "source": "key",
+          "target": "box",
+          "source_kind": "object",
+          "target_kind": "container",
+          "relation": "contained_in"
+        }
+      ],
+      "answer": null,
+      "decoded": null,
+      "copied": null,
+      "trace": {
+        "halt_weights": [
+          1.6781478962002438e-07,
+          4.6552507626529405e-08,
+          3.272486637229122e-08,
+          2.7065105712154036e-08,
+          2.4309271040579006e-08,
+          0.9999997019767761
+        ],
+        "per_step_choice": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "confidence": 0.999840497970581
+      },
+      "query": {
+        "start": "key",
+        "target_kind": "room",
+        "relation": "contained_in"
+      },
+      "active_records": [
+        1
+      ]
+    },
+    {
+      "stage": "restored_support",
+      "facts": [
+        {
+          "source": "key",
+          "target": "box",
+          "source_kind": "object",
+          "target_kind": "container",
+          "relation": "contained_in"
+        },
+        {
+          "source": "box",
+          "target": "study",
+          "source_kind": "container",
+          "target_kind": "room",
+          "relation": "contained_in"
+        }
+      ],
+      "answer": "study",
+      "decoded": "study",
+      "copied": "study",
+      "trace": {
+        "halt_weights": [
+          3.8474775010399753e-07,
+          0.002403929131105542,
+          0.0013479833723977208,
+          0.0007957385969348252,
+          0.0005863949190825224,
+          0.9948655962944031
+        ],
+        "per_step_choice": [
+          3,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "confidence": 0.9999879002571106
+      },
+      "query": {
+        "start": "key",
+        "target_kind": "room",
+        "relation": "contained_in"
+      },
+      "active_records": [
+        1,
+        2
+      ]
+    },
+    {
+      "stage": "irrelevant_fact",
+      "facts": [
+        {
+          "source": "key",
+          "target": "box",
+          "source_kind": "object",
+          "target_kind": "container",
+          "relation": "contained_in"
+        },
+        {
+          "source": "box",
+          "target": "study",
+          "source_kind": "container",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        {
+          "source": "coin",
+          "target": "kitchen",
+          "source_kind": "object",
+          "target_kind": "room",
+          "relation": "contained_in"
+        }
+      ],
+      "answer": "study",
+      "decoded": "study",
+      "copied": "study",
+      "trace": {
+        "halt_weights": [
+          3.916609784937464e-06,
+          0.0010344015900045633,
+          0.0007537609781138599,
+          0.00054882001131773,
+          0.0004581158864311874,
+          0.9972010254859924
+        ],
+        "per_step_choice": [
+          5,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "confidence": 0.9999857544898987
+      },
+      "query": {
+        "start": "key",
+        "target_kind": "room",
+        "relation": "contained_in"
+      },
+      "active_records": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "stage": "explicit_correction",
+      "facts": [
+        {
+          "source": "key",
+          "target": "box",
+          "source_kind": "object",
+          "target_kind": "container",
+          "relation": "contained_in"
+        },
+        {
+          "source": "coin",
+          "target": "kitchen",
+          "source_kind": "object",
+          "target_kind": "room",
+          "relation": "contained_in"
+        },
+        {
+          "source": "box",
+          "target": "kitchen",
+          "source_kind": "container",
+          "target_kind": "room",
+          "relation": "contained_in"
+        }
+      ],
+      "answer": "kitchen",
+      "decoded": "kitchen",
+      "copied": "kitchen",
+      "trace": {
+        "halt_weights": [
+          1.196918105961231e-06,
+          0.0019363301107659936,
+          0.004129159264266491,
+          0.004149608314037323,
+          0.004148290958255529,
+          0.9856353998184204
+        ],
+        "per_step_choice": [
+          4,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "confidence": 0.9999982118606567
+      },
+      "query": {
+        "start": "key",
+        "target_kind": "room",
+        "relation": "contained_in"
+      },
+      "active_records": [
+        1,
+        3,
+        4
+      ]
+    }
+  ],
+  "lifecycle_gold": [
+    null,
+    null,
+    "study",
+    "study",
+    "kitchen"
+  ],
+  "correction_oracle": {
+    "answer": "kitchen",
+    "decoded": "kitchen",
+    "copied": "kitchen",
+    "trace": {
+      "halt_weights": [
+        1.196918105961231e-06,
+        0.0019363301107659936,
+        0.004129159264266491,
+        0.004149608314037323,
+        0.004148290958255529,
+        0.9856353998184204
+      ],
+      "per_step_choice": [
+        4,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "confidence": 0.9999982118606567
+    }
+  }
+}
