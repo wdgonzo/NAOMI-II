@@ -1,0 +1,16 @@
+{
+  "entities": [
+    ["spoon", "carton", "lobby"],
+    ["bead", "barrel", "dormitory"],
+    ["marble", "chest", "laundry"],
+    ["needle", "packet", "workshop"],
+    ["pebble", "vase", "foyer"],
+    ["ribbon", "satchel", "corridor"],
+    ["eraser", "canister", "storeroom"],
+    ["crayon", "caddy", "auditorium"]
+  ],
+  "other_room": "kitchen",
+  "distractor": ["coin", "contained_in", "kitchen"],
+  "statement": "The {target} holds the {source}.",
+  "question": "Which room is the {source} in?"
+}
