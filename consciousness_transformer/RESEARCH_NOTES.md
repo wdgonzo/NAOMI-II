@@ -5557,3 +5557,35 @@ Stage A2 (`dev/reports/NAOMI_ENCODER_STAGE_A2.md`; code `src/naomi/treebank.py`,
     4. Strict node-by-node `score_pair` scored paraphrases near zero (`0.002` on `"tried to escape"` vs `"ran across the kitchen and out of the door"`), whereas whole-tree `tree_usvs_cosine` (`src/naomi/score.py`) scored `0.2057`.
 - **Direction (`v8`, owner-approved):** Keep inference free of dataset-specific heuristics; complete USVS-space evaluation (`tree_usvs_cosine` + `score_pair`), mask `LAYER_FACT` out of episodic competition (`ep_logits`) while preserving `EDGE_CONCEPT_BRIDGE` + `synth_vec` flow, and fix `graft` supervision/admittance structurally (`keep_probs`-only sibling pruning + open-class gain targets).
 
+
+
+### Answer from memory: v7 validation mechanism ablations before Thought Loop (2026-12-14)
+Seeded 100-row valid-only panel plus 30 wrong-passage checks, v7 epoch-10 hash verified against default checkpoint. Baseline decoded ROUGE-L 0.2601; one step 0.2308; REF/CONCEPT/COREF bridges removed 0.2210; facts disabled 0.2601. Wrong-passage abstention 0.90/0.90/0.8667/0.90; all empty-memory checks pass. Baseline made one five-step forward per positive item, no retrieval reruns. Small diagnostic, not a full validation or targeted fact-edit test. Method contract updated with revision/retraction, separate evidence and answer views, Delta=0 first, bound defeasible premises, and capacity-matched one-pass comparison. See dev/reports/THOUGHT_LOOP_V7_ABLATIONS.md and dev/design/THOUGHT_LOOP_DESIGN.md. No model training or test.json evaluation.
+
+
+### Answer from memory: initial learned Thought Loop editor (2026-12-14)
+Implemented Phase-1 workspace/controller and verified-trace CPU/GPU trainer, existing-tree/decoder adapter, and structural tests. Synthetic-vector two-node assembly: training panel 32/32, fresh vectors 14/32 after 110 seconds. Mechanics only; no USVS/FairytaleQA capability claim. See dev/reports/THOUGHT_LOOP_IMPLEMENTATION.md for explicit remaining source-graph conditioning and training work.
+
+
+### Answer from memory: Thought Loop controlled fact chains (2026-12-14)
+Added source graph conditioning, ordered query encoding, and FactBank retrieval adapter. Matched-edge panel: facts present 57/64; missing fact abstain 64/64; swapped fact 54/64; held-out concepts 56/64. Source graph OFF 4/64; workspace feedback OFF 35/64. Unrelated changes preserve only 43/64 answers, an open weakness. Supplied facts, not full FactBank retrieval; no prose score. Seven tests pass. See dev/reports/THOUGHT_LOOP_CHAIN_GATE.md.
+
+
+### Answer from memory: Thought Loop perturbation robustness and transfer tradeoff (2026-12-14)
+Continued training on new mixed perturbation examples. Paired fresh 64-case evaluation: changed fact 52->64 correct; unrelated change 46->64; original 61->59; held-out concepts 54->47. Keep both checkpoints. Corrupting first committed workspace node lowers new-model accuracy 59->37, supporting use of intermediate state. No prose/full-FactBank retrieval claim. See dev/reports/THOUGHT_LOOP_ROBUSTNESS.md.
+
+
+### Answer from memory: raw USVS anchoring improves concept transfer; depth gate fails (2026-12-14)
+Alignment-enabled model reaches 64/64 on two-relation ordinary, held-out-concept, swapped/missing-fact panels, and ordinary/held-out at 18 nodes. Workspace feedback OFF is also perfect: source encoder suffices. At depth three ordinary is 27/64 and missing-fact abstention 0/64, with the same four-edit output pattern. Next is variable-length derivation training and held-out depth testing, not merely larger FactBank. Eight tests pass. See dev/reports/THOUGHT_LOOP_SCALING.md.
+
+
+### Answer from memory: audit corrects chain-depth interpretation (2026-12-14)
+User concern prompted task audit: query supplied only starting concept, not semantic endpoint; missing final edge can look like a valid shorter path. Teacher intermediate imports are optional (actual Workspace gives identical answer with 3 versus 4 edits). Reclassify prior chain scores as mechanics/graph-navigation results, not general reasoning-depth or knowledge-abstention evidence. Added nine explicit-goal containment fixtures and independent offline gold validator; all labels validate, no model performance claim or training run. See dev/reports/THOUGHT_LOOP_TASK_AUDIT.md.
+
+
+### Answer from memory: final-answer-trained semantic-query loop (2026-12-14)
+Implemented SemanticGoalLoop with explicit start referent, requested answer-kind/relation, recurrent graph state, source/null output, and learned answer mixture over updates. No intermediate trace loss. Initial minimal-fixture and matched-distractor failures were diagnosed and preserved. After variable/matched-context training, fresh mixed/complete-four-link/missing-four-link/changed-kind panels each score 64/64; development fixtures 9/9; forced one update mixed 48/64. Typed static containment only, no natural query extraction or full FactBank retrieval. Four targeted tests pass. See dev/reports/SEMANTIC_GOAL_LOOP.md for baseline caveats and checkpoint provenance.
+
+
+### Answer from memory: controlled prose integration
+Learned tree-to-query adapter and explicit memory lifecycle tested. Three statement forms each pass 9/9. Shared-destination training resolves correction failure, giving 5/5 memory checks. See dev/reports/CONTROLLED_PROSE.md.

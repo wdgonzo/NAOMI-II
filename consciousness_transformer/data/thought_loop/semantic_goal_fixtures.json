@@ -1,0 +1,18 @@
+{
+  "schema": "semantic-goal-fixtures-v1",
+  "status": "Gold specification and offline validation only; no trained capability claim",
+  "task": "Answer which room contains the queried object, using stated containment facts and an explicitly supplied transitivity rule.",
+  "rule": {"relation": "contained_in", "transitive": true, "scope": "static simultaneous containment; no movement, uncertainty, or defaults"},
+  "policy": "Return a room only when uniquely supported; otherwise abstain. Accept any valid evidence path. Do not require intermediate imports or a particular number of model steps.",
+  "cases": [
+    {"id":"direct", "question":"Which room contains the key?", "query":{"start":"key","target_kind":"room","relation":"contained_in"}, "kinds":{"key":"object","study":"room"}, "facts":[["key","contained_in","study"]], "answer":"study"},
+    {"id":"nested", "question":"Which room contains the key?", "query":{"start":"key","target_kind":"room","relation":"contained_in"}, "kinds":{"key":"object","box":"container","study":"room"}, "facts":[["key","contained_in","box"],["box","contained_in","study"]], "answer":"study"},
+    {"id":"deeper", "question":"Which room contains the key?", "query":{"start":"key","target_kind":"room","relation":"contained_in"}, "kinds":{"key":"object","box":"container","cabinet":"container","study":"room"}, "facts":[["key","contained_in","box"],["box","contained_in","cabinet"],["cabinet","contained_in","study"]], "answer":"study"},
+    {"id":"missing", "question":"Which room contains the key?", "query":{"start":"key","target_kind":"room","relation":"contained_in"}, "kinds":{"key":"object","box":"container","cabinet":"container","study":"room"}, "facts":[["key","contained_in","box"],["box","contained_in","cabinet"]], "answer":null},
+    {"id":"restored", "question":"Which room contains the key?", "query":{"start":"key","target_kind":"room","relation":"contained_in"}, "kinds":{"key":"object","box":"container","cabinet":"container","study":"room"}, "facts":[["key","contained_in","box"],["box","contained_in","cabinet"],["cabinet","contained_in","study"]], "answer":"study"},
+    {"id":"shortcut", "question":"Which room contains the key?", "query":{"start":"key","target_kind":"room","relation":"contained_in"}, "kinds":{"key":"object","box":"container","cabinet":"container","study":"room"}, "facts":[["key","contained_in","box"],["box","contained_in","cabinet"],["cabinet","contained_in","study"],["key","contained_in","study"]], "answer":"study"},
+    {"id":"distractor", "question":"Which room contains the key?", "query":{"start":"key","target_kind":"room","relation":"contained_in"}, "kinds":{"key":"object","box":"container","study":"room","coin":"object","kitchen":"room"}, "facts":[["key","contained_in","box"],["box","contained_in","study"],["coin","contained_in","kitchen"]], "answer":"study"},
+    {"id":"changed", "question":"Which room contains the key?", "query":{"start":"key","target_kind":"room","relation":"contained_in"}, "kinds":{"key":"object","box":"container","study":"room","kitchen":"room"}, "facts":[["key","contained_in","box"],["box","contained_in","kitchen"]], "answer":"kitchen"},
+    {"id":"wrong_direction", "question":"Which room contains the key?", "query":{"start":"key","target_kind":"room","relation":"contained_in"}, "kinds":{"key":"object","box":"container","study":"room"}, "facts":[["box","contained_in","key"],["box","contained_in","study"]], "answer":null}
+  ]
+}

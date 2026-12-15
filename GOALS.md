@@ -222,122 +222,31 @@ abstaining rather than inventing an answer when memory doesn't contain it.
 This is the thesis's central untested risk: the whole architecture is proven
 on synthetic curricula, not yet on real text at scale.
 
-**Status: in progress.** The minimal read -> remember -> recall loop
-(`consciousness_transformer/src/naomi`) runs end to end on real prose with
-no training, and abstains instead of inventing answers from unrelated text.
-It is **not yet ahead of the word-overlap cheat baseline**: it abstains on
-~80-85% of items, and ~89% of failures are abstains where the answer content
-is in memory (the loss is question-tree-to-stored-tree matching).
+**Status: active (`USVS-3 MindLoopNet` beats word-overlap cheat; see `In-flight` & `Proposed next` below).**
 
-**Proven, with numbers:**
-- Zero-shot prose number (frozen system, self-generated QA): overall 0.583 vs
-  a 0.250 random floor; wild (fully unseen) text 0.389; the system abstains
-  honestly rather than confabulating (`RESEARCH_NOTES.md` M58b/M58 in the
-  milestone map).
-- **Today's benchmark fix:** the FairytaleQA MC benchmark drew distractors from
-  *other stories*, so "appears in this passage" alone solved it — substring-cheat
-  accuracy was **0.973**. Switching to same-passage distractors drops that cheat
-  to **0.250**, exactly random. MCTest mc160 (native in-story distractors) was
-  converted and gates the same way at 0.260 vs a 0.350 gate (never was broken).
-  `scripts/cheat_baselines_k12.py` and `scripts/cheat_encoder_baseline.py` are
-  now wired into the standard report for every future number on this
-  benchmark. (`dev/reports/K12_BENCHMARK_FIX.md`, `dev/reports/AUDIT_2026-10-15.md`.)
-- **SUPERSEDED — E2E QA spike (teacher-built episodes, branch `e2e-qa-spike`) — landed,
-  INCONCLUSIVE, not a falsification.** Found and fixed a real gap first:
-  `archive/src/nsm_ct/clause_reactor.py`'s question-step adapter was silently dropping every
-  free-form MC question (no NAME/"the NOUN" match) — fixed additively (~20
-  lines), 2 new tests. Parse coverage **87-95%** and answer-in-memory
-  ceiling **79-94%** both healthy on both datasets (FairytaleQA, MCTest
-  mc160) — the pipeline isn't the bottleneck. The gate (model accuracy >=
-  best cheat baseline + 10pts AND memory-severed ablation within 3pts of
-  random) **FAILS**, but inconclusively: model and memory-severed accuracy
-  were **IDENTICAL (0.400 / 0.400, n=25)** on FairytaleQA — a
-  head-not-using-memory result confounded by data starvation (the run was
-  passage-capped per CLAUDE.md's shrink-and-say-so rule: full-corpus parse
-  build projected hours against a ~90min budget, so this ran on 6/3/4
-  passages per split). `dev/reports/E2E_QA_SPIKE.md`;
-  `runs/ARTIFACTS.md` for the spike's checkpoints/metrics files.
-  **Superseded 2026-11-14:** reviewing the spike showed its QA adapter never
-  encoded the question for items with no name/"the NOUN" (122/584
-  FairytaleQA, 185/400 MCTest) — the earlier "fix" above was incomplete —
-  and its memory-severed control also removed the passage from the
-  recurrent state, so it could not have tested memory recall at any scale.
-  The 0.400/0.400 result is uninformative for that reason, not just data
-  starvation. Script now at `consciousness_transformer/archive/scripts/e2e_qa_spike.py`.
+#### Current implementation (`v6` & `v7`, `2026-12-12/13`)
+Tree-first `MindLoopNet` (`consciousness_transformer/src/naomi/mind.py`) over syntactic (`EDGE_UP`, `EDGE_DOWN`) and cross-episode (`EDGE_REF_BRIDGE`, `EDGE_CONCEPT_BRIDGE`, `EDGE_COREF_BRIDGE`, `EDGE_NEXT_EP`, `EDGE_PREV_EP`) edges, realized deterministically via `NaomiDecoder` + `NaomiOrderer` (`src/naomi/decoder.py`, `src/naomi/orderer.py`). Zero English word literals anywhere in `src/naomi/*.py` (`tests/test_naomi_no_literals.py`).
 
-- **First end-to-end numbers, minimal loop (2026-11-14, no training; hybrid
-  parser+encoder reader; fresh memory per item; 4-way multiple choice):**
+- **`v6` Colab GPU baseline (Epochs 1–13, `15,176` train / `916` valid, `usvs3_best_v6.pt`):**
+  Full `test.json` (`n=1,007`, `scripts/eval_naomi_mind.py --split test --with-decoder`): `coverage=0.9573`, **`rouge_l_all_usvs_decoded=0.2618`** (vs `~0.200` word-overlap cheat baseline), **`rouge_l_all_subtree=0.2837`**, `rouge_l_answered=0.2734`, `token_f1_all=0.2853`, `wrong_passage_abstain_rate=0.84`, `empty_memory_abstain=True` (`explicit=0.3193`, `implicit=0.0902`, `feeling=0.1298`, `prediction=0.1047`, `causal relationship=0.2410`, `setting=0.4164`). On `920/1,007` subtree-matched rows: `ep_head_acc=0.6033`, `Oracle-episode root_acc=0.3576` (`0.4248` ROUGE-L vs `0.7046` when exact root; `oracle=0.7113`), long-story `12-17` sentence `ep_head=0.419` vs `00-05` `0.718`. Caveat: FairytaleQA's published BART `0.536` evaluates against two reference answers (best-of-2), whereas NAOMI's evaluator scores a single answer field; `test.json` was also used repeatedly for diagnostics below and must now stay reserved.
 
-  | | MCTest mc160 (400 items) | FairytaleQA entity-MC (222 items, max 3/story) |
-  |---|---|---|
-  | answered | 15.0% (60) | 20.7% (46) |
-  | accuracy when answered | 55.0% (33/60) | 69.6% (32/46) |
-  | accuracy, random guess on abstain | 29.5% | 34.2% |
-  | gold answer content in memory | 89.2% | 71.6% |
-  | wrong-passage abstain | 100% | 98.6% |
-  | random baseline | 25.0% | 25.0% |
-  | word-overlap cheat | 45.0% | 56.3% |
+- **`v7` Colab GPU run (Epochs 1–10 completed, stopped mid-Ep 11 at `batch 350/398`; `19,081` train / `1,268` valid, `usvs3_best_v7_ep10.pt`):**
+  Added bottom-up subtree pooling (`h_sub`, `sub_align_max`), per-slot `Q -> M` cross-reads, domain-general `FactBank` (`runs/naomi_mind/fact_bank.pkl`: `5,997` USVS trees from `data/gold_explications.json` + WordNet `causes`/`entailments`/`attributes`/`.01` glosses via `scripts/build_fact_bank.py`), and `graft_mem_head`/`graft_q_head`.
+  - `valid` Ep 10 (`1,023` positive, `245` neg): `loss=2.8847`, `ep_acc=0.5425`, `oracle_ep_root_acc=0.4450` (`0.4565` at Ep 9), `rouge_l_all=0.2791`, `neg_abstain_acc=0.8735`.
+  - Held-out `test.json` Ep 10 (`n=1,007`): `oracle_ep_root_acc=0.3870`, `exact_root=0.2315`, `feeling=0.1535`, `prediction=0.1342`, `character=0.3547`, `rouge_l_all_usvs_decoded=0.2518`, `subtree=0.2771`, `wrong_passage_abstain_rate=0.82`.
+  - Native USVS `score_pair` diagnostic (`n=250`, `--with-decoder --with-usvs-score`): `meaning_all=0.1752`, `overall_all=0.2501`, `content_recall_all=0.4212`, `roundtrip_meaning=0.6303`, `corr(ROUGE-L, meaning)=0.621`. Working-tree ablation (`no_graft` vs natural `with_graft`): `with_graft` improved `content_recall` (`0.3842 -> 0.4142`) but climbed `mem_parent` into unasked relative clauses (`mean_len 12.09 -> 15.61`), lowering both `ROUGE-L` (`0.3056 -> 0.2877`) and `score_pair meaning` (`0.2395 -> 0.2086`); `pull_head` fired only `4/1,007` times; and strict node-by-node `score_pair` scored paraphrases near `0` (`"tried to escape"` vs `"ran across the kitchen..."` = `0.002`), motivating whole-tree pooled USVS cosine (`tree_usvs_cosine`, `0.2057` on that pair). *(Note: a temporary `v7` inference workaround artifact that briefly hit `0.2625` ROUGE-L with `0.0` wrong-passage abstain was discarded and reverted.)*
 
-  MCTest support came from the parser 58 / encoder 2. Caveat: part of the
-  wrong-passage abstain comes from the multiple-choice rule (abstain when no
-  option overlaps the support), not only from memory refusing. Hand-read
-  failure causes (25 per dataset, MCTest/FTQA): how-many/how-much/how-long
-  6/4; copular/attribute questions ("who was X's Y", "what color") 5/5;
-  question tree or hole wrong 4/7; answer is a phrase/clause or needs
-  cross-sentence inference 5/3; wrong support clause 3/4; why 1/0; negation
-  0/1; cloze without hole 1/0; option matching/coreference 0/1. Ledger:
-  `consciousness_transformer/RESEARCH_NOTES.md`, "Answer from memory: minimal
-  read->remember->recall loop..."; artifacts in
-  `consciousness_transformer/runs/ARTIFACTS.md`.
+#### Historical baselines (`2026-10` – `2026-11`, pre-USVS-3)
+- Zero-shot prose number (frozen system, self-generated QA): overall `0.583` vs `0.250` random; wild text `0.389` (`RESEARCH_NOTES.md` M58b/M58).
+- FairytaleQA MC benchmark fix: switching from cross-story distractors (`0.973` substring cheat) to same-passage distractors (`0.250` random); MCTest mc160 word-overlap cheat `0.450` (`dev/reports/K12_BENCHMARK_FIX.md`, `AUDIT_2026-10-15.md`).
+- Superseded E2E QA spike (`2026-10` / superseded `2026-11-14`): `0.400 / 0.400` uninformative control (`archive/scripts/e2e_qa_spike.py`).
+- Untrained minimal read -> remember -> recall scaffold (`2026-11-14`, hand-written patterns later moved to `archive/naomi_scaffold/`): `38.8%` MCTest / `44.3%` FTQA MC (`99.5–99.8%` wrong-passage abstain, shuffled control at `25%` chance).
+- Early `Mind_Loop v1–v3` (`2026-11-27/28`) & action-menu `v3`–`v5`: `v3` reached `~0.345` ROUGE-L on an earlier non-loop path; `Mind_Loop v1–v3` scored `0.177–0.180` (ignoring memory) or `0.000` coverage under asymmetric grading.
 
-- **Second pass, question-side fixes (2026-11-14, still no training):**
-  possessors, copular complements (symmetric `be`), quantities, a
-  surface-pattern question builder, clause splitting, shallow he/she/it
-  coreference, stricter option backing.
-
-  | | MCTest (400) before -> after | FairytaleQA (222) before -> after |
-  |---|---|---|
-  | answered | 15.0% -> 30.0% | 20.7% -> 31.1% |
-  | accuracy when answered | 55.0% -> 70.8% (85/120) | 69.6% -> 87.0% (60/69) |
-  | accuracy, random guess on abstain | 29.5% -> 38.8% | 34.2% -> 44.3% |
-  | wrong-passage abstain | 100% -> 99.8% | 98.6% -> 99.5% |
-  | question-shuffled control: answered / accuracy | 12.2% / 28.6% | 10.8% / 25.0% |
-  | word-overlap cheat | 45.0% | 56.3% |
-
-  The shuffled-question control falls to chance, so answers depend on the
-  question. Still below the word-overlap cheat overall because it abstains
-  on ~70%. **Caveats:** the fixes were developed while looking at failures
-  from these same items (120/80-item subsets), so these are development
-  numbers, not held-out ones; and questions are now built by hand-written
-  surface patterns in `src/naomi/reader.py` rather than by the grammar
-  parser or the encoder — scaffolding that the learned reader should
-  replace. Remaining failures: why/inference questions, answers that are a
-  phrase or clause, appositives ("Reynard the fox"), parser garbage on
-  long/quoted sentences, wrong pronoun antecedents.
-
-**Open.** Question-side matching (see failure causes above); reader gaps
-(predicate nominals/adjectives, possessors, coreference). The wrong-passage
-abstain rate is partly the multiple-choice rule, so a cleaner abstention
-measurement (memory refusing on its own) is still open. Only one cheat
-baseline per number is run for now (owner direction, 2026-11-14).
-
-- **USVS-3 tree-first `MindLoopNet` + `NaomiDecoder` (`v6` & `v7`, 2026-12-12/13):**
-  Replaced the failing token/vector regression loop with a tree-web graph network (`consciousness_transformer/src/naomi/mind.py`) over syntactic (`EDGE_UP`, `EDGE_DOWN`) and cross-episode (`EDGE_REF_BRIDGE`, `EDGE_CONCEPT_BRIDGE`, `EDGE_COREF_BRIDGE`, `EDGE_NEXT_EP`, `EDGE_PREV_EP`) edges, realized deterministically via `NaomiDecoder` + `NaomiOrderer` (`src/naomi/decoder.py`, `src/naomi/orderer.py`). Zero English word literals anywhere in `src/naomi/*.py` (`tests/test_naomi_no_literals.py`).
-
-  - **`v6` Colab GPU baseline (Epochs 1–13, `15,176` train / `916` valid, `usvs3_best_v6.pt`):**
-    Full `test.json` (`n=1,007`, `scripts/eval_naomi_mind.py --split test --with-decoder`): `coverage=0.9573`, **`rouge_l_all_usvs_decoded=0.2618`**, **`rouge_l_all_subtree=0.2837`**, `rouge_l_answered=0.2734`, `token_f1_all=0.2853`, `wrong_passage_abstain_rate=0.84`, `empty_memory_abstain=True` (`explicit=0.3193`, `implicit=0.0902`, `feeling=0.1298`, `prediction=0.1047`, `causal relationship=0.2410`, `setting=0.4164`). On `920/1,007` subtree-matched rows: `ep_head_acc=0.6033`, `Oracle-episode root_acc=0.3576` (`0.4248` ROUGE-L vs `0.7046` when exact root; `oracle=0.7113`), long-story `12-17` sentence `ep_head=0.419` vs `00-05` `0.718`.
-
-  - **`v7` Colab GPU run (Epochs 1–10 completed, stopped mid-Ep 11 at `batch 350/398`; `19,081` train / `1,268` valid):**
-    Added bottom-up subtree pooling (`h_sub`, `sub_align_max`), per-slot `Q -> M` cross-reads, domain-general `FactBank` (`runs/naomi_mind/fact_bank.pkl`: `5,997` USVS trees from `data/gold_explications.json` + WordNet `causes`/`entailments`/`attributes`/`.01` glosses via `scripts/build_fact_bank.py`), and `graft_mem_head`/`graft_q_head`.
-    - `valid` Ep 10 (`1,023` positive, `245` neg): `loss=2.8847`, `ep_acc=0.5425`, `oracle_ep_root_acc=0.4450` (`0.4565` at Ep 9), `rouge_l_all=0.2791`, `neg_abstain_acc=0.8735`.
-    - Held-out `test.json` Ep 10 (`n=1,007`): `oracle_ep_root_acc=0.3870`, `exact_root=0.2315`, `feeling=0.1535`, `prediction=0.1342`, `character=0.3547`, `rouge_l_all_usvs_decoded=0.2518`, `subtree=0.2771`, `wrong_passage_abstain_rate=0.82`.
-    - Native USVS `score_pair` diagnostic (`n=250`, `--with-decoder --with-usvs-score`): `meaning_all=0.1752`, `overall_all=0.2501`, `content_recall_all=0.4212`, `roundtrip_meaning=0.6303`, `corr(ROUGE-L, meaning)=0.621`. Working-tree ablation (`no_graft` vs natural `with_graft`): `with_graft` improved `content_recall` (`0.3842 -> 0.4142`) but climbed `mem_parent` into unasked relative clauses (`mean_len 12.09 -> 15.61`), lowering both `ROUGE-L` (`0.3056 -> 0.2877`) and `score_pair meaning` (`0.2395 -> 0.2086`); `pull_head` fired only `4/1,007` times; and strict node-by-node `score_pair` scored paraphrases near `0` (`"tried to escape"` vs `"ran across the kitchen..."` = `0.002`), motivating whole-tree pooled USVS cosine (`tree_usvs_cosine`, `0.2057` on that pair).
-
-**Next (`v8` Roadmap — zero dataset-specific workarounds):**
-1. Complete & verify **USVS-space evaluation (`tree_usvs_cosine` + `score_pair`)** in `src/naomi/score.py` and `scripts/eval_naomi_mind.py` (diagnosing why near-synonyms like `"scared"` vs `"afraid"` still score low under single WSD candidates).
-2. Fix **`LAYER_FACT` masking** inside `MindLoopNet` so `FactBank` provides `EDGE_CONCEPT_BRIDGE` semantic context to story nodes and `synth_vec` without competing against story episodes in `ep_logits`, and train with `FactBank` across a broad share of episodes.
-3. Fix **`graft` structurally** (`assemble_working_tree` + `_compute_graft_targets`): admit descendants of grafted sibling branches strictly via `keep_probs` (not `graft_mem_probs` bypass), and require open-class content gain before marking `graft_mem_tgt=1.0`.
-4. Add **USVS semantic target fallback** in `_find_best_subtree_target` (`scripts/train_naomi_mind.py`) for paraphrased/inferred answers instead of noisy heuristic anchors, then run `v8` on Colab GPU.
+#### In-flight & Awaiting Evidence (`v8-usvs-eval-and-graft` & Proposed Thought Loop)
+- **Branch `v8-usvs-eval-and-graft` (`35b5b13`, implemented, not yet trained on full dataset):** adds `tree_usvs_cosine`, masks `LAYER_FACT` out of episodic `ep_logits` / `abstain_head`, prunes grafted sibling descendants strictly via `keep_probs`, requires open-class gain on `graft_mem` targets, and adds USVS semantic fallback in `_find_best_subtree_target`. Passes unit checks + 5-epoch `--trial-small` (`valid ep_acc=0.3233`, `oracle_ep_root_acc=0.3023` vs `v7` `0.2157`), awaiting full training and **mechanism ablations** (`1`-step vs multi-step, bridges ON/OFF, `FactBank` ON/OFF, counterfactual swaps) on `valid.json`.
+- **Proposed next core architecture (`dev/design/THOUGHT_LOOP_DESIGN.md`, awaiting review):** address the root limitation behind `v6–v8`'s 11 pointer/graft/1-node-synth heads by evolving an explicit intermediate USVS working-thought `Tree` step by step over pointer-bound entities + anchored USVS vector synthesis (`v_new = a @ mem_raw + delta`), proved first on controlled multi-step causal & counterfactual tasks before scaling to FairytaleQA `valid.json`.
+- **Open evaluation discipline:** Keep `test.json` untouched during diagnostics; retain text metrics alongside USVS `score_pair`/`tree_usvs_cosine` plus structural checks (negation, entity binding, counterfactual invariance, abstention) since USVS geometry alone does not guarantee factual/binding correctness.
 
 ---
 
@@ -384,26 +293,12 @@ scoped yet.
 
 ## 6. Speak — decoder / surface realization
 
-**Status: ON HOLD (owner decision, 2026-10-16).** The memory-frame decoder
-confabulated. The owner's read is that this is because memory recall from real
-prose is not mature enough yet — not a decoder-architecture problem — so the
-fix is to prove "Answer from memory" first, not to keep iterating the decoder.
-**The system must never make up an answer; it abstains instead.** Revisit only
-after end-to-end QA from memory is proven.
+**Status: LIVE (`NaomiDecoder` + `NaomiOrderer`, `consciousness_transformer/src/naomi/decoder.py`, `src/naomi/orderer.py`).**
+Replaces the earlier `function_vocab` copy/memory-frame decoders with a deterministic USVS-aware word realizer (`en_lexicon.json.gz`, morphology & closed-class operator mapping without English word lists in code) paired with a learned syntax orderer (`runs/naomi_orderer/usvs3_best.pt`). Decodes both extracted subtrees and synthesized USVS node vectors (`roundtrip_tree_cosine` / `roundtrip_meaning = 0.6303` on 250 test rows; ~0.02 ROUGE-L realization gap vs raw extractive subtree `0.2618` vs `0.2837`).
 
-**What's on record.** The original `function_vocab` realizer memorized 2,047
-content words and confabulated (train token-acc 0.79 vs dev 0.16) because the
-grounded structure covers only ~24% of surface tokens — exact-surface
-reconstruction by copy is structurally impossible. The replacement design
-(retrieval-augmented realizer over dialectic memory,
-`dev/design/DECODER_MEMORY_DESIGN.md`, now carrying an ON HOLD banner) failed its
-coverage gate twice and was never rebuilt against a reduced-realization spec.
-First-words-out (single-clause, stilted-but-correct realization through the
-grammar run backwards) was scoped as part of the real-prose comprehension
-step (`dev/archive/NEXT_ARC_PLAN.md` M57) and hasn't happened yet either.
+**Historical record (`2026-10-16` hold & earlier archive):** The original `function_vocab` realizer memorized `2,047` content words (`train 0.79` vs `dev 0.16`); `dev/design/DECODER_MEMORY_DESIGN.md` remains archived/superseded on `archive/`.
 
-**Next.** Nothing, by design, until "Answer from memory" reports a real
-number.
+**Next.** Keep surface realization decoupled from reasoning; improve USVS tree realization fidelity as compositional thought-tree outputs (`THOUGHT_LOOP_DESIGN.md`) come online.
 
 ---
 

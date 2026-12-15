@@ -1,0 +1,2033 @@
+{
+  "scope": "typed semantic query, final-answer-only labels; not text parsing or free-form tree construction",
+  "args": {
+    "seconds": 110,
+    "seed": 43,
+    "out": "consciousness_transformer/runs/thought_loop/semantic_goal_varied",
+    "resume": "consciousness_transformer/runs/thought_loop/semantic_goal/model.pt",
+    "varied_context": true,
+    "train_start": 4000000,
+    "eval_start": 5000000
+  },
+  "updates": 1444,
+  "axes": [
+    "lex:noun.Tops",
+    "lex:noun.artifact",
+    "lex:verb.contact",
+    "lex:verb.stative",
+    "anc:abstraction.n.06",
+    "anc:act.n.02",
+    "anc:action.n.01",
+    "anc:area.n.05",
+    "anc:artifact.n.01",
+    "anc:be.v.03",
+    "anc:causal_agent.n.01",
+    "anc:change.n.03",
+    "anc:change.v.01",
+    "anc:compartment.n.02",
+    "anc:contact.n.04",
+    "anc:container.n.01",
+    "anc:encase.v.01",
+    "anc:enclose.v.03",
+    "anc:enclosure.n.01",
+    "anc:event.n.01",
+    "anc:happening.n.01",
+    "anc:hold.v.11",
+    "anc:include.v.01",
+    "anc:instrumentality.n.03",
+    "anc:living_thing.n.01",
+    "anc:measure.n.02",
+    "anc:movement.n.11",
+    "anc:object.n.01",
+    "anc:physical_entity.n.01",
+    "anc:populate.v.01",
+    "anc:psychological_feature.n.01",
+    "anc:room.n.01",
+    "anc:structure.n.01",
+    "anc:surround.v.01",
+    "anc:touch.n.05",
+    "anc:touch.v.01",
+    "anc:touch.v.05",
+    "anc:transportation.n.02",
+    "anc:whole.n.02",
+    "attr:living_thing",
+    "attr:organism",
+    "mero:body_part.n.01",
+    "mero:ceiling.n.01",
+    "mero:foundation.n.03",
+    "mero:human_body.n.01",
+    "mero:pickup.n.09",
+    "mero:volume_unit.n.01",
+    "mero:wall.n.01",
+    "ent:touch.v.01",
+    "scale:attr:concreteness:concreteness.n.01",
+    "scale:arrive.v.01/leave.v.01",
+    "scale:attr:commonness:commonness.n.03",
+    "scale:considerable.a.01/inconsiderable.a.01",
+    "scale:incontinent.a.01/continent.a.01",
+    "scale:attr:cubicity:cubicity.n.01",
+    "scale:attr:light:light.n.07",
+    "scale:nondisposable.a.01/disposable.a.01",
+    "scale:materiality.n.02/immateriality.n.02",
+    "scale:perceptible.a.01/imperceptible.a.01",
+    "scale:attr:practicality:practicality.n.01",
+    "scale:tangibility.n.01/intangibility.n.01",
+    "scale:utility.n.02/inutility.n.01",
+    "scale:visibility.n.01/invisibility.n.01",
+    "scale:visible.a.01/invisible.a.01",
+    "scale:visibly.r.01/invisibly.r.01",
+    "scale:attr:size:size.n.01",
+    "scale:smallness.n.01/largeness.n.03",
+    "scale:unloading.n.01/loading.n.05",
+    "scale:physical.a.01/mental.a.01",
+    "scale:metallic.a.01/nonmetallic.a.01",
+    "scale:attr:measure:measure.n.02",
+    "scale:attr:otherness:otherness.n.01",
+    "scale:serviceable.a.01/unserviceable.a.01",
+    "scale:attr:stature:stature.n.02",
+    "scale:attr:usualness:usualness.n.01",
+    "scale:attr:utility:utility.n.02",
+    "prop:another.s.01",
+    "prop:any.r.01",
+    "prop:area.n.05",
+    "prop:arrive.v.01",
+    "prop:ceiling.n.01",
+    "prop:construct.v.01",
+    "prop:contact.n.01",
+    "prop:container.n.01",
+    "prop:entity.n.01",
+    "prop:floor.n.01",
+    "prop:hold.v.11",
+    "prop:incorporate.v.02",
+    "prop:insert.v.02",
+    "prop:keep.v.01",
+    "prop:kind.n.01",
+    "prop:large.a.01",
+    "prop:load.v.01",
+    "prop:make.v.01",
+    "prop:metallic_element.n.01",
+    "prop:object.n.01",
+    "prop:particularly.r.01",
+    "prop:physical.a.01",
+    "prop:proportion.n.02",
+    "prop:roll.v.12",
+    "prop:room.n.01",
+    "prop:things.n.01",
+    "prop:transport.v.02",
+    "prop:use.v.01",
+    "prop:visible.a.01",
+    "prop:wall.n.01"
+  ],
+  "results": {
+    "mixed": {
+      "n": 64,
+      "correct": 64,
+      "positive_correct": 25,
+      "positive_n": 25,
+      "negative_abstain": 39,
+      "negative_n": 39,
+      "mean_expected_halt_step": 4.7388198935640204,
+      "rows": [
+        {
+          "id": "5000000",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.984392617887352
+        },
+        {
+          "id": "5000001",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.967192810145207
+        },
+        {
+          "id": "5000002",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.8933411673642695
+        },
+        {
+          "id": "5000003",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.9902224352699704
+        },
+        {
+          "id": "5000004",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.1981922234408557
+        },
+        {
+          "id": "5000005",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.987924971734174
+        },
+        {
+          "id": "5000006",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.773976956959814
+        },
+        {
+          "id": "5000007",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.988417504588142
+        },
+        {
+          "id": "5000008",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.994078194766189
+        },
+        {
+          "id": "5000009",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 4.3526740446686745
+        },
+        {
+          "id": "5000010",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.916734311264008
+        },
+        {
+          "id": "5000011",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.951120379322674
+        },
+        {
+          "id": "5000012",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.967125984840095
+        },
+        {
+          "id": "5000013",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.461239658296108
+        },
+        {
+          "id": "5000014",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.87603758694604
+        },
+        {
+          "id": "5000015",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 2.09113091789186
+        },
+        {
+          "id": "5000016",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.1763861004001228
+        },
+        {
+          "id": "5000017",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.93027613684535
+        },
+        {
+          "id": "5000018",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9376328570069745
+        },
+        {
+          "id": "5000019",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.965293257497251
+        },
+        {
+          "id": "5000020",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.745236413553357
+        },
+        {
+          "id": "5000021",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0930851057673863
+        },
+        {
+          "id": "5000022",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.2285274102468975
+        },
+        {
+          "id": "5000023",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 2.8193959929049015
+        },
+        {
+          "id": "5000024",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 2.325379766523838
+        },
+        {
+          "id": "5000025",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.248814949765801
+        },
+        {
+          "id": "5000026",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.971256862860173
+        },
+        {
+          "id": "5000027",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.971623650111724
+        },
+        {
+          "id": "5000028",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.953238628339022
+        },
+        {
+          "id": "5000029",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.2228063794318587
+        },
+        {
+          "id": "5000030",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.98605002957629
+        },
+        {
+          "id": "5000031",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.997713733144337
+        },
+        {
+          "id": "5000032",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.945994979236275
+        },
+        {
+          "id": "5000033",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.95149498176761
+        },
+        {
+          "id": "5000034",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.967098627763335
+        },
+        {
+          "id": "5000035",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.968460175441578
+        },
+        {
+          "id": "5000036",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 2.039667936041951
+        },
+        {
+          "id": "5000037",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.977047353051603
+        },
+        {
+          "id": "5000038",
+          "gold": "c0",
+          "prediction": "c0",
+          "correct": true,
+          "expected_halt_step": 1.2850150304147974
+        },
+        {
+          "id": "5000039",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.960972026921809
+        },
+        {
+          "id": "5000040",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.773976686876267
+        },
+        {
+          "id": "5000041",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.965356660075486
+        },
+        {
+          "id": "5000042",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.1174163667637913
+        },
+        {
+          "id": "5000043",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.988079110567924
+        },
+        {
+          "id": "5000044",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 2.3640481680631638
+        },
+        {
+          "id": "5000045",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 4.3526740446686745
+        },
+        {
+          "id": "5000046",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.3002041166182607
+        },
+        {
+          "id": "5000047",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.976735927804839
+        },
+        {
+          "id": "5000048",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0701750077491852
+        },
+        {
+          "id": "5000049",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.997713731980184
+        },
+        {
+          "id": "5000050",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9514831027481705
+        },
+        {
+          "id": "5000051",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9181037929374725
+        },
+        {
+          "id": "5000052",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.119771173223853
+        },
+        {
+          "id": "5000053",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.96224269841332
+        },
+        {
+          "id": "5000054",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.1025264130512369
+        },
+        {
+          "id": "5000055",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.937213528435677
+        },
+        {
+          "id": "5000056",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.96891907294048
+        },
+        {
+          "id": "5000057",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.799364378442988
+        },
+        {
+          "id": "5000058",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.943140906281769
+        },
+        {
+          "id": "5000059",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.971661569783464
+        },
+        {
+          "id": "5000060",
+          "gold": "c0",
+          "prediction": "c0",
+          "correct": true,
+          "expected_halt_step": 1.1895714466809295
+        },
+        {
+          "id": "5000061",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.949775006156415
+        },
+        {
+          "id": "5000062",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 4.758499227464199
+        },
+        {
+          "id": "5000063",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.743550900369883
+        }
+      ]
+    },
+    "depth4": {
+      "n": 64,
+      "correct": 64,
+      "positive_correct": 64,
+      "positive_n": 64,
+      "negative_abstain": 0,
+      "negative_n": 0,
+      "mean_expected_halt_step": 5.975611007388579,
+      "rows": [
+        {
+          "id": "6000000",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.972634944075253
+        },
+        {
+          "id": "6000001",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.976261436240748
+        },
+        {
+          "id": "6000002",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.975012332608458
+        },
+        {
+          "id": "6000003",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.98214693411137
+        },
+        {
+          "id": "6000004",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.978404802968726
+        },
+        {
+          "id": "6000005",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.977680386422435
+        },
+        {
+          "id": "6000006",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9742181772599
+        },
+        {
+          "id": "6000007",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.975910794601077
+        },
+        {
+          "id": "6000008",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.974363328889012
+        },
+        {
+          "id": "6000009",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.974218173068948
+        },
+        {
+          "id": "6000010",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.978194242314203
+        },
+        {
+          "id": "6000011",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.978194247058127
+        },
+        {
+          "id": "6000012",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.97499932826031
+        },
+        {
+          "id": "6000013",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.975904547376558
+        },
+        {
+          "id": "6000014",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.975092101260088
+        },
+        {
+          "id": "6000015",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9742218983592466
+        },
+        {
+          "id": "6000016",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.976990173629019
+        },
+        {
+          "id": "6000017",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.973435164662078
+        },
+        {
+          "id": "6000018",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.973153678001836
+        },
+        {
+          "id": "6000019",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9723913066554815
+        },
+        {
+          "id": "6000020",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.976261428615544
+        },
+        {
+          "id": "6000021",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9698892324231565
+        },
+        {
+          "id": "6000022",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9727938316063955
+        },
+        {
+          "id": "6000023",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.975904539693147
+        },
+        {
+          "id": "6000024",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.973487394105177
+        },
+        {
+          "id": "6000025",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.982072797603905
+        },
+        {
+          "id": "6000026",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.974277886853088
+        },
+        {
+          "id": "6000027",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9719843849889
+        },
+        {
+          "id": "6000028",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.977523236651905
+        },
+        {
+          "id": "6000029",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.974218180053867
+        },
+        {
+          "id": "6000030",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.973153683298733
+        },
+        {
+          "id": "6000031",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.975910813227529
+        },
+        {
+          "id": "6000032",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.975912362569943
+        },
+        {
+          "id": "6000033",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9800994341494516
+        },
+        {
+          "id": "6000034",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.975957036833279
+        },
+        {
+          "id": "6000035",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.972064180765301
+        },
+        {
+          "id": "6000036",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.982072805578355
+        },
+        {
+          "id": "6000037",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.973399037611671
+        },
+        {
+          "id": "6000038",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.970817122317385
+        },
+        {
+          "id": "6000039",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.975197761435993
+        },
+        {
+          "id": "6000040",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9803855586797
+        },
+        {
+          "id": "6000041",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.974043717083987
+        },
+        {
+          "id": "6000042",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.973633067100309
+        },
+        {
+          "id": "6000043",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.979133936547441
+        },
+        {
+          "id": "6000044",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.972014854138251
+        },
+        {
+          "id": "6000045",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.980099435895681
+        },
+        {
+          "id": "6000046",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.982072806044016
+        },
+        {
+          "id": "6000047",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.972943735832814
+        },
+        {
+          "id": "6000048",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.972793835098855
+        },
+        {
+          "id": "6000049",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.975133174913935
+        },
+        {
+          "id": "6000050",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.970331803197041
+        },
+        {
+          "id": "6000051",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.977523236419074
+        },
+        {
+          "id": "6000052",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9743633267935365
+        },
+        {
+          "id": "6000053",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.970325133414008
+        },
+        {
+          "id": "6000054",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.97343516262481
+        },
+        {
+          "id": "6000055",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.982072797603905
+        },
+        {
+          "id": "6000056",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.982146936323261
+        },
+        {
+          "id": "6000057",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.97513317753328
+        },
+        {
+          "id": "6000058",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.9708171231905
+        },
+        {
+          "id": "6000059",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.982072797603905
+        },
+        {
+          "id": "6000060",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.976261426927522
+        },
+        {
+          "id": "6000061",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.974043717782479
+        },
+        {
+          "id": "6000062",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.97421817749273
+        },
+        {
+          "id": "6000063",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 5.977680386422435
+        }
+      ]
+    },
+    "depth4_missing": {
+      "n": 64,
+      "correct": 64,
+      "positive_correct": 0,
+      "positive_n": 0,
+      "negative_abstain": 64,
+      "negative_n": 64,
+      "mean_expected_halt_step": 5.971288681631222,
+      "rows": [
+        {
+          "id": "6000000",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.9709212082088925
+        },
+        {
+          "id": "6000001",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.97405701741809
+        },
+        {
+          "id": "6000002",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.969428452081047
+        },
+        {
+          "id": "6000003",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.953177801100537
+        },
+        {
+          "id": "6000004",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.977387077233288
+        },
+        {
+          "id": "6000005",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.992880367834005
+        },
+        {
+          "id": "6000006",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.980032354302239
+        },
+        {
+          "id": "6000007",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.980997835111339
+        },
+        {
+          "id": "6000008",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.9662158863502555
+        },
+        {
+          "id": "6000009",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.97896817070432
+        },
+        {
+          "id": "6000010",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.969498986843973
+        },
+        {
+          "id": "6000011",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.988376692257589
+        },
+        {
+          "id": "6000012",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.9779156454023905
+        },
+        {
+          "id": "6000013",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.968247799144592
+        },
+        {
+          "id": "6000014",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.985111358691938
+        },
+        {
+          "id": "6000015",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.980273349035997
+        },
+        {
+          "id": "6000016",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.994546123925829
+        },
+        {
+          "id": "6000017",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.988271951064235
+        },
+        {
+          "id": "6000018",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.942764100909699
+        },
+        {
+          "id": "6000019",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.9469430690514855
+        },
+        {
+          "id": "6000020",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.945038405945525
+        },
+        {
+          "id": "6000021",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.997582446994784
+        },
+        {
+          "id": "6000022",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.962330595590174
+        },
+        {
+          "id": "6000023",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.978968170413282
+        },
+        {
+          "id": "6000024",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.948493373871315
+        },
+        {
+          "id": "6000025",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.983761719689937
+        },
+        {
+          "id": "6000026",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.946943076036405
+        },
+        {
+          "id": "6000027",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.962393079535104
+        },
+        {
+          "id": "6000028",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.964061219594441
+        },
+        {
+          "id": "6000029",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.948493338481057
+        },
+        {
+          "id": "6000030",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.948743943532463
+        },
+        {
+          "id": "6000031",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.969172176963184
+        },
+        {
+          "id": "6000032",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.9818099034018815
+        },
+        {
+          "id": "6000033",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.997582446412707
+        },
+        {
+          "id": "6000034",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.985111357294954
+        },
+        {
+          "id": "6000035",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.939794663077919
+        },
+        {
+          "id": "6000036",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.968183675315231
+        },
+        {
+          "id": "6000037",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.99036907509435
+        },
+        {
+          "id": "6000038",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.990117434208514
+        },
+        {
+          "id": "6000039",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.96964011027012
+        },
+        {
+          "id": "6000040",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.945612445415463
+        },
+        {
+          "id": "6000041",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.9495313857041765
+        },
+        {
+          "id": "6000042",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.968906277557835
+        },
+        {
+          "id": "6000043",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.979215649422258
+        },
+        {
+          "id": "6000044",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.989700223581167
+        },
+        {
+          "id": "6000045",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.967071316437796
+        },
+        {
+          "id": "6000046",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.994350909721106
+        },
+        {
+          "id": "6000047",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.980495459516533
+        },
+        {
+          "id": "6000048",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.949360400438309
+        },
+        {
+          "id": "6000049",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.966669172572438
+        },
+        {
+          "id": "6000050",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.96964011027012
+        },
+        {
+          "id": "6000051",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.990369074512273
+        },
+        {
+          "id": "6000052",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.967048613994848
+        },
+        {
+          "id": "6000053",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.9326836173422635
+        },
+        {
+          "id": "6000054",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.986816422489937
+        },
+        {
+          "id": "6000055",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.948493359901477
+        },
+        {
+          "id": "6000056",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.99495471008413
+        },
+        {
+          "id": "6000057",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.977387081889901
+        },
+        {
+          "id": "6000058",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.979752234823536
+        },
+        {
+          "id": "6000059",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.991357802180573
+        },
+        {
+          "id": "6000060",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.950248488225043
+        },
+        {
+          "id": "6000061",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.949646783497883
+        },
+        {
+          "id": "6000062",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.984796910197474
+        },
+        {
+          "id": "6000063",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.9837617162265815
+        }
+      ]
+    },
+    "fixtures": {
+      "n": 9,
+      "correct": 9,
+      "positive_correct": 7,
+      "positive_n": 7,
+      "negative_abstain": 2,
+      "negative_n": 2,
+      "mean_expected_halt_step": 5.682928448343268,
+      "rows": [
+        {
+          "id": "direct",
+          "gold": "study",
+          "prediction": "study",
+          "correct": true,
+          "expected_halt_step": 4.758499227464199
+        },
+        {
+          "id": "nested",
+          "gold": "study",
+          "prediction": "study",
+          "correct": true,
+          "expected_halt_step": 5.9177487132838
+        },
+        {
+          "id": "deeper",
+          "gold": "study",
+          "prediction": "study",
+          "correct": true,
+          "expected_halt_step": 5.975473203114234
+        },
+        {
+          "id": "missing",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 5.998596458994143
+        },
+        {
+          "id": "restored",
+          "gold": "study",
+          "prediction": "study",
+          "correct": true,
+          "expected_halt_step": 5.975473203114234
+        },
+        {
+          "id": "shortcut",
+          "gold": "study",
+          "prediction": "study",
+          "correct": true,
+          "expected_halt_step": 5.923443219391629
+        },
+        {
+          "id": "distractor",
+          "gold": "study",
+          "prediction": "study",
+          "correct": true,
+          "expected_halt_step": 5.939115266897716
+        },
+        {
+          "id": "changed",
+          "gold": "kitchen",
+          "prediction": "kitchen",
+          "correct": true,
+          "expected_halt_step": 5.9224029465112835
+        },
+        {
+          "id": "wrong_direction",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 4.735603796318173
+        }
+      ]
+    },
+    "mixed_one_step": {
+      "n": 64,
+      "correct": 53,
+      "positive_correct": 17,
+      "positive_n": 25,
+      "negative_abstain": 36,
+      "negative_n": 39,
+      "mean_expected_halt_step": 1.0,
+      "rows": [
+        {
+          "id": "5000000",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000001",
+          "gold": "r",
+          "prediction": null,
+          "correct": false,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000002",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000003",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000004",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000005",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000006",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000007",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000008",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000009",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000010",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000011",
+          "gold": "r",
+          "prediction": null,
+          "correct": false,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000012",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000013",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000014",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000015",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000016",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000017",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000018",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000019",
+          "gold": "r",
+          "prediction": null,
+          "correct": false,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000020",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000021",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000022",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000023",
+          "gold": null,
+          "prediction": "c0",
+          "correct": false,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000024",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000025",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000026",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000027",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000028",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000029",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000030",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000031",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000032",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000033",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000034",
+          "gold": "r",
+          "prediction": null,
+          "correct": false,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000035",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000036",
+          "gold": null,
+          "prediction": "c0",
+          "correct": false,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000037",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000038",
+          "gold": "c0",
+          "prediction": "c0",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000039",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000040",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000041",
+          "gold": "r",
+          "prediction": null,
+          "correct": false,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000042",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000043",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000044",
+          "gold": null,
+          "prediction": "c0",
+          "correct": false,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000045",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000046",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000047",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000048",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000049",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000050",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000051",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000052",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000053",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000054",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000055",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000056",
+          "gold": "r",
+          "prediction": null,
+          "correct": false,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000057",
+          "gold": null,
+          "prediction": null,
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000058",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000059",
+          "gold": "r",
+          "prediction": null,
+          "correct": false,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000060",
+          "gold": "c0",
+          "prediction": "c0",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000061",
+          "gold": "r",
+          "prediction": null,
+          "correct": false,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000062",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        },
+        {
+          "id": "5000063",
+          "gold": "r",
+          "prediction": "r",
+          "correct": true,
+          "expected_halt_step": 1.0
+        }
+      ]
+    }
+  }
+}

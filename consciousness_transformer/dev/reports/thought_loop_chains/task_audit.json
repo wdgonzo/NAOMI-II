@@ -1,0 +1,35 @@
+{
+  "direct_output_edit_count": 3,
+  "teacher_edit_count": 4,
+  "same_answer": true,
+  "observation": {
+    "start": 0,
+    "edges": [
+      [
+        0,
+        1,
+        "STORY"
+      ],
+      [
+        1,
+        2,
+        "FACT"
+      ],
+      [
+        3,
+        4,
+        "STORY"
+      ],
+      [
+        4,
+        5,
+        "FACT"
+      ]
+    ]
+  },
+  "interpretations": {
+    "follow_visible_path_to_terminal": 2,
+    "externally_require_one_more_FACT": null
+  },
+  "conclusion": "The observation does not specify which interpretation is the task. This is a specification ambiguity demonstration, not an exact cross-split collision found in generated data."
+}

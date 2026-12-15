@@ -1,0 +1,417 @@
+{
+  "The key is in the box.": {
+    "sentence": "The key is in the box.",
+    "source": "encoder",
+    "diagnostics": [],
+    "root": {
+      "rel": "ROOT",
+      "token": "is",
+      "token_index": 2,
+      "lemma": "be",
+      "pos": "AUX",
+      "kind": "word",
+      "senses": [
+        "fn.en.is.1"
+      ],
+      "sense": null,
+      "label": null,
+      "subtypes": [
+        "AUX_PART_NEXT"
+      ],
+      "children": [
+        {
+          "rel": "SUBJECT",
+          "token": "key",
+          "token_index": 1,
+          "lemma": "key",
+          "pos": "NOUN",
+          "kind": "word",
+          "senses": [
+            "key.n.01",
+            "key.n.02",
+            "key.n.03",
+            "key.n.04",
+            "key.n.05"
+          ],
+          "sense": null,
+          "label": null,
+          "subtypes": [],
+          "children": [
+            {
+              "rel": "DESCRIPTION",
+              "token": "the",
+              "token_index": 0,
+              "lemma": "the",
+              "pos": "DET",
+              "kind": "word",
+              "senses": [
+                "fn.en.the.1"
+              ],
+              "sense": null,
+              "label": null,
+              "subtypes": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "rel": "MODIFICATION",
+          "token": "in",
+          "token_index": 3,
+          "lemma": "in",
+          "pos": "ADP",
+          "kind": "word",
+          "senses": [
+            "fn.en.in.1"
+          ],
+          "sense": null,
+          "label": null,
+          "subtypes": [],
+          "children": [
+            {
+              "rel": "PREPOSITION",
+              "token": "box",
+              "token_index": 5,
+              "lemma": "box",
+              "pos": "NOUN",
+              "kind": "word",
+              "senses": [
+                "box.n.01",
+                "box.n.02",
+                "box.n.03",
+                "corner.n.08",
+                "box.n.05"
+              ],
+              "sense": null,
+              "label": null,
+              "subtypes": [],
+              "children": [
+                {
+                  "rel": "DESCRIPTION",
+                  "token": "the",
+                  "token_index": 4,
+                  "lemma": "the",
+                  "pos": "DET",
+                  "kind": "word",
+                  "senses": [
+                    "fn.en.the.1"
+                  ],
+                  "sense": null,
+                  "label": null,
+                  "subtypes": [],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "The box is in the study.": {
+    "sentence": "The box is in the study.",
+    "source": "encoder",
+    "diagnostics": [],
+    "root": {
+      "rel": "ROOT",
+      "token": "is",
+      "token_index": 2,
+      "lemma": "be",
+      "pos": "AUX",
+      "kind": "word",
+      "senses": [
+        "fn.en.is.1"
+      ],
+      "sense": null,
+      "label": null,
+      "subtypes": [
+        "AUX_PART_NEXT"
+      ],
+      "children": [
+        {
+          "rel": "SUBJECT",
+          "token": "box",
+          "token_index": 1,
+          "lemma": "box",
+          "pos": "NOUN",
+          "kind": "word",
+          "senses": [
+            "box.n.01",
+            "box.n.02",
+            "box.n.03",
+            "corner.n.08",
+            "box.n.05"
+          ],
+          "sense": null,
+          "label": null,
+          "subtypes": [],
+          "children": [
+            {
+              "rel": "DESCRIPTION",
+              "token": "the",
+              "token_index": 0,
+              "lemma": "the",
+              "pos": "DET",
+              "kind": "word",
+              "senses": [
+                "fn.en.the.1"
+              ],
+              "sense": null,
+              "label": null,
+              "subtypes": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "rel": "MODIFICATION",
+          "token": "in",
+          "token_index": 3,
+          "lemma": "in",
+          "pos": "ADP",
+          "kind": "word",
+          "senses": [
+            "fn.en.in.1"
+          ],
+          "sense": null,
+          "label": null,
+          "subtypes": [],
+          "children": [
+            {
+              "rel": "PREPOSITION",
+              "token": "study",
+              "token_index": 5,
+              "lemma": "study",
+              "pos": "NOUN",
+              "kind": "word",
+              "senses": [
+                "survey.n.01",
+                "study.n.02",
+                "report.n.01",
+                "study.n.04",
+                "study.n.05"
+              ],
+              "sense": null,
+              "label": null,
+              "subtypes": [],
+              "children": [
+                {
+                  "rel": "DESCRIPTION",
+                  "token": "the",
+                  "token_index": 4,
+                  "lemma": "the",
+                  "pos": "DET",
+                  "kind": "word",
+                  "senses": [
+                    "fn.en.the.1"
+                  ],
+                  "sense": null,
+                  "label": null,
+                  "subtypes": [],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "Which room contains the key?": {
+    "sentence": "Which room contains the key?",
+    "source": "encoder",
+    "diagnostics": [],
+    "root": {
+      "rel": "ROOT",
+      "token": "room",
+      "token_index": 1,
+      "lemma": "room",
+      "pos": "NOUN",
+      "kind": "word",
+      "senses": [
+        "room.n.01",
+        "room.n.02",
+        "room.n.03",
+        "room.n.04",
+        "board.v.02"
+      ],
+      "sense": null,
+      "label": null,
+      "subtypes": [],
+      "children": [
+        {
+          "rel": "SUBJECT",
+          "token": "which",
+          "token_index": 0,
+          "lemma": "which",
+          "pos": "PRON",
+          "kind": "word",
+          "senses": [
+            "fn.en.which.1"
+          ],
+          "sense": null,
+          "label": null,
+          "subtypes": [
+            "FRONT_LINKER"
+          ],
+          "children": []
+        },
+        {
+          "rel": "INDIRECT_OBJECT",
+          "token": "contains",
+          "token_index": 2,
+          "lemma": "contain",
+          "pos": "VERB",
+          "kind": "word",
+          "senses": [
+            "incorporate.v.02",
+            "hold.v.11",
+            "control.v.02",
+            "contain.v.04",
+            "contain.v.05"
+          ],
+          "sense": null,
+          "label": null,
+          "subtypes": [
+            "SINGULAR",
+            "THIRD_PERSON"
+          ],
+          "children": []
+        },
+        {
+          "rel": "OBJECT",
+          "token": "key",
+          "token_index": 4,
+          "lemma": "key",
+          "pos": "NOUN",
+          "kind": "word",
+          "senses": [
+            "key.n.01",
+            "key.n.02",
+            "key.n.03",
+            "key.n.04",
+            "key.n.05"
+          ],
+          "sense": null,
+          "label": null,
+          "subtypes": [],
+          "children": [
+            {
+              "rel": "DESCRIPTION",
+              "token": "the",
+              "token_index": 3,
+              "lemma": "the",
+              "pos": "DET",
+              "kind": "word",
+              "senses": [
+                "fn.en.the.1"
+              ],
+              "sense": null,
+              "label": null,
+              "subtypes": [],
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "The study contains the box.": {
+    "sentence": "The study contains the box.",
+    "source": "encoder",
+    "diagnostics": [],
+    "root": {
+      "rel": "ROOT",
+      "token": "contains",
+      "token_index": 2,
+      "lemma": "contain",
+      "pos": "VERB",
+      "kind": "word",
+      "senses": [
+        "incorporate.v.02",
+        "hold.v.11",
+        "control.v.02",
+        "contain.v.04",
+        "contain.v.05"
+      ],
+      "sense": null,
+      "label": null,
+      "subtypes": [
+        "SINGULAR",
+        "THIRD_PERSON"
+      ],
+      "children": [
+        {
+          "rel": "SUBJECT",
+          "token": "study",
+          "token_index": 1,
+          "lemma": "study",
+          "pos": "NOUN",
+          "kind": "word",
+          "senses": [
+            "survey.n.01",
+            "study.n.02",
+            "report.n.01",
+            "study.n.04",
+            "study.n.05"
+          ],
+          "sense": null,
+          "label": null,
+          "subtypes": [],
+          "children": [
+            {
+              "rel": "DESCRIPTION",
+              "token": "the",
+              "token_index": 0,
+              "lemma": "the",
+              "pos": "DET",
+              "kind": "word",
+              "senses": [
+                "fn.en.the.1"
+              ],
+              "sense": null,
+              "label": null,
+              "subtypes": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "rel": "OBJECT",
+          "token": "box",
+          "token_index": 4,
+          "lemma": "box",
+          "pos": "NOUN",
+          "kind": "word",
+          "senses": [
+            "box.n.01",
+            "box.n.02",
+            "box.n.03",
+            "corner.n.08",
+            "box.n.05"
+          ],
+          "sense": null,
+          "label": null,
+          "subtypes": [],
+          "children": [
+            {
+              "rel": "DESCRIPTION",
+              "token": "the",
+              "token_index": 3,
+              "lemma": "the",
+              "pos": "DET",
+              "kind": "word",
+              "senses": [
+                "fn.en.the.1"
+              ],
+              "sense": null,
+              "label": null,
+              "subtypes": [],
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

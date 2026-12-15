@@ -1,0 +1,50 @@
+{
+  "provenance": {
+    "commit": "31e7106",
+    "branch": "master",
+    "dirty": true,
+    "timestamp_utc": "2026-12-14T05:05:54.140424+00:00",
+    "ckpt_sha256": "3dfca9ae6616c98126d597a1112d1601bc10e3ae25e32a1e953d9ee5e77daa37",
+    "eval_sha256": "3ee6774b75dc4dc9ffa1bea5cc9a5b0587beaabc53db69f3c86955a367f121c5",
+    "steps": null,
+    "no_bridges": false,
+    "sample_seed": 123,
+    "threads": 4,
+    "tree_cache_sha256": "ef3e2c153f82a18d5b393e48a4b8bebcba11b0a91ec42831db4215bd42702ce4",
+    "ckpt_path": "C:\\Users\\wdgon\\Code\\NAOMI-II\\consciousness_transformer\\runs\\naomi_mind\\usvs3_best.pt",
+    "orderer_ckpt": "C:\\Users\\wdgon\\Code\\NAOMI-II\\consciousness_transformer\\runs\\naomi_orderer\\usvs3_best.pt",
+    "fact_bank_path": "C:\\Users\\wdgon\\Code\\NAOMI-II\\consciousness_transformer\\runs\\naomi_mind\\fact_bank.pkl",
+    "abstain_thr": 0.5,
+    "max_rows": 100,
+    "live_reader": false,
+    "neg_check": 30
+  },
+  "positive_forward_calls": 100,
+  "mean_steps_per_forward": 5.0,
+  "negative_n": 30,
+  "split": "valid",
+  "n": 100,
+  "with_decoder": true,
+  "with_usvs_score": false,
+  "coverage": 0.95,
+  "rouge_l_all_usvs_decoded": 0.2601,
+  "rouge_l_all_subtree": 0.2829,
+  "rouge_l_answered": 0.2738,
+  "token_f1_all": 0.2869,
+  "by_ex_or_im": {
+    "explicit": 0.3127,
+    "implicit": 0.1102
+  },
+  "by_attribute": {
+    "action": 0.2509,
+    "causal relationship": 0.2236,
+    "character": 0.3823,
+    "feeling": 0.2056,
+    "outcome resolution": 0.2692,
+    "prediction": 0.1781,
+    "setting": 0.5249
+  },
+  "wrong_passage_abstain_rate": 0.9,
+  "empty_memory_abstain": true,
+  "seconds": 58.1
+}

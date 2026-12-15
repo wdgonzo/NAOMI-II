@@ -573,3 +573,47 @@ def tree_similarity(a: Tree, b: Tree, usvs, best_candidate: bool = False, antony
     """Symmetric: the overall percentage with a as reference averaged with b as reference."""
     return 0.5 * (score_pair(a, b, usvs, best_candidate, antonym_tiers, word_store_tiers, idf, **kw).overall
                   + score_pair(b, a, usvs, best_candidate, antonym_tiers, word_store_tiers, idf, **kw).overall)
+
+
+def tree_usvs_cosine(a: Tree, b: Tree, usvs, best_candidate: bool = False, idf: bool = True) -> float:
+    """Pooled whole-tree USVS cosine similarity (operator-folded, depth-weighted, attachment-agnostic)."""
+    sp = _Space(usvs, best_candidate, idf=idf)
+    fa, fb = fold_operators(a, sp), fold_operators(b, sp)
+
+    def _pool(tree: Tree) -> Tuple[np.ndarray, Dict[Tuple[str, str], float]]:
+        dense = np.zeros(len(usvs.axes), dtype=np.float64)
+        sparse: Dict[Tuple[str, str], float] = {}
+        real_nodes = [
+            (n, d) for n, d, _ in walk(tree.root)
+            if n.token_index is not None and n.pos != _PUNCT_POS
+        ]
+        has_content = any((n.kind == KIND_NAME or not sp.is_function(n)) for n, _ in real_nodes)
+        for n, d in real_nodes:
+            if has_content and n.kind != KIND_NAME and sp.is_function(n):
+                continue
+            w = 1.0 / float(d + 1)
+            if n.kind == KIND_NAME or not sp.options(n):
+                dv, sk = sp.rep(n, None)
+                for key, val in sk.items():
+                    sparse[key] = sparse.get(key, 0.0) + w * val
+            else:
+                acc = np.zeros(len(usvs.axes), dtype=np.float64)
+                cnt = 0
+                for sid in sp.options(n):
+                    dv, _ = sp.rep(n, sid)
+                    if dv is not None:
+                        acc += dv
+                        cnt += 1
+                if cnt > 0:
+                    acc /= float(cnt)
+                    nrm = float(np.linalg.norm(acc))
+                    if nrm > _EPS:
+                        dense += w * (acc / nrm)
+                else:
+                    _, sk = sp.rep(n, None)
+                    for key, val in sk.items():
+                        sparse[key] = sparse.get(key, 0.0) + w * val
+        return dense, sparse
+
+    pa, pb = _pool(fa), _pool(fb)
+    return float(max(0.0, sp._cos(pa, pb)))
