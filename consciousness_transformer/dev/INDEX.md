@@ -20,6 +20,7 @@ built from these. One line per doc below.
 - `OP_INVENTORY.md` — the mind's full op inventory, fixed vs. learned.
 - `OP_LIBRARY_MAP.md` — op-library -> clause-reactor integration map.
 - `UNIVERSAL_ENCODER_DESIGN.md` — the design that motivated the current encoder's candidates-first approach.
+- `THOUGHT_LOOP_DESIGN.md` — proposed successor to `MindLoopNet` `v6–v8`: evolving intermediate USVS working-thought `Tree`s over memory + `FactBank` provenance.
 - `ROADMAP_LONG_TERM.md` — the long-term roadmap (Spanish/Advice/Grammar-as-Memory far-future items, standing house rules).
 - `TRACK_C_DESIGN.md` — the chained-op-algebra research spike behind the executor.
 
@@ -49,3 +50,15 @@ built from these. One line per doc below.
 - `PROSE_FAILURE_TAXONOMY.md` — left here (not archived) because
   `scripts/convert_corpus.py --taxonomy-out` writes here by default at
   runtime.
+
+- [v7 validation mechanism ablations (2026-12-14)](reports/THOUGHT_LOOP_V7_ABLATIONS.md): protocol, results, and limits before the Thought Loop prototype.
+
+- [Thought Loop fact-chain gate](reports/THOUGHT_LOOP_CHAIN_GATE.md): missing/swapped facts, held-out concepts, and irrelevant-context weakness.
+
+- [Thought Loop robustness follow-up](reports/THOUGHT_LOOP_ROBUSTNESS.md): paired fresh-panel comparison and intermediate-state intervention.
+
+- [Thought Loop transfer and scaling checks](reports/THOUGHT_LOOP_SCALING.md): raw-USVS anchoring, 18-node context, and failed depth-three gate.
+
+- [Task-semantics audit](reports/THOUGHT_LOOP_TASK_AUDIT.md): correction to chain-depth claims and explicit-goal replacement fixtures.
+
+- [Explicit semantic-query loop](reports/SEMANTIC_GOAL_LOOP.md): final-answer training, fixture failures and repairs, matched distractors, and scope limits.

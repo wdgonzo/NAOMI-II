@@ -6,12 +6,16 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import copy
+import hashlib
 import json
 import pickle
 import random
+import subprocess
 import sys
 import time
 from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -21,9 +25,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from naomi.decoder import DEFAULT_ORDERER_CKPT, NaomiDecoder  # noqa: E402
-from naomi.mind import DEFAULT_MIND_CKPT, Mind, _subtree_tokens_in_order  # noqa: E402
+from naomi.mind import DEFAULT_FACT_BANK, DEFAULT_MIND_CKPT, Mind, _subtree_tokens_in_order  # noqa: E402
 from naomi.reader import Reader, normalize  # noqa: E402
-from naomi.score import score_pair  # noqa: E402
+from naomi.score import score_pair, tree_usvs_cosine  # noqa: E402
 from naomi.types import Tree  # noqa: E402
 from nsm_ct.corpus_text import iter_sentences  # noqa: E402
 
@@ -83,18 +87,43 @@ class CachedReader(Reader):
         return super().read(sentence, sentence_index)
 
 
+def _git_provenance() -> dict:
+    repo = ROOT.parent
+    def _git(*cmd: str) -> Optional[str]:
+        try:
+            r = subprocess.run(["git", "-C", str(repo), *cmd], capture_output=True, text=True, timeout=5)
+            return r.stdout.strip() if r.returncode == 0 else None
+        except Exception:
+            return None
+    status = _git("status", "--porcelain")
+    return {
+        "commit": _git("rev-parse", "--short", "HEAD"),
+        "branch": _git("rev-parse", "--abbrev-ref", "HEAD"),
+        "dirty": bool(status) if status is not None else None,
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--split", default="test", choices=("valid", "test"))
+    ap.add_argument("--split", default="valid", choices=("valid", "test"))
     ap.add_argument("--max-rows", type=int, default=None)
     ap.add_argument("--with-decoder", action="store_true")
     ap.add_argument("--with-usvs-score", action="store_true")
     ap.add_argument("--ckpt", default=str(DEFAULT_MIND_CKPT))
+    ap.add_argument("--fact-bank", default=str(DEFAULT_FACT_BANK))
     ap.add_argument("--abstain-thr", type=float, default=0.5)
     ap.add_argument("--live-reader", action="store_true")
     ap.add_argument("--neg-check", type=int, default=100)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--steps", type=int, default=None, help="Force network steps per forward pass; default adaptive")
+    ap.add_argument("--no-bridges", action="store_true", help="Remove REF/CONCEPT/COREF edges; preserve temporal adjacency")
+    ap.add_argument("--sample-seed", type=int, default=123)
+    ap.add_argument("--threads", type=int, default=4)
     args = ap.parse_args()
+    if args.steps is not None and args.steps < 1:
+        ap.error("--steps must be positive")
+    import torch
+    torch.set_num_threads(args.threads)
 
     from nsm_ct.ground.usvs import load_usvs
     usvs = load_usvs(str(ROOT / "data" / "usvs"))
@@ -109,12 +138,30 @@ def main():
         reader=reader,
         decoder=dec,
         ckpt_path=args.ckpt,
+        fact_bank_path=args.fact_bank if (args.fact_bank and args.fact_bank.lower() != "none") else None,
         abstain_threshold=args.abstain_thr,
     )
 
+    # Evaluation-only interventions apply to every forward, including fact retrieval reruns.
+    original_forward = mind.net.forward
+    calls = []
+    def controlled_forward(graph, *a, **kw):
+        if args.no_bridges:
+            graph = copy.copy(graph)
+            keep = ~np.isin(graph.edge_type, [2, 3, 4])
+            graph.edge_src = graph.edge_src[keep]
+            graph.edge_dst = graph.edge_dst[keep]
+            graph.edge_type = graph.edge_type[keep]
+        if args.steps is not None:
+            kw["steps"] = args.steps
+        out = original_forward(graph, *a, **kw)
+        calls.append(int(out.steps_run))
+        return out
+    mind.net.forward = controlled_forward
+
     rows = [json.loads(l) for l in open(DATA_DIR / f"{args.split}.json", encoding="utf-8")]
     if args.max_rows is not None:
-        rows = rows[:args.max_rows]
+        rows = random.Random(args.sample_seed).sample(rows, min(args.max_rows, len(rows)))
 
     t0 = time.time()
     # Empty memory abstain sanity check
@@ -125,7 +172,7 @@ def main():
     cov = 0
     dec_rl_all, sub_rl_all, f1_all = [], [], []
     dec_rl_ans = []
-    usvs_meaning_all, usvs_overall_all, usvs_crec_all, usvs_rt_all = [], [], [], []
+    usvs_meaning_all, usvs_overall_all, usvs_crec_all, usvs_cf1_all, usvs_tcos_all, usvs_rt_all = [], [], [], [], [], []
     reenc_cache: Dict[str, Optional[Tree]] = {}
     by_exim: Dict[str, List[float]] = defaultdict(list)
     by_attr: Dict[str, List[float]] = defaultdict(list)
@@ -154,20 +201,26 @@ def main():
                     ps = score_pair(gt, pt, usvs, best_candidate=True)
                     usvs_meaning_all.append(ps.meaning / 100.0)
                     usvs_overall_all.append(ps.overall / 100.0)
-                    crec = (ps.content_words.node_recall / 100.0) if ps.content_words is not None else (ps.figures.node_recall / 100.0)
-                    usvs_crec_all.append(crec)
+                    cw = ps.content_words if ps.content_words is not None else ps.figures
+                    usvs_crec_all.append(cw.node_recall / 100.0)
+                    usvs_cf1_all.append(cw.node_f1 / 100.0)
+                    usvs_tcos_all.append(tree_usvs_cosine(gt, pt, usvs, best_candidate=True))
                     if ans.support is not None:
-                        usvs_rt_all.append(score_pair(ans.support, pt, usvs, best_candidate=True).meaning / 100.0)
+                        usvs_rt_all.append(tree_usvs_cosine(ans.support, pt, usvs, best_candidate=True))
                 else:
                     usvs_meaning_all.append(0.0)
                     usvs_overall_all.append(0.0)
                     usvs_crec_all.append(0.0)
+                    usvs_cf1_all.append(0.0)
+                    usvs_tcos_all.append(0.0)
         else:
             rl_dec, f1_dec, rl_sub = 0.0, 0.0, 0.0
             if args.with_usvs_score:
                 usvs_meaning_all.append(0.0)
                 usvs_overall_all.append(0.0)
                 usvs_crec_all.append(0.0)
+                usvs_cf1_all.append(0.0)
+                usvs_tcos_all.append(0.0)
         dec_rl_all.append(rl_dec)
         sub_rl_all.append(rl_sub)
         f1_all.append(f1_dec)
@@ -178,9 +231,10 @@ def main():
 
     # Wrong-passage negative abstention check
     rng = random.Random(123)
-    contents = list({r["content"] for r in rows})
+    positive_calls = list(calls)
+    contents = sorted({r["content"] for r in rows})
     neg_ok = 0
-    neg_n = min(args.neg_check, len(rows))
+    neg_n = min(args.neg_check, len(rows)) if len(contents) > 1 else 0
     for r in rng.sample(rows, neg_n):
         wrong_c = rng.choice(contents)
         while wrong_c == r["content"] and len(contents) > 1:
@@ -191,9 +245,31 @@ def main():
             neg_ok += 1
 
     summary = {
+        "provenance": {
+            **_git_provenance(),
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "ckpt_sha256": hashlib.sha256(Path(args.ckpt).read_bytes()).hexdigest(),
+            "eval_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            "steps": args.steps,
+            "no_bridges": args.no_bridges,
+            "sample_seed": args.sample_seed,
+            "threads": args.threads,
+            "tree_cache_sha256": hashlib.sha256(TREE_CACHE_PKL.read_bytes()).hexdigest() if not args.live_reader and TREE_CACHE_PKL.exists() else None,
+            "ckpt_path": str(Path(args.ckpt).resolve()),
+            "orderer_ckpt": str(DEFAULT_ORDERER_CKPT.resolve()) if args.with_decoder else None,
+            "fact_bank_path": str(Path(args.fact_bank).resolve()) if (args.fact_bank and args.fact_bank.lower() != "none" and Path(args.fact_bank).exists()) else None,
+            "abstain_thr": args.abstain_thr,
+            "max_rows": args.max_rows,
+            "live_reader": bool(args.live_reader),
+            "neg_check": args.neg_check,
+        },
+        "positive_forward_calls": len(positive_calls),
+        "mean_steps_per_forward": float(np.mean(positive_calls)) if positive_calls else 0.0,
+        "negative_n": neg_n,
         "split": args.split,
         "n": len(rows),
         "with_decoder": bool(args.with_decoder),
+        "with_usvs_score": bool(args.with_usvs_score),
         "coverage": round(cov / max(1, len(rows)), 4),
         "rouge_l_all_usvs_decoded": round(float(np.mean(dec_rl_all)), 4),
         "rouge_l_all_subtree": round(float(np.mean(sub_rl_all)), 4),
@@ -209,13 +285,18 @@ def main():
         rl_arr = np.array(dec_rl_all, dtype=np.float64)
         um_arr = np.array(usvs_meaning_all, dtype=np.float64)
         uo_arr = np.array(usvs_overall_all, dtype=np.float64)
+        tc_arr = np.array(usvs_tcos_all, dtype=np.float64)
         corr_m = float(np.corrcoef(rl_arr, um_arr)[0, 1]) if rl_arr.std() > 1e-9 and um_arr.std() > 1e-9 else 0.0
         corr_o = float(np.corrcoef(rl_arr, uo_arr)[0, 1]) if rl_arr.std() > 1e-9 and uo_arr.std() > 1e-9 else 0.0
+        corr_t = float(np.corrcoef(rl_arr, tc_arr)[0, 1]) if rl_arr.std() > 1e-9 and tc_arr.std() > 1e-9 else 0.0
         summary["usvs_score"] = {
+            "tree_cosine_all": round(float(np.mean(usvs_tcos_all)), 4),
+            "content_f1_all": round(float(np.mean(usvs_cf1_all)), 4),
+            "content_recall_all": round(float(np.mean(usvs_crec_all)), 4),
             "meaning_all": round(float(np.mean(usvs_meaning_all)), 4),
             "overall_all": round(float(np.mean(usvs_overall_all)), 4),
-            "content_recall_all": round(float(np.mean(usvs_crec_all)), 4),
-            "roundtrip_meaning": round(float(np.mean(usvs_rt_all)) if usvs_rt_all else 0.0, 4),
+            "roundtrip_tree_cosine": round(float(np.mean(usvs_rt_all)) if usvs_rt_all else 0.0, 4),
+            "corr_with_rouge_l_tree_cos": round(corr_t, 4),
             "corr_with_rouge_l_meaning": round(corr_m, 4),
             "corr_with_rouge_l_overall": round(corr_o, 4),
         }

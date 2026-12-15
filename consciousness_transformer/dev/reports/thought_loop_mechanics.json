@@ -1,0 +1,16 @@
+{
+  "task": "synthetic two-concept ordered composition; not USVS or FairytaleQA",
+  "updates": 2057,
+  "train": {
+    "exact": 1.0,
+    "answered": 1.0,
+    "n": 32
+  },
+  "fresh_vectors": {
+    "exact": 0.4375,
+    "answered": 1.0,
+    "n": 32
+  },
+  "chance_ordered_pair": 0.03333333333333333,
+  "seconds": 110.46794486045837
+}

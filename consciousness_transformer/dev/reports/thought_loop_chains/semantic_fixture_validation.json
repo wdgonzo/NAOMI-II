@@ -1,0 +1,60 @@
+{
+  "scope": "offline fixture consistency, not model accuracy",
+  "passed": 9,
+  "cases": [
+    {
+      "id": "direct",
+      "answer": "study",
+      "shortest_support_edges": 1,
+      "gold_valid": true
+    },
+    {
+      "id": "nested",
+      "answer": "study",
+      "shortest_support_edges": 2,
+      "gold_valid": true
+    },
+    {
+      "id": "deeper",
+      "answer": "study",
+      "shortest_support_edges": 3,
+      "gold_valid": true
+    },
+    {
+      "id": "missing",
+      "answer": null,
+      "shortest_support_edges": null,
+      "gold_valid": true
+    },
+    {
+      "id": "restored",
+      "answer": "study",
+      "shortest_support_edges": 3,
+      "gold_valid": true
+    },
+    {
+      "id": "shortcut",
+      "answer": "study",
+      "shortest_support_edges": 1,
+      "gold_valid": true
+    },
+    {
+      "id": "distractor",
+      "answer": "study",
+      "shortest_support_edges": 2,
+      "gold_valid": true
+    },
+    {
+      "id": "changed",
+      "answer": "kitchen",
+      "shortest_support_edges": 2,
+      "gold_valid": true
+    },
+    {
+      "id": "wrong_direction",
+      "answer": null,
+      "shortest_support_edges": null,
+      "gold_valid": true
+    }
+  ]
+}
