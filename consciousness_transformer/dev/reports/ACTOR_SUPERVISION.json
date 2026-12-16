@@ -1,0 +1,934 @@
+{
+  "exact_gold": [],
+  "nearby_gold": [
+    {
+      "id": "v7-002046",
+      "fragment": [
+        "saw",
+        "them",
+        "planted"
+      ],
+      "actor_arc": [
+        7,
+        "OBJECT"
+      ],
+      "event_index": 9,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-002066",
+      "fragment": [
+        "saw",
+        "him",
+        "said"
+      ],
+      "actor_arc": [
+        2,
+        "OBJECT"
+      ],
+      "event_index": 4,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-002344",
+      "fragment": [
+        "heard",
+        "her",
+        "except"
+      ],
+      "actor_arc": [
+        14,
+        "COMPLEMENT"
+      ],
+      "event_index": 16,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-002517",
+      "fragment": [
+        "heard",
+        "them",
+        "creaking"
+      ],
+      "actor_arc": [
+        10,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 13,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-004076",
+      "fragment": [
+        "saw",
+        "them",
+        "coming"
+      ],
+      "actor_arc": [
+        2,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 4,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-005014",
+      "fragment": [
+        "heard",
+        "her",
+        "remembered"
+      ],
+      "actor_arc": [
+        8,
+        "COMPLEMENT"
+      ],
+      "event_index": 10,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-005729",
+      "fragment": [
+        "saw",
+        "them",
+        "going"
+      ],
+      "actor_arc": [
+        1,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 3,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-005735",
+      "fragment": [
+        "saw",
+        "them",
+        "coming"
+      ],
+      "actor_arc": [
+        2,
+        "OBJECT"
+      ],
+      "event_index": 5,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-005906",
+      "fragment": [
+        "heard",
+        "them",
+        "talking"
+      ],
+      "actor_arc": [
+        1,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 3,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-006510",
+      "fragment": [
+        "saw",
+        "him",
+        "coming"
+      ],
+      "actor_arc": [
+        4,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 6,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-007357",
+      "fragment": [
+        "saw",
+        "him",
+        "lying"
+      ],
+      "actor_arc": [
+        7,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 9,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-008095",
+      "fragment": [
+        "heard",
+        "them",
+        "disputing"
+      ],
+      "actor_arc": [
+        40,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 42,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-008242",
+      "fragment": [
+        "heard",
+        "me",
+        "talk"
+      ],
+      "actor_arc": [
+        16,
+        "SUBJECT"
+      ],
+      "event_index": 16,
+      "direct_subject": true
+    },
+    {
+      "id": "v7-008290",
+      "fragment": [
+        "saw",
+        "them",
+        "coming"
+      ],
+      "actor_arc": [
+        20,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 22,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-008993",
+      "fragment": [
+        "heard",
+        "her",
+        "say"
+      ],
+      "actor_arc": [
+        1,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 3,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-009137",
+      "fragment": [
+        "saw",
+        "them",
+        "walking"
+      ],
+      "actor_arc": [
+        12,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 14,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-009414",
+      "fragment": [
+        "heard",
+        "her",
+        "say"
+      ],
+      "actor_arc": [
+        3,
+        "DESCRIPTION"
+      ],
+      "event_index": 3,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-009461",
+      "fragment": [
+        "saw",
+        "him",
+        "grasp"
+      ],
+      "actor_arc": [
+        19,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 21,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-011063",
+      "fragment": [
+        "heard",
+        "her",
+        "say"
+      ],
+      "actor_arc": [
+        3,
+        "COMPLEMENT"
+      ],
+      "event_index": 5,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-011094",
+      "fragment": [
+        "heard",
+        "them",
+        "coming"
+      ],
+      "actor_arc": [
+        15,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 17,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-011212",
+      "fragment": [
+        "saw",
+        "them",
+        "coming"
+      ],
+      "actor_arc": [
+        5,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 7,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-011948",
+      "fragment": [
+        "heard",
+        "them",
+        "talk"
+      ],
+      "actor_arc": [
+        9,
+        "SUBJECT"
+      ],
+      "event_index": 9,
+      "direct_subject": true
+    },
+    {
+      "id": "v7-012547",
+      "fragment": [
+        "heard",
+        "them",
+        "lamenting"
+      ],
+      "actor_arc": [
+        12,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 14,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-012707",
+      "fragment": [
+        "saw",
+        "him",
+        "coming"
+      ],
+      "actor_arc": [
+        9,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 11,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-012805",
+      "fragment": [
+        "saw",
+        "him",
+        "passing"
+      ],
+      "actor_arc": [
+        8,
+        "OBJECT"
+      ],
+      "event_index": 10,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-013866",
+      "fragment": [
+        "heard",
+        "him",
+        "calling"
+      ],
+      "actor_arc": [
+        23,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 25,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-014598",
+      "fragment": [
+        "heard",
+        "him",
+        "pass"
+      ],
+      "actor_arc": [
+        4,
+        "OBJECT"
+      ],
+      "event_index": 6,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-014941",
+      "fragment": [
+        "saw",
+        "him",
+        "sitting"
+      ],
+      "actor_arc": [
+        21,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 23,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-015665",
+      "fragment": [
+        "saw",
+        "him",
+        "digging"
+      ],
+      "actor_arc": [
+        15,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 17,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-016333",
+      "fragment": [
+        "saw",
+        "him",
+        "raise"
+      ],
+      "actor_arc": [
+        8,
+        "SUBJECT"
+      ],
+      "event_index": 5,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-016785",
+      "fragment": [
+        "saw",
+        "her",
+        "laugh"
+      ],
+      "actor_arc": [
+        30,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 32,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-017753",
+      "fragment": [
+        "heard",
+        "them",
+        "roaring"
+      ],
+      "actor_arc": [
+        5,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 7,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-018634",
+      "fragment": [
+        "saw",
+        "her",
+        "give"
+      ],
+      "actor_arc": [
+        13,
+        "COMPLEMENT"
+      ],
+      "event_index": 15,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-018814",
+      "fragment": [
+        "saw",
+        "him",
+        "lying"
+      ],
+      "actor_arc": [
+        9,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 11,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-018944",
+      "fragment": [
+        "heard",
+        "him",
+        "chaunting"
+      ],
+      "actor_arc": [
+        12,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 14,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-019650",
+      "fragment": [
+        "heard",
+        "him",
+        "saying"
+      ],
+      "actor_arc": [
+        6,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 8,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-020297",
+      "fragment": [
+        "heard",
+        "her",
+        "wish"
+      ],
+      "actor_arc": [
+        5,
+        "COMPLEMENT"
+      ],
+      "event_index": 7,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-021991",
+      "fragment": [
+        "saw",
+        "him",
+        "hide"
+      ],
+      "actor_arc": [
+        13,
+        "OBJECT"
+      ],
+      "event_index": 15,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-022020",
+      "fragment": [
+        "saw",
+        "him",
+        "retire"
+      ],
+      "actor_arc": [
+        4,
+        "SUBJECT"
+      ],
+      "event_index": 4,
+      "direct_subject": true
+    },
+    {
+      "id": "v7-022184",
+      "fragment": [
+        "heard",
+        "them",
+        "arguing"
+      ],
+      "actor_arc": [
+        2,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 4,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-024846",
+      "fragment": [
+        "heard",
+        "her",
+        "say"
+      ],
+      "actor_arc": [
+        19,
+        "DESCRIPTION"
+      ],
+      "event_index": 19,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-025586",
+      "fragment": [
+        "heard",
+        "him",
+        "complaining"
+      ],
+      "actor_arc": [
+        31,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 34,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-026778",
+      "fragment": [
+        "saw",
+        "him",
+        "hasten"
+      ],
+      "actor_arc": [
+        15,
+        "SUBJECT"
+      ],
+      "event_index": 15,
+      "direct_subject": true
+    },
+    {
+      "id": "v7-026884",
+      "fragment": [
+        "saw",
+        "him",
+        "turn"
+      ],
+      "actor_arc": [
+        14,
+        "SUBJECT"
+      ],
+      "event_index": 14,
+      "direct_subject": true
+    },
+    {
+      "id": "v7-027104",
+      "fragment": [
+        "watched",
+        "them",
+        "disappear"
+      ],
+      "actor_arc": [
+        5,
+        "OBJECT"
+      ],
+      "event_index": 7,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-029124",
+      "fragment": [
+        "heard",
+        "him",
+        "play"
+      ],
+      "actor_arc": [
+        5,
+        "OBJECT"
+      ],
+      "event_index": 7,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-029448",
+      "fragment": [
+        "saw",
+        "her",
+        "bending"
+      ],
+      "actor_arc": [
+        6,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 8,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-029480",
+      "fragment": [
+        "saw",
+        "me",
+        "looking"
+      ],
+      "actor_arc": [
+        11,
+        "INDIRECT_OBJECT"
+      ],
+      "event_index": 13,
+      "direct_subject": false
+    },
+    {
+      "id": "v7-029574",
+      "fragment": [
+        "watched",
+        "him",
+        "go"
+      ],
+      "actor_arc": [
+        3,
+        "SUBJECT"
+      ],
+      "event_index": 3,
+      "direct_subject": true
+    }
+  ],
+  "predictions": [
+    {
+      "passage": "They saw him duck.",
+      "actor": 2,
+      "event": 3,
+      "proposals": [
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            3,
+            "SUBJECT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": true
+        },
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            null,
+            "ROOT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            null,
+            "ROOT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        }
+      ]
+    },
+    {
+      "passage": "They saw the children duck.",
+      "actor": 3,
+      "event": 4,
+      "proposals": [
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            4,
+            "DESCRIPTION"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            null,
+            "ROOT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            null,
+            "ROOT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        }
+      ]
+    },
+    {
+      "passage": "They saw her duck.",
+      "actor": 2,
+      "event": 3,
+      "proposals": [
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            3,
+            "DESCRIPTION"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            null,
+            "ROOT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            null,
+            "ROOT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        },
+        {
+          "actor_arc": [
+            1,
+            "INDIRECT_OBJECT"
+          ],
+          "event_arc": [
+            1,
+            "OBJECT"
+          ],
+          "direct_subject": false
+        }
+      ]
+    }
+  ]
+}
