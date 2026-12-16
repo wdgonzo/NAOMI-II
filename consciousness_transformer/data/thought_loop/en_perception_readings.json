@@ -1,0 +1,8 @@
+{
+  "perception": {"saw":["see.v.01"],"watched":["watch.v.01"],"heard":["hear.v.01"]},
+  "subjects":["i","we","they","he","she","you"],
+  "object_referents":["him","her","them","us","me","you"],
+  "possessives":["her","his","their","our","my","your"],
+  "determiners":["the","a","an"],
+  "instrument_marker":"with"
+}
