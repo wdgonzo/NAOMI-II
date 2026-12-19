@@ -1,0 +1,97 @@
+{
+  "split": "evaluation",
+  "n": 8,
+  "exact": 8,
+  "missing": 0,
+  "extra": 0,
+  "rows": [
+    {
+      "text": "We hear him sing.",
+      "expected": [
+        "actor"
+      ],
+      "predicted": [
+        "actor"
+      ],
+      "trees": 2,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "He watches her dance.",
+      "expected": [
+        "actor",
+        "possessor"
+      ],
+      "predicted": [
+        "actor",
+        "possessor"
+      ],
+      "trees": 6,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "She saw their tent.",
+      "expected": [
+        "possessor"
+      ],
+      "predicted": [
+        "possessor"
+      ],
+      "trees": 2,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "They watched the horses run.",
+      "expected": [
+        "actor"
+      ],
+      "predicted": [
+        "actor"
+      ],
+      "trees": 85,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "They watches us sing.",
+      "expected": [],
+      "predicted": [],
+      "trees": 0,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "He see her dance.",
+      "expected": [],
+      "predicted": [],
+      "trees": 0,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "We heard she sing.",
+      "expected": [],
+      "predicted": [],
+      "trees": 0,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "We saw the guard with the binoculars.",
+      "expected": [
+        "instrument",
+        "possesses"
+      ],
+      "predicted": [
+        "instrument",
+        "possesses"
+      ],
+      "trees": 20,
+      "missing": [],
+      "extra": []
+    }
+  ]
+}

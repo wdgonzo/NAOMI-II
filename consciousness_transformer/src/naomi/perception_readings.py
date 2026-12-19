@@ -34,8 +34,16 @@ def perception_readings(sentence, space):
     if words and words[-1] in ('.','!','?'):
         words.pop()
     g = grammar()
-    if len(words)<4 or words[0] not in g['subjects'] or words[1] not in g['perception']:
+    if len(words)<4 or words[0] not in g['subjects']:
         return frozenset()
+    verbs = dict(g['perception'])
+    verbs.update(g['present'])
+    if words[1] not in verbs:
+        return frozenset()
+    if words[1] in g['present']:
+        singular = words[0] in g['third_person_singular']
+        if singular != (words[1] in g['present_singular']):
+            return frozenset()
     axes = space._axis_index
 
     def node(sense, mention=None):
@@ -48,7 +56,7 @@ def perception_readings(sentence, space):
 
     result = set()
     def emit(participant, focus, theme, link):
-        for sense in g['perception'][words[1]]:
+        for sense in verbs[words[1]]:
             nodes=(ReadingNode((),0),node(sense),participant,focus)
             if all(n is not None for n in nodes):
                 result.add(ReadingTree(nodes,((1,'agent',0),(1,'theme',theme),link)))
@@ -66,7 +74,8 @@ def perception_readings(sentence, space):
             [ReadingNode((),2)] if words[2] in g['object_referents'] else [])
         for syn in wn.synsets(words[-1],pos='v'):
             # Bare infinitive, with a lexical frame licensing an intransitive subject.
-            if not any(l.name()==words[-1] and {1,2}.intersection(l.frame_ids())
+            allowed = {2} if len(words)==4 and words[2] in g['personal_object_referents'] else {1,2}
+            if not any(l.name()==words[-1] and allowed.intersection(l.frame_ids())
                        for l in syn.lemmas()):
                 continue
             for actor in actors:

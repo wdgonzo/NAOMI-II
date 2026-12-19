@@ -1,0 +1,111 @@
+{
+  "split": "development",
+  "n": 9,
+  "exact": 9,
+  "missing": 0,
+  "extra": 0,
+  "rows": [
+    {
+      "text": "They saw her duck.",
+      "expected": [
+        "actor",
+        "possessor"
+      ],
+      "predicted": [
+        "actor",
+        "possessor"
+      ],
+      "trees": 6,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "I heard them talk.",
+      "expected": [
+        "actor"
+      ],
+      "predicted": [
+        "actor"
+      ],
+      "trees": 6,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "We watched his boat.",
+      "expected": [
+        "possessor"
+      ],
+      "predicted": [
+        "possessor"
+      ],
+      "trees": 2,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "She sees him swim.",
+      "expected": [
+        "actor"
+      ],
+      "predicted": [
+        "actor"
+      ],
+      "trees": 3,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "They hear her whistle.",
+      "expected": [
+        "actor",
+        "possessor"
+      ],
+      "predicted": [
+        "actor",
+        "possessor"
+      ],
+      "trees": 7,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "They sees him swim.",
+      "expected": [],
+      "predicted": [],
+      "trees": 0,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "She hear them talk.",
+      "expected": [],
+      "predicted": [],
+      "trees": 0,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "I saw him fell.",
+      "expected": [],
+      "predicted": [],
+      "trees": 0,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "text": "They saw the man with the telescope.",
+      "expected": [
+        "instrument",
+        "possesses"
+      ],
+      "predicted": [
+        "instrument",
+        "possesses"
+      ],
+      "trees": 22,
+      "missing": [],
+      "extra": []
+    }
+  ]
+}
