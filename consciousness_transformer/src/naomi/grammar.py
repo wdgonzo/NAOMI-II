@@ -119,3 +119,131 @@ def derive_order_table(grammar: dict, tag_to_cat: Optional[Dict[str, str]] = Non
                         vs.add(w)
                         changed = True
     return tb
+
+
+@dataclass
+class GrammarValidator:
+    """Data-driven structural edge admissibility compiled from grammar JSON (including subtyped rules)."""
+    allowed_edges: set         # (head_pos, dep_pos, side, rel) without subtype requirements
+    subtyped_edges: dict       # (head_pos, dep_pos, side, rel) -> list[(req_head_subs, req_dep_subs)]
+    clause_rels: set           # relation types that attach conjunctions/subordinators cleanly
+
+    def allows(self, head_pos: str, head_subs, dep_pos: str, dep_subs, side: str, rel: str) -> bool:
+        ds = set(dep_subs or ())
+        if dep_pos == "DET" and rel == "COMPLEMENT" and "PROMOTABLE_BARE" not in ds:
+            return False
+        key = (head_pos, dep_pos, side, rel)
+        if key in self.allowed_edges:
+            return True
+        reqs = self.subtyped_edges.get(key)
+        if reqs:
+            hs = set(head_subs or ())
+            for req_h, req_d in reqs:
+                if (not req_h or req_h.issubset(hs)) and (not req_d or req_d.issubset(ds)):
+                    return True
+        if rel in self.clause_rels and dep_pos in ("CCONJ", "SCONJ"):
+            return True
+        return False
+
+
+def build_grammar_validator(grammar: Optional[dict] = None, tag_to_cat: Optional[Dict[str, str]] = None) -> GrammarValidator:
+    """Compile a subtype-respecting structural edge validator strictly from grammar JSON."""
+    if grammar is None:
+        grammar = load_grammar()
+    if tag_to_cat is None:
+        qp = str(REPO / "quantum_parser")
+        if qp not in sys.path:
+            sys.path.insert(0, qp)
+        from src.parser.enums import TAG_TO_NODE_TYPE
+        tag_to_cat = {t.name: n.name for t, n in TAG_TO_NODE_TYPE.items()}
+
+    base_lifts: Dict[str, set] = {}
+    sub_lifts: List[tuple] = []
+    rule_edges: List[tuple] = []
+    clause_rels = {"COORDINATION", "SUBORDINATION"}
+
+    for name in grammar["order"]:
+        for r in grammar["rulesets"][name]["rules"]:
+            pat = r["pattern"]
+            anc = pat["anchor"]
+            slots = {("before", i): s for i, s in enumerate(pat.get("before", []))}
+            slots.update({("after", i): s for i, s in enumerate(pat.get("after", []))})
+            conns = r.get("connections", [])
+            if not conns and not slots:
+                if r["result"] != anc["type"]:
+                    subs = tuple(anc.get("subtypes", ()))
+                    if subs:
+                        sub_lifts.append((anc["type"], frozenset(subs), r["result"]))
+                    else:
+                        base_lifts.setdefault(anc["type"], set()).add(r["result"])
+                continue
+            for c in conns:
+                a, b = _ref(c["from"]), _ref(c["to"])
+                if a is None or b is None or (a[0] == "anchor") == (b[0] == "anchor"):
+                    continue
+                dep = b if a[0] == "anchor" else a
+                key = (dep[0], max(dep[1], 0))
+                if key not in slots:
+                    continue
+                s = slots[key]
+                rule_edges.append((
+                    anc["type"], frozenset(anc.get("subtypes", ())),
+                    s["type"], frozenset(s.get("subtypes", ())),
+                    dep[0], c["type"], r["result"],
+                ))
+
+    # Expand lifts: base (always available) vs subtype-gated
+    proj: Dict[str, set] = {c: {c} | set(vs) for c, vs in base_lifts.items()}
+    for hc, _, dc, _, _, rel, res in rule_edges:
+        proj.setdefault(hc, {hc})
+        if hc != dc and rel != "COORDINATION":
+            proj[hc].add(res)
+        proj.setdefault(res, {res})
+    changed = True
+    while changed:
+        changed = False
+        for c, rs in list(proj.items()):
+            for r in list(rs):
+                for w in proj.get(r, ()):
+                    if w not in rs:
+                        rs.add(w)
+                        changed = True
+
+    allowed_edges: set = set()
+    subtyped_edges: Dict[tuple, List[tuple]] = {}
+    all_pos = sorted(tag_to_cat)
+
+    # Precompute which subtypes unlock additional category memberships for each POS
+    pos_base_cats = {p: proj.get(tag_to_cat[p], {tag_to_cat[p]}) for p in all_pos}
+    extra_cat_reqs: Dict[str, Dict[str, List[frozenset]]] = {p: {} for p in all_pos}
+    for p in all_pos:
+        base_set = pos_base_cats[p]
+        for acat, req_subs, res in sub_lifts:
+            if acat in base_set:
+                for target_cat in proj.get(res, {res}):
+                    if target_cat not in base_set:
+                        extra_cat_reqs[p].setdefault(target_cat, []).append(req_subs)
+
+    def _cat_reqs(pos: str, cat: str) -> List[frozenset]:
+        if cat in pos_base_cats[pos]:
+            return [frozenset()]
+        return extra_cat_reqs[pos].get(cat, [])
+
+    for hp in all_pos:
+        for dp in all_pos:
+            for hc, hreq, dc, dreq, side, rel, _ in rule_edges:
+                h_alts = _cat_reqs(hp, hc)
+                d_alts = _cat_reqs(dp, dc)
+                if not h_alts or not d_alts:
+                    continue
+                key = (hp, dp, side, rel)
+                for ha in h_alts:
+                    for da in d_alts:
+                        rh = ha | hreq
+                        rd = da | dreq
+                        if not rh and not rd:
+                            allowed_edges.add(key)
+                        else:
+                            subtyped_edges.setdefault(key, []).append((rh, rd))
+
+    return GrammarValidator(allowed_edges=allowed_edges, subtyped_edges=subtyped_edges, clause_rels=clause_rels)

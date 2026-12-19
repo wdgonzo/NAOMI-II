@@ -73,7 +73,7 @@ def _wn_lemma(token: str, pos: Optional[str]) -> str:
 
 
 @lru_cache(maxsize=50000)
-def _wn_senses(lemma: str, pos: Optional[str]) -> Tuple[str, ...]:
+def _wn_senses(lemma: str, pos: Optional[str], strict_pos: bool = False) -> Tuple[str, ...]:
     try:
         from nltk.corpus import wordnet as wn
         ss = []
@@ -81,6 +81,8 @@ def _wn_senses(lemma: str, pos: Optional[str]) -> Tuple[str, ...]:
             ss = list(wn.synsets(lemma, pos=pos))
             if pos == "a":
                 ss += list(wn.synsets(lemma, pos="s"))
+        if strict_pos and pos:
+            return tuple(s.name() for s in ss[:5])
         rest = [s for s in wn.synsets(lemma) if s not in ss]
         return tuple(s.name() for s in (ss + rest)[:5])
     except Exception:
@@ -99,7 +101,7 @@ def _sense_space():
 
 
 def sense_candidates(token: str, lemma: str, wn_pos: Optional[str], pos: Optional[str] = None,
-                     lang: str = "en", extra_lemmas: Tuple[str, ...] = ()) -> List[str]:
+                     lang: str = "en", extra_lemmas: Tuple[str, ...] = (), strict_pos: bool = False) -> List[str]:
     """THE single seam for candidate senses (best-first, uncommitted). Called for every non-name
     token, function words included; empty list if the lexicon knows nothing.
 
@@ -118,8 +120,8 @@ def sense_candidates(token: str, lemma: str, wn_pos: Optional[str], pos: Optiona
         if lm and lm not in lemmas:
             lemmas.append(lm)
     if len(lemmas) <= 1:
-        return list(_wn_senses(lemma, wn_pos))
-    per_lemma = [list(_wn_senses(lm, wn_pos)) for lm in lemmas]
+        return list(_wn_senses(lemma, wn_pos, strict_pos=strict_pos))
+    per_lemma = [list(_wn_senses(lm, wn_pos, strict_pos=strict_pos)) for lm in lemmas]
     merged: List[str] = []
     max_len = max((len(xs) for xs in per_lemma), default=0)
     for idx in range(max_len):
@@ -132,7 +134,7 @@ def sense_candidates(token: str, lemma: str, wn_pos: Optional[str], pos: Optiona
 
 
 def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optional[str] = None,
-              subtypes: Optional[List[str]] = None, lang: str = "en") -> Node:
+              subtypes: Optional[List[str]] = None, lang: str = "en", strict_pos: bool = False) -> Node:
     token = (token or "").lower()
     subs = list(subtypes or [])
     if pos in _NAME_POS:
@@ -146,7 +148,7 @@ def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optiona
         lemmas = tuple(non_surf + surf)
     lemma = lemmas[0]
     return Node(rel=rel, token=token, token_index=idx, lemma=lemma, pos=pos, kind=KIND_WORD,
-                senses=sense_candidates(token, lemma, _WN_POS.get(pos), pos, lang, lemmas[1:]),
+                senses=sense_candidates(token, lemma, _WN_POS.get(pos), pos, lang, lemmas[1:], strict_pos=strict_pos),
                 label=label, subtypes=subs)
 
 
@@ -341,3 +343,7 @@ class Reader:
     def read_question(self, question: str) -> ReadResult:
         """Alias of :meth:`read`: questions get no special treatment here."""
         return self.read(question)
+
+    def read_readings(self, sentence: str, **kwargs):
+        """Emit an unranked ReadingBundle of valid USVS reading trees via NaomiEncoder."""
+        return self._get_encoder().propose_readings(sentence, **kwargs)

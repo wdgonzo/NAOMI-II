@@ -25,9 +25,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .reader import _PUNCT_POS, Reader, make_node, normalize
+from .reader import _PUNCT_POS, FN_PREFIX, Reader, _wn_lemmas, _wn_senses, make_node, normalize
 from .tree import walk
-from .types import KIND_NAME, REL_ROOT, REL_UNATTACHED, Node, Tree
+from .types import KIND_NAME, KIND_WORD, REL_ROOT, REL_UNATTACHED, Node, Tree
 
 NEG = -1.0e9
 TOP_SENSES = 3
@@ -408,6 +408,73 @@ class Proposal:
     rels: Dict[int, str]
 
 
+@dataclass(frozen=True)
+class USVSNode:
+    """Pure USVS node exposed to the Loop: meaning coordinates, referent ID, and role only."""
+    id: int
+    coords: Tuple[Tuple[int, float], ...]
+    referent: Optional[int]
+    role: str
+
+
+@dataclass(frozen=True)
+class USVSGraph:
+    """Pure USVS graph representation of one reading (no tokens, lemmas, or scores)."""
+    nodes: Tuple[USVSNode, ...]
+    edges: Tuple[Tuple[int, str, int], ...]
+    root: int
+
+
+@dataclass(frozen=True)
+class USVSReading:
+    """One coherent syntactic + POS + USVS sense reading."""
+    tree: Tree
+    canonical_key: Tuple[tuple, ...]
+
+    def to_usvs_graph(self, usvs=None) -> USVSGraph:
+        if usvs is None:
+            from .reader import _sense_space
+            usvs = _sense_space()
+        axes = getattr(usvs, "_axis_index", None)
+        if axes is None:
+            axes = {a: idx for idx, a in enumerate(usvs.axes)}
+        raw_nodes = []
+        edges = []
+        root_id = -1
+        for node, _d, parent in walk(self.tree.root):
+            if node.token_index is None:
+                continue
+            sid = node.sense or (node.senses[0] if node.senses else None)
+            coords: Tuple[Tuple[int, float], ...] = ()
+            if sid:
+                try:
+                    sig = usvs.sense_signature(sid)
+                except AttributeError:
+                    sig = None
+                if sig is not None:
+                    coords = tuple(sorted((axes[a], float(v)) for a, v in sig.items() if v))
+                else:
+                    vec = usvs.sense_dense(sid)
+                    if vec is not None:
+                        coords = tuple((int(i), float(vec[i])) for i in np.flatnonzero(vec))
+            referent = node.token_index if node.kind == KIND_NAME or node.pos == "PRON" else None
+            raw_nodes.append(USVSNode(id=node.token_index, coords=coords, referent=referent, role=node.rel))
+            if parent is not None and parent.token_index is not None:
+                edges.append((parent.token_index, node.rel, node.token_index))
+            elif node.rel == REL_ROOT:
+                root_id = node.token_index
+        raw_nodes.sort(key=lambda x: x.id)
+        edges.sort()
+        return USVSGraph(nodes=tuple(raw_nodes), edges=tuple(edges), root=root_id)
+
+
+@dataclass
+class ReadingBundle:
+    """Unranked set of valid USVS readings emitted for a sentence."""
+    sentence: str
+    readings: List[USVSReading]
+
+
 def checkpoint_d_axes(ck: dict) -> Optional[int]:
     """Return the USVS axis count expected by a saved EncoderNet checkpoint, if present."""
     w = ck.get("state", {}).get("mean.weight")
@@ -480,6 +547,7 @@ class NaomiEncoder:
         self.grammar = default_grammar_table() if grammar is None else (None if grammar is False else grammar)
         self.grammar_weight = float(grammar_weight)
         self._grammar_masks = _compile_grammar(self.grammar, rel_labels)
+        self._grammar_validator = None
 
     @classmethod
     def load(cls, path: str, usvs=None, grammar=None, grammar_weight: float = 0.0) -> "NaomiEncoder":
@@ -616,3 +684,308 @@ class NaomiEncoder:
 
     def propose(self, sentence: str, k: int = 4) -> List[Proposal]:
         return self.propose_infos(sentence, self._infos(sentence), k)
+
+    def _get_grammar_validator(self):
+        if self._grammar_validator is None:
+            from .grammar import build_grammar_validator
+            self._grammar_validator = build_grammar_validator()
+        return self._grammar_validator
+
+    def _reading_violations(self, heads: Dict[int, int], rels: Dict[int, str], infos: Sequence[TokenInfo]) -> List[int]:
+        val = self._get_grammar_validator()
+        bad = []
+        for i, h in heads.items():
+            if h == 0:
+                continue
+            hi = h - 1
+            side = BEFORE if i < hi else AFTER
+            if not val.allows(infos[hi].pos, infos[hi].subtypes, infos[i].pos, infos[i].subtypes, side, rels[i]):
+                bad.append(i)
+        return bad
+
+    def _reading_is_valid(self, heads: Dict[int, int], rels: Dict[int, str], infos: Sequence[TokenInfo]) -> bool:
+        return not self._reading_violations(heads, rels, infos)
+
+    def _pos_variants(self, sentence: str, max_pos_variants: int = 24) -> Tuple[List[str], List[List[str]], List[List[TokenInfo]]]:
+        if self._reader is None:
+            self._reader = Reader(use_encoder=False, cache_path=None)
+        norm = normalize(sentence)
+        words = self._reader._get_parser()._tag(norm)
+        from src.parser.pos_tagger import get_possible_tags
+        toks = [w.text.lower() for w in words]
+        def_pos = [w.pos.name for w in words]
+        subs = [[getattr(st, "name", str(st)) for st in (w.subtypes or [])] for w in words]
+
+        usvs = self.builder.usvs
+        lang = self._reader.lang
+        node_cache: Dict[Tuple[int, str], Optional[TokenInfo]] = {}
+
+        def make_info(i: int, p: str) -> Optional[TokenInfo]:
+            key = (i, p)
+            if key in node_cache:
+                return node_cache[key]
+            t = toks[i]
+            if p == _PUNCT_POS:
+                inf = TokenInfo(t, p, list(subs[i]), KIND_WORD, [], t)
+                node_cache[key] = inf
+                return inf
+            n = make_node(REL_UNATTACHED, t, i, p, None, subs[i], lang, strict_pos=(p != def_pos[i]))
+            n_strict = n if p != def_pos[i] else make_node(REL_UNATTACHED, t, i, p, None, subs[i], lang, strict_pos=True)
+            valid_senses = []
+            for sid in n_strict.senses:
+                v = usvs.sense_dense(sid)
+                if v is not None and np.any(v):
+                    valid_senses.append(sid)
+            if n.kind != KIND_NAME and p in ("NOUN", "VERB", "ADJ", "ADV") and not valid_senses:
+                node_cache[key] = None
+                return None
+            # Keep EncoderNet input features aligned with default training distribution while storing strict output senses.
+            inf = TokenInfo(t, p, list(subs[i]), n.kind, list(n.senses), n.lemma)
+            setattr(inf, "_strict_senses", valid_senses or list(n_strict.senses))
+            node_cache[key] = inf
+            return inf
+
+        choices: List[List[str]] = []
+        for i, w in enumerate(words):
+            p0 = def_pos[i]
+            if p0 == _PUNCT_POS:
+                choices.append([p0])
+                continue
+            cand = [p0]
+            for tg in get_possible_tags(w):
+                if tg.name not in cand:
+                    cand.append(tg.name)
+            if "PROMOTABLE_BARE" in subs[i] and "PRON" not in cand:
+                cand.append("PRON")
+            kept = [p for p in cand if p == p0 or make_info(i, p) is not None]
+            choices.append(kept[:4] if kept else [p0])
+
+        # Probe default tagger parse once; greedily resolve non-local grammar conflicts if present.
+        viol_idxs: set = set()
+        repaired_pos: Optional[List[str]] = None
+        base_infos = [make_info(i, p) for i, p in enumerate(def_pos)]
+        if all(x is not None for x in base_infos):
+            bp = self.propose_infos(sentence, base_infos, k=1)  # type: ignore[arg-type]
+            if bp:
+                cur_viols = self._reading_violations(bp[0].heads, bp[0].rels, base_infos)  # type: ignore[arg-type]
+                for vi in cur_viols:
+                    viol_idxs.add(vi)
+                    if bp[0].heads.get(vi, 0) != 0:
+                        viol_idxs.add(bp[0].heads[vi] - 1)
+                if cur_viols:
+                    cur_seq = list(def_pos)
+                    cur_cnt = len(cur_viols)
+                    for i in sorted(viol_idxs):
+                        if len(choices[i]) <= 1:
+                            continue
+                        best_alt = None
+                        best_cnt = cur_cnt
+                        for alt in choices[i][1:]:
+                            trial_seq = list(cur_seq)
+                            trial_seq[i] = alt
+                            trial_infs = [make_info(k, p) for k, p in enumerate(trial_seq)]
+                            if any(x is None for x in trial_infs):
+                                continue
+                            tp = self.propose_infos(sentence, trial_infs, k=1)  # type: ignore[arg-type]
+                            if tp:
+                                nc = len(self._reading_violations(tp[0].heads, tp[0].rels, trial_infs))  # type: ignore[arg-type]
+                                if nc < best_cnt:
+                                    best_cnt = nc
+                                    best_alt = alt
+                        if best_alt is not None:
+                            cur_seq[i] = best_alt
+                            cur_cnt = best_cnt
+                    if cur_cnt < len(cur_viols):
+                        repaired_pos = cur_seq
+
+        closed_tags = frozenset(("DET", "PRON", "ADP", "PART", "SCONJ", "CCONJ", "AUX"))
+        amb_idxs = sorted(
+            (i for i, ch in enumerate(choices) if len(ch) > 1),
+            key=lambda i: (0 if any(p in closed_tags for p in choices[i]) else 1, 0 if i in viol_idxs else 1, i),
+        )
+
+        # Build coherent POS combinations: default, repaired sequence, single-token flips, then local pairs.
+        combos: List[Tuple[str, ...]] = [tuple(def_pos)]
+        seen_combos = {tuple(def_pos)}
+
+        def add_combo(seq: List[str]):
+            tup = tuple(seq)
+            if tup not in seen_combos:
+                seen_combos.add(tup)
+                combos.append(tup)
+
+        if repaired_pos is not None:
+            add_combo(repaired_pos)
+
+        for i in amb_idxs:
+            if len(combos) >= max_pos_variants:
+                break
+            for alt in choices[i][1:]:
+                seq = list(def_pos)
+                seq[i] = alt
+                add_combo(seq)
+
+        # Pair flips for nearby tokens (closed-class/open-class or local multi-POS co-disambiguation)
+        pair_candidates = []
+        for idx_a, i in enumerate(amb_idxs):
+            for j in amb_idxs[idx_a + 1:]:
+                if abs(i - j) <= 3:
+                    closed_pair = int(any(p in closed_tags for p in choices[i] + choices[j]))
+                    viol_pair = int(i in viol_idxs or j in viol_idxs)
+                    pair_candidates.append((-closed_pair, -viol_pair, abs(i - j), i, j))
+        pair_candidates.sort()
+        for _, _, _, i, j in pair_candidates:
+            if len(combos) >= max_pos_variants:
+                break
+            for ai in choices[i][1:]:
+                for aj in choices[j][1:]:
+                    if len(combos) >= max_pos_variants:
+                        break
+                    seq = list(def_pos)
+                    seq[i] = ai
+                    seq[j] = aj
+                    add_combo(seq)
+
+        variants: List[List[TokenInfo]] = []
+        for tup in combos[:max_pos_variants]:
+            infs = [make_info(i, p) for i, p in enumerate(tup)]
+            if all(x is not None for x in infs):
+                variants.append(infs)  # type: ignore[arg-type]
+        return toks, subs, variants
+
+    def propose_readings(
+        self,
+        sentence: str,
+        k_trees: int = 4,
+        max_pos_variants: int = 24,
+        beam_margin: float = 8.0,
+        grammar_filter: bool = True,
+        expand_senses: bool = True,
+        max_sense_combos_per_struct: int = 12,
+        max_readings: int = 24,
+    ) -> ReadingBundle:
+        """Emit an unranked bundle of structurally valid, POS- and sense-coherent USVS trees."""
+        import copy
+        import itertools
+        usvs = self.builder.usvs
+        _toks, _subs, variants = self._pos_variants(sentence, max_pos_variants=max_pos_variants)
+        if not variants:
+            return ReadingBundle(sentence=sentence, readings=[])
+
+        candidates: List[Tuple[int, float, Tree, List[TokenInfo]]] = []
+        for infos_v in variants:
+            props = self.propose_infos(sentence, infos_v, k=k_trees)
+            for p in props:
+                n_viol = len(self._reading_violations(p.heads, p.rels, infos_v)) if grammar_filter else 0
+                candidates.append((n_viol, p.score, p.tree, infos_v))
+
+        if not candidates:
+            return ReadingBundle(sentence=sentence, readings=[])
+
+        min_viol = min(nv for nv, _s, _t, _inf in candidates)
+        scored_structs = [(s, t, infs) for nv, s, t, infs in candidates if nv == min_viol]
+
+        # When any reading has a predicate root (VERB/AUX), filter non-verbal fragment roots.
+        clause_roots = [(s, t, infs) for s, t, infs in scored_structs if t.root.pos in ("VERB", "AUX")]
+        if clause_roots:
+            scored_structs = clause_roots
+
+        best_score = max(s for s, _t, _inf in scored_structs)
+        kept_structs: List[Tuple[Tree, List[TokenInfo]]] = []
+        seen_struct_keys = set()
+        for s, t, infs in sorted(scored_structs, key=lambda x: -x[0]):
+            if s < best_score - beam_margin and kept_structs:
+                continue
+            nodes = {n.token_index: (n.pos, n.rel) for n, _, _ in walk(t.root) if n.token_index is not None}
+            arcs = tuple(sorted((n.token_index, p.token_index if p else None, n.rel, n.pos)
+                                for n, _, p in walk(t.root) if n.token_index is not None))
+            if arcs not in seen_struct_keys and len(nodes) == sum(1 for x in infs if x.is_node):
+                seen_struct_keys.add(arcs)
+                kept_structs.append((t, infs))
+
+        def _vec_sig(sid: str) -> Tuple[tuple, ...]:
+            v = usvs.sense_dense(sid)
+            if v is None:
+                return ()
+            nz = np.flatnonzero(v)
+            return tuple((int(ix), round(float(v[ix]), 5)) for ix in nz)
+
+        readings_by_key: Dict[Tuple[tuple, ...], USVSReading] = {}
+
+        def _emit_committed_tree(base_tree: Tree, sense_map: Dict[int, str]):
+            t_copy = copy.deepcopy(base_tree)
+            ckey_parts = []
+            for n, _, p in walk(t_copy.root):
+                if n.token_index is None:
+                    continue
+                sid = sense_map.get(n.token_index)
+                n.sense = sid
+                if sid is not None:
+                    n.senses = [sid]
+                p_idx = p.token_index if p is not None else -1
+                vsig = _vec_sig(sid) if sid else ()
+                ckey_parts.append((n.token_index, p_idx, n.rel, n.pos, n.kind, vsig))
+            ckey = tuple(sorted(ckey_parts))
+            if ckey not in readings_by_key:
+                readings_by_key[ckey] = USVSReading(tree=t_copy, canonical_key=ckey)
+
+        # Pass 1: guarantee at least one reading per distinct valid syntactic/POS structure
+        struct_senses: List[Tuple[Tree, Dict[int, List[str]], Dict[int, str]]] = []
+        for struct_tree, infs in kept_structs:
+            per_node_senses: Dict[int, List[str]] = {}
+            for i, inf in enumerate(infs):
+                strict_s = getattr(inf, "_strict_senses", inf.senses)
+                if not inf.is_node or inf.kind == KIND_NAME or not strict_s:
+                    continue
+                unique_sids = []
+                seen_vecs = set()
+                for sid in strict_s:
+                    vsig = _vec_sig(sid)
+                    if vsig and vsig not in seen_vecs:
+                        seen_vecs.add(vsig)
+                        unique_sids.append(sid)
+                if unique_sids:
+                    per_node_senses[i] = unique_sids[:4]
+            base_map = {i: sids[0] for i, sids in per_node_senses.items()}
+            struct_senses.append((struct_tree, per_node_senses, base_map))
+            _emit_committed_tree(struct_tree, base_map)
+
+        # Pass 2: expand remaining valid USVS sense combinations proportionally across structures
+        if expand_senses:
+            per_struct_cap = max(2, max_readings // max(len(struct_senses), 1))
+            for struct_tree, per_node_senses, base_map in struct_senses:
+                if len(readings_by_key) >= max_readings:
+                    break
+                amb_nodes = [(i, sids) for i, sids in per_node_senses.items() if len(sids) > 1]
+                if not amb_nodes:
+                    continue
+                total_prod = 1
+                for _i, sids in amb_nodes:
+                    total_prod *= len(sids)
+                    if total_prod > max_sense_combos_per_struct:
+                        break
+                added = 0
+                if total_prod <= max_sense_combos_per_struct:
+                    for combo in itertools.product(*(sids for _i, sids in amb_nodes)):
+                        if len(readings_by_key) >= max_readings or added >= per_struct_cap:
+                            break
+                        smap = dict(base_map)
+                        for (idx, _), sid in zip(amb_nodes, combo):
+                            smap[idx] = sid
+                        before_n = len(readings_by_key)
+                        _emit_committed_tree(struct_tree, smap)
+                        added += int(len(readings_by_key) > before_n)
+                else:
+                    for idx, sids in amb_nodes:
+                        for alt_sid in sids[1:]:
+                            if len(readings_by_key) >= max_readings or added >= per_struct_cap:
+                                break
+                            smap = dict(base_map)
+                            smap[idx] = alt_sid
+                            before_n = len(readings_by_key)
+                            _emit_committed_tree(struct_tree, smap)
+                            added += int(len(readings_by_key) > before_n)
+
+        # Deterministic canonical order (unranked: never sorted by encoder confidence)
+        unranked = [readings_by_key[k] for k in sorted(readings_by_key)]
+        return ReadingBundle(sentence=sentence, readings=unranked)
