@@ -39,6 +39,13 @@ class EncoderReadingsTests(unittest.TestCase):
         self.assertFalse(gv.allows("NOUN", (), "PRON", (), "before", "DESCRIPTION"))
         self.assertTrue(gv.allows("VERB", (), "PRON", (), "after", "OBJECT"))
         self.assertTrue(gv.allows("VERB", (), "PRON", (), "after", "INDIRECT_OBJECT"))
+        # Clitic 's (NOUN_CLITIC_LEFT) attaches before NOUN/CCONJ, while ordinary PART does not
+        self.assertTrue(gv.allows("NOUN", (), "PART", ("NOUN_CLITIC_LEFT",), "before", "MODIFICATION"))
+        self.assertTrue(gv.allows("CCONJ", (), "PART", ("NOUN_CLITIC_LEFT",), "before", "MODIFICATION"))
+        self.assertFalse(gv.allows("NOUN", (), "PART", (), "before", "MODIFICATION"))
+        # Coordinated nouns/PPs via CCONJ (e.g. "of gold and silver")
+        self.assertTrue(gv.allows("ADP", (), "CCONJ", (), "after", "PREPOSITION"))
+        self.assertTrue(gv.allows("VERB", (), "CCONJ", (), "before", "SUBJECT"))
 
     def test_strict_pos_prevents_cross_pos_sense_leaks(self):
         noun_senses = _wn_senses("duck", "n", strict_pos=True)

@@ -132,6 +132,8 @@ class GrammarValidator:
         ds = set(dep_subs or ())
         if dep_pos == "DET" and rel == "COMPLEMENT" and "PROMOTABLE_BARE" not in ds:
             return False
+        if dep_pos == "PART" and "NOUN_CLITIC_LEFT" in ds and head_pos in ("NOUN", "PROPN", "CCONJ") and rel in ("MODIFICATION", "DESCRIPTION"):
+            return True
         key = (head_pos, dep_pos, side, rel)
         if key in self.allowed_edges:
             return True
@@ -229,11 +231,20 @@ def build_grammar_validator(grammar: Optional[dict] = None, tag_to_cat: Optional
             return [frozenset()]
         return extra_cat_reqs[pos].get(cat, [])
 
+    # Categories a COORD node (CCONJ) projects when coordinating phrases/clauses (dep side only)
+    coord_proj_cats: set = set()
+    for hc, _, _dc, _, _side, rel, res in rule_edges:
+        if hc == "COORD" and rel == "COORDINATION":
+            coord_proj_cats.update(proj.get(res, {res}))
+    coord_pos = [p for p, c in tag_to_cat.items() if c == "COORD"]
+
     for hp in all_pos:
         for dp in all_pos:
             for hc, hreq, dc, dreq, side, rel, _ in rule_edges:
                 h_alts = _cat_reqs(hp, hc)
                 d_alts = _cat_reqs(dp, dc)
+                if (not d_alts) and dp in coord_pos and dc in coord_proj_cats:
+                    d_alts = [frozenset()]
                 if not h_alts or not d_alts:
                     continue
                 key = (hp, dp, side, rel)
@@ -245,5 +256,12 @@ def build_grammar_validator(grammar: Optional[dict] = None, tag_to_cat: Optional
                             allowed_edges.add(key)
                         else:
                             subtyped_edges.setdefault(key, []).append((rh, rd))
+
+    # Allow coordinated PPs under CCONJ heads (PREP/PREP_MIX rules in english.json)
+    for cp in coord_pos:
+        for ap in ("ADP",):
+            for sd in ("before", "after"):
+                allowed_edges.add((cp, ap, sd, "MODIFICATION"))
+                allowed_edges.add((cp, ap, sd, "COORDINATION"))
 
     return GrammarValidator(allowed_edges=allowed_edges, subtyped_edges=subtyped_edges, clause_rels=clause_rels)

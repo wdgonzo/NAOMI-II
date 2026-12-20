@@ -218,6 +218,13 @@ class ReadingLoop:
                 restrict_vec = dq_raw[wp_id]
                 target_role = q_par[wp_id][1] if wp_id in q_par else wp_node.role
                 anchor_q_id = q_par[wp_id][0] if wp_id in q_par else qgraph.root
+                anc_n = q_by_id.get(anchor_q_id)
+                if anchor_q_id == qgraph.root and anc_n is not None and len(anc_n.coords) <= 3:
+                    verb_kids = [c for rel, c in q_kids.get(anchor_q_id, [])
+                                 if c != wp_id and rel in ("MODIFICATION", "OBJECT", "COMPLEMENT") and len(q_by_id[c].coords) > 4]
+                    if verb_kids:
+                        anchor_q_id = verb_kids[0]
+                        target_role = "OBJECT"
             elif wrel == "PREPOSITION" and wp_id in q_par:
                 prep_mod_role = q_par[wp_id][1]
                 target_role = wrel

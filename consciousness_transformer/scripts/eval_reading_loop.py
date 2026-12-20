@@ -56,9 +56,9 @@ def run_suite(enc: NaomiEncoder, usvs) -> dict:
         loop.observe(b_pass)
         loop.deliberate()
 
-        q_shared_b = enc.propose_readings(sc["shared_question"][0], k_trees=2, expand_senses=True, max_readings=12)
-        q_dep_a_b = enc.propose_readings(sc["dep_a"][0], k_trees=2, expand_senses=True, max_readings=12)
-        q_dep_b_b = enc.propose_readings(sc["dep_b"][0], k_trees=2, expand_senses=True, max_readings=12)
+        q_shared_b = enc.propose_readings(sc["shared_question"][0], k_trees=2, expand_senses=True)
+        q_dep_a_b = enc.propose_readings(sc["dep_a"][0], k_trees=2, expand_senses=True)
+        q_dep_b_b = enc.propose_readings(sc["dep_b"][0], k_trees=2, expand_senses=True)
 
         dig0 = loop.evidence_digest()
         ans_shared_nocont = loop.answer(q_shared_b)

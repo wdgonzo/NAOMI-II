@@ -718,7 +718,13 @@ class NaomiEncoder:
 
         usvs = self.builder.usvs
         lang = self._reader.lang
+        from .reader import _wn_senses
+        _wn_map = {"NOUN": "n", "VERB": "v", "ADJ": "a", "ADV": "r"}
         node_cache: Dict[Tuple[int, str], Optional[TokenInfo]] = {}
+
+        def _has_vec(sid: str) -> bool:
+            v = usvs.sense_dense(sid)
+            return v is not None and bool(np.any(v))
 
         def make_info(i: int, p: str) -> Optional[TokenInfo]:
             key = (i, p)
@@ -731,17 +737,34 @@ class NaomiEncoder:
                 return inf
             n = make_node(REL_UNATTACHED, t, i, p, None, subs[i], lang, strict_pos=(p != def_pos[i]))
             n_strict = n if p != def_pos[i] else make_node(REL_UNATTACHED, t, i, p, None, subs[i], lang, strict_pos=True)
-            valid_senses = []
-            for sid in n_strict.senses:
-                v = usvs.sense_dense(sid)
-                if v is not None and np.any(v):
-                    valid_senses.append(sid)
+            valid_senses = [sid for sid in n_strict.senses if _has_vec(sid)]
+            # Hyphenated / clitic compound WordNet fallback (e.g. "wood-cutter" -> "woodcutter" / "cutter")
+            if not valid_senses and n.kind != KIND_NAME and p in _wn_map and ("-" in t or "'" in t):
+                wp = _wn_map[p]
+                trials = [t.replace("-", "_"), t.replace("-", ""), t.replace("'", "")]
+                parts = [pt for pt in t.replace("'", "-").split("-") if len(pt) > 1]
+                if parts:
+                    trials.extend([parts[-1], parts[0]])
+                for cand_w in trials:
+                    got = [sid for sid in _wn_senses(cand_w, wp, strict_pos=True) if _has_vec(sid)]
+                    if got:
+                        valid_senses = got
+                        break
             if n.kind != KIND_NAME and p in ("NOUN", "VERB", "ADJ", "ADV") and not valid_senses:
-                node_cache[key] = None
-                return None
+                if p != def_pos[i]:
+                    node_cache[key] = None
+                    return None
+            strict_out = list(valid_senses) or list(n_strict.senses) or list(n.senses)
+            # Preserve closed-class output USVS senses on subtype flips (e.g. FRONT_LINKER PRON -> DET)
+            # without perturbing EncoderNet's POS-aligned input `n.senses`.
+            if p != def_pos[i] and p in ("DET", "PRON") and not strict_out:
+                n_def = make_node(REL_UNATTACHED, t, i, def_pos[i], None, subs[i], lang, strict_pos=True)
+                def_closed = [sid for sid in n_def.senses if _has_vec(sid)]
+                if def_closed:
+                    strict_out = def_closed
             # Keep EncoderNet input features aligned with default training distribution while storing strict output senses.
             inf = TokenInfo(t, p, list(subs[i]), n.kind, list(n.senses), n.lemma)
-            setattr(inf, "_strict_senses", valid_senses or list(n_strict.senses))
+            setattr(inf, "_strict_senses", strict_out)
             node_cache[key] = inf
             return inf
 
@@ -757,6 +780,8 @@ class NaomiEncoder:
                     cand.append(tg.name)
             if "PROMOTABLE_BARE" in subs[i] and "PRON" not in cand:
                 cand.append("PRON")
+            if "FRONT_LINKER" in subs[i] and p0 == "PRON" and "DET" not in cand:
+                cand.append("DET")
             kept = [p for p in cand if p == p0 or make_info(i, p) is not None]
             choices.append(kept[:4] if kept else [p0])
 
@@ -950,41 +975,48 @@ class NaomiEncoder:
             struct_senses.append((struct_tree, per_node_senses, base_map))
             _emit_committed_tree(struct_tree, base_map)
 
-        # Pass 2: expand remaining valid USVS sense combinations proportionally across structures
-        if expand_senses:
-            per_struct_cap = max(2, max_readings // max(len(struct_senses), 1))
-            for struct_tree, per_node_senses, base_map in struct_senses:
-                if len(readings_by_key) >= max_readings:
-                    break
+        # Pass 2: expand remaining valid USVS sense combinations round-robin across structures
+        if expand_senses and struct_senses:
+            def _iter_combos(per_node_senses: Dict[int, List[str]], base_map: Dict[int, str]):
                 amb_nodes = [(i, sids) for i, sids in per_node_senses.items() if len(sids) > 1]
                 if not amb_nodes:
-                    continue
+                    return
                 total_prod = 1
                 for _i, sids in amb_nodes:
                     total_prod *= len(sids)
                     if total_prod > max_sense_combos_per_struct:
                         break
-                added = 0
+                # Interleave 1-node flips across all ambiguous nodes first so no single word monopolizes the cap
+                for alt_rank in range(1, max(len(sids) for _, sids in amb_nodes)):
+                    for idx, sids in amb_nodes:
+                        if alt_rank < len(sids):
+                            smap = dict(base_map)
+                            smap[idx] = sids[alt_rank]
+                            yield smap
                 if total_prod <= max_sense_combos_per_struct:
                     for combo in itertools.product(*(sids for _i, sids in amb_nodes)):
-                        if len(readings_by_key) >= max_readings or added >= per_struct_cap:
-                            break
                         smap = dict(base_map)
                         for (idx, _), sid in zip(amb_nodes, combo):
                             smap[idx] = sid
-                        before_n = len(readings_by_key)
-                        _emit_committed_tree(struct_tree, smap)
-                        added += int(len(readings_by_key) > before_n)
-                else:
-                    for idx, sids in amb_nodes:
-                        for alt_sid in sids[1:]:
-                            if len(readings_by_key) >= max_readings or added >= per_struct_cap:
-                                break
-                            smap = dict(base_map)
-                            smap[idx] = alt_sid
+                        yield smap
+
+            iters = [(st, _iter_combos(pns, bm)) for st, pns, bm in struct_senses]
+            while iters and len(readings_by_key) < max_readings:
+                next_iters = []
+                for st, it in iters:
+                    if len(readings_by_key) >= max_readings:
+                        break
+                    try:
+                        while True:
+                            smap = next(it)
                             before_n = len(readings_by_key)
-                            _emit_committed_tree(struct_tree, smap)
-                            added += int(len(readings_by_key) > before_n)
+                            _emit_committed_tree(st, smap)
+                            if len(readings_by_key) > before_n:
+                                break
+                        next_iters.append((st, it))
+                    except StopIteration:
+                        pass
+                iters = next_iters
 
         # Deterministic canonical order (unranked: never sorted by encoder confidence)
         unranked = [readings_by_key[k] for k in sorted(readings_by_key)]
