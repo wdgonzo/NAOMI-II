@@ -782,6 +782,8 @@ class NaomiEncoder:
                 cand.append("PRON")
             if "FRONT_LINKER" in subs[i] and p0 == "PRON" and "DET" not in cand:
                 cand.append("DET")
+            if p0 == "ADJ" and i > 0 and def_pos[i - 1] in ("DET", "ADJ") and "NOUN" not in cand:
+                cand.append("NOUN")
             kept = [p for p in cand if p == p0 or make_info(i, p) is not None]
             choices.append(kept[:4] if kept else [p0])
 
@@ -883,7 +885,7 @@ class NaomiEncoder:
         sentence: str,
         k_trees: int = 4,
         max_pos_variants: int = 24,
-        beam_margin: float = 8.0,
+        beam_margin: float = 9.0,
         grammar_filter: bool = True,
         expand_senses: bool = True,
         max_sense_combos_per_struct: int = 12,

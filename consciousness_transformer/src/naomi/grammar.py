@@ -134,6 +134,8 @@ class GrammarValidator:
             return False
         if dep_pos == "PART" and "NOUN_CLITIC_LEFT" in ds and head_pos in ("NOUN", "PROPN", "CCONJ") and rel in ("MODIFICATION", "DESCRIPTION"):
             return True
+        if head_pos in ("VERB", "AUX") and dep_pos == "VERB" and side == "after" and rel == "MODIFICATION":
+            return True
         key = (head_pos, dep_pos, side, rel)
         if key in self.allowed_edges:
             return True
@@ -143,7 +145,7 @@ class GrammarValidator:
             for req_h, req_d in reqs:
                 if (not req_h or req_h.issubset(hs)) and (not req_d or req_d.issubset(ds)):
                     return True
-        if rel in self.clause_rels and dep_pos in ("CCONJ", "SCONJ"):
+        if rel in self.clause_rels and (dep_pos in ("CCONJ", "SCONJ") or (dep_pos == "ADV" and "FRONT_LINKER" in ds)):
             return True
         return False
 

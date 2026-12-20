@@ -46,6 +46,10 @@ class EncoderReadingsTests(unittest.TestCase):
         # Coordinated nouns/PPs via CCONJ (e.g. "of gold and silver")
         self.assertTrue(gv.allows("ADP", (), "CCONJ", (), "after", "PREPOSITION"))
         self.assertTrue(gv.allows("VERB", (), "CCONJ", (), "before", "SUBJECT"))
+        # Subordinate/adverbial clause modification & FRONT_LINKER ADV subordination
+        self.assertTrue(gv.allows("VERB", (), "VERB", (), "after", "MODIFICATION"))
+        self.assertTrue(gv.allows("VERB", (), "ADV", ("FRONT_LINKER",), "after", "SUBORDINATION"))
+        self.assertFalse(gv.allows("VERB", (), "ADV", (), "after", "SUBORDINATION"))
 
     def test_strict_pos_prevents_cross_pos_sense_leaks(self):
         noun_senses = _wn_senses("duck", "n", strict_pos=True)
