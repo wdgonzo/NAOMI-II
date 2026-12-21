@@ -127,7 +127,8 @@ class CompactVecTable:
         return self._key_to_id[key]
 
     def pin(self, device: torch.device) -> torch.Tensor:
-        if self._tensor is None or self._tensor.device != device:
+        want_idx = device.index if device.index is not None else (torch.cuda.current_device() if device.type == "cuda" else None)
+        if self._tensor is None or self._tensor.device.type != device.type or self._tensor.device.index != want_idx:
             arr = np.stack(self._vecs, axis=0)
             dtype = torch.float16 if device.type == "cuda" else torch.float32
             self._tensor = torch.tensor(arr, dtype=dtype, device=device)
@@ -577,6 +578,8 @@ def main() -> None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     else:
         device = torch.device(args.device)
+    if device.type == "cuda" and device.index is None:
+        device = torch.device(f"cuda:{torch.cuda.current_device()}")
     if device.type == "cpu":
         torch.set_num_threads(2)
     print(f"[device] using {device}")
