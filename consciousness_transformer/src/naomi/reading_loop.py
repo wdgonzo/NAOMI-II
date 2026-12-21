@@ -156,6 +156,7 @@ class ReadingLoop:
         gb: USVSGraph,
         opts_a: Optional[Dict[int, List[int]]] = None,
         opts_b: Optional[Dict[int, List[int]]] = None,
+        include_harmony: bool = True,
     ) -> float:
         """DP USVS node + effective edge-pair coherence over factored node sense options."""
         da = _node_dense_opts(ga, self.sw, active_opts=opts_a)
@@ -195,6 +196,9 @@ class ReadingLoop:
             if best_pair > 0.02:
                 total += 2.5 * best_pair
 
+        if not include_harmony:
+            return total
+
         # Weight candidate coherence by continuation reading's own internal semantic harmony
         harm_b = sum(max(0.0, _pair_max_sim(db[b1], db[b2])) for b1, b2 in pb)
         harm_a = sum(max(0.0, _pair_max_sim(da[a1], da[a2])) for a1, a2 in pa)
@@ -209,20 +213,25 @@ class ReadingLoop:
 
         updated: List[List[int]] = []
         for idx, slot in enumerate(self.slots):
-            other_graphs = [g for j, s in enumerate(self.slots) if j != idx for g in s.graphs]
-            if not other_graphs or not slot.graphs:
+            other_pairs = [
+                (g, s.active_opts[rj] if rj < len(s.active_opts) else None)
+                for j, s in enumerate(self.slots)
+                if j != idx
+                for rj, g in enumerate(s.graphs)
+            ]
+            if not other_pairs or not slot.graphs:
                 slot.active = list(range(len(slot.readings)))
                 updated.append(list(slot.active))
                 continue
             scores = []
             for ri, gi in enumerate(slot.graphs):
                 oa = slot.active_opts[ri] if ri < len(slot.active_opts) else None
-                best = max(self._cross_graph_coherence(gi, go, oa, None) for go in other_graphs)
+                best = max(self._cross_graph_coherence(gi, go, oa, ob) for go, ob in other_pairs)
                 scores.append(best)
             top = max(scores)
             slot.active = [k for k, sc in enumerate(scores) if sc >= top - margin]
 
-            # Prune per-node sense options on active readings via full cross-graph coherence (margin DP)
+            # Prune per-node sense options on active readings via pure cross-graph coherence (no self-harmony bias)
             for ri in slot.active:
                 ga = slot.graphs[ri]
                 oa = slot.active_opts[ri]
@@ -234,7 +243,10 @@ class ReadingLoop:
                     opt_scores = []
                     for oi in cur_opts:
                         oa_trial[na.id] = [oi]
-                        sc_o = max(self._cross_graph_coherence(ga, go, oa_trial, None) for go in other_graphs)
+                        sc_o = max(
+                            self._cross_graph_coherence(ga, go, oa_trial, ob, include_harmony=False)
+                            for go, ob in other_pairs
+                        )
                         opt_scores.append(sc_o)
                     best_node_sc = max(opt_scores)
                     kept_opts = [oi for oi, sc in zip(cur_opts, opt_scores) if sc >= best_node_sc - margin]

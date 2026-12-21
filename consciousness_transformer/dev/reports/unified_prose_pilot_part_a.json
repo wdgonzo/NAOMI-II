@@ -1,0 +1,524 @@
+{
+  "pilot": "part_a_raw_prose_zero_shot",
+  "encoder_ckpt": "C:\\Users\\wdgon\\Code\\NAOMI-II\\consciousness_transformer\\runs\\naomi_encoder\\usvs3_scaled_best.pt",
+  "train_examples": 156,
+  "eval_examples": 40,
+  "unique_sentences_parsed": 143,
+  "width": 128,
+  "multi_step": {
+    "steps": 6,
+    "train_check_48": {
+      "overall": 0.8333,
+      "by_mode": {
+        "containment_train": 0.8333
+      }
+    },
+    "eval": {
+      "overall": 0.725,
+      "correct": 29,
+      "total": 40,
+      "by_mode": {
+        "extra_distractor": 0.25,
+        "question_swapped_entity": 0.875,
+        "removed_bridge": 0.875,
+        "replaced_location": 0.75,
+        "supported": 0.875
+      },
+      "mean_steps": 5.65,
+      "sample_successes": [
+        {
+          "mode": "supported",
+          "triple": [
+            "ring",
+            "drawer",
+            "hall"
+          ],
+          "question": "Which room is the ring in?",
+          "gold": "hall",
+          "pred": "hall",
+          "decoded": "the hall",
+          "steps_used": 5.76,
+          "ok": true
+        },
+        {
+          "mode": "extra_distractor",
+          "triple": [
+            "ring",
+            "drawer",
+            "hall"
+          ],
+          "question": "Which room is the ring in?",
+          "gold": "hall",
+          "pred": "hall",
+          "decoded": "the hall",
+          "steps_used": 5.77,
+          "ok": true
+        },
+        {
+          "mode": "replaced_location",
+          "triple": [
+            "ring",
+            "drawer",
+            "hall"
+          ],
+          "question": "Which room is the ring in?",
+          "gold": "kitchen",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 5.69,
+          "ok": true
+        },
+        {
+          "mode": "removed_bridge",
+          "triple": [
+            "ring",
+            "drawer",
+            "hall"
+          ],
+          "question": "Which room is the ring in?",
+          "gold": null,
+          "pred": "<ABSTAIN>",
+          "decoded": "",
+          "steps_used": 5.64,
+          "ok": true
+        },
+        {
+          "mode": "question_swapped_entity",
+          "triple": [
+            "ring",
+            "drawer",
+            "hall"
+          ],
+          "question": "Which room is the coin in?",
+          "gold": "kitchen",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 5.75,
+          "ok": true
+        }
+      ],
+      "sample_failures": [
+        {
+          "mode": "supported",
+          "triple": [
+            "pen",
+            "case",
+            "office"
+          ],
+          "question": "Which room is the pen in?",
+          "gold": "office",
+          "pred": "pen",
+          "decoded": "the pen",
+          "steps_used": 5.69,
+          "ok": false
+        },
+        {
+          "mode": "extra_distractor",
+          "triple": [
+            "pen",
+            "case",
+            "office"
+          ],
+          "question": "Which room is the pen in?",
+          "gold": "office",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 5.7,
+          "ok": false
+        },
+        {
+          "mode": "extra_distractor",
+          "triple": [
+            "scarf",
+            "trunk",
+            "attic"
+          ],
+          "question": "Which room is the scarf in?",
+          "gold": "attic",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 5.68,
+          "ok": false
+        },
+        {
+          "mode": "extra_distractor",
+          "triple": [
+            "shell",
+            "basket",
+            "cellar"
+          ],
+          "question": "Which room is the shell in?",
+          "gold": "cellar",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 5.77,
+          "ok": false
+        },
+        {
+          "mode": "removed_bridge",
+          "triple": [
+            "comb",
+            "pouch",
+            "bathroom"
+          ],
+          "question": "Which room is the comb in?",
+          "gold": null,
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 5.62,
+          "ok": false
+        },
+        {
+          "mode": "extra_distractor",
+          "triple": [
+            "map",
+            "folder",
+            "library"
+          ],
+          "question": "Which room is the map in?",
+          "gold": "library",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 5.73,
+          "ok": false
+        },
+        {
+          "mode": "extra_distractor",
+          "triple": [
+            "stamp",
+            "envelope",
+            "lounge"
+          ],
+          "question": "Which room is the stamp in?",
+          "gold": "lounge",
+          "pred": "<ABSTAIN>",
+          "decoded": "",
+          "steps_used": 5.58,
+          "ok": false
+        },
+        {
+          "mode": "replaced_location",
+          "triple": [
+            "stamp",
+            "envelope",
+            "lounge"
+          ],
+          "question": "Which room is the stamp in?",
+          "gold": "kitchen",
+          "pred": "<ABSTAIN>",
+          "decoded": "",
+          "steps_used": 5.48,
+          "ok": false
+        }
+      ]
+    },
+    "ambiguity": {
+      "ambig_unresolved_what": {
+        "abstained": true,
+        "expect_abstain": true,
+        "text": null,
+        "expect_lemma": null,
+        "slot_active_counts": [
+          3
+        ]
+      },
+      "bird_resolved_what": {
+        "abstained": true,
+        "expect_abstain": false,
+        "text": null,
+        "expect_lemma": "duck",
+        "slot_active_counts": [
+          1,
+          2
+        ]
+      },
+      "verb_resolved_what": {
+        "abstained": true,
+        "expect_abstain": false,
+        "text": null,
+        "expect_lemma": null,
+        "slot_active_counts": [
+          1,
+          3
+        ]
+      },
+      "shared_who": {
+        "abstained": true,
+        "expect_abstain": false,
+        "text": null,
+        "expect_lemma": "they",
+        "slot_active_counts": [
+          3
+        ]
+      }
+    },
+    "train": {
+      "steps": 6,
+      "width": 128,
+      "n_updates": 350,
+      "elapsed_s": 112.39,
+      "final_loss": 0.4454,
+      "history": [
+        {
+          "step": 116,
+          "loss": 1.2589,
+          "elapsed_s": 36.9,
+          "overall": 0.85
+        },
+        {
+          "step": 232,
+          "loss": 0.6476,
+          "elapsed_s": 73.9,
+          "overall": 0.75
+        },
+        {
+          "step": 348,
+          "loss": 0.5243,
+          "elapsed_s": 110.8,
+          "overall": 0.725
+        },
+        {
+          "step": 350,
+          "loss": 0.5242,
+          "elapsed_s": 112.4,
+          "overall": 0.725
+        }
+      ]
+    }
+  },
+  "one_step_baseline": {
+    "steps": 1,
+    "eval": {
+      "overall": 0.675,
+      "correct": 27,
+      "total": 40,
+      "by_mode": {
+        "extra_distractor": 0.0,
+        "question_swapped_entity": 0.875,
+        "removed_bridge": 1.0,
+        "replaced_location": 0.625,
+        "supported": 0.875
+      },
+      "mean_steps": 1.0,
+      "sample_successes": [
+        {
+          "mode": "supported",
+          "triple": [
+            "ring",
+            "drawer",
+            "hall"
+          ],
+          "question": "Which room is the ring in?",
+          "gold": "hall",
+          "pred": "hall",
+          "decoded": "the hall",
+          "steps_used": 1.0,
+          "ok": true
+        },
+        {
+          "mode": "replaced_location",
+          "triple": [
+            "ring",
+            "drawer",
+            "hall"
+          ],
+          "question": "Which room is the ring in?",
+          "gold": "kitchen",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 1.0,
+          "ok": true
+        },
+        {
+          "mode": "removed_bridge",
+          "triple": [
+            "ring",
+            "drawer",
+            "hall"
+          ],
+          "question": "Which room is the ring in?",
+          "gold": null,
+          "pred": "<ABSTAIN>",
+          "decoded": "",
+          "steps_used": 1.0,
+          "ok": true
+        },
+        {
+          "mode": "question_swapped_entity",
+          "triple": [
+            "ring",
+            "drawer",
+            "hall"
+          ],
+          "question": "Which room is the coin in?",
+          "gold": "kitchen",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 1.0,
+          "ok": true
+        },
+        {
+          "mode": "replaced_location",
+          "triple": [
+            "pen",
+            "case",
+            "office"
+          ],
+          "question": "Which room is the pen in?",
+          "gold": "kitchen",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 1.0,
+          "ok": true
+        }
+      ],
+      "sample_failures": [
+        {
+          "mode": "extra_distractor",
+          "triple": [
+            "ring",
+            "drawer",
+            "hall"
+          ],
+          "question": "Which room is the ring in?",
+          "gold": "hall",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 1.0,
+          "ok": false
+        },
+        {
+          "mode": "supported",
+          "triple": [
+            "pen",
+            "case",
+            "office"
+          ],
+          "question": "Which room is the pen in?",
+          "gold": "office",
+          "pred": "pen",
+          "decoded": "the pen",
+          "steps_used": 1.0,
+          "ok": false
+        },
+        {
+          "mode": "extra_distractor",
+          "triple": [
+            "pen",
+            "case",
+            "office"
+          ],
+          "question": "Which room is the pen in?",
+          "gold": "office",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 1.0,
+          "ok": false
+        },
+        {
+          "mode": "extra_distractor",
+          "triple": [
+            "scarf",
+            "trunk",
+            "attic"
+          ],
+          "question": "Which room is the scarf in?",
+          "gold": "attic",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 1.0,
+          "ok": false
+        },
+        {
+          "mode": "extra_distractor",
+          "triple": [
+            "shell",
+            "basket",
+            "cellar"
+          ],
+          "question": "Which room is the shell in?",
+          "gold": "cellar",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 1.0,
+          "ok": false
+        },
+        {
+          "mode": "replaced_location",
+          "triple": [
+            "shell",
+            "basket",
+            "cellar"
+          ],
+          "question": "Which room is the shell in?",
+          "gold": "kitchen",
+          "pred": "<ABSTAIN>",
+          "decoded": "",
+          "steps_used": 1.0,
+          "ok": false
+        },
+        {
+          "mode": "extra_distractor",
+          "triple": [
+            "comb",
+            "pouch",
+            "bathroom"
+          ],
+          "question": "Which room is the comb in?",
+          "gold": "bathroom",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 1.0,
+          "ok": false
+        },
+        {
+          "mode": "extra_distractor",
+          "triple": [
+            "map",
+            "folder",
+            "library"
+          ],
+          "question": "Which room is the map in?",
+          "gold": "library",
+          "pred": "kitchen",
+          "decoded": "the kitchen",
+          "steps_used": 1.0,
+          "ok": false
+        }
+      ]
+    },
+    "train": {
+      "steps": 1,
+      "width": 128,
+      "n_updates": 350,
+      "elapsed_s": 60.31,
+      "final_loss": 0.4132,
+      "history": [
+        {
+          "step": 116,
+          "loss": 1.0785,
+          "elapsed_s": 19.7,
+          "overall": 0.775
+        },
+        {
+          "step": 232,
+          "loss": 0.5677,
+          "elapsed_s": 39.6,
+          "overall": 0.6
+        },
+        {
+          "step": 348,
+          "loss": 0.4688,
+          "elapsed_s": 59.6,
+          "overall": 0.675
+        },
+        {
+          "step": 350,
+          "loss": 0.4654,
+          "elapsed_s": 60.3,
+          "overall": 0.675
+        }
+      ]
+    }
+  }
+}

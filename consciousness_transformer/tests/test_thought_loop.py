@@ -183,6 +183,37 @@ class UnifiedThoughtLoopTests(unittest.TestCase):
         loss = m.loss(srcs, vecs, qv, target_root=len(srcs))
         loss.backward()
         self.assertTrue(torch.isfinite(loss))
+
+    def test_loss_batch_matches_individual_loss_and_nested_materialize(self):
+        usvs = _StubUSVS()
+        m = UnifiedThoughtLoop(len(usvs.axes), ["SUBJECT", "OBJECT", "PREPOSITION"], width=16, max_steps=3, unk_ax=len(usvs.axes) - 1)
+        m.eval()
+
+        n_c = Node("PREPOSITION", "box", 2, "box", "NOUN", senses=["s_box"])
+        n_b = Node("OBJECT", "in", 1, "in", "ADP", senses=["s_in"], children=[n_c])
+        n_a = Node(REL_ROOT, "alice", 0, "alice", "PROPN", kind=KIND_NAME, children=[n_b])
+        q1 = Node(REL_ROOT, "who", 0, "who", "PRON", senses=["s_who"])
+        s1, v1, qv1 = encode_context([("e1", Tree("", n_a))], Tree("", q1), usvs)
+
+        m2_root = Node(REL_ROOT, "bob", 0, "bob", "PROPN", kind=KIND_NAME, children=[Node("OBJECT", "duck", 1, "duck", "NOUN", senses=["s_duck_n"])])
+        q2 = Node(REL_ROOT, "what", 0, "what", "PRON", senses=["s_what"])
+        s2, v2, qv2 = encode_context([("e2", Tree("", m2_root))], Tree("", q2), usvs)
+
+        items = [(s1, v1, qv1, [0], [1, 2]), (s2, v2, qv2, [1], [])]
+        with torch.no_grad():
+            ind = 0.5 * (m.loss(*items[0]) + m.loss(*items[1]))
+            bat = m.loss_batch(items)
+        self.assertAlmostEqual(float(bat.item()), float(ind.item()), places=4)
+
+        m.train()
+        bat_grad = m.loss_batch(items)
+        bat_grad.backward()
+
+        ws = m.materialize(s1, 0, [1, 2])
+        ans_t = ws.answer_tree()
+        self.assertIsNotNone(ans_t)
+        self.assertEqual(ans_t.root.children[0].token, "in")
+        self.assertEqual(ans_t.root.children[0].children[0].token, "box")
         self.assertGreater(m.route_dn.weight.grad.abs().sum().item() + m.route_up.weight.grad.abs().sum().item(), 0)
         self.assertGreater(m.bind_proj.weight.grad.abs().sum().item(), 0)
 
