@@ -1,0 +1,110 @@
+{
+  "passed": 3,
+  "n": 3,
+  "rows": [
+    {
+      "id": "saw_her_duck",
+      "passed": true,
+      "checks": {
+        "question_invariant": true,
+        "shared_answered_no_cont": true,
+        "dep_abstained_no_cont": true,
+        "cont_a_favored": true,
+        "cont_b_favored": true,
+        "continuations_differ": true
+      },
+      "no_cont": {
+        "active_count": 3,
+        "shared": "they",
+        "dep_a": null,
+        "dep_b": null
+      },
+      "cont_a": {
+        "active": [
+          0
+        ],
+        "shared": "they",
+        "dep_a": "duck",
+        "dep_b": null
+      },
+      "cont_b": {
+        "active": [
+          1
+        ],
+        "shared": "they",
+        "dep_a": null,
+        "dep_b": "her"
+      }
+    },
+    {
+      "id": "watched_her_trip",
+      "passed": true,
+      "checks": {
+        "question_invariant": true,
+        "shared_answered_no_cont": true,
+        "dep_abstained_no_cont": true,
+        "cont_a_favored": true,
+        "cont_b_favored": true,
+        "continuations_differ": true
+      },
+      "no_cont": {
+        "active_count": 3,
+        "shared": "i",
+        "dep_a": null,
+        "dep_b": null
+      },
+      "cont_a": {
+        "active": [
+          0
+        ],
+        "shared": "i",
+        "dep_a": "trip",
+        "dep_b": null
+      },
+      "cont_b": {
+        "active": [
+          1
+        ],
+        "shared": "i",
+        "dep_a": "trip",
+        "dep_b": "her"
+      }
+    },
+    {
+      "id": "man_with_telescope",
+      "passed": true,
+      "checks": {
+        "question_invariant": true,
+        "shared_answered_no_cont": true,
+        "dep_abstained_no_cont": true,
+        "cont_a_favored": true,
+        "cont_b_favored": true,
+        "continuations_differ": true
+      },
+      "no_cont": {
+        "active_count": 2,
+        "shared": "i",
+        "dep_a": null,
+        "dep_b": null
+      },
+      "cont_a": {
+        "active": [
+          0,
+          1
+        ],
+        "shared": "i",
+        "dep_a": null,
+        "dep_b": null
+      },
+      "cont_b": {
+        "active": [
+          0
+        ],
+        "shared": "i",
+        "dep_a": null,
+        "dep_b": "telescope"
+      }
+    }
+  ],
+  "ckpt": "runs/naomi_encoder/usvs3_scaled_best.pt"
+}

@@ -28,6 +28,32 @@ def _node_dense_map(graph: USVSGraph, sw: Optional[np.ndarray], dim: Optional[in
     return {n.id: _sparse_to_dense(n.coords, sw, dim) for n in graph.nodes}
 
 
+def _node_dense_opts(
+    graph: USVSGraph,
+    sw: Optional[np.ndarray],
+    dim: Optional[int] = None,
+    active_opts: Optional[Dict[int, List[int]]] = None,
+) -> Dict[int, np.ndarray]:
+    n_dim = len(sw) if sw is not None else int(dim or 0)
+    out: Dict[int, np.ndarray] = {}
+    for n in graph.nodes:
+        opts = n.coord_options or ((n.coords,) if n.coords else ())
+        if active_opts and n.id in active_opts:
+            idxs = [k for k in active_opts[n.id] if 0 <= k < len(opts)]
+            opts = tuple(opts[k] for k in idxs) if idxs else opts
+        if not opts:
+            out[n.id] = np.zeros((1, n_dim), dtype=np.float32)
+        else:
+            out[n.id] = np.stack([_sparse_to_dense(c, sw, dim) for c in opts], axis=0)
+    return out
+
+
+def _pair_max_sim(ma: np.ndarray, mb: np.ndarray) -> float:
+    if ma.size == 0 or mb.size == 0:
+        return 0.0
+    return float(np.max(ma @ mb.T))
+
+
 def _edges_by_parent(graph: USVSGraph) -> Dict[int, List[Tuple[str, int]]]:
     out: Dict[int, List[Tuple[str, int]]] = {}
     for p, rel, c in graph.edges:
@@ -45,6 +71,7 @@ class SentenceSlot:
     readings: Tuple[USVSReading, ...]
     graphs: Tuple[USVSGraph, ...]
     active: List[int] = field(default_factory=list)
+    active_opts: List[Dict[int, List[int]]] = field(default_factory=list)
 
 
 class ReadingLoop:
@@ -71,13 +98,24 @@ class ReadingLoop:
         self.slots.clear()
 
     def observe(self, bundle: ReadingBundle) -> int:
-        readings = tuple(bundle.readings)
+        src = bundle.packed or bundle.readings
+        readings = tuple(src)
         graphs = tuple(r.to_usvs_graph(self.usvs) for r in readings)
-        slot = SentenceSlot(readings=readings, graphs=graphs, active=list(range(len(readings))))
+        init_opts = [
+            {n.id: list(range(len(n.coord_options or ((n.coords,) if n.coords else ()))))
+             for n in g.nodes}
+            for g in graphs
+        ]
+        slot = SentenceSlot(readings=readings, graphs=graphs, active=list(range(len(readings))), active_opts=init_opts)
         self.slots.append(slot)
         # Re-open ambiguity across all stored slots whenever new passage context arrives
         for s in self.slots:
             s.active = list(range(len(s.readings)))
+            s.active_opts = [
+                {n.id: list(range(len(n.coord_options or ((n.coords,) if n.coords else ()))))
+                 for n in g.nodes}
+                for g in s.graphs
+            ]
         return len(self.slots) - 1
 
     def evidence_digest(self) -> str:
@@ -85,6 +123,7 @@ class ReadingLoop:
         h = hashlib.sha256()
         for s in self.slots:
             h.update(repr(s.active).encode("utf-8"))
+            h.update(repr(s.active_opts).encode("utf-8"))
             for g in s.graphs:
                 h.update(repr(g).encode("utf-8"))
         return h.hexdigest()
@@ -111,10 +150,16 @@ class ReadingLoop:
                 pairs.append((p, c))
         return pairs
 
-    def _cross_graph_coherence(self, ga: USVSGraph, gb: USVSGraph) -> float:
-        """Pure USVS node + effective edge-pair coherence between two sentence readings."""
-        da = _node_dense_map(ga, self.sw)
-        db = _node_dense_map(gb, self.sw)
+    def _cross_graph_coherence(
+        self,
+        ga: USVSGraph,
+        gb: USVSGraph,
+        opts_a: Optional[Dict[int, List[int]]] = None,
+        opts_b: Optional[Dict[int, List[int]]] = None,
+    ) -> float:
+        """DP USVS node + effective edge-pair coherence over factored node sense options."""
+        da = _node_dense_opts(ga, self.sw, active_opts=opts_a)
+        db = _node_dense_opts(gb, self.sw, active_opts=opts_b)
         total = 0.0
         for na in ga.nodes:
             va = da[na.id]
@@ -126,7 +171,7 @@ class ReadingLoop:
                 vb = db[nb.id]
                 if float(np.linalg.norm(vb)) < 1e-8 or self._is_unknown(nb):
                     continue
-                sim = float(np.dot(va, vb))
+                sim = _pair_max_sim(va, vb)
                 if self._has_axis(na, self._ax_someone) and self._has_axis(nb, self._ax_someone):
                     a_mine = self._has_axis(na, self._ax_mine)
                     b_mine = self._has_axis(nb, self._ax_mine)
@@ -144,19 +189,19 @@ class ReadingLoop:
         for a1, a2 in pa:
             best_pair = 0.0
             for b1, b2 in pb:
-                ps = float(np.dot(da[a1], db[b1])) * float(np.dot(da[a2], db[b2]))
+                ps = _pair_max_sim(da[a1], db[b1]) * _pair_max_sim(da[a2], db[b2])
                 if ps > best_pair:
                     best_pair = ps
             if best_pair > 0.02:
                 total += 2.5 * best_pair
 
         # Weight candidate coherence by continuation reading's own internal semantic harmony
-        harm_b = sum(max(0.0, float(np.dot(db[b1], db[b2]))) for b1, b2 in pb)
-        harm_a = sum(max(0.0, float(np.dot(da[a1], da[a2]))) for a1, a2 in pa)
+        harm_b = sum(max(0.0, _pair_max_sim(db[b1], db[b2])) for b1, b2 in pb)
+        harm_a = sum(max(0.0, _pair_max_sim(da[a1], da[a2])) for a1, a2 in pa)
         return total + 0.6 * harm_b + 0.4 * harm_a
 
     def deliberate(self, margin: float = 0.05) -> List[List[int]]:
-        """Score stored unranked readings strictly against other stored sentences' USVS graphs."""
+        """Score stored unranked readings and prune factored node sense options via USVS coherence."""
         if len(self.slots) <= 1:
             for s in self.slots:
                 s.active = list(range(len(s.readings)))
@@ -170,11 +215,31 @@ class ReadingLoop:
                 updated.append(list(slot.active))
                 continue
             scores = []
-            for gi in slot.graphs:
-                best = max(self._cross_graph_coherence(gi, go) for go in other_graphs)
+            for ri, gi in enumerate(slot.graphs):
+                oa = slot.active_opts[ri] if ri < len(slot.active_opts) else None
+                best = max(self._cross_graph_coherence(gi, go, oa, None) for go in other_graphs)
                 scores.append(best)
             top = max(scores)
             slot.active = [k for k, sc in enumerate(scores) if sc >= top - margin]
+
+            # Prune per-node sense options on active readings via full cross-graph coherence (margin DP)
+            for ri in slot.active:
+                ga = slot.graphs[ri]
+                oa = slot.active_opts[ri]
+                for na in ga.nodes:
+                    cur_opts = oa.get(na.id, [])
+                    if len(cur_opts) <= 1 or self._is_unknown(na):
+                        continue
+                    oa_trial = dict(oa)
+                    opt_scores = []
+                    for oi in cur_opts:
+                        oa_trial[na.id] = [oi]
+                        sc_o = max(self._cross_graph_coherence(ga, go, oa_trial, None) for go in other_graphs)
+                        opt_scores.append(sc_o)
+                    best_node_sc = max(opt_scores)
+                    kept_opts = [oi for oi, sc in zip(cur_opts, opt_scores) if sc >= best_node_sc - margin]
+                    if kept_opts and len(kept_opts) < len(cur_opts):
+                        oa[na.id] = kept_opts
             updated.append(list(slot.active))
         return updated
 
@@ -184,13 +249,14 @@ class ReadingLoop:
         qtree: Tree,
         reading: USVSReading,
         pgraph: USVSGraph,
+        p_active_opts: Optional[Dict[int, List[int]]] = None,
         sim_thr: float = 0.35,
     ) -> Optional[Tuple[int, Node, Tuple[tuple, ...]]]:
-        """Match a question USVSGraph to a single candidate passage reading."""
-        dq = _node_dense_map(qgraph, self.sw)
-        dp = _node_dense_map(pgraph, self.sw)
-        dq_raw = _node_dense_map(qgraph, None, len(self.sw))
-        dp_raw = _node_dense_map(pgraph, None, len(self.sw))
+        """Match a question USVSGraph to a single candidate passage reading (DP over factored options)."""
+        dq = _node_dense_opts(qgraph, self.sw)
+        dp = _node_dense_opts(pgraph, self.sw, active_opts=p_active_opts)
+        dq_raw = _node_dense_opts(qgraph, None, len(self.sw))
+        dp_raw = _node_dense_opts(pgraph, None, len(self.sw), active_opts=p_active_opts)
         q_by_id = {n.id: n for n in qgraph.nodes}
         p_by_id = {n.id: n for n in pgraph.nodes}
         q_par = _parent_of(qgraph)
@@ -208,14 +274,14 @@ class ReadingLoop:
         if q_root is None:
             return None
 
-        # Restriction vector if WH is "what animal" / "which room" (uses raw USVS axes to preserve taxonomy)
-        restrict_vec: Optional[np.ndarray] = None
+        # Restriction vectors if WH is "what animal" / "which room" (uses raw USVS axes to preserve taxonomy)
+        restrict_rows: Optional[np.ndarray] = None
         prep_mod_role: Optional[str] = None
         if q_wh.id in q_par:
             wp_id, wrel = q_par[q_wh.id]
             wp_node = q_by_id[wp_id]
             if wrel == "DESCRIPTION" and not self._is_unknown(wp_node) and float(np.linalg.norm(dq_raw[wp_id])) > 1e-8:
-                restrict_vec = dq_raw[wp_id]
+                restrict_rows = dq_raw[wp_id]
                 target_role = q_par[wp_id][1] if wp_id in q_par else wp_node.role
                 anchor_q_id = q_par[wp_id][0] if wp_id in q_par else qgraph.root
                 anc_n = q_by_id.get(anchor_q_id)
@@ -252,7 +318,7 @@ class ReadingLoop:
                             # Check sibling nominal next to WH (e.g. "what [animal] did...") attached to wp_id
                             sib_nouns = [c for rel, c in q_kids.get(wp_id, []) if c != q_wh.id and c != v_id and len(q_by_id[c].coords) > 4 and q_by_id[c].id == q_wh.id + 1]
                             if sib_nouns:
-                                restrict_vec = dq_raw[sib_nouns[0]]
+                                restrict_rows = dq_raw[sib_nouns[0]]
         else:
             return None
 
@@ -263,8 +329,7 @@ class ReadingLoop:
         va_q = dq[anchor_q.id]
         anchor_matches = []
         for pn in pgraph.nodes:
-            vp = dp[pn.id]
-            sim = float(np.dot(va_q, vp))
+            sim = _pair_max_sim(va_q, dp[pn.id])
             if sim >= sim_thr:
                 anchor_matches.append((sim, pn))
         if not anchor_matches:
@@ -279,7 +344,7 @@ class ReadingLoop:
             n for n in qgraph.nodes
             if n.id not in skip_ids and not self._is_unknown(n)
             and float(np.linalg.norm(dq[n.id])) > 1e-8 and len(n.coords) > 4
-            and (restrict_vec is None or n.id != q_wh.id + 1)
+            and (restrict_rows is None or n.id != q_wh.id + 1)
         ]
 
         candidates = []
@@ -287,7 +352,7 @@ class ReadingLoop:
             # Check extra Q content anchors align somewhere in P
             args_ok = True
             for qa in q_content_anchors:
-                best_arg = max((float(np.dot(dq[qa.id], dp[pn.id])) for pn in pgraph.nodes), default=0.0)
+                best_arg = max((_pair_max_sim(dq[qa.id], dp[pn.id]) for pn in pgraph.nodes), default=0.0)
                 if best_arg < sim_thr:
                     args_ok = False
                     break
@@ -327,25 +392,29 @@ class ReadingLoop:
                         if rel == "INDIRECT_OBJECT":
                             matched_ids.append(cid)
 
-            # Check WH semantic constraints (SOMEONE vs SOMETHING vs explicit restrict_vec)
+            # Check WH semantic constraints (SOMEONE vs SOMETHING vs explicit restrict_rows)
             for mid in matched_ids:
                 mnode = p_by_id[mid]
-                mv = dp[mid]
+                all_m_opts = mnode.coord_options or ((mnode.coords,) if mnode.coords else ())
+                surv_idxs = p_active_opts.get(mid, list(range(len(all_m_opts)))) if p_active_opts else list(range(len(all_m_opts)))
+                surv_coords = [all_m_opts[k] for k in surv_idxs if 0 <= k < len(all_m_opts)] or [mnode.coords]
                 if self._has_axis(q_wh, self._ax_someone):
                     if not (self._has_axis(mnode, self._ax_someone) or mnode.referent is not None):
                         # Accept animate nouns whose USVS signature contains person/human/someone
                         person_ax = self._ax.get("anc:person.n.01")
-                        if person_ax is None or not self._has_axis(mnode, person_ax):
+                        if person_ax is None or not any(a == person_ax and v > 0.0 for sc in surv_coords for a, v in sc):
                             continue
-                if restrict_vec is not None:
-                    if float(np.dot(dp_raw[mid], restrict_vec)) < 0.015:
+                if restrict_rows is not None:
+                    # Require every surviving option on the target referent to satisfy the WH restriction
+                    sims_m = dp_raw[mid] @ restrict_rows.T
+                    if sims_m.size == 0 or not bool(np.all(np.max(sims_m, axis=1) >= 0.015)):
                         continue
                 elif self._has_axis(q_wh, self._ax_something) and target_role == "OBJECT":
                     if any(a in self._verb_axes for a, _ in mnode.coords):
                         continue
                     if not self._verb_axes and not self._has_axis(mnode, self._ax_something):
                         continue
-                candidates.append((anc_sim, mid, mnode.coords))
+                candidates.append((anc_sim, mid, surv_coords[0]))
 
         if not candidates:
             return None
@@ -359,7 +428,8 @@ class ReadingLoop:
 
     def answer(self, question_bundle: ReadingBundle, decoder=None) -> Answer:
         """Answer iff all active surviving readings agree (withholding on unresolved ambiguity)."""
-        if not self.slots or not question_bundle.readings:
+        q_src = question_bundle.packed or question_bundle.readings
+        if not self.slots or not q_src:
             return Answer(None, False)
 
         # Evaluate across stored slots; within each slot, every active reading must agree if >1 active
@@ -369,10 +439,11 @@ class ReadingLoop:
             for r_idx in slot.active:
                 reading = slot.readings[r_idx]
                 pgraph = slot.graphs[r_idx]
+                p_opts = slot.active_opts[r_idx] if r_idx < len(slot.active_opts) else None
                 hits = []
-                for qr in question_bundle.readings:
+                for qr in q_src:
                     qg = qr.to_usvs_graph(self.usvs)
-                    res = self._answer_from_reading(qg, qr.tree, reading, pgraph)
+                    res = self._answer_from_reading(qg, qr.tree, reading, pgraph, p_active_opts=p_opts)
                     if res is not None:
                         hits.append(res)
                 # Prefer exact hit with highest anchor similarity if Q had multiple senses

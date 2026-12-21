@@ -16,9 +16,12 @@ matrices column 0 is the ROOT slot and column j+1 is token j.
 
 from __future__ import annotations
 
+import copy
+import heapq
+import itertools
 import zlib
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 import torch
@@ -415,6 +418,7 @@ class USVSNode:
     coords: Tuple[Tuple[int, float], ...]
     referent: Optional[int]
     role: str
+    coord_options: Tuple[Tuple[Tuple[int, float], ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -438,27 +442,50 @@ class USVSReading:
         axes = getattr(usvs, "_axis_index", None)
         if axes is None:
             axes = {a: idx for idx, a in enumerate(usvs.axes)}
+        sid_cache: Dict[str, Tuple[Tuple[int, float], ...]] = {}
+
+        def _sid_coords(sid: Optional[str]) -> Tuple[Tuple[int, float], ...]:
+            if not sid:
+                return ()
+            if sid in sid_cache:
+                return sid_cache[sid]
+            res: Tuple[Tuple[int, float], ...] = ()
+            try:
+                sig = usvs.sense_signature(sid)
+            except AttributeError:
+                sig = None
+            if sig is not None:
+                res = tuple(sorted((axes[a], float(v)) for a, v in sig.items() if v))
+            else:
+                vec = usvs.sense_dense(sid)
+                if vec is not None:
+                    res = tuple((int(i), float(vec[i])) for i in np.flatnonzero(vec))
+            sid_cache[sid] = res
+            return res
+
         raw_nodes = []
         edges = []
         root_id = -1
         for node, _d, parent in walk(self.tree.root):
             if node.token_index is None:
                 continue
-            sid = node.sense or (node.senses[0] if node.senses else None)
-            coords: Tuple[Tuple[int, float], ...] = ()
-            if sid:
-                try:
-                    sig = usvs.sense_signature(sid)
-                except AttributeError:
-                    sig = None
-                if sig is not None:
-                    coords = tuple(sorted((axes[a], float(v)) for a, v in sig.items() if v))
-                else:
-                    vec = usvs.sense_dense(sid)
-                    if vec is not None:
-                        coords = tuple((int(i), float(vec[i])) for i in np.flatnonzero(vec))
+            sids = [node.sense] if node.sense else list(node.senses)
+            opts: List[Tuple[Tuple[int, float], ...]] = []
+            seen_opts: Set[Tuple[Tuple[int, float], ...]] = set()
+            for sid in sids:
+                c = _sid_coords(sid)
+                if c and c not in seen_opts:
+                    seen_opts.add(c)
+                    opts.append(c)
+            coords = opts[0] if opts else ()
             referent = node.token_index if node.kind == KIND_NAME or node.pos == "PRON" else None
-            raw_nodes.append(USVSNode(id=node.token_index, coords=coords, referent=referent, role=node.rel))
+            raw_nodes.append(USVSNode(
+                id=node.token_index,
+                coords=coords,
+                referent=referent,
+                role=node.rel,
+                coord_options=tuple(opts),
+            ))
             if parent is not None and parent.token_index is not None:
                 edges.append((parent.token_index, node.rel, node.token_index))
             elif node.rel == REL_ROOT:
@@ -473,6 +500,7 @@ class ReadingBundle:
     """Unranked set of valid USVS readings emitted for a sentence."""
     sentence: str
     readings: List[USVSReading]
+    packed: List[USVSReading] = field(default_factory=list)
 
 
 def checkpoint_d_axes(ck: dict) -> Optional[int]:
@@ -548,6 +576,7 @@ class NaomiEncoder:
         self.grammar_weight = float(grammar_weight)
         self._grammar_masks = _compile_grammar(self.grammar, rel_labels)
         self._grammar_validator = None
+        self._gv_pair_cache: Dict[tuple, List[int]] = {}
 
     @classmethod
     def load(cls, path: str, usvs=None, grammar=None, grammar_weight: float = 0.0) -> "NaomiEncoder":
@@ -575,6 +604,22 @@ class NaomiEncoder:
         s = self.net.arc_scores(H)
         s = s.masked_fill(~head_mask(b["node"]), NEG)
         return H, F.log_softmax(s, -1)[0].numpy(), f
+
+    @torch.no_grad()
+    def arc_logprobs_batch(self, infos_list: Sequence[Sequence[TokenInfo]]):
+        """Batched forward pass over equal-length POS variants -> list[(H [1, T, D], logp [T, T+1])]."""
+        if not infos_list:
+            return []
+        if len(infos_list) == 1:
+            H, lp, _ = self.arc_logprobs(infos_list[0])
+            return [(H, lp)]
+        feats = [self.builder.build(infs) for infs in infos_list]
+        b = collate(feats, self.builder, self.n_sub)
+        H = self.net.encode(b["pos"], b["subs"], b["meaning"], b["name"], b["hashed"], b["lengths"])
+        s = self.net.arc_scores(H).masked_fill(~head_mask(b["node"]), NEG)
+        lp = F.log_softmax(s, -1).numpy()
+        T = len(infos_list[0])
+        return [(H[i : i + 1, :T], lp[i, :T, : T + 1]) for i in range(len(infos_list))]
 
     @torch.no_grad()
     def _rels(self, H, pairs: List[Tuple[int, int]], infos: Optional[Sequence[TokenInfo]] = None):
@@ -706,19 +751,304 @@ class NaomiEncoder:
     def _reading_is_valid(self, heads: Dict[int, int], rels: Dict[int, str], infos: Sequence[TokenInfo]) -> bool:
         return not self._reading_violations(heads, rels, infos)
 
-    def _pos_variants(self, sentence: str, max_pos_variants: int = 24) -> Tuple[List[str], List[List[str]], List[List[TokenInfo]]]:
+    def _pair_allowed_rels(self, infos: Sequence[TokenInfo]) -> Dict[Tuple[int, int], List[int]]:
+        """Precompute GrammarValidator-licensed relation IDs for every (head, dep) pair."""
+        val = self._get_grammar_validator()
+        out: Dict[Tuple[int, int], List[int]] = {}
+        nodes = [i for i, t in enumerate(infos) if t.is_node]
+        for hi in nodes:
+            hp = infos[hi].pos
+            hs = tuple(infos[hi].subtypes)
+            for di in nodes:
+                if hi == di:
+                    continue
+                dp = infos[di].pos
+                ds = tuple(infos[di].subtypes)
+                side = BEFORE if di < hi else AFTER
+                ck = (hp, hs, dp, ds, side)
+                cached = self._gv_pair_cache.get(ck)
+                if cached is None:
+                    cached = [
+                        ri for ri, rname in enumerate(self.rel_labels)
+                        if rname != REL_ROOT and val.allows(hp, hs, dp, ds, side, rname)
+                    ]
+                    self._gv_pair_cache[ck] = cached
+                if cached:
+                    out[(hi, di)] = cached
+        return out
+
+    @torch.no_grad()
+    def _rels_masked(
+        self,
+        H,
+        pairs: List[Tuple[int, int]],
+        infos: Sequence[TokenInfo],
+        pair_rels: Dict[Tuple[int, int], List[int]],
+    ) -> Tuple[List[int], List[float]]:
+        """Choose highest-scoring GrammarValidator-licensed relation label for each arc."""
+        if not pairs:
+            return [], []
+        dep = torch.tensor([p[0] for p in pairs])
+        hd = torch.tensor([p[1] for p in pairs])
+        lg = self.net.rel_logits(H, torch.zeros_like(dep), dep, hd)
+        lp = F.log_softmax(lg, -1)
+        lg2 = lg.clone()
+        lg2[:, self._root_rel] = NEG
+        for k, (di, hs) in enumerate(pairs):
+            if hs == 0:
+                lg2[k] = NEG
+                lg2[k, self._root_rel] = 0.0
+            else:
+                ar = pair_rels.get((hs - 1, di))
+                if ar:
+                    mask = torch.full((lg.shape[1],), NEG)
+                    mask[ar] = 0.0
+                    lg2[k] = lg[k] + mask
+        ids = lg2.argmax(-1)
+        return ids.tolist(), lp[torch.arange(len(pairs)), ids].tolist()
+
+    def _clause_root_bias(self, infos: Sequence[TokenInfo]) -> np.ndarray:
+        """Structural bias preventing embedded infinitives/participles or non-clauses from hijacking ROOT."""
+        bias = np.zeros(len(infos), dtype=float)
+        has_clause = any(t.pos in ("VERB", "AUX") for t in infos)
+        if not has_clause:
+            return bias
+        for i, t in enumerate(infos):
+            if t.pos in ("VERB", "AUX"):
+                if i > 0 and "PRE_VERB_PARTICLE" in infos[i - 1].subtypes:
+                    bias[i] -= 12.0
+                if "PARTICIPLE" in t.subtypes and not (i > 0 and infos[i - 1].pos == "AUX"):
+                    bias[i] -= 6.0
+                if i > 0 and infos[i - 1].pos in ("SCONJ",) or (i > 1 and "FRONT_LINKER" in infos[i - 2].subtypes):
+                    bias[i] -= 4.0
+            elif t.pos != "CCONJ":
+                bias[i] -= 8.0
+        return bias
+
+    def _solve_constrained_mst(
+        self,
+        sentence: str,
+        infos: Sequence[TokenInfo],
+        H,
+        logp: np.ndarray,
+        pair_rels: Dict[Tuple[int, int], List[int]],
+        root_bias: np.ndarray,
+        include_arcs: Optional[Dict[int, int]] = None,
+        exclude_arcs: Optional[Set[Tuple[int, int]]] = None,
+        root_only: Optional[int] = None,
+        score_floor: float = NEG / 2,
+    ) -> Optional[Tuple[Proposal, int, np.ndarray]]:
+        """Solve MST over grammar-admissible edges and labels; return None if below upper-bound floor."""
+        nodes = [i for i, t in enumerate(infos) if t.is_node]
+        if not nodes:
+            return None
+        slot = {i: k + 1 for k, i in enumerate(nodes)}
+        W = np.full((len(nodes) + 1, len(nodes) + 1), NEG)
+        W_raw = np.full((len(nodes) + 1, len(nodes) + 1), NEG)
+        use_g = bool(self._grammar_masks and self.grammar_weight)
+
+        for d_i, i in enumerate(nodes):
+            W_raw[0, d_i + 1] = logp[i, 0]
+            W[0, d_i + 1] = logp[i, 0] + root_bias[i]
+            for j in nodes:
+                if i == j:
+                    continue
+                raw_s = logp[i, j + 1]
+                if raw_s <= NEG / 2:
+                    continue
+                side = BEFORE if i < j else AFTER
+                g_add = self.grammar_weight if (use_g and (infos[j].pos, infos[i].pos, side) in self._grammar_masks) else 0.0
+                W_raw[slot[j], d_i + 1] = raw_s + g_add
+                if (j, i) in pair_rels:
+                    W[slot[j], d_i + 1] = raw_s + max(self.grammar_weight, 0.25)
+                else:
+                    W[slot[j], d_i + 1] = raw_s - 1.0e4
+
+        if exclude_arcs:
+            for di, col in exclude_arcs:
+                if di in slot:
+                    hslot = 0 if col == 0 else slot.get(col - 1, -1)
+                    if hslot >= 0:
+                        W[hslot, slot[di]] = NEG
+
+        if include_arcs:
+            for di, col in include_arcs.items():
+                if di not in slot:
+                    continue
+                k = slot[di]
+                hslot = 0 if col == 0 else slot.get(col - 1, -1)
+                if hslot < 0 or W[hslot, k] <= NEG / 2:
+                    return None
+                keep = W[hslot, k]
+                W[:, k] = NEG
+                W[hslot, k] = keep
+
+        if root_only is not None:
+            if root_only not in slot or W[0, slot[root_only]] <= NEG / 2:
+                return None
+            r = slot[root_only]
+            keep_r = W[0, r]
+            W[0, :] = NEG
+            W[0, r] = keep_r
+
+        h = decode_heads(W)
+        if tree_score(W, h) <= NEG / 2:
+            return None
+        raw_head_sc = tree_score(W_raw, h)
+        if raw_head_sc < score_floor:
+            return None
+
+        heads = {i: (0 if h[slot[i]] == 0 else nodes[h[slot[i]] - 1] + 1) for i in nodes}
+        order = sorted(heads)
+        pairs = [(i, heads[i]) for i in order]
+        ids, lps = self._rels_masked(H, pairs, infos, pair_rels)
+        rels = {i: self.rel_labels[k] for i, k in zip(order, ids)}
+        n_viol = len(self._reading_violations(heads, rels, infos))
+        prop = Proposal(build_tree(sentence, infos, heads, rels), raw_head_sc + float(sum(lps)), heads, rels)
+        return prop, n_viol, W_raw
+
+    def _enumerate_valid_trees(
+        self,
+        sentence: str,
+        infos: Sequence[TokenInfo],
+        beam_margin: float = 9.0,
+        max_structs: int = 24,
+        precomputed: Optional[Tuple[torch.Tensor, np.ndarray]] = None,
+        global_min_viol: Optional[int] = None,
+        global_best_score: Optional[float] = None,
+    ) -> List[Tuple[int, Proposal]]:
+        """Recursive Murty k-best MST partitioning over grammar-valid edges until beam_margin exhausts."""
+        nodes = [i for i, t in enumerate(infos) if t.is_node]
+        if not nodes:
+            return []
+        if precomputed is not None:
+            H, logp = precomputed
+        else:
+            H, logp, _ = self.arc_logprobs(infos)
+        pair_rels = self._pair_allowed_rels(infos)
+        root_bias = self._clause_root_bias(infos)
+        slot = {i: k + 1 for k, i in enumerate(nodes)}
+
+        # Seed unconstrained MST + every clause root candidate (no arbitrary k=4 root cutoff)
+        root_seeds: List[Optional[int]] = [None]
+        clause_cands = [i for i in nodes if infos[i].pos in ("VERB", "AUX")]
+        clause_cands.sort(key=lambda i: -(logp[i, 0] + root_bias[i]))
+        root_seeds.extend(clause_cands[:4])
+
+        seen_arcs: Set[Tuple[Tuple[int, int], ...]] = set()
+        seeds: List[Tuple[int, Proposal, Optional[int], np.ndarray]] = []
+        W_raw_ref: Optional[np.ndarray] = None
+        for ro in root_seeds:
+            res = self._solve_constrained_mst(sentence, infos, H, logp, pair_rels, root_bias, root_only=ro)
+            if res is None:
+                continue
+            prop, nv, W_raw = res
+            if W_raw_ref is None:
+                W_raw_ref = W_raw
+            akey = tuple(sorted(prop.heads.items()))
+            if akey not in seen_arcs:
+                seen_arcs.add(akey)
+                r_idx = next(i for i, h_val in prop.heads.items() if h_val == 0)
+                seeds.append((nv, prop, r_idx, W_raw))
+
+        if not seeds or W_raw_ref is None:
+            return []
+
+        min_viol = min(nv for nv, _p, _r, _w in seeds)
+        best_score = max(p.score for nv, p, _r, _w in seeds if nv == min_viol)
+        if global_min_viol is not None and min_viol > global_min_viol:
+            return []
+        if global_best_score is not None and (global_min_viol is None or min_viol == global_min_viol):
+            if best_score < global_best_score - beam_margin:
+                return []
+        eff_floor = best_score - beam_margin
+        if global_best_score is not None and (global_min_viol is None or min_viol == global_min_viol):
+            eff_floor = max(eff_floor, global_best_score - beam_margin)
+
+        # Murty priority queue self-looping within beam_margin until no new valid trees can be produced
+        pq: list = []
+        seq_id = 0
+        results: List[Tuple[int, Proposal]] = []
+        emitted_keys: Set[Tuple[Tuple[int, int, str], ...]] = set()
+
+        for nv, prop, r_idx, _w in seeds:
+            if nv == min_viol and prop.score >= eff_floor:
+                heapq.heappush(pq, (-prop.score, seq_id, nv, prop, {}, set(), r_idx))
+                seq_id += 1
+
+        while pq and len(results) < max_structs:
+            _neg, _sid, nv, prop, inc, exc, ro = heapq.heappop(pq)
+            if prop.score < best_score - beam_margin and results:
+                break
+            rkey = tuple(sorted((i, prop.heads[i], prop.rels[i]) for i in prop.heads))
+            if rkey not in emitted_keys:
+                emitted_keys.add(rkey)
+                results.append((nv, prop))
+                if len(results) >= max_structs:
+                    break
+
+            # Branch in ascending local head-margin order over nodes not yet fixed in inc
+            branch_edges: List[Tuple[float, int, int]] = []
+            for di, cur_h in prop.heads.items():
+                if di in inc or cur_h == 0:
+                    continue
+                cur_slot = slot[cur_h - 1]
+                cur_w = W_raw_ref[cur_slot, slot[di]]
+                best_alt = NEG
+                for hj in nodes:
+                    if hj == di or (hj + 1) == cur_h or (di, hj + 1) in exc:
+                        continue
+                    if (hj, di) in pair_rels:
+                        aw = W_raw_ref[slot[hj], slot[di]]
+                        if aw > best_alt:
+                            best_alt = aw
+                gap = cur_w - best_alt
+                if best_alt > NEG / 2 and gap <= beam_margin + 2.0:
+                    branch_edges.append((gap, di, cur_h))
+            branch_edges.sort()
+
+            inc_cur = dict(inc)
+            for _gap, di, cur_h in branch_edges[:8]:
+                sub_inc = dict(inc_cur)
+                new_exc = set(exc)
+                new_exc.add((di, cur_h))
+                sub = self._solve_constrained_mst(
+                    sentence, infos, H, logp, pair_rels, root_bias,
+                    include_arcs=sub_inc, exclude_arcs=new_exc, root_only=ro,
+                    score_floor=best_score - beam_margin,
+                )
+                inc_cur[di] = cur_h
+                if sub is None:
+                    continue
+                prop2, nv2, _ = sub
+                if nv2 <= min_viol and prop2.score >= best_score - beam_margin:
+                    if nv2 < min_viol:
+                        min_viol = nv2
+                        best_score = prop2.score
+                        results = [(n_old, p_old) for n_old, p_old in results if n_old == min_viol]
+                    else:
+                        best_score = max(best_score, prop2.score)
+                    akey2 = tuple(sorted(prop2.heads.items()))
+                    if akey2 not in seen_arcs:
+                        seen_arcs.add(akey2)
+                        heapq.heappush(pq, (-prop2.score, seq_id, nv2, prop2, sub_inc, new_exc, ro))
+                        seq_id += 1
+
+        return results
+
+    def _pos_variants(self, sentence: str, max_pos_variants: Optional[int] = None) -> Tuple[List[str], List[List[str]], List[List[TokenInfo]]]:
         if self._reader is None:
             self._reader = Reader(use_encoder=False, cache_path=None)
         norm = normalize(sentence)
         words = self._reader._get_parser()._tag(norm)
         from src.parser.pos_tagger import get_possible_tags
+        from nltk.corpus import wordnet as _wn
         toks = [w.text.lower() for w in words]
         def_pos = [w.pos.name for w in words]
         subs = [[getattr(st, "name", str(st)) for st in (w.subtypes or [])] for w in words]
 
         usvs = self.builder.usvs
         lang = self._reader.lang
-        from .reader import _wn_senses
         _wn_map = {"NOUN": "n", "VERB": "v", "ADJ": "a", "ADV": "r"}
         node_cache: Dict[Tuple[int, str], Optional[TokenInfo]] = {}
 
@@ -750,19 +1080,24 @@ class NaomiEncoder:
                     if got:
                         valid_senses = got
                         break
+            # Nominalized ADJ fallback via WordNet adjective-to-noun morphy (e.g. "youngest" -> "young.n.01")
+            if not valid_senses and n.kind != KIND_NAME and p == "NOUN" and def_pos[i] == "ADJ":
+                base = _wn.morphy(t, "a")
+                if base:
+                    got = [sid for sid in _wn_senses(base, "n", strict_pos=True) if _has_vec(sid)]
+                    if got:
+                        valid_senses = got
             if n.kind != KIND_NAME and p in ("NOUN", "VERB", "ADJ", "ADV") and not valid_senses:
                 if p != def_pos[i]:
                     node_cache[key] = None
                     return None
             strict_out = list(valid_senses) or list(n_strict.senses) or list(n.senses)
             # Preserve closed-class output USVS senses on subtype flips (e.g. FRONT_LINKER PRON -> DET)
-            # without perturbing EncoderNet's POS-aligned input `n.senses`.
             if p != def_pos[i] and p in ("DET", "PRON") and not strict_out:
                 n_def = make_node(REL_UNATTACHED, t, i, def_pos[i], None, subs[i], lang, strict_pos=True)
                 def_closed = [sid for sid in n_def.senses if _has_vec(sid)]
                 if def_closed:
                     strict_out = def_closed
-            # Keep EncoderNet input features aligned with default training distribution while storing strict output senses.
             inf = TokenInfo(t, p, list(subs[i]), n.kind, list(n.senses), n.lemma)
             setattr(inf, "_strict_senses", strict_out)
             node_cache[key] = inf
@@ -782,48 +1117,97 @@ class NaomiEncoder:
                 cand.append("PRON")
             if "FRONT_LINKER" in subs[i] and p0 == "PRON" and "DET" not in cand:
                 cand.append("DET")
-            if p0 == "ADJ" and i > 0 and def_pos[i - 1] in ("DET", "ADJ") and "NOUN" not in cand:
+            if p0 == "ADJ" and i > 0 and def_pos[i - 1] in ("DET", "ADJ", "NOUN", "PROPN") and "NOUN" not in cand:
+                cand.append("NOUN")
+            if p0 == "AUX" and i > 0 and def_pos[i - 1] in ("DET", "ADJ") and "NOUN" not in cand:
                 cand.append("NOUN")
             kept = [p for p in cand if p == p0 or make_info(i, p) is not None]
             choices.append(kept[:4] if kept else [p0])
 
-        # Probe default tagger parse once; greedily resolve non-local grammar conflicts if present.
-        viol_idxs: set = set()
+        # Iterative conflict-driven POS repair using batched arc_logprobs + GrammarValidator-masked MST
+        def _score_batch(seqs: Sequence[Sequence[str]]) -> List[Tuple[int, set]]:
+            built = []
+            valid_infs = []
+            for seq in seqs:
+                infs = [make_info(i, p) for i, p in enumerate(seq)]
+                if any(x is None for x in infs):
+                    built.append(None)
+                else:
+                    idx_v = len(valid_infs)
+                    valid_infs.append(infs)
+                    built.append(idx_v)
+            enc_outs = self.arc_logprobs_batch(valid_infs) if valid_infs else []
+            out: List[Tuple[int, set]] = []
+            for slot_b in built:
+                if slot_b is None:
+                    out.append((999, set()))
+                    continue
+                infs = valid_infs[slot_b]
+                H, logp = enc_outs[slot_b]
+                pair_rels = self._pair_allowed_rels(infs)
+                rb = self._clause_root_bias(infs)
+                nodes = [i for i, t in enumerate(infs) if t.is_node]
+                res0 = self._solve_constrained_mst(sentence, infs, H, logp, pair_rels, rb, root_only=None)
+                best_nv = 999
+                best_heads: Dict[int, int] = {}
+                best_viols: List[int] = []
+                if res0 is not None:
+                    best_nv = res0[1]
+                    best_heads = res0[0].heads
+                    best_viols = self._reading_violations(best_heads, res0[0].rels, infs)
+                if best_nv > 0:
+                    verbs = [i for i in nodes if infs[i].pos in ("VERB", "AUX")]
+                    verbs.sort(key=lambda i: -(logp[i, 0] + rb[i]))
+                    for ro in verbs[:2]:
+                        res1 = self._solve_constrained_mst(sentence, infs, H, logp, pair_rels, rb, root_only=ro)
+                        if res1 is not None and res1[1] < best_nv:
+                            best_nv = res1[1]
+                            best_heads = res1[0].heads
+                            best_viols = self._reading_violations(best_heads, res1[0].rels, infs)
+                            if best_nv == 0:
+                                break
+                cset: set = set()
+                for vi in best_viols:
+                    for off in (-1, 0, 1):
+                        if 0 <= vi + off < len(infs):
+                            cset.add(vi + off)
+                    hi = best_heads.get(vi, 0)
+                    if hi > 0:
+                        for off in (-1, 0, 1):
+                            if 0 <= (hi - 1) + off < len(infs):
+                                cset.add((hi - 1) + off)
+                out.append((best_nv, cset))
+            return out
+
+        cur_seq = list(def_pos)
+        cur_cnt, viol_idxs = _score_batch([cur_seq])[0]
         repaired_pos: Optional[List[str]] = None
-        base_infos = [make_info(i, p) for i, p in enumerate(def_pos)]
-        if all(x is not None for x in base_infos):
-            bp = self.propose_infos(sentence, base_infos, k=1)  # type: ignore[arg-type]
-            if bp:
-                cur_viols = self._reading_violations(bp[0].heads, bp[0].rels, base_infos)  # type: ignore[arg-type]
-                for vi in cur_viols:
-                    viol_idxs.add(vi)
-                    if bp[0].heads.get(vi, 0) != 0:
-                        viol_idxs.add(bp[0].heads[vi] - 1)
-                if cur_viols:
-                    cur_seq = list(def_pos)
-                    cur_cnt = len(cur_viols)
-                    for i in sorted(viol_idxs):
-                        if len(choices[i]) <= 1:
-                            continue
-                        best_alt = None
-                        best_cnt = cur_cnt
-                        for alt in choices[i][1:]:
-                            trial_seq = list(cur_seq)
-                            trial_seq[i] = alt
-                            trial_infs = [make_info(k, p) for k, p in enumerate(trial_seq)]
-                            if any(x is None for x in trial_infs):
-                                continue
-                            tp = self.propose_infos(sentence, trial_infs, k=1)  # type: ignore[arg-type]
-                            if tp:
-                                nc = len(self._reading_violations(tp[0].heads, tp[0].rels, trial_infs))  # type: ignore[arg-type]
-                                if nc < best_cnt:
-                                    best_cnt = nc
-                                    best_alt = alt
-                        if best_alt is not None:
-                            cur_seq[i] = best_alt
-                            cur_cnt = best_cnt
-                    if cur_cnt < len(cur_viols):
-                        repaired_pos = cur_seq
+        if cur_cnt > 0:
+            for _step in range(min(4, cur_cnt + 1)):
+                if cur_cnt == 0:
+                    break
+                trials: List[List[str]] = []
+                for i in sorted(viol_idxs):
+                    if len(choices[i]) <= 1:
+                        continue
+                    for alt in choices[i]:
+                        if alt != cur_seq[i]:
+                            tr = list(cur_seq)
+                            tr[i] = alt
+                            trials.append(tr)
+                if not trials:
+                    break
+                scored_tr = _score_batch(trials)
+                best_idx = min(range(len(trials)), key=lambda k: scored_tr[k][0])
+                best_cnt, best_cset = scored_tr[best_idx]
+                if best_cnt < cur_cnt:
+                    cur_seq = trials[best_idx]
+                    cur_cnt = best_cnt
+                    viol_idxs = best_cset
+                else:
+                    break
+            if tuple(cur_seq) != tuple(def_pos):
+                repaired_pos = cur_seq
 
         closed_tags = frozenset(("DET", "PRON", "ADP", "PART", "SCONJ", "CCONJ", "AUX"))
         amb_idxs = sorted(
@@ -831,9 +1215,10 @@ class NaomiEncoder:
             key=lambda i: (0 if any(p in closed_tags for p in choices[i]) else 1, 0 if i in viol_idxs else 1, i),
         )
 
-        # Build coherent POS combinations: default, repaired sequence, single-token flips, then local pairs.
-        combos: List[Tuple[str, ...]] = [tuple(def_pos)]
-        seen_combos = {tuple(def_pos)}
+        # Build coherent POS combinations around repaired/default
+        anchor_seq = repaired_pos if repaired_pos is not None else list(def_pos)
+        combos: List[Tuple[str, ...]] = [tuple(anchor_seq)]
+        seen_combos = {tuple(anchor_seq)}
 
         def add_combo(seq: List[str]):
             tup = tuple(seq)
@@ -841,18 +1226,29 @@ class NaomiEncoder:
                 seen_combos.add(tup)
                 combos.append(tup)
 
-        if repaired_pos is not None:
-            add_combo(repaired_pos)
+        add_combo(def_pos)
 
+        cap = max_pos_variants if max_pos_variants is not None else 28
         for i in amb_idxs:
-            if len(combos) >= max_pos_variants:
+            if len(combos) >= cap:
                 break
-            for alt in choices[i][1:]:
-                seq = list(def_pos)
-                seq[i] = alt
-                add_combo(seq)
+            for alt in choices[i]:
+                if alt != anchor_seq[i]:
+                    seq = list(anchor_seq)
+                    seq[i] = alt
+                    add_combo(seq)
 
-        # Pair flips for nearby tokens (closed-class/open-class or local multi-POS co-disambiguation)
+        if repaired_pos is not None:
+            for i in amb_idxs:
+                if len(combos) >= cap:
+                    break
+                for alt in choices[i]:
+                    if alt != def_pos[i]:
+                        seq = list(def_pos)
+                        seq[i] = alt
+                        add_combo(seq)
+
+        # Local pairs for co-disambiguating adjacent ambiguous tokens (e.g. her+duck, watched+trip)
         pair_candidates = []
         for idx_a, i in enumerate(amb_idxs):
             for j in amb_idxs[idx_a + 1:]:
@@ -862,19 +1258,23 @@ class NaomiEncoder:
                     pair_candidates.append((-closed_pair, -viol_pair, abs(i - j), i, j))
         pair_candidates.sort()
         for _, _, _, i, j in pair_candidates:
-            if len(combos) >= max_pos_variants:
+            if len(combos) >= cap:
                 break
-            for ai in choices[i][1:]:
-                for aj in choices[j][1:]:
-                    if len(combos) >= max_pos_variants:
+            for ai in choices[i]:
+                if ai == anchor_seq[i]:
+                    continue
+                for aj in choices[j]:
+                    if aj == anchor_seq[j]:
+                        continue
+                    if len(combos) >= cap:
                         break
-                    seq = list(def_pos)
+                    seq = list(anchor_seq)
                     seq[i] = ai
                     seq[j] = aj
                     add_combo(seq)
 
         variants: List[List[TokenInfo]] = []
-        for tup in combos[:max_pos_variants]:
+        for tup in combos[:cap]:
             infs = [make_info(i, p) for i, p in enumerate(tup)]
             if all(x is not None for x in infs):
                 variants.append(infs)  # type: ignore[arg-type]
@@ -884,36 +1284,58 @@ class NaomiEncoder:
         self,
         sentence: str,
         k_trees: int = 4,
-        max_pos_variants: int = 24,
+        max_pos_variants: Optional[int] = None,
         beam_margin: float = 9.0,
         grammar_filter: bool = True,
         expand_senses: bool = True,
         max_sense_combos_per_struct: int = 12,
-        max_readings: int = 24,
+        max_readings: Optional[int] = None,
     ) -> ReadingBundle:
-        """Emit an unranked bundle of structurally valid, POS- and sense-coherent USVS trees."""
-        import copy
-        import itertools
+        """Emit an unranked bundle of structurally valid USVS trees via recursive grammar-masked search."""
         usvs = self.builder.usvs
         _toks, _subs, variants = self._pos_variants(sentence, max_pos_variants=max_pos_variants)
         if not variants:
-            return ReadingBundle(sentence=sentence, readings=[])
+            return ReadingBundle(sentence=sentence, readings=[], packed=[])
 
+        max_structs_per_pos = max(12, k_trees * 4)
         candidates: List[Tuple[int, float, Tree, List[TokenInfo]]] = []
-        for infos_v in variants:
-            props = self.propose_infos(sentence, infos_v, k=k_trees)
-            for p in props:
-                n_viol = len(self._reading_violations(p.heads, p.rels, infos_v)) if grammar_filter else 0
-                candidates.append((n_viol, p.score, p.tree, infos_v))
+        if grammar_filter:
+            batched = self.arc_logprobs_batch(variants)
+            g_min_viol: Optional[int] = None
+            g_best_score: Optional[float] = None
+            for infos_v, pre in zip(variants, batched):
+                enumerated = self._enumerate_valid_trees(
+                    sentence, infos_v, beam_margin=beam_margin, max_structs=max_structs_per_pos,
+                    precomputed=pre, global_min_viol=g_min_viol, global_best_score=g_best_score,
+                )
+                for n_viol, p in enumerated:
+                    candidates.append((n_viol, p.score, p.tree, infos_v))
+                    if g_min_viol is None or n_viol < g_min_viol:
+                        g_min_viol = n_viol
+                        g_best_score = p.score
+                    elif n_viol == g_min_viol:
+                        g_best_score = p.score if g_best_score is None else max(g_best_score, p.score)
+        else:
+            for infos_v in variants:
+                for p in self.propose_infos(sentence, infos_v, k=k_trees):
+                    candidates.append((0, p.score, p.tree, infos_v))
 
         if not candidates:
-            return ReadingBundle(sentence=sentence, readings=[])
+            return ReadingBundle(sentence=sentence, readings=[], packed=[])
 
         min_viol = min(nv for nv, _s, _t, _inf in candidates)
         scored_structs = [(s, t, infs) for nv, s, t, infs in candidates if nv == min_viol]
 
-        # When any reading has a predicate root (VERB/AUX), filter non-verbal fragment roots.
-        clause_roots = [(s, t, infs) for s, t, infs in scored_structs if t.root.pos in ("VERB", "AUX")]
+        # When any reading has a predicate root (VERB/AUX), filter non-verbal fragment roots
+        # except legitimate clause-coordinating CCONJ roots whose direct dependents are COORDINATION.
+        def _is_valid_clause_root(tr: Tree) -> bool:
+            if tr.root.pos in ("VERB", "AUX"):
+                return True
+            if tr.root.pos == "CCONJ" and tr.root.children:
+                return all(c.rel == "COORDINATION" for c in tr.root.children)
+            return False
+
+        clause_roots = [(s, t, infs) for s, t, infs in scored_structs if _is_valid_clause_root(t)]
         if clause_roots:
             scored_structs = clause_roots
 
@@ -930,12 +1352,54 @@ class NaomiEncoder:
                 seen_struct_keys.add(arcs)
                 kept_structs.append((t, infs))
 
+        sig_cache: Dict[str, Tuple[tuple, ...]] = {}
+
         def _vec_sig(sid: str) -> Tuple[tuple, ...]:
+            if sid in sig_cache:
+                return sig_cache[sid]
             v = usvs.sense_dense(sid)
             if v is None:
-                return ()
-            nz = np.flatnonzero(v)
-            return tuple((int(ix), round(float(v[ix]), 5)) for ix in nz)
+                res: Tuple[tuple, ...] = ()
+            else:
+                nz = np.flatnonzero(v)
+                res = tuple((int(ix), round(float(v[ix]), 5)) for ix in nz)
+            sig_cache[sid] = res
+            return res
+
+        # Build factored packed readings preserving ALL strict-POS USVS senses per node (zero cap!)
+        packed_by_key: Dict[Tuple[tuple, ...], USVSReading] = {}
+        struct_senses: List[Tuple[Tree, Dict[int, List[str]], Dict[int, str]]] = []
+        for struct_tree, infs in kept_structs:
+            per_node_senses: Dict[int, List[str]] = {}
+            t_packed = copy.deepcopy(struct_tree)
+            pkey_parts = []
+            for n, _, p in walk(t_packed.root):
+                if n.token_index is None:
+                    continue
+                inf = infs[n.token_index]
+                strict_s = getattr(inf, "_strict_senses", inf.senses)
+                unique_sids: List[str] = []
+                seen_vecs = set()
+                if inf.kind != KIND_NAME and strict_s:
+                    for sid in strict_s:
+                        vsig = _vec_sig(sid)
+                        if vsig and vsig not in seen_vecs:
+                            seen_vecs.add(vsig)
+                            unique_sids.append(sid)
+                if unique_sids:
+                    per_node_senses[n.token_index] = unique_sids
+                    n.senses = list(unique_sids)
+                n.sense = None
+                p_idx = p.token_index if p is not None else -1
+                vsigs = tuple(_vec_sig(s) for s in unique_sids)
+                pkey_parts.append((n.token_index, p_idx, n.rel, n.pos, n.kind, vsigs))
+            pkey = tuple(sorted(pkey_parts))
+            if pkey not in packed_by_key:
+                packed_by_key[pkey] = USVSReading(tree=t_packed, canonical_key=pkey)
+            base_map = {i: sids[0] for i, sids in per_node_senses.items()}
+            struct_senses.append((struct_tree, per_node_senses, base_map))
+
+        packed_unranked = [packed_by_key[k] for k in sorted(packed_by_key)]
 
         readings_by_key: Dict[Tuple[tuple, ...], USVSReading] = {}
 
@@ -956,31 +1420,15 @@ class NaomiEncoder:
             if ckey not in readings_by_key:
                 readings_by_key[ckey] = USVSReading(tree=t_copy, canonical_key=ckey)
 
-        # Pass 1: guarantee at least one reading per distinct valid syntactic/POS structure
-        struct_senses: List[Tuple[Tree, Dict[int, List[str]], Dict[int, str]]] = []
-        for struct_tree, infs in kept_structs:
-            per_node_senses: Dict[int, List[str]] = {}
-            for i, inf in enumerate(infs):
-                strict_s = getattr(inf, "_strict_senses", inf.senses)
-                if not inf.is_node or inf.kind == KIND_NAME or not strict_s:
-                    continue
-                unique_sids = []
-                seen_vecs = set()
-                for sid in strict_s:
-                    vsig = _vec_sig(sid)
-                    if vsig and vsig not in seen_vecs:
-                        seen_vecs.add(vsig)
-                        unique_sids.append(sid)
-                if unique_sids:
-                    per_node_senses[i] = unique_sids[:4]
-            base_map = {i: sids[0] for i, sids in per_node_senses.items()}
-            struct_senses.append((struct_tree, per_node_senses, base_map))
+        # Pass 1: emit at least one committed reading per distinct valid structure
+        for struct_tree, _pns, base_map in struct_senses:
             _emit_committed_tree(struct_tree, base_map)
 
         # Pass 2: expand remaining valid USVS sense combinations round-robin across structures
+        flat_cap = max_readings if max_readings is not None else max(48, len(struct_senses) * 6)
         if expand_senses and struct_senses:
             def _iter_combos(per_node_senses: Dict[int, List[str]], base_map: Dict[int, str]):
-                amb_nodes = [(i, sids) for i, sids in per_node_senses.items() if len(sids) > 1]
+                amb_nodes = [(i, sids[:4]) for i, sids in per_node_senses.items() if len(sids) > 1]
                 if not amb_nodes:
                     return
                 total_prod = 1
@@ -988,7 +1436,6 @@ class NaomiEncoder:
                     total_prod *= len(sids)
                     if total_prod > max_sense_combos_per_struct:
                         break
-                # Interleave 1-node flips across all ambiguous nodes first so no single word monopolizes the cap
                 for alt_rank in range(1, max(len(sids) for _, sids in amb_nodes)):
                     for idx, sids in amb_nodes:
                         if alt_rank < len(sids):
@@ -1003,10 +1450,10 @@ class NaomiEncoder:
                         yield smap
 
             iters = [(st, _iter_combos(pns, bm)) for st, pns, bm in struct_senses]
-            while iters and len(readings_by_key) < max_readings:
+            while iters and len(readings_by_key) < flat_cap:
                 next_iters = []
                 for st, it in iters:
-                    if len(readings_by_key) >= max_readings:
+                    if len(readings_by_key) >= flat_cap:
                         break
                     try:
                         while True:
@@ -1022,4 +1469,4 @@ class NaomiEncoder:
 
         # Deterministic canonical order (unranked: never sorted by encoder confidence)
         unranked = [readings_by_key[k] for k in sorted(readings_by_key)]
-        return ReadingBundle(sentence=sentence, readings=unranked)
+        return ReadingBundle(sentence=sentence, readings=unranked, packed=packed_unranked)
