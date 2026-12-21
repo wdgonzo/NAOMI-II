@@ -441,6 +441,43 @@ class UnifiedThoughtLoop(nn.Module):
         return wm_reg, ref_groups
 
     @staticmethod
+    def _prep_group_sync(ref_groups: Sequence[Sequence[int]], device):
+        if not ref_groups:
+            return None
+        grp_nodes, grp_ids, grp_cnt = [], [], []
+        for gi, g in enumerate(ref_groups):
+            grp_cnt.append(float(len(g)))
+            for u in g:
+                grp_nodes.append(u)
+                grp_ids.append(gi)
+        return (
+            torch.tensor(grp_nodes, dtype=torch.long, device=device),
+            torch.tensor(grp_ids, dtype=torch.long, device=device),
+            torch.tensor(grp_cnt, dtype=torch.float32, device=device).unsqueeze(-1),
+            len(ref_groups),
+        )
+
+    @staticmethod
+    def _sync_wm(wm_reg: torch.Tensor, sync_meta) -> torch.Tensor:
+        if sync_meta is None:
+            return wm_reg
+        grp_nodes_t, grp_ids_t, _cnt, n_g = sync_meta
+        k_reg, _n_src, r_dim = wm_reg.shape
+        g_max = wm_reg.new_zeros((k_reg, n_g, r_dim)).scatter_reduce(
+            1, grp_ids_t.view(1, -1, 1).expand(k_reg, -1, r_dim), wm_reg[:, grp_nodes_t, :], reduce="amax", include_self=False
+        )
+        return wm_reg.index_copy(1, grp_nodes_t, g_max[:, grp_ids_t, :])
+
+    @staticmethod
+    def _sync_state(state: torch.Tensor, sync_meta) -> torch.Tensor:
+        if sync_meta is None:
+            return state
+        grp_nodes_t, grp_ids_t, grp_cnt_t, n_g = sync_meta
+        g_sum = state.new_zeros((n_g, state.shape[1])).index_add(0, grp_ids_t, state[grp_nodes_t])
+        g_mean = g_sum / grp_cnt_t
+        return state.index_copy(0, grp_nodes_t, 0.5 * state[grp_nodes_t] + 0.5 * g_mean[grp_ids_t])
+
+    @staticmethod
     def _bind_features(wm: torch.Tensor) -> torch.Tensor:
         k_reg = wm.shape[0]
         mag = wm.max(dim=-1).values.clamp(0.0, 1.0)
@@ -508,6 +545,7 @@ class UnifiedThoughtLoop(nn.Module):
             deg.index_add_(0, src_i, base.new_ones(len(src_i), 1))
 
         wm_reg, ref_groups = self._build_wm_clusters(sources, vectors.device)
+        sync_meta = self._prep_group_sync(ref_groups, vectors.device)
         ev_b = ev_mask > 0.5
         has_vec = vectors.abs().sum(dim=-1) > 1e-6
         cand_b = (ev_b & has_vec) if (ev_b & has_vec).any() else ev_b
@@ -539,23 +577,14 @@ class UnifiedThoughtLoop(nn.Module):
             wm_max = wm_agg.max(dim=-1, keepdim=True).values.clamp_min(1.0)
             wm_in = wm_agg / wm_max
             ret = torch.sigmoid(self.wm_retain(state)).T.unsqueeze(-1)
-            wm_reg = torch.clamp(ret * wm_reg + wm_in, 0.0, 1.0)
-            if ref_groups:
-                synced_w = wm_reg.clone()
-                for grp in ref_groups:
-                    idx_t = torch.tensor(grp, dtype=torch.long, device=state.device)
-                    synced_w[:, idx_t, :] = wm_reg[:, idx_t, :].max(dim=1, keepdim=True).values
-                wm_reg = synced_w
+            wm_reg = self._sync_wm(torch.clamp(ret * wm_reg + wm_in, 0.0, 1.0), sync_meta)
 
             bind_f = self._bind_features(wm_reg)
             bind_emb = self.bind_proj(bind_f)
-            state = self.node_norm(self.node_update(torch.cat([msg, state * msg, base, q_exp, bind_emb], dim=-1), state))
-            if ref_groups:
-                synced = state.clone()
-                for grp in ref_groups:
-                    idx_t = torch.tensor(grp, dtype=torch.long, device=state.device)
-                    synced[idx_t] = 0.5 * state[idx_t] + 0.5 * state[idx_t].mean(dim=0, keepdim=True)
-                state = synced
+            state = self._sync_state(
+                self.node_norm(self.node_update(torch.cat([msg, state * msg, base, q_exp, bind_emb], dim=-1), state)),
+                sync_meta,
+            )
             if state_intervention is not None:
                 state = state_intervention(step, state, sources)
             state_steps.append(state)
@@ -782,6 +811,7 @@ class UnifiedThoughtLoop(nn.Module):
         for wm_g, shifted_grps, n0, n1 in graph_clusters:
             wm_reg[:, n0:n1, :wm_g.shape[2]] = wm_g
             all_ref_groups.extend(shifted_grps)
+        batch_sync_meta = self._prep_group_sync(all_ref_groups, device)
 
         state = base_all
         n_graphs = len(g_meta)
@@ -806,23 +836,14 @@ class UnifiedThoughtLoop(nn.Module):
             msg = msg / deg
             wm_max = wm_agg.max(dim=-1, keepdim=True).values.clamp_min(1.0)
             ret = torch.sigmoid(self.wm_retain(state)).T.unsqueeze(-1)
-            wm_reg = torch.clamp(ret * wm_reg + wm_agg / wm_max, 0.0, 1.0)
-            if all_ref_groups:
-                synced_w = wm_reg.clone()
-                for grp in all_ref_groups:
-                    idx_t = torch.tensor(grp, dtype=torch.long, device=device)
-                    synced_w[:, idx_t, :] = wm_reg[:, idx_t, :].max(dim=1, keepdim=True).values
-                wm_reg = synced_w
+            wm_reg = self._sync_wm(torch.clamp(ret * wm_reg + wm_agg / wm_max, 0.0, 1.0), batch_sync_meta)
 
             bind_f = self._bind_features(wm_reg)
             bind_emb = self.bind_proj(bind_f)
-            state = self.node_norm(self.node_update(torch.cat([msg, state * msg, base_all, q_exp_all, bind_emb], dim=-1), state))
-            if all_ref_groups:
-                synced = state.clone()
-                for grp in all_ref_groups:
-                    idx_t = torch.tensor(grp, dtype=torch.long, device=device)
-                    synced[idx_t] = 0.5 * state[idx_t] + 0.5 * state[idx_t].mean(dim=0, keepdim=True)
-                state = synced
+            state = self._sync_state(
+                self.node_norm(self.node_update(torch.cat([msg, state * msg, base_all, q_exp_all, bind_emb], dim=-1), state)),
+                batch_sync_meta,
+            )
             states_per_step.append(state)
 
             att_logits_all = self.ctx_attn(torch.cat([state, q_exp_all], dim=-1)).squeeze(-1)

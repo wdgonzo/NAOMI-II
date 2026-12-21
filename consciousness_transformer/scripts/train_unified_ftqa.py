@@ -695,6 +695,12 @@ def main() -> None:
     train_all = train_pos + train_neg
     last_ckpt = args.out.with_name(args.out.stem.replace("_best", "") + "_last.pt")
     progress_p = args.out.with_name("train_progress.jsonl")
+    log_p = args.out.with_name("train.log")
+
+    def _log(msg: str) -> None:
+        print(msg, flush=True)
+        with open(log_p, "a", encoding="utf-8") as lfh:
+            lfh.write(msg + "\n")
 
     for ep in range(start_epoch, args.epochs + 1):
         t_ep = time.time()
@@ -723,8 +729,8 @@ def main() -> None:
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
             ep_losses.append(float(loss.item()))
-            if (bi + 1) % max(1, n_batches // 5) == 0 or (bi + 1) == n_batches:
-                print(
+            if bi == 0 or (bi + 1) % 25 == 0 or (bi + 1) == n_batches:
+                _log(
                     f"  [ep {ep}/{args.epochs} batch {bi + 1}/{n_batches}] "
                     f"loss={np.mean(ep_losses[-min(len(ep_losses), 25):]):.4f} ({time.time() - t_ep:.1f}s)"
                 )
@@ -733,7 +739,7 @@ def main() -> None:
         val_m = evaluate(model, valid_pos, valid_neg, vec_table, decoder, usvs, device, max_cf=40)
         compact = {k: v for k, v in val_m.items() if k != "samples"}
         ep_loss = round(float(np.mean(ep_losses)), 4)
-        print(f"[ep {ep}/{args.epochs}] loss={ep_loss:.4f} ({time.time() - t_ep:.1f}s) valid={compact}")
+        _log(f"[ep {ep}/{args.epochs}] loss={ep_loss:.4f} ({time.time() - t_ep:.1f}s) valid={compact}")
         with open(progress_p, "a", encoding="utf-8") as fh:
             fh.write(json.dumps({"epoch": ep, "loss": ep_loss, "elapsed_s": round(time.time() - t_ep, 1), **compact}) + "\n")
 
@@ -742,7 +748,7 @@ def main() -> None:
             best_score = val_m["select_score"]
             _save_ckpt(args.out, model, opt, sched, ep, best_score, val_m)
             args.out.with_name("valid_best_eval.json").write_text(json.dumps(val_m, indent=2), encoding="utf-8")
-            print(f"  -> saved new best checkpoint {args.out} (select_score={best_score:.4f})")
+            _log(f"  -> saved new best checkpoint {args.out} (select_score={best_score:.4f})")
 
 
 if __name__ == "__main__":
