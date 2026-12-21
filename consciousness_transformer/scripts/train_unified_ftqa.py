@@ -692,7 +692,11 @@ def main() -> None:
         opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, args.epochs), eta_min=args.lr * 0.1)
 
+    if start_epoch > args.epochs:
+        return
+
     train_all = train_pos + train_neg
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     last_ckpt = args.out.with_name(args.out.stem.replace("_best", "") + "_last.pt")
     progress_p = args.out.with_name("train_progress.jsonl")
     log_p = args.out.with_name("train.log")
