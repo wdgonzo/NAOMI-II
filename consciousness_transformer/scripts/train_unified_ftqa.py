@@ -580,7 +580,14 @@ def main() -> None:
     if device.type == "cpu":
         torch.set_num_threads(2)
     print(f"[device] using {device}")
-
+    try:
+        import re as _re
+        import nltk.redos as _redos  # type: ignore
+        _redos.match = lambda pattern, string, flags=0, timeout=None: _re.match(pattern, string, flags)
+        _redos.search = lambda pattern, string, flags=0, timeout=None: _re.search(pattern, string, flags)
+    except Exception:
+        pass
+    print("[init] loading USVS...")
     usvs = _sense_space()
     unk_ax = usvs._axis_index.get("UNKNOWN") if hasattr(usvs, "_axis_index") else None
     decoder = NaomiDecoder.load(usvs=usvs) if args.with_decoder else None
