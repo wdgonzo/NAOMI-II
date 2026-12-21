@@ -480,3 +480,65 @@ class ReadingLoop:
         out_tree = Tree("", out_node, source="encoder")
         text = decoder.decode_tree(out_tree).text if decoder is not None else out_node.token
         return Answer(text, True, support=out_tree)
+
+    def reason_with(
+        self,
+        model,
+        question_bundle: ReadingBundle,
+        decoder=None,
+        *,
+        extra_trees: Sequence[Tuple[str, Tree]] = (),
+        max_assignments: int = 4,
+        sim_agree_thr: float = 0.80,
+        steps: Optional[int] = None,
+    ) -> Answer:
+        """Deliberate with UnifiedThoughtLoop over coherent USVS readings; abstain if active readings disagree."""
+        from .thought_loop import encode_readings
+        q_src = question_bundle.packed or question_bundle.readings
+        if not self.slots or not q_src:
+            return Answer(None, False)
+
+        # Ensure slot ambiguity is narrowed by current USVS evidence without touching stored evidence on Q
+        if any(len(s.active) != 1 and len(self.slots) > 1 for s in self.slots):
+            self.deliberate()
+
+        dev = next(model.parameters()).device
+        answers: List[Tuple[Tree, np.ndarray, str]] = []
+        for _combo, sources, vectors, q_vectors in encode_readings(
+            self.slots, q_src[0], self.usvs, extra_trees=extra_trees, max_assignments=max_assignments
+        ):
+            if not sources:
+                return Answer(None, False)
+            chosen = None
+            for qr in q_src[:max_assignments]:
+                if qr is not q_src[0]:
+                    _, _, q_alt = self._encode_q_for_reason(sources, qr)
+                    q_use = q_alt
+                else:
+                    q_use = q_vectors
+                choice, _kids, ws, _trace = model.predict(
+                    sources, vectors.to(dev), q_use.to(dev), steps=steps
+                )
+                ans_tree = ws.answer_tree()
+                if ans_tree is not None and choice < len(sources):
+                    root_vec = vectors[choice].detach().cpu().numpy().astype(np.float32)
+                    text = decoder.decode_tree(ans_tree).text if decoder is not None else (ans_tree.root.token or "")
+                    chosen = (ans_tree, root_vec, text)
+                    break
+            if chosen is None:
+                return Answer(None, False)
+            answers.append(chosen)
+
+        if not answers:
+            return Answer(None, False)
+        ref_vec = _norm_vec(answers[0][1])
+        for _tr, vec, _txt in answers[1:]:
+            nv = _norm_vec(vec)
+            if ref_vec is None or nv is None or float(ref_vec @ nv) < sim_agree_thr:
+                return Answer(None, False)
+        win_tree, _vec, win_text = answers[0]
+        return Answer(win_text or None, bool(win_text), support=win_tree)
+
+    def _encode_q_for_reason(self, sources, qr):
+        from .thought_loop import encode_context
+        return encode_context([], qr, self.usvs)

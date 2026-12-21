@@ -90,7 +90,7 @@ def tree_in(tree: Tree, builder: FeatureBuilder, rel_ids: Dict[str, int], seed: 
         idx[id(n)] = len(ns)
         ns.append(n)
         parent.append(-1 if p is None else idx[id(p)])
-    infos = [TokenInfo(n.token, n.pos, list(n.subtypes), n.kind,
+    infos = [TokenInfo(n.token, n.originally or n.pos, list(n.subtypes), n.kind,
                        list(n.senses) if n.senses else ([n.sense] if n.sense else []), n.lemma) for n in ns]
     virtual = [n.token_index is None for n in ns]
     tp = [(-1 if n.token_index is None else n.token_index) for n in ns]

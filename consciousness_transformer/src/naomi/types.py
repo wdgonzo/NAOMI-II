@@ -74,6 +74,7 @@ class Node:
     label: Optional[str] = None     # the parser's own node category (diagnostic only)
     subtypes: List[str] = field(default_factory=list)  # the tagger's own subtype names (diagnostic only)
     children: List["Node"] = field(default_factory=list)
+    originally: Optional[str] = None  # original POS before phrase-coordination promotion (e.g. "CCONJ")
 
 
 @dataclass

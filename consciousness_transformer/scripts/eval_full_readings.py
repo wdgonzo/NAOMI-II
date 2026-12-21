@@ -90,7 +90,7 @@ def _has_cross_pos_hybrid(usvs, tree):
     for idx, (p_idx, rel, node) in arcs.items():
         if node.pos == "PRON" and rel == "DESCRIPTION":
             reasons.append(f"tok{idx}:PRON_as_DESCRIPTION")
-        if node.pos == "DET" and rel in ("INDIRECT_OBJECT", "OBJECT", "SUBJECT"):
+        if node.pos == "DET" and rel in ("INDIRECT_OBJECT", "OBJECT", "SUBJECT") and "PROMOTABLE_BARE" not in (node.subtypes or ()):
             reasons.append(f"tok{idx}:DET_as_{rel}")
         # Check committed sense POS vs node POS for open-class NOUN/VERB
         if node.sense and "." in node.sense and not node.sense.startswith("fn."):

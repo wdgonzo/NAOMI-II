@@ -1,0 +1,58 @@
+{
+  "scope": "Matched-distractor multi-hop argument-bound defeasible gate (UnifiedThoughtLoop + ReadingLoop)",
+  "updates": 500,
+  "steps": 8,
+  "multi_step_trained": {
+    "per_mode": {
+      "supported": 1.0,
+      "distractor_defeated": 1.0,
+      "defeated": 1.0,
+      "swapped_pet": 1.0,
+      "broken_awareness": 1.0,
+      "missing_cares": 1.0
+    },
+    "mean": 1.0,
+    "mean_expected_halt_step": 7.994
+  },
+  "unseen_depth4": {
+    "per_mode": {
+      "supported": 1.0,
+      "distractor_defeated": 1.0,
+      "defeated": 1.0,
+      "swapped_pet": 1.0,
+      "broken_awareness": 1.0,
+      "missing_cares": 1.0
+    },
+    "mean": 1.0,
+    "mean_expected_halt_step": 7.995
+  },
+  "one_step_trained_baseline": {
+    "per_mode": {
+      "supported": 1.0,
+      "distractor_defeated": 0.0,
+      "defeated": 1.0,
+      "swapped_pet": 0.0,
+      "broken_awareness": 1.0,
+      "missing_cares": 1.0
+    },
+    "mean": 0.6667,
+    "mean_expected_halt_step": 1.0
+  },
+  "intermediate_state_zeroed_steps12": {
+    "per_mode": {
+      "supported": 0.0,
+      "distractor_defeated": 0.0,
+      "defeated": 1.0,
+      "swapped_pet": 1.0,
+      "broken_awareness": 1.0,
+      "missing_cares": 1.0
+    },
+    "mean": 0.6667,
+    "mean_expected_halt_step": 6.291
+  },
+  "reading_loop_integration": {
+    "ambiguous_abstained": true,
+    "resolved_answered": true
+  },
+  "seconds": 451.92
+}

@@ -121,18 +121,99 @@ def derive_order_table(grammar: dict, tag_to_cat: Optional[Dict[str, str]] = Non
     return tb
 
 
+_COORD_POS = "CCONJ"
+_COORD_REL = "COORDINATION"
+_SINGLETON_RELS = frozenset(("SUBJECT", "OBJECT", "INDIRECT_OBJECT", "PREPOSITION"))
+_COORD_DET_BLOCKED = frozenset(("COMPLEMENT", "PREPOSITION", "COORDINATION", "SUBJECT", "OBJECT", "INDIRECT_OBJECT"))
+_NOMINAL_GROUP = frozenset(("NOUN", "PROPN", "PRON"))
+_VERBAL_GROUP = frozenset(("VERB", "AUX"))
+
+
+def _coordinated_pos(pos_list: Sequence[str]) -> Optional[str]:
+    """Infer the shared coordinated primary POS from COORDINATION children's POS tags."""
+    if not pos_list:
+        return None
+    ps = set(pos_list)
+    if ps.issubset(_VERBAL_GROUP):
+        return "AUX" if ps == {"AUX"} else "VERB"
+    if ps.issubset(_NOMINAL_GROUP):
+        if ps == {"PROPN"}:
+            return "PROPN"
+        if ps == {"PRON"}:
+            return "PRON"
+        return "NOUN"
+    if len(ps) == 1:
+        return next(iter(ps))
+    return None
+
+
+def promote_coordinated_nodes(root) -> None:
+    """Promote coordinating CCONJ heads to the category they coordinate, preserving originally='CCONJ'."""
+    for ch in root.children:
+        promote_coordinated_nodes(ch)
+    if root.pos == _COORD_POS:
+        coord_kids = [ch for ch in root.children if ch.rel == _COORD_REL]
+        if coord_kids:
+            target_pos = _coordinated_pos([ch.pos for ch in coord_kids])
+            if target_pos is not None:
+                root.originally = _COORD_POS
+                root.pos = target_pos
+
+
+def promoted_pos_map(heads: Dict[int, int], rels: Dict[int, str], infos) -> Tuple[Dict[int, str], Dict[int, Optional[str]], Dict[int, List[int]]]:
+    """Compute post-order coordinated POS promotion directly on (heads, rels, infos) without allocating Node trees."""
+    kids: Dict[int, List[int]] = {}
+    for i, h in heads.items():
+        if h > 0:
+            kids.setdefault(h - 1, []).append(i)
+    pos_map = {i: infos[i].pos for i in heads}
+    orig_map: Dict[int, Optional[str]] = {i: None for i in heads}
+
+    def _visit(u: int) -> None:
+        ck = kids.get(u, ())
+        for v in ck:
+            _visit(v)
+        if pos_map[u] == _COORD_POS and ck:
+            c_pos = [pos_map[v] for v in ck if rels[v] == _COORD_REL]
+            if c_pos:
+                tp = _coordinated_pos(c_pos)
+                if tp is not None:
+                    orig_map[u] = _COORD_POS
+                    pos_map[u] = tp
+
+    for i, h in heads.items():
+        if h == 0:
+            _visit(i)
+    return pos_map, orig_map, kids
+
+
 @dataclass
 class GrammarValidator:
     """Data-driven structural edge admissibility compiled from grammar JSON (including subtyped rules)."""
     allowed_edges: set         # (head_pos, dep_pos, side, rel) without subtype requirements
     subtyped_edges: dict       # (head_pos, dep_pos, side, rel) -> list[(req_head_subs, req_dep_subs)]
     clause_rels: set           # relation types that attach conjunctions/subordinators cleanly
+    singleton_rels: frozenset = _SINGLETON_RELS
 
-    def allows(self, head_pos: str, head_subs, dep_pos: str, dep_subs, side: str, rel: str) -> bool:
+    def allows(
+        self,
+        head_pos: str,
+        head_subs,
+        dep_pos: str,
+        dep_subs,
+        side: str,
+        rel: str,
+        head_orig: Optional[str] = None,
+        dep_orig: Optional[str] = None,
+    ) -> bool:
         ds = set(dep_subs or ())
-        if dep_pos == "DET" and rel == "COMPLEMENT" and "PROMOTABLE_BARE" not in ds:
+        if dep_pos == "DET" and rel in _COORD_DET_BLOCKED and "PROMOTABLE_BARE" not in ds:
             return False
-        if dep_pos == "PART" and "NOUN_CLITIC_LEFT" in ds and head_pos in ("NOUN", "PROPN", "CCONJ") and rel in ("MODIFICATION", "DESCRIPTION"):
+        if head_pos == "PRON" and side == "before" and dep_pos in ("DET", "ADJ") and rel == "DESCRIPTION":
+            return False
+        if head_orig == _COORD_POS and rel == _COORD_REL:
+            return self.allows(_COORD_POS, head_subs, dep_pos, dep_subs, side, rel, None, dep_orig)
+        if dep_pos == "PART" and "NOUN_CLITIC_LEFT" in ds and head_pos in ("NOUN", "PROPN", _COORD_POS) and rel in ("MODIFICATION", "DESCRIPTION"):
             return True
         if head_pos in ("VERB", "AUX") and dep_pos == "VERB" and side == "after" and rel == "MODIFICATION":
             return True
@@ -145,7 +226,7 @@ class GrammarValidator:
             for req_h, req_d in reqs:
                 if (not req_h or req_h.issubset(hs)) and (not req_d or req_d.issubset(ds)):
                     return True
-        if rel in self.clause_rels and (dep_pos in ("CCONJ", "SCONJ") or (dep_pos == "ADV" and "FRONT_LINKER" in ds)):
+        if rel in self.clause_rels and (dep_pos in (_COORD_POS, "SCONJ") or (dep_pos == "ADV" and "FRONT_LINKER" in ds)):
             return True
         return False
 
@@ -233,10 +314,10 @@ def build_grammar_validator(grammar: Optional[dict] = None, tag_to_cat: Optional
             return [frozenset()]
         return extra_cat_reqs[pos].get(cat, [])
 
-    # Categories a COORD node (CCONJ) projects when coordinating phrases/clauses (dep side only)
+    # Categories a COORD node (CCONJ) projects when coordinating phrases/clauses (both head and dep side pre-promotion)
     coord_proj_cats: set = set()
     for hc, _, _dc, _, _side, rel, res in rule_edges:
-        if hc == "COORD" and rel == "COORDINATION":
+        if hc == "COORD" and rel == _COORD_REL:
             coord_proj_cats.update(proj.get(res, {res}))
     coord_pos = [p for p, c in tag_to_cat.items() if c == "COORD"]
 
@@ -245,6 +326,8 @@ def build_grammar_validator(grammar: Optional[dict] = None, tag_to_cat: Optional
             for hc, hreq, dc, dreq, side, rel, _ in rule_edges:
                 h_alts = _cat_reqs(hp, hc)
                 d_alts = _cat_reqs(dp, dc)
+                if (not h_alts) and hp in coord_pos and hc in coord_proj_cats and rel != _COORD_REL:
+                    h_alts = [frozenset()]
                 if (not d_alts) and dp in coord_pos and dc in coord_proj_cats:
                     d_alts = [frozenset()]
                 if not h_alts or not d_alts:
@@ -264,6 +347,6 @@ def build_grammar_validator(grammar: Optional[dict] = None, tag_to_cat: Optional
         for ap in ("ADP",):
             for sd in ("before", "after"):
                 allowed_edges.add((cp, ap, sd, "MODIFICATION"))
-                allowed_edges.add((cp, ap, sd, "COORDINATION"))
+                allowed_edges.add((cp, ap, sd, _COORD_REL))
 
     return GrammarValidator(allowed_edges=allowed_edges, subtyped_edges=subtyped_edges, clause_rels=clause_rels)

@@ -28,7 +28,7 @@ def _has_cross_pos_hybrid(tree) -> List[str]:
             continue
         if node.pos == "PRON" and node.rel == "DESCRIPTION":
             reasons.append(f"{node.token}:PRON_DESCRIPTION")
-        if node.pos == "DET" and node.rel in ("INDIRECT_OBJECT", "OBJECT", "SUBJECT"):
+        if node.pos == "DET" and node.rel in ("INDIRECT_OBJECT", "OBJECT", "SUBJECT") and "PROMOTABLE_BARE" not in (node.subtypes or ()):
             reasons.append(f"{node.token}:DET_{node.rel}")
         if node.sense and "." in node.sense and not node.sense.startswith("fn."):
             wn_pos = node.sense.split(".")[-2]
@@ -134,7 +134,8 @@ def audit_subset(enc: NaomiEncoder, parser_reader: Reader, usvs, items: List[dic
                 hi = par_of[ci]
                 hn = by_idx[hi]
                 side = "before" if ci < hi else "after"
-                if not gv.allows(hn.pos, hn.subtypes, cn.pos, cn.subtypes, side, cn.rel):
+                if not gv.allows(hn.pos, hn.subtypes, cn.pos, cn.subtypes, side, cn.rel,
+                                 head_orig=hn.originally, dep_orig=cn.originally):
                     viols.append((hn.pos, cn.pos, side, cn.rel, cn.token))
             if not viols:
                 zero_viol_trees += 1

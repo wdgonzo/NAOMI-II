@@ -400,6 +400,8 @@ def build_tree(sentence: str, infos: Sequence[TokenInfo], heads: Dict[int, int],
         n.children.sort(key=lambda c: c.token_index)
     if root is None:
         raise ValueError("no root")
+    from .grammar import promote_coordinated_nodes
+    promote_coordinated_nodes(root)
     return Tree(sentence=sentence, root=root, source=source, diagnostics=[])
 
 
@@ -478,7 +480,7 @@ class USVSReading:
                     seen_opts.add(c)
                     opts.append(c)
             coords = opts[0] if opts else ()
-            referent = node.token_index if node.kind == KIND_NAME or node.pos == "PRON" else None
+            referent = node.token_index if node.kind == KIND_NAME or (node.originally or node.pos) == "PRON" else None
             raw_nodes.append(USVSNode(
                 id=node.token_index,
                 coords=coords,
@@ -737,15 +739,41 @@ class NaomiEncoder:
         return self._grammar_validator
 
     def _reading_violations(self, heads: Dict[int, int], rels: Dict[int, str], infos: Sequence[TokenInfo]) -> List[int]:
+        """Fast allocation-free validation matching post-promotion tree & singleton arity constraints."""
+        from .grammar import promoted_pos_map
         val = self._get_grammar_validator()
-        bad = []
+        pos_map, orig_map, kids = promoted_pos_map(heads, rels, infos)
+        bad: List[int] = []
+        seen_bad: Set[int] = set()
+
+        def _mark(idx: int) -> None:
+            if idx not in seen_bad:
+                seen_bad.add(idx)
+                bad.append(idx)
+
         for i, h in heads.items():
-            if h == 0:
-                continue
-            hi = h - 1
-            side = BEFORE if i < hi else AFTER
-            if not val.allows(infos[hi].pos, infos[hi].subtypes, infos[i].pos, infos[i].subtypes, side, rels[i]):
-                bad.append(i)
+            if h > 0:
+                hi = h - 1
+                side = BEFORE if i < hi else AFTER
+                if not val.allows(
+                    pos_map[hi], infos[hi].subtypes,
+                    pos_map[i], infos[i].subtypes,
+                    side, rels[i],
+                    head_orig=orig_map[hi], dep_orig=orig_map[i],
+                ):
+                    _mark(i)
+            ck = kids.get(i, ())
+            if pos_map[i] == "CCONJ" and any(rels[v] == "COORDINATION" for v in ck):
+                _mark(i)
+            slot_seen: Dict[str, List[int]] = {}
+            for v in ck:
+                rv = rels[v]
+                if rv in val.singleton_rels:
+                    slot_seen.setdefault(rv, []).append(v)
+            for idxs in slot_seen.values():
+                if len(idxs) > 1:
+                    for ci in idxs:
+                        _mark(ci)
         return bad
 
     def _reading_is_valid(self, heads: Dict[int, int], rels: Dict[int, str], infos: Sequence[TokenInfo]) -> bool:
@@ -929,11 +957,11 @@ class NaomiEncoder:
         root_bias = self._clause_root_bias(infos)
         slot = {i: k + 1 for k, i in enumerate(nodes)}
 
-        # Seed unconstrained MST + every clause root candidate (no arbitrary k=4 root cutoff)
+        # Seed unconstrained MST + every clause root candidate (uncapped)
         root_seeds: List[Optional[int]] = [None]
-        clause_cands = [i for i in nodes if infos[i].pos in ("VERB", "AUX")]
+        clause_cands = [i for i in nodes if infos[i].pos in ("VERB", "AUX", "CCONJ")]
         clause_cands.sort(key=lambda i: -(logp[i, 0] + root_bias[i]))
-        root_seeds.extend(clause_cands[:4])
+        root_seeds.extend(clause_cands)
 
         seen_arcs: Set[Tuple[Tuple[int, int], ...]] = set()
         seeds: List[Tuple[int, Proposal, Optional[int], np.ndarray]] = []
@@ -970,13 +998,16 @@ class NaomiEncoder:
         seq_id = 0
         results: List[Tuple[int, Proposal]] = []
         emitted_keys: Set[Tuple[Tuple[int, int, str], ...]] = set()
+        max_pops = max(48, max_structs * 12)
+        pops = 0
 
         for nv, prop, r_idx, _w in seeds:
             if nv == min_viol and prop.score >= eff_floor:
                 heapq.heappush(pq, (-prop.score, seq_id, nv, prop, {}, set(), r_idx))
                 seq_id += 1
 
-        while pq and len(results) < max_structs:
+        while pq and len(results) < max_structs and pops < max_pops:
+            pops += 1
             _neg, _sid, nv, prop, inc, exc, ro = heapq.heappop(pq)
             if prop.score < best_score - beam_margin and results:
                 break
@@ -987,8 +1018,9 @@ class NaomiEncoder:
                 if len(results) >= max_structs:
                     break
 
-            # Branch in ascending local head-margin order over nodes not yet fixed in inc
-            branch_edges: List[Tuple[float, int, int]] = []
+            # Branch in priority of violation edges, then ascending local head-margin order
+            viol_set = set(self._reading_violations(prop.heads, prop.rels, infos)) if nv > 0 else set()
+            branch_edges: List[Tuple[int, float, int, int]] = []
             for di, cur_h in prop.heads.items():
                 if di in inc or cur_h == 0:
                     continue
@@ -1003,12 +1035,12 @@ class NaomiEncoder:
                         if aw > best_alt:
                             best_alt = aw
                 gap = cur_w - best_alt
-                if best_alt > NEG / 2 and gap <= beam_margin + 2.0:
-                    branch_edges.append((gap, di, cur_h))
+                if best_alt > NEG / 2 and (di in viol_set or gap <= beam_margin + 2.0):
+                    branch_edges.append((0 if di in viol_set else 1, gap, di, cur_h))
             branch_edges.sort()
 
             inc_cur = dict(inc)
-            for _gap, di, cur_h in branch_edges[:8]:
+            for _prio, _gap, di, cur_h in branch_edges[:8]:
                 sub_inc = dict(inc_cur)
                 new_exc = set(exc)
                 new_exc.add((di, cur_h))

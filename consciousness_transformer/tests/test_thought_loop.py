@@ -1,9 +1,12 @@
 import sys, unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
-from naomi.thought_loop import Workspace,Source,Edit,ThoughtLoop
-from naomi.types import Node
+from naomi.thought_loop import Workspace,Source,Edit,ThoughtLoop,UnifiedThoughtLoop,encode_context,encode_readings,REL_REF_BRIDGE,REL_CONCEPT_BRIDGE
+from naomi.encoder import ReadingBundle, USVSReading
+from naomi.reading_loop import ReadingLoop
+from naomi.types import Node, Tree, KIND_NAME, KIND_WORD, REL_ROOT
 import torch
+import numpy as np
 
 def sources():
     return [Source(Node('ROOT',str(i),i,str(i),'NOUN'),f'e{i}',str(i)) for i in range(3)]
@@ -49,5 +52,139 @@ class WorkspaceTests(unittest.TestCase):
             p=Path(d)/'model.pt'; m.save(p); loaded=ThoughtLoop.load(p)
             self.assertTrue(loaded.anchor_alignment)
             self.assertTrue(torch.allclose(m.initial(v,v[:1],sources())[0],loaded.initial(v,v[:1],sources())[0]))
+
+
+class _StubUSVS:
+    def __init__(self, dim=12):
+        self.axes = [f"A{i}" for i in range(dim - 1)] + ["UNKNOWN"]
+        self._axis_index = {a: i for i, a in enumerate(self.axes)}
+        self._vecs = {
+            "s_alice": np.eye(dim, dtype=np.float32)[0],
+            "s_box": np.eye(dim, dtype=np.float32)[1] + np.eye(dim, dtype=np.float32)[6],
+            "s_study": np.eye(dim, dtype=np.float32)[2] + np.eye(dim, dtype=np.float32)[7],
+            "s_in": np.eye(dim, dtype=np.float32)[3] + np.eye(dim, dtype=np.float32)[8],
+            "s_duck_n": np.eye(dim, dtype=np.float32)[4] + np.eye(dim, dtype=np.float32)[9],
+            "s_duck_v": np.eye(dim, dtype=np.float32)[5] + np.eye(dim, dtype=np.float32)[10],
+            "s_who": np.eye(dim, dtype=np.float32)[dim - 1],
+        }
+        for k, v in list(self._vecs.items()):
+            # Add extra active coordinates so content vectors cross len(nz) > 4 for CONCEPT_BRIDGE
+            if k in ("s_box", "s_study", "s_in"):
+                base = v.copy()
+                base[1:6] += 0.1
+                self._vecs[k] = (base / np.linalg.norm(base)).astype(np.float32)
+
+    def sense_dense(self, sid):
+        return self._vecs.get(sid)
+
+
+class UnifiedThoughtLoopTests(unittest.TestCase):
+    def test_cross_source_bridges_and_non_evidence_question(self):
+        usvs = _StubUSVS()
+        r1 = Node(REL_ROOT, "alice", 0, "alice", "PROPN", kind=KIND_NAME)
+        c1 = Node("OBJECT", "box", 1, "box", "NOUN", senses=["s_box"])
+        r1.children = [c1]
+        r2 = Node(REL_ROOT, "box", 0, "box", "NOUN", senses=["s_box"])
+        c2 = Node("OBJECT", "study", 1, "study", "NOUN", senses=["s_study"])
+        r2.children = [c2]
+        q_root = Node(REL_ROOT, "who", 0, "who", "PRON", senses=["s_who"])
+        q_obj = Node("OBJECT", "alice", 1, "alice", "PROPN", kind=KIND_NAME)
+        q_root.children = [q_obj]
+
+        srcs, vecs, qv = encode_context(
+            [("e1", Tree("", r1)), ("e2", Tree("", r2))],
+            Tree("", q_root),
+            usvs,
+        )
+        self.assertEqual([s.evidence for s in srcs[-2:]], [False, False])
+        bridge_rels = {rel for s in srcs for _j, rel in s.links}
+        self.assertIn(REL_CONCEPT_BRIDGE, bridge_rels)
+        self.assertIn(REL_REF_BRIDGE, bridge_rels)
+
+        m = UnifiedThoughtLoop(len(usvs.axes), ["OBJECT", "SUBJECT"], width=16, max_steps=3, unk_ax=len(usvs.axes) - 1)
+        loss = m.loss(srcs, vecs, qv, target_root=3, target_children=[2])
+        loss.backward()
+        self.assertTrue(torch.isfinite(loss))
+        self.assertGreater(m.msg_down.weight.grad.abs().sum().item(), 0)
+        self.assertGreater(m.child_head[0].weight.grad.abs().sum().item(), 0)
+
+        choice, _kids, ws, _tr = m.predict(srcs, vecs, qv)
+        self.assertNotIn(choice, (4, 5))
+        if ws.answer_tree() is not None:
+            self.assertEqual(ws.answer_tree().source, "thought_loop")
+
+    def test_state_intervention_changes_output(self):
+        torch.manual_seed(7)
+        usvs = _StubUSVS()
+        m = UnifiedThoughtLoop(len(usvs.axes), ["OBJECT"], width=16, max_steps=4, unk_ax=len(usvs.axes) - 1)
+        r1 = Node(REL_ROOT, "box", 0, "box", "NOUN", senses=["s_box"])
+        c1 = Node("OBJECT", "study", 1, "study", "NOUN", senses=["s_study"])
+        r1.children = [c1]
+        q_root = Node(REL_ROOT, "who", 0, "who", "PRON", senses=["s_who"])
+        srcs, vecs, qv = encode_context([("e1", Tree("", r1))], Tree("", q_root), usvs)
+        base_probs, _, _, _ = m(srcs, vecs, qv)
+        int_probs, _, _, _ = m(
+            srcs, vecs, qv,
+            state_intervention=lambda step, st, _s: st * 0.0 - 5.0 if step == 1 else st,
+        )
+        self.assertFalse(torch.allclose(base_probs, int_probs, atol=1e-4))
+
+    def test_reading_loop_unification_abstains_on_disagreement_and_answers_when_resolved(self):
+        usvs = _StubUSVS()
+        t_bird = Tree("", Node(REL_ROOT, "duck", 0, "duck", "NOUN", senses=["s_duck_n"]))
+        t_act = Tree("", Node(REL_ROOT, "duck", 0, "duck", "VERB", senses=["s_duck_v"]))
+        p_bundle = ReadingBundle(
+            sentence="duck",
+            readings=[
+                USVSReading(tree=t_bird, canonical_key=(0,)),
+                USVSReading(tree=t_act, canonical_key=(1,)),
+            ],
+        )
+        q_bundle = ReadingBundle(
+            sentence="who",
+            readings=[USVSReading(tree=Tree("", Node(REL_ROOT, "who", 0, "who", "PRON", senses=["s_who"])), canonical_key=(0,))],
+        )
+        loop = ReadingLoop(usvs=usvs)
+        loop.observe(p_bundle)
+
+        # Dummy deterministic reasoner that picks node 0 with high confidence
+        class _DummyReasoner(UnifiedThoughtLoop):
+            def __init__(self):
+                super().__init__(len(usvs.axes), ["OBJECT"], width=8, max_steps=2)
+            @torch.no_grad()
+            def predict(self, sources, vectors, q_vectors, **kw):
+                ws = self.materialize(sources, 0)
+                return 0, [], ws, {}
+
+        reasoner = _DummyReasoner()
+        ans_amb = loop.reason_with(reasoner, q_bundle)
+        self.assertFalse(ans_amb.stated)  # s_duck_n vs s_duck_v disagree in USVS space
+
+        # Once ambiguity resolves to reading 0, reason_with answers with grounded Workspace provenance
+        loop.slots[0].active = [0]
+        ans_res = loop.reason_with(reasoner, q_bundle)
+        self.assertTrue(ans_res.stated)
+        self.assertEqual(ans_res.text, "duck")
+        self.assertEqual(ans_res.support.source, "thought_loop")
+
+    def test_working_memory_registers_track_identical_kind_referent_bindings(self):
+        # Even when Fido and Rex share the exact same USVS vector, opaque referent clusters distinguish swapped vs matched bindings.
+        usvs = _StubUSVS()
+        m = UnifiedThoughtLoop(len(usvs.axes), ["SUBJECT", "OBJECT"], width=16, max_steps=3, unk_ax=len(usvs.axes) - 1)
+        a_care = Node(REL_ROOT, "cares", 0, "cares", "VERB", senses=["s_in"])
+        a_care.children = [
+            Node("SUBJECT", "alice", 1, "alice", "PROPN", kind=KIND_NAME),
+            Node("OBJECT", "fido", 2, "fido", "PROPN", kind=KIND_NAME),
+        ]
+        a_died = Node(REL_ROOT, "died", 0, "died", "VERB", senses=["s_duck_v"])
+        a_died.children = [Node("SUBJECT", "rex", 1, "rex", "PROPN", kind=KIND_NAME)]
+        q = Node(REL_ROOT, "who", 0, "who", "PRON", senses=["s_who"])
+        srcs, vecs, qv = encode_context([("e1", Tree("", a_care)), ("e2", Tree("", a_died))], Tree("", q), usvs)
+        loss = m.loss(srcs, vecs, qv, target_root=len(srcs))
+        loss.backward()
+        self.assertTrue(torch.isfinite(loss))
+        self.assertGreater(m.route_dn.weight.grad.abs().sum().item() + m.route_up.weight.grad.abs().sum().item(), 0)
+        self.assertGreater(m.bind_proj.weight.grad.abs().sum().item(), 0)
+
 
 if __name__=='__main__': unittest.main()

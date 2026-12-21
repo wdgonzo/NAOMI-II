@@ -454,9 +454,10 @@ class NaomiDecoder:
         sid = node.sense or (node.senses[0] if node.senses else None)
 
         # 1. Closed-class sense ("fn.*") or pure Block-A vector
+        closed_pos = node.originally or node.pos
         if sid is not None and sid.startswith(FN_PREFIX):
             dims = self._dims_from_vector(vec) if vec is not None else self._sense_dims(sid)
-            word = self._realize_closed_class(dims, node.pos, node.subtypes, sense_id=sid)
+            word = self._realize_closed_class(dims, closed_pos, node.subtypes, sense_id=sid)
             if word is not None:
                 return word
             lemmas = self._sense_lemmas_for(sid)
@@ -464,7 +465,7 @@ class NaomiDecoder:
                 return lemmas[0]
         if sid is None and vec is not None and not self._is_open_vector(vec):
             dims = self._dims_from_vector(vec)
-            word = self._realize_closed_class(dims, node.pos, node.subtypes)
+            word = self._realize_closed_class(dims, closed_pos, node.subtypes)
             if word is not None:
                 return word
 

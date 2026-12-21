@@ -283,6 +283,8 @@ class Reader:
 
         root, d = attach_graph(tokens, pos, [tuple(e) for e in raw["edges"]], raw["roots"], mk,
                                lambda i: pos[i] == _PUNCT_POS)
+        from .grammar import promote_coordinated_nodes
+        promote_coordinated_nodes(root)
         return Tree(sentence=sentence, root=root, source=SOURCE_PARSER, diagnostics=diags + d)
 
     # ---- encoder path / public ---------------------------------------------
