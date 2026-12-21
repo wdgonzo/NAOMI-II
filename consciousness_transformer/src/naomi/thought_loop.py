@@ -304,8 +304,11 @@ def _default_goal_and_anchor(vectors: torch.Tensor, q_vectors: torch.Tensor, unk
     q_is_unk = torch.zeros(len(q_vectors), device=vectors.device, dtype=torch.bool)
     if unk_ax is not None and 0 <= unk_ax < q_vectors.shape[1]:
         q_is_unk = q_vectors[:, unk_ax] > 0.0
-    q_is_content = (~q_is_unk) & ((q_vectors != 0).sum(dim=-1) > 4)
-    if q_is_content.any():
+    q_gt4 = (q_vectors != 0).sum(dim=-1) > 4
+    q_is_content = (~q_is_unk) & q_gt4
+    q_cnt_l = q_is_content.tolist()
+    q_unk_l = q_is_unk.tolist()
+    if any(q_cnt_l):
         max_q = q_sim[:, q_is_content].max(dim=1).values
     else:
         max_q = q_sim.max(dim=1).values
@@ -321,16 +324,16 @@ def _default_goal_and_anchor(vectors: torch.Tensor, q_vectors: torch.Tensor, unk
                 q_child_of[dst - q_start] = qi_rel
     restrict_idxs: List[int] = []
     for qi_rel in range(len(q_sources)):
-        if q_is_unk[qi_rel] and qi_rel in q_child_of:
+        if q_unk_l[qi_rel] and qi_rel in q_child_of:
             p_qi = q_child_of[qi_rel]
-            if not q_is_unk[p_qi] and (q_vectors[p_qi] != 0).sum().item() > 4:
+            if not q_unk_l[p_qi] and q_cnt_l[p_qi]:
                 restrict_idxs.append(p_qi)
     if restrict_idxs:
         r_vec = q_norm[restrict_idxs].mean(dim=0)
         goal_cos = v_norm @ nn.functional.normalize(r_vec, dim=0)
 
     # Anchor signal targets content entities in the question (excluding restriction noun & WH)
-    anchor_idxs = [i for i in range(len(q_vectors)) if q_is_content[i] and i not in restrict_idxs]
+    anchor_idxs = [i for i in range(len(q_vectors)) if q_cnt_l[i] and i not in restrict_idxs]
     if anchor_idxs:
         anchor_cos = q_sim[:, anchor_idxs].max(dim=1).values
     else:
@@ -732,9 +735,11 @@ class UnifiedThoughtLoop(nn.Module):
         budget = self.max_steps if steps is None else steps
         device = items[0][1].device
         g_meta = []
-        v_list, qv_list = [], []
-        align_list, base_src_list, q_vecs_list = [], [], []
+        v_list, qv_list, align_list = [], [], []
         src_edges, dst_edges, rel_edges = [], [], []
+        g_id_list: List[int] = []
+        ev_all_list: List[bool] = []
+        has_vec_raw: List[torch.Tensor] = []
         node_offset = 0
         max_r = 1
         graph_clusters: List[Tuple[torch.Tensor, List[List[int]], int, int]] = []
@@ -743,6 +748,7 @@ class UnifiedThoughtLoop(nn.Module):
             n_s = len(sources)
             if n_s == 0:
                 continue
+            gi = len(g_meta)
             n_ev = sum(1 for s in sources if s.evidence)
             v_norm = nn.functional.normalize(vectors, dim=-1)
             q_norm = nn.functional.normalize(q_vectors, dim=-1) if q_vectors.numel() else q_vectors
@@ -760,14 +766,23 @@ class UnifiedThoughtLoop(nn.Module):
             max_r = max(max_r, wm_g.shape[2])
             shifted_grps = [[node_offset + u for u in g] for g in rgrps]
             graph_clusters.append((wm_g, shifted_grps, node_offset, node_offset + n_s))
-            ev_b = ev_mask > 0.5
-            has_vec = vectors.abs().sum(dim=-1) > 1e-6
-            cand_b = (ev_b & has_vec) if (ev_b & has_vec).any() else ev_b
-            g_meta.append((b_idx, node_offset, node_offset + n_s, max_q, g_cos, a_cos, ev_b, cand_b, len(q_norm)))
+            g_id_list.extend([gi] * n_s)
+            ev_all_list.extend(s.evidence for s in sources)
+            has_vec_raw.append(vectors.abs().sum(dim=-1) > 1e-6)
+            g_meta.append((b_idx, node_offset, node_offset + n_s, len(q_norm)))
             node_offset += n_s
 
         if not g_meta:
             return next(self.parameters()).new_tensor(0.0)
+
+        n_graphs = len(g_meta)
+        g_id_nodes = torch.tensor(g_id_list, dtype=torch.long, device=device)
+        ev_all = torch.tensor(ev_all_list, dtype=torch.bool, device=device)
+        has_vec_all = torch.cat(has_vec_raw, dim=0)
+        # Per-graph fallback: only fall back to ev_all if a graph has zero evidence nodes with non-zero vectors
+        cand_raw = ev_all & has_vec_all
+        has_cand_g = torch.zeros(n_graphs, dtype=torch.long, device=device).index_add(0, g_id_nodes, cand_raw.long()) > 0
+        cand_all = torch.where(has_cand_g[g_id_nodes], cand_raw, ev_all)
 
         v_all = nn.functional.dropout(torch.cat(v_list, dim=0), p=0.25, training=self.training)
         align_all = torch.cat(align_list, dim=0)
@@ -784,18 +799,19 @@ class UnifiedThoughtLoop(nn.Module):
 
         q_vecs = []
         q_off = 0
-        for b_idx, n0, n1, _mq, _gc, _ac, _eb, _cb, q_len in g_meta:
+        for _b_idx, n0, _n1, q_len in g_meta:
             if q_len > 1:
                 qb = q_emb_cat[q_off:q_off + q_len]
-                qw = torch.softmax(q_attn_cat[q_off:q_off + q_len], dim=0)
+                qw = torch.softmax(q_attn_cat[q_off:q_off + q_len].float(), dim=0).to(qb.dtype)
                 q_vecs.append((qw.unsqueeze(-1) * qb).sum(dim=0))
             elif q_len == 1:
                 q_vecs.append(q_emb_cat[q_off])
             else:
                 q_vecs.append(base_all[n0])
             q_off += q_len
+        q_mat = torch.stack(q_vecs, dim=0)  # [B, W]
+        q_exp_all = q_mat[g_id_nodes]
 
-        q_exp_all = torch.cat([qv.unsqueeze(0).expand(n1 - n0, -1) for qv, (_, n0, n1, *_) in zip(q_vecs, g_meta)], dim=0)
         src_i = torch.cat(src_edges) if src_edges else torch.empty((0,), dtype=torch.long, device=device)
         dst_i = torch.cat(dst_edges) if dst_edges else torch.empty((0,), dtype=torch.long, device=device)
         rel_i = torch.cat(rel_edges) if rel_edges else torch.empty((0,), dtype=torch.long, device=device)
@@ -806,19 +822,27 @@ class UnifiedThoughtLoop(nn.Module):
             deg.index_add_(0, dst_i, base_all.new_ones(len(dst_i), 1))
             deg.index_add_(0, src_i, base_all.new_ones(len(src_i), 1))
 
-        wm_reg = base_all.new_zeros((self.k_reg, node_offset, max_r))
+        wm_reg = torch.zeros((self.k_reg, node_offset, max_r), dtype=torch.float32, device=device)
         all_ref_groups: List[List[int]] = []
         for wm_g, shifted_grps, n0, n1 in graph_clusters:
             wm_reg[:, n0:n1, :wm_g.shape[2]] = wm_g
             all_ref_groups.extend(shifted_grps)
         batch_sync_meta = self._prep_group_sync(all_ref_groups, device)
 
+        ev_idx = torch.nonzero(ev_all, as_tuple=False).squeeze(-1)
+        g_id_ev = g_id_nodes[ev_idx]
+        ev_cnt_raw = torch.zeros(n_graphs, dtype=torch.float32, device=device).index_add(
+            0, g_id_ev, torch.ones(len(ev_idx), dtype=torch.float32, device=device)
+        )
+        has_ev_g = (ev_cnt_raw > 0).float().unsqueeze(-1)
+        ev_cnt_g = ev_cnt_raw.clamp_min(1.0).unsqueeze(-1)
+
         state = base_all
-        n_graphs = len(g_meta)
-        probs_per_graph: List[List[torch.Tensor]] = [[] for _ in range(n_graphs)]
-        stops_per_graph: List[List[torch.Tensor]] = [[] for _ in range(n_graphs)]
+        rem = torch.ones(n_graphs, dtype=torch.float32, device=device)
+        w_steps: List[torch.Tensor] = []
+        p_nodes_steps: List[torch.Tensor] = []
+        p_abst_steps: List[torch.Tensor] = []
         states_per_step: List[torch.Tensor] = []
-        rem_g = [base_all.new_tensor(1.0) for _ in range(n_graphs)]
 
         for step in range(budget):
             msg = torch.zeros_like(state)
@@ -826,74 +850,90 @@ class UnifiedThoughtLoop(nn.Module):
             if src_i.numel():
                 edge_in_dn = torch.cat([state[src_i], e_vec, q_exp_all[src_i]], dim=-1)
                 edge_in_up = torch.cat([state[dst_i], e_vec, q_exp_all[dst_i]], dim=-1)
-                msg.index_add_(0, dst_i, self.msg_down(edge_in_dn))
-                msg.index_add_(0, src_i, self.msg_up(edge_in_up))
-                w_dn = torch.sigmoid(self.route_dn(edge_in_dn)).view(len(src_i), self.k_reg, self.k_reg)
-                w_up = torch.sigmoid(self.route_up(edge_in_up)).view(len(dst_i), self.k_reg, self.k_reg)
+                msg.index_add_(0, dst_i, self.msg_down(edge_in_dn).to(msg.dtype))
+                msg.index_add_(0, src_i, self.msg_up(edge_in_up).to(msg.dtype))
+                w_dn = torch.sigmoid(self.route_dn(edge_in_dn).float()).view(len(src_i), self.k_reg, self.k_reg)
+                w_up = torch.sigmoid(self.route_up(edge_in_up).float()).view(len(dst_i), self.k_reg, self.k_reg)
                 wm_agg.index_add_(1, dst_i, torch.einsum("edk,ker->der", w_dn, wm_reg[:, src_i, :]))
                 wm_agg.index_add_(1, src_i, torch.einsum("edk,ker->der", w_up, wm_reg[:, dst_i, :]))
 
             msg = msg / deg
             wm_max = wm_agg.max(dim=-1, keepdim=True).values.clamp_min(1.0)
-            ret = torch.sigmoid(self.wm_retain(state)).T.unsqueeze(-1)
+            ret = torch.sigmoid(self.wm_retain(state).float()).T.unsqueeze(-1)
             wm_reg = self._sync_wm(torch.clamp(ret * wm_reg + wm_agg / wm_max, 0.0, 1.0), batch_sync_meta)
 
             bind_f = self._bind_features(wm_reg)
-            bind_emb = self.bind_proj(bind_f)
+            bind_emb = self.bind_proj(bind_f.to(state.dtype))
             state = self._sync_state(
-                self.node_norm(self.node_update(torch.cat([msg, state * msg, base_all, q_exp_all, bind_emb], dim=-1), state)),
+                self.node_norm(self.node_update(torch.cat([msg, state * msg, base_all, q_exp_all, bind_emb], dim=-1), state)).to(base_all.dtype),
                 batch_sync_meta,
             )
             states_per_step.append(state)
 
-            att_logits_all = self.ctx_attn(torch.cat([state, q_exp_all], dim=-1)).squeeze(-1)
-            ctx_chunks, pooled_chunks, ctx_bind_c, mean_bind_c = [], [], [], []
-            for gi, (_, n0, n1, _mq, _gc, _ac, ev_b, _cb, _) in enumerate(g_meta):
-                qv = q_vecs[gi]
-                if ev_b.any():
-                    ev_s = state[n0:n1][ev_b]
-                    ev_b_f = bind_f[n0:n1][ev_b]
-                    aw = torch.softmax(att_logits_all[n0:n1][ev_b], dim=0).unsqueeze(-1)
-                    ctx = (aw * ev_s).sum(dim=0)
-                    ctx_bind = (aw * ev_b_f).sum(dim=0)
-                    mean_bind = ev_b_f.mean(dim=0)
-                    pooled = ev_s.mean(dim=0)
-                else:
-                    ctx = qv * 0.0
-                    pooled = qv * 0.0
-                    ctx_bind = bind_f.new_zeros(self.n_bind)
-                    mean_bind = bind_f.new_zeros(self.n_bind)
-                ctx_chunks.append(ctx.unsqueeze(0).expand(n1 - n0, -1))
-                pooled_chunks.append(torch.cat([pooled, ctx, qv, ctx_bind, mean_bind], dim=-1))
+            att_logits_all = self.ctx_attn(torch.cat([state, q_exp_all], dim=-1)).squeeze(-1).float()
+            if len(ev_idx):
+                att_ev = att_logits_all[ev_idx]
+                att_max = torch.full((n_graphs,), -1e9, dtype=torch.float32, device=device).scatter_reduce(
+                    0, g_id_ev, att_ev, reduce="amax", include_self=True
+                )
+                att_exp = torch.exp(att_ev - att_max[g_id_ev])
+                att_sum = torch.zeros(n_graphs, dtype=torch.float32, device=device).index_add(0, g_id_ev, att_exp).clamp_min(1e-9)
+                aw = (att_exp / att_sum[g_id_ev]).unsqueeze(-1)
+                ev_s = state[ev_idx].float()
+                ev_b = bind_f[ev_idx].float()
+                ctx_g = torch.zeros((n_graphs, self.width), dtype=torch.float32, device=device).index_add(0, g_id_ev, aw * ev_s) * has_ev_g
+                ctx_bind_g = torch.zeros((n_graphs, self.n_bind), dtype=torch.float32, device=device).index_add(0, g_id_ev, aw * ev_b) * has_ev_g
+                pooled_g = (torch.zeros((n_graphs, self.width), dtype=torch.float32, device=device).index_add(0, g_id_ev, ev_s) / ev_cnt_g) * has_ev_g
+                mean_bind_g = (torch.zeros((n_graphs, self.n_bind), dtype=torch.float32, device=device).index_add(0, g_id_ev, ev_b) / ev_cnt_g) * has_ev_g
+            else:
+                ctx_g = torch.zeros((n_graphs, self.width), dtype=torch.float32, device=device)
+                pooled_g = torch.zeros((n_graphs, self.width), dtype=torch.float32, device=device)
+                ctx_bind_g = torch.zeros((n_graphs, self.n_bind), dtype=torch.float32, device=device)
+                mean_bind_g = torch.zeros((n_graphs, self.n_bind), dtype=torch.float32, device=device)
 
-            ctx_exp_all = torch.cat(ctx_chunks, dim=0)
+            ctx_exp_all = ctx_g.to(state.dtype)[g_id_nodes]
             feats_all = torch.cat([
                 state, q_exp_all, ctx_exp_all,
-                align_all[:, 0:1], align_all[:, 1:2], align_all[:, 2:3], bind_f,
+                align_all[:, 0:1].to(state.dtype), align_all[:, 1:2].to(state.dtype), align_all[:, 2:3].to(state.dtype),
+                bind_f.to(state.dtype),
             ], dim=-1)
-            r_log_all = self.root_head(feats_all).squeeze(-1)
-            pooled_mat = torch.stack(pooled_chunks, dim=0)
-            a_logs = self.abstain_head(pooled_mat).squeeze(-1)
-            stop_ps = torch.sigmoid(self.halt_head(pooled_mat[:, :self.width * 3])).squeeze(-1)
+            r_log_all = self.root_head(feats_all).squeeze(-1).float().masked_fill(~cand_all, -1e9)
+            pooled_mat = torch.cat([pooled_g, ctx_g, q_mat.float(), ctx_bind_g, mean_bind_g], dim=-1).to(state.dtype)
+            a_logs = self.abstain_head(pooled_mat).squeeze(-1).float()
+            stop_ps = torch.sigmoid(self.halt_head(pooled_mat[:, :self.width * 3]).squeeze(-1).float())
 
-            for gi, (_, n0, n1, _mq, _gc, _ac, _eb, cand_b, _) in enumerate(g_meta):
-                rl = r_log_all[n0:n1].masked_fill(~cand_b, -1e9)
-                al = a_logs[gi:gi + 1]
-                probs_per_graph[gi].append(torch.softmax(torch.cat([rl, al], dim=0), dim=0))
-                sp = stop_ps[gi]
-                wt = rem_g[gi] if step == budget - 1 else rem_g[gi] * sp
-                stops_per_graph[gi].append(wt)
-                rem_g[gi] = rem_g[gi] * (1.0 - sp)
+            max_r_g = torch.full((n_graphs,), -1e9, dtype=torch.float32, device=device).scatter_reduce(
+                0, g_id_nodes, r_log_all, reduce="amax", include_self=True
+            )
+            g_max = torch.maximum(max_r_g, a_logs)
+            exp_r = torch.exp(r_log_all - g_max[g_id_nodes]) * cand_all.float()
+            exp_a = torch.exp(a_logs - g_max)
+            denom = exp_a.index_add(0, g_id_nodes, exp_r).clamp_min(1e-9)
+            p_nodes_steps.append(exp_r / denom[g_id_nodes])
+            p_abst_steps.append(exp_a / denom)
+
+            w_t = rem if step == budget - 1 else rem * stop_ps
+            w_steps.append(w_t)
+            rem = rem * (1.0 - stop_ps)
+
+        w_stack = torch.stack(w_steps, dim=0)  # [T, B]
+        pn_stack = torch.stack(p_nodes_steps, dim=0)  # [T, N_tot]
+        pa_stack = torch.stack(p_abst_steps, dim=0)  # [T, B]
+        mix_p_nodes = (w_stack[:, g_id_nodes] * pn_stack).sum(dim=0)
+        mix_p_abst = (w_stack * pa_stack).sum(dim=0)
+        state_stack = torch.stack(states_per_step, dim=0)  # [T, N_tot, W]
+        state_mix = (w_stack[:, g_id_nodes].unsqueeze(-1).to(state_stack.dtype) * state_stack).sum(dim=0)
 
         losses = []
-        state_stack = torch.stack(states_per_step, dim=0)  # [T, N_tot, W]
-        for gi, (b_idx, n0, n1, *_rest) in enumerate(g_meta):
+        for gi, (b_idx, n0, n1, _qlen) in enumerate(g_meta):
             sources, _vec, _qv, tr, tc = items[b_idx]
-            weights = torch.stack(stops_per_graph[gi])
-            per_step = torch.stack(probs_per_graph[gi])
-            mix_probs = (weights.unsqueeze(-1) * per_step).sum(dim=0)
-            state_mix = (weights.view(-1, 1, 1) * state_stack[:, n0:n1, :]).sum(dim=0)
-            losses.append(self._loss_from_outputs(sources, device, mix_probs, per_step, state_mix, q_vecs[gi], tr, tc))
+            n_s = n1 - n0
+            mix_probs = torch.cat([mix_p_nodes[n0:n1], mix_p_abst[gi:gi + 1]], dim=0)
+            if budget > 1:
+                per_step = torch.cat([pn_stack[:, n0:n1], pa_stack[:, gi:gi + 1]], dim=1)
+            else:
+                per_step = mix_probs.unsqueeze(0)
+            losses.append(self._loss_from_outputs(sources, device, mix_probs, per_step, state_mix[n0:n1], q_mat[gi], tr, tc))
         return torch.stack(losses).mean()
 
     def materialize(

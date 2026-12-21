@@ -702,6 +702,12 @@ def main() -> None:
         with open(log_p, "a", encoding="utf-8") as lfh:
             lfh.write(msg + "\n")
 
+    use_amp = (device.type == "cuda")
+    amp_dtype = torch.bfloat16 if (use_amp and torch.cuda.is_bf16_supported()) else torch.float16
+    scaler = torch.amp.GradScaler("cuda", enabled=(use_amp and amp_dtype == torch.float16))
+    if use_amp:
+        _log(f"[amp] enabled dtype={amp_dtype}")
+
     for ep in range(start_epoch, args.epochs + 1):
         t_ep = time.time()
         model.train()
@@ -724,12 +730,20 @@ def main() -> None:
                     it["children"],
                 ))
             opt.zero_grad()
-            loss = model.loss_batch(batch)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step()
+            with torch.amp.autocast("cuda", enabled=use_amp, dtype=amp_dtype):
+                loss = model.loss_batch(batch)
+            if scaler.is_enabled():
+                scaler.scale(loss).backward()
+                scaler.unscale_(opt)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                scaler.step(opt)
+                scaler.update()
+            else:
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                opt.step()
             ep_losses.append(float(loss.item()))
-            if bi == 0 or (bi + 1) % 25 == 0 or (bi + 1) == n_batches:
+            if bi in (0, 1, 4, 9) or (bi + 1) % 25 == 0 or (bi + 1) == n_batches:
                 _log(
                     f"  [ep {ep}/{args.epochs} batch {bi + 1}/{n_batches}] "
                     f"loss={np.mean(ep_losses[-min(len(ep_losses), 25):]):.4f} ({time.time() - t_ep:.1f}s)"
