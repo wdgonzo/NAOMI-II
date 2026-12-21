@@ -477,8 +477,8 @@ class UnifiedThoughtLoop(nn.Module):
             return state
         grp_nodes_t, grp_ids_t, grp_cnt_t, n_g = sync_meta
         g_sum = state.new_zeros((n_g, state.shape[1])).index_add(0, grp_ids_t, state[grp_nodes_t])
-        g_mean = g_sum / grp_cnt_t
-        return state.index_copy(0, grp_nodes_t, 0.5 * state[grp_nodes_t] + 0.5 * g_mean[grp_ids_t])
+        g_mean = g_sum / grp_cnt_t.to(g_sum.dtype)
+        return state.index_copy(0, grp_nodes_t, (0.5 * state[grp_nodes_t] + 0.5 * g_mean[grp_ids_t]).to(state.dtype))
 
     @staticmethod
     def _bind_features(wm: torch.Tensor) -> torch.Tensor:
@@ -630,8 +630,8 @@ class UnifiedThoughtLoop(nn.Module):
         if n_src == 0 or not (0 <= root_idx < n_src):
             return state_mix.new_zeros(n_src)
         s_r = state_mix[root_idx].unsqueeze(0).expand(n_src, -1)
-        q_r = q_vec.unsqueeze(0).expand(n_src, -1)
-        return torch.sigmoid(self.child_head(torch.cat([s_r, state_mix, q_r], dim=-1)).squeeze(-1))
+        q_r = q_vec.to(state_mix.dtype).unsqueeze(0).expand(n_src, -1)
+        return torch.sigmoid(self.child_head(torch.cat([s_r, state_mix, q_r], dim=-1)).squeeze(-1).float())
 
     def forward(
         self,
@@ -815,7 +815,7 @@ class UnifiedThoughtLoop(nn.Module):
         src_i = torch.cat(src_edges) if src_edges else torch.empty((0,), dtype=torch.long, device=device)
         dst_i = torch.cat(dst_edges) if dst_edges else torch.empty((0,), dtype=torch.long, device=device)
         rel_i = torch.cat(rel_edges) if rel_edges else torch.empty((0,), dtype=torch.long, device=device)
-        e_vec = self.rel_embed(rel_i) if rel_i.numel() else base_all.new_zeros((0, self.width))
+        e_vec = (self.rel_embed(rel_i) if rel_i.numel() else base_all.new_zeros((0, self.width))).to(base_all.dtype)
         deg = base_all.new_ones(node_offset, 1)
         if src_i.numel():
             deg = deg.clone()
@@ -854,10 +854,10 @@ class UnifiedThoughtLoop(nn.Module):
                 msg.index_add_(0, src_i, self.msg_up(edge_in_up).to(msg.dtype))
                 w_dn = torch.sigmoid(self.route_dn(edge_in_dn).float()).view(len(src_i), self.k_reg, self.k_reg)
                 w_up = torch.sigmoid(self.route_up(edge_in_up).float()).view(len(dst_i), self.k_reg, self.k_reg)
-                wm_agg.index_add_(1, dst_i, torch.einsum("edk,ker->der", w_dn, wm_reg[:, src_i, :]))
-                wm_agg.index_add_(1, src_i, torch.einsum("edk,ker->der", w_up, wm_reg[:, dst_i, :]))
+                wm_agg.index_add_(1, dst_i, torch.einsum("edk,ker->der", w_dn, wm_reg[:, src_i, :]).to(wm_agg.dtype))
+                wm_agg.index_add_(1, src_i, torch.einsum("edk,ker->der", w_up, wm_reg[:, dst_i, :]).to(wm_agg.dtype))
 
-            msg = msg / deg
+            msg = (msg / deg).to(state.dtype)
             wm_max = wm_agg.max(dim=-1, keepdim=True).values.clamp_min(1.0)
             ret = torch.sigmoid(self.wm_retain(state).float()).T.unsqueeze(-1)
             wm_reg = self._sync_wm(torch.clamp(ret * wm_reg + wm_agg / wm_max, 0.0, 1.0), batch_sync_meta)
