@@ -272,3 +272,10 @@ Report: `dev/reports/MIND_LOOP_V2.md`. Code: `src/naomi/mind_loop_v2.py`, `scrip
 Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scripts/{train,eval,diag}_mind_loop_v3.py`, `tests/test_mind_loop_v3.py`.
 - `runs/mind_loop_v3/v3b_s0_best.pt` (evaluated; silent, test 0.000), `v3_s0_best.pt` (pure, collapsed). Logs, curves, eval/extras/diag json, tables, threshold-grid files.
 - NOT committed: `*_last.pt`, smoke, eval_rows, read_cache, working val_choice.json.
+
+## WRITE loop, 2026-12-22
+
+- **`runs/write_loop_2026-12-22/`** - test panels as JSON: `main`, `no_writes`, `random_usvs`, `random_operators` (seed 0), `main_s1`,
+  `no_writes_s1` (seed 1), `ev_*` (same models with 8-step chains; `r5` = up to 5 redraws), `cpu_small_*` (width 96).
+- **`main_seed0.pt`** (27MB) - `WriteLoop.load(path, usvs)`. Trained on the USVS build that spaCy produced on Colab; axes are matched by name
+  and 527 of 17,334 will not match a build without spaCy. A warning says so.

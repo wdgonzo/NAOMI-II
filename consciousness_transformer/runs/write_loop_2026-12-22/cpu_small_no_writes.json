@@ -1,0 +1,156 @@
+{
+  "args": {
+    "device": "cpu",
+    "steps": "4000",
+    "batch_size": "64",
+    "width": "96",
+    "layers": "6",
+    "heads": "8",
+    "attn_drop": "0.0",
+    "lr": "0.001",
+    "workers": "0",
+    "seed": "0",
+    "vectors": "real",
+    "no_writes": "True",
+    "eval_every": "500",
+    "panel": "200",
+    "out": "/home/claude/fair_runs/no_writes",
+    "resume": "None",
+    "eval_only": "False",
+    "smoke": "False"
+  },
+  "panels": {
+    "E1 depth 0, trained concepts": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 1.0,
+      "wrong_answers": 0.0
+    },
+    "E1 depth 0, new concepts": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 1.0,
+      "wrong_answers": 0.0
+    },
+    "E1 depth 1, trained concepts": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 1.0,
+      "wrong_answers": 0.0
+    },
+    "E1 depth 1, new concepts": {
+      "n": 200,
+      "accuracy": 0.98,
+      "answered": 0.98,
+      "wrong_answers": 0.0
+    },
+    "E1 depth 2, trained concepts": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 1.0,
+      "wrong_answers": 0.0
+    },
+    "E1 depth 2, new concepts": {
+      "n": 200,
+      "accuracy": 0.97,
+      "answered": 0.97,
+      "wrong_answers": 0.0
+    },
+    "E1 depth 3, trained concepts": {
+      "n": 200,
+      "accuracy": 0.935,
+      "answered": 1.0,
+      "wrong_answers": 0.065
+    },
+    "E1 depth 3, new concepts": {
+      "n": 200,
+      "accuracy": 0.9,
+      "answered": 0.945,
+      "wrong_answers": 0.045
+    },
+    "E2 depth 4 (longer than trained)": {
+      "n": 200,
+      "accuracy": 0.885,
+      "answered": 1.0,
+      "wrong_answers": 0.115
+    },
+    "E2 depth 5 (longer than trained)": {
+      "n": 200,
+      "accuracy": 0.85,
+      "answered": 0.995,
+      "wrong_answers": 0.145
+    },
+    "E2 depth 6 (longer than trained)": {
+      "n": 200,
+      "accuracy": 0.77,
+      "answered": 0.995,
+      "wrong_answers": 0.225
+    },
+    "E3 general statements removed (must abstain)": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 0.0,
+      "wrong_answers": 0.0
+    },
+    "E3 outcome of a general statement changed": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 1.0,
+      "wrong_answers": 0.0
+    },
+    "E4 anyone / everyone / somebody": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 1.0,
+      "wrong_answers": 0.0
+    },
+    "E5 missing_fact (must abstain)": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 0.0,
+      "wrong_answers": 0.0
+    },
+    "E5 negated_fact (must abstain)": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 0.0,
+      "wrong_answers": 0.0
+    },
+    "E5 wrong_category (must abstain)": {
+      "n": 200,
+      "accuracy": 0.815,
+      "answered": 0.185,
+      "wrong_answers": 0.185
+    },
+    "E5 other_person (must abstain)": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 0.0,
+      "wrong_answers": 0.0
+    },
+    "E5 missing_rule (must abstain)": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 0.0,
+      "wrong_answers": 0.0
+    },
+    "E5 depth 5 missing_rule (must abstain)": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 0.0,
+      "wrong_answers": 0.0
+    },
+    "E5 depth 5 wrong_category (must abstain)": {
+      "n": 200,
+      "accuracy": 0.575,
+      "answered": 0.425,
+      "wrong_answers": 0.425
+    },
+    "crowded: 30 extra distractors": {
+      "n": 200,
+      "accuracy": 1.0,
+      "answered": 1.0,
+      "wrong_answers": 0.0
+    }
+  }
+}

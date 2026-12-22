@@ -191,7 +191,7 @@ These distort any result, including the current run:
 | Problem generator (stage A) and test panels E1-E5 | `scripts/derive_problems.py`, `scripts/train_write_loop.py` |
 | USVS controls (E0) | `--vectors random`, `--vectors random_operators`; also `--vectors random` in `train_unified_ftqa.py` |
 | Baseline without writing | `--no-writes` |
-| Colab | `colab/Write_Loop_Train.ipynb` |
+| Colab, Kaggle | `colab/Write_Loop_Train.ipynb`, `colab/Write_Loop_Kaggle.ipynb`, `scripts/fair_test.py` |
 
 **Differs from the plan above**
 
@@ -200,20 +200,29 @@ These distort any result, including the current run:
 - *Answers are checked too.* An answer must come from a stated or verified statement that says what the question asked; otherwise it is withheld. Reports separate `abstained_itself` from `withheld_by_check`, because only the first shows that the loop knows what it lacks.
 - *Every live statement is read each step.* Bounded fetching is not built, so webs should stay under a few hundred statements for now.
 
-**First result: a smoke run, not a gate.** 1,200 steps, width 96, 3 layers, batch 64, one seed, about 25 minutes on two CPU cores, scored on 200 problems per panel, correct trees:
+**Result (2026-12-22, corrected generator).** Colab T4, 3,000 steps, batch 128, width 192, 400 problems per panel, correct trees, trained on at most three steps. Two seeds (0 / 1) for the first three columns, one for the USVS controls:
 
-| Panel | Correct |
-|---|---|
-| E1 one / two / three steps, trained concepts | 84% / 87% / 89% |
-| E1 one / two / three steps, new concepts | 82% / 88% / 88% |
-| E2 four / five / six steps (trained on at most three) | 88% / 82% / 77% |
-| E3 one general statement changed at test time | 96% |
-| E4 anyone, everyone, somebody (trained on "someone" only) | 92% |
-| E5 must abstain: chose to by itself | 69-75%, but 11% when only the category is wrong |
-| 30 extra distractors | 70% |
-| Wrong answers given, all panels | 0; the check withheld the rest |
+| Panel, percent correct | Main | Main, up to 5 redraws | No writes (10 layers) | Random meanings | Random operators |
+|---|---|---|---|---|---|
+| 3 steps, new concepts | 94 / 95 | 95 / 95 | 100 / 98 | 85 | 97 |
+| 4 steps | 98 / 98 | 100 / 99 | 91 / 83 | 72 | 99 |
+| 5 steps | 95 / 95 | 99 / 96 | 80 / 77 | 61 | 96 |
+| 6 steps | 94 / 92 | 100 / 95 | 75 / 77 | 52 | 94 |
+| 8 steps | 82 / 75 | 95 / 86 | 49 / 70 | - | - |
+| Broken 5-step chain, wrong category: answered wrongly | 0 / 0 | 0 / 0 | 15 / 17 | 0 | 0 |
+| 30 extra distractors | 100 / 100 | 100 / 100 | 100 / 100 | 83 | 100 |
+| Highest rate of wrong answers on any panel | 0 / 0 | 0 / 0 | 25 / 28 | 0 | 0 |
 
-E1's 90% gate is not met yet. No control has been run, so this says nothing about what USVS or writing contribute.
+What it supports:
+- *Writing helps beyond the trained length*, in both seeds. The criterion was set before the run. It does not help within the trained length, where the baseline is as good or better on new concepts.
+- *Concept vectors matter.* Random ones cost 6-15 points at trained lengths and up to 42 beyond. The loss is as large on trained concepts, so this shows that the vectors make category matching easier, not that they are what carries over to new words.
+- *The named operator dimensions are not needed here.* A random code per word works as well, also on "anyone" and "everyone", which were not in training; sentence structure gives the variable away. The NSM idea for variables is untested by these panels, not refuted.
+- *Zero wrong answers is a property of the check, not something learned.* An answer must rest on statements the check verified; what training buys is finding them.
+- *Size matters.* At width 96 and 4,000 steps of batch 64 (CPU, one seed) the main model stays behind the baseline on correct answers at 4/5/6 steps: 74/54/47 vs 89/85/77, with 0 vs up to 43% wrong.
+
+Redraws (`think(..., retries=5)`): a thought that fails the check is withdrawn and another drawn from the model. Off by default.
+
+An earlier run on 2026-12-22 is void: each problem had one rival answer with a chain of one or two links, so the last links gave the answer away at any depth and the no-writes baseline scored 99-100% at 4-6 steps. Rival chains now have full length.
 
 Two lessons from getting here. *Names can only be told apart through links*, so link strengths must start large: from a near-zero start the loop chose the right rule and a random person. *An early 99-100% on long chains was a shortcut*: only the person asked about ever had derived statements, so "use the newest thought" was enough. The generator now gives other people derived thoughts too (`_others_think`), and the earlier model fell to 37-85% per step on the corrected problems.
 
@@ -223,4 +232,4 @@ Two lessons from getting here. *Names can only be told apart through links*, so 
 
 **Before real text (stage C):** on two example sentences the rule-based parser attached "an animal" to the wrong verb in "If someone loses an animal, they feel sad", and read the name "Anna" as the WordNet noun `anna.n.01`, a coin. Both break derivations. The learned encoder was not tested on these.
 
-**USVS builds differ between machines.** Rebuilding from unchanged sources gave 70 different axes and shifted 4,540 positions against the committed `usvs_meta.json`, with the same total, so the existing size check does not notice. `usvs.npz` now carries its own axis names, and WRITE loop checkpoints match axes by name. **Encoder, orderer and mind checkpoints still check only the count**, so load them with the USVS build they were trained on.
+**USVS builds differ between machines.** On Colab the cause was spaCy, which is preinstalled there: the parser replaced its own tagger with it whenever it could be imported, which changed 527 property axes. It is now used only with `QUANTUM_PARSER_USE_SPACY=1`. The runs above used the spaCy build, the same for every arm. Separately, rebuilding from unchanged sources gave 70 different axes and shifted 4,540 positions against the committed `usvs_meta.json`, with the same total, so the existing size check does not notice. `usvs.npz` now carries its own axis names, and WRITE loop checkpoints match axes by name. **Encoder, orderer and mind checkpoints still check only the count**, so load them with the USVS build they were trained on.
