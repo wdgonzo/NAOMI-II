@@ -54,11 +54,11 @@ class _ParserTimeout(Exception):
     pass
 
 
-def normalize(text: str, keep_case: bool = False) -> str:
+def normalize(text: str, keep_case: bool = False, lang: str = "en") -> str:
     """Lowercase + whitespace/punctuation tokenisation, exactly the corpus pipeline's. ``keep_case`` keeps capitals,
     which the tagger needs to tell names from words."""
     from nsm_ct.corpus_text import _tokenize_words
-    return " ".join(_tokenize_words(text, keep_case))
+    return " ".join(_tokenize_words(text, keep_case, lang))
 
 
 # --------------------------------------------------------------------------- wordnet
@@ -251,7 +251,7 @@ class Reader:
         return self.tag(self._norm(sentence))
 
     def _norm(self, sentence: str) -> str:
-        return normalize(sentence, keep_case=self._uses_case)
+        return normalize(sentence, keep_case=self._uses_case, lang=self.lang)
 
     @property
     def _uses_case(self) -> bool:
@@ -340,7 +340,7 @@ class Reader:
         """Stage-A learned encoder reading (single-root Tree with all non-PUNCT tokens)."""
         def build():
             enc = self._get_encoder()
-            norm = normalize(sentence)
+            norm = normalize(sentence, lang=self.lang)
             tokens, pos, subs = self.tag_full(norm)
             from .encoder import TokenInfo
             infos = []
@@ -377,7 +377,7 @@ class Reader:
         """Parser tree; the stage-A encoder's tree if the parser fails. ``known_names``: words already met as names
         (``Memory.names()``, or the rest of the text), which settles a capital at the start of the sentence."""
         if self.use_parser:
-            here = set(normalize(sentence).split())
+            here = set(normalize(sentence, lang=self.lang).split())
             self._names = tuple(sorted((here & {n.lower() for n in known_names}) | self._certain_names(here)))
         if self.use_parser:
             rr = self.read_parser(sentence, sentence_index)

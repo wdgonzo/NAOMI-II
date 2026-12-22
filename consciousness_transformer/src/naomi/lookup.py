@@ -98,7 +98,7 @@ class LinkIndex:
             if rec is None or rec.parent_nid is not None or self.memory.trust_of(nid).status == STATUS_RETRACTED:
                 continue
             entries = []
-            for t in assertions(rec.tree, self.ops):
+            for t in assertions(self.memory.read_as(nid)[0], self.ops):
                 parts = Statement(-1, t).parts(self.ops)
                 entries.append(_Entry([clause_of(t.root, self.ops)], None) if parts is None else _Entry(*parts))
             self._entries[nid] = entries

@@ -1,0 +1,68 @@
+{
+ "data": "UD English GUM (train)",
+ "result": {
+  "train": {
+   "pronouns": 1914,
+   "best_is_right": 0.849,
+   "resolved": 0.741,
+   "right_when_resolved": 0.828,
+   "left_open_when_none": 0.639,
+   "nearest_mention_baseline": 0.297
+  },
+  "dev": {
+   "pronouns": 281,
+   "best_is_right": 0.794,
+   "resolved": 0.759,
+   "right_when_resolved": 0.792,
+   "left_open_when_none": 0.6,
+   "nearest_mention_baseline": 0.338
+  },
+  "test": {
+   "pronouns": 283,
+   "best_is_right": 0.795,
+   "resolved": 0.735,
+   "right_when_resolved": 0.817,
+   "left_open_when_none": 0.683,
+   "nearest_mention_baseline": 0.24
+  }
+ },
+ "weights": {
+  "distance": -2.2006,
+  "same_sentence": 0.9957,
+  "subject": 0.9253,
+  "object": 0.4884,
+  "same_place": 0.5219,
+  "name": 0.659,
+  "pronoun": 0.1632,
+  "fits_count": 0.6638,
+  "person": 0.9953,
+  "many": 1.0509,
+  "times": 0.6828,
+  "rank": -0.3886,
+  "same_event": -0.2218,
+  "inside": -0.2584,
+  "chain_agrees": 2.1614,
+  "chain_disagrees": -3.1917,
+  "solid": -0.0936,
+  "just_before": 0.8159,
+  "fresh": -0.5854,
+  "none": -0.3866,
+  "none_thing": 1.3706,
+  "none_thing_subject": -0.5856,
+  "none_thing_alone": -0.0924,
+  "none_many": -0.0933,
+  "none_crowd": 0.4781,
+  "none_thing_crowd": -0.1466,
+  "thing_distance": 0.2102,
+  "thing_same_sentence": -0.8108,
+  "thing_subject": 0.0485,
+  "thing_object": 0.578,
+  "thing_same_place": -0.2214,
+  "thing_name": -0.9485,
+  "thing_pronoun": -0.5679,
+  "thing_person": -1.0897,
+  "thing_times": -0.5237,
+  "thing_rank": -0.3467,
+  "thing_just_before": -0.3482
+ }
+}

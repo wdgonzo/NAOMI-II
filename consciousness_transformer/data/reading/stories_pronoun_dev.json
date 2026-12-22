@@ -1,0 +1,99 @@
+[
+ {
+  "story": [
+   "Anna lost a dog.",
+   "She was very sad."
+  ],
+  "question": "Who was sad?",
+  "answer": "anna"
+ },
+ {
+  "story": [
+   "The princess lost her ball.",
+   "She was sad."
+  ],
+  "question": "Who was sad?",
+  "answer": "princess"
+ },
+ {
+  "story": [
+   "John bought a horse.",
+   "He sold it."
+  ],
+  "question": "What did John sell?",
+  "answer": "horse"
+ },
+ {
+  "story": [
+   "John bought a horse.",
+   "He sold it."
+  ],
+  "question": "Who sold the horse?",
+  "answer": "john"
+ },
+ {
+  "story": [
+   "Mary met John.",
+   "She gave him a book."
+  ],
+  "question": "Who gave John a book?",
+  "answer": "mary"
+ },
+ {
+  "story": [
+   "Mary met John.",
+   "She gave him a book."
+  ],
+  "question": "What did Mary give John?",
+  "answer": "book"
+ },
+ {
+  "story": [
+   "The wolf saw a sheep.",
+   "He ate it."
+  ],
+  "question": "What did the wolf eat?",
+  "answer": "sheep"
+ },
+ {
+  "story": [
+   "Anna lost a dog.",
+   "She was sad.",
+   "If someone is sad, they eat a cake."
+  ],
+  "question": "What does Anna eat?",
+  "answer": "cake"
+ },
+ {
+  "story": [
+   "The king had a daughter.",
+   "He gave her a ring."
+  ],
+  "question": "What did the king give his daughter?",
+  "answer": "ring"
+ },
+ {
+  "story": [
+   "Peter carries a basket.",
+   "It is heavy."
+  ],
+  "question": "What is heavy?",
+  "answer": "basket"
+ },
+ {
+  "story": [
+   "John and Mary found a coin.",
+   "They bought a cake."
+  ],
+  "question": "What did Mary buy?",
+  "answer": "cake"
+ },
+ {
+  "story": [
+   "Tom hid a hat.",
+   "He was happy."
+  ],
+  "question": "How was Tom?",
+  "answer": "happy"
+ }
+]

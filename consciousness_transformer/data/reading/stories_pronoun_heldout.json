@@ -1,0 +1,131 @@
+[
+ {
+  "story": [
+   "Emma painted a chair.",
+   "She was proud."
+  ],
+  "question": "Who was proud?",
+  "answer": "emma"
+ },
+ {
+  "story": [
+   "The queen dropped her cup.",
+   "She was angry."
+  ],
+  "question": "Who was angry?",
+  "answer": "queen"
+ },
+ {
+  "story": [
+   "Daniel built a boat.",
+   "He burned it."
+  ],
+  "question": "What did Daniel burn?",
+  "answer": "boat"
+ },
+ {
+  "story": [
+   "Daniel built a boat.",
+   "He burned it."
+  ],
+  "question": "Who burned the boat?",
+  "answer": "daniel"
+ },
+ {
+  "story": [
+   "Laura visited David.",
+   "She sent him a letter."
+  ],
+  "question": "Who sent David a letter?",
+  "answer": "laura"
+ },
+ {
+  "story": [
+   "Laura visited David.",
+   "She sent him a letter."
+  ],
+  "question": "What did Laura send David?",
+  "answer": "letter"
+ },
+ {
+  "story": [
+   "The hunter found a rabbit.",
+   "He carried it."
+  ],
+  "question": "What did the hunter carry?",
+  "answer": "rabbit"
+ },
+ {
+  "story": [
+   "Emma broke a window.",
+   "She was nervous.",
+   "If someone is nervous, they drink water."
+  ],
+  "question": "What does Emma drink?",
+  "answer": "water"
+ },
+ {
+  "story": [
+   "The farmer had a son.",
+   "He gave him a horse."
+  ],
+  "question": "What did the farmer give his son?",
+  "answer": "horse"
+ },
+ {
+  "story": [
+   "Oscar opened a box.",
+   "It was empty."
+  ],
+  "question": "What was empty?",
+  "answer": "box"
+ },
+ {
+  "story": [
+   "Emma and Oscar caught a fish.",
+   "They cooked a soup."
+  ],
+  "question": "What did Oscar cook?",
+  "answer": "soup"
+ },
+ {
+  "story": [
+   "The witch hid a key.",
+   "She was happy."
+  ],
+  "question": "How was the witch?",
+  "answer": "happy"
+ },
+ {
+  "story": [
+   "Laura saw a wolf.",
+   "It was hungry."
+  ],
+  "question": "Who was hungry?",
+  "answer": "wolf"
+ },
+ {
+  "story": [
+   "It rained.",
+   "Frank closed the window."
+  ],
+  "question": "What rained?",
+  "answer": null
+ },
+ {
+  "story": [
+   "She opened the door."
+  ],
+  "question": "Who opened the door?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Frank met Oscar.",
+   "Emma sold a hat.",
+   "She laughed."
+  ],
+  "question": "Who laughed?",
+  "answer": "emma"
+ }
+]

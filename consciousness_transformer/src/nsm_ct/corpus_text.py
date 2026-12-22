@@ -1,19 +1,29 @@
-"""Deterministic prose sentence-splitting and corpus-style tokenization."""
+"""Deterministic prose sentence-splitting and corpus-style tokenization. What depends on the language (endings that are
+split off, abbreviations) is read from the ``writing`` part of ``quantum_parser/lexicons/<lang>.json``."""
 
 from __future__ import annotations
 
+import json
 import os
+from functools import lru_cache
+from pathlib import Path
 from typing import List
 
 CORPUS_MAX_HYPOTHESES = 4000
 CORPUS_MAX_PARSE_SECONDS = float(os.environ.get("CORPUS_MAX_PARSE_SECONDS", "10.0"))
 
-_ABBREV = {"mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "etc", "no", "prof", "capt", "gen", "col"}
+_LEXICONS = Path(__file__).resolve().parents[3] / "quantum_parser" / "lexicons"
 _SENT_END_CHARS = ".!?"
-_CONTRACTION_SUFFIXES = ("n't", "'s", "'re", "'ve", "'ll", "'d", "'m")
 
 
-def _split_raw_sentences(text: str) -> List[str]:
+@lru_cache(maxsize=None)
+def writing(lang: str = "en") -> dict:
+    with open(_LEXICONS / f"{lang}.json", encoding="utf-8") as f:
+        w = json.load(f).get("writing", {})
+    return {k: frozenset(w.get(k, ())) for k in ("endings", "begin_with_apostrophe", "abbreviations")}
+
+
+def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
     """Deterministic sentence splitter over raw (un-tokenized) prose."""
     normalized = " ".join(text.split())
     if not normalized:
@@ -35,7 +45,7 @@ def _split_raw_sentences(text: str) -> List[str]:
             last_word = word.rstrip(_SENT_END_CHARS + '"\'').split(" ")[-1].lower()
             at_end = i >= n
             next_is_space = i < n and normalized[i] == " "
-            if last_word in _ABBREV and not at_end:
+            if last_word in writing(lang)["abbreviations"] and not at_end:
                 continue
             if at_end or next_is_space:
                 parts.append(word)
@@ -49,24 +59,43 @@ def _split_raw_sentences(text: str) -> List[str]:
     return [p for p in parts if p]
 
 
-def _tokenize_words(raw_sentence: str, keep_case: bool = False) -> List[str]:
-    """Lowercase (unless ``keep_case``) + split off contractions/punctuation as their own tokens."""
+def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang: str = "en") -> List[str]:
+    """Lowercase (unless ``keep_case``) + split off contractions/punctuation/quotation marks as their own tokens."""
     text = raw_sentence if keep_case else raw_sentence.lower()
     text = text.replace("‘", "'").replace("’", "'")
     text = text.replace("“", '"').replace("”", '"')
     text = text.replace("--", " -- ")
-    for suf in _CONTRACTION_SUFFIXES:
-        text = text.replace(suf, " " + suf)
-    for ch in ".,!?;:()\"":
+    for ch in ".,!?;:()\"¿¡«»":
         text = text.replace(ch, f" {ch} ")
-    return text.split()
+    how, out, quoted = writing(lang), [], False
+    for word in text.split():
+        low = word.lower()
+        if low in how["endings"] or low in how["begin_with_apostrophe"]:
+            out.append(word)
+            continue
+        if len(word) > 1 and word[0] == "'":                    # an opening quotation mark, not part of the word
+            out.append("'")
+            word, quoted = word[1:], True
+        elif word == "'":
+            quoted = not quoted
+        closes = quoted and len(word) > 1 and word[-1] == "'"
+        if closes:
+            word, quoted = word[:-1], False
+        tail: List[str] = []
+        while True:                                             # "wouldn't've"
+            end = next((e for e in how["endings"] if word.lower().endswith(e) and len(word) > len(e)), None)
+            if end is None:
+                break
+            word, tail = word[:-len(end)], [word[-len(end):]] + tail
+        out += [word, *tail] + (["'"] if closes else [])
+    return out
 
 
-def iter_sentences(text: str) -> List[str]:
+def iter_sentences(text: str, lang: str = "en") -> List[str]:
     """Raw prose -> normalized space-separated sentence strings."""
     out = []
-    for raw in _split_raw_sentences(text):
-        toks = _tokenize_words(raw)
+    for raw in _split_raw_sentences(text, lang):
+        toks = _tokenize_words(raw, lang=lang)
         if toks:
             out.append(" ".join(toks))
     return out

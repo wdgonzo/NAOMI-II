@@ -134,6 +134,7 @@ class Statement:
     bindings: Dict[str, str] = field(default_factory=dict)
     layer: str = LAYER_CURRENT
     memory_id: Optional[int] = None     # the Memory record this came from or was saved to
+    refers: dict = field(default_factory=dict)      # token -> the mention its pronoun was taken for (naomi.referents)
     origins: frozenset = frozenset()    # original sources, if this rests on records that are not in the web
     _seen: dict = field(default_factory=dict, repr=False, compare=False)
 
@@ -601,8 +602,9 @@ class ThoughtWeb:
                 continue
             whole = all(p in by_id for p in t.premises)
             # What was read may mean anything its words can mean; a thought keeps the meanings it was derived with.
-            for tree in assertions(rec.tree if t.premises else open_senses(rec.tree), web.ops):
-                st = web.add(tree, status=t.status, confidence=t.confidence, source_id=t.source_id or str(rec.nid),
+            read, sure, links = memory.read_as(rec.nid)
+            for tree in assertions(read if t.premises else open_senses(read), web.ops):
+                st = web.add(tree, status=t.status, confidence=t.confidence * sure, refers=links, source_id=t.source_id or str(rec.nid),
                              claimant=t.claimant, premises=tuple(by_id[p] for p in t.premises) if whole else (),
                              origins=frozenset() if whole else frozenset(memory.sources(rec.nid)),
                              bindings=dict(t.bindings), layer=rec.layer, memory_id=rec.nid)

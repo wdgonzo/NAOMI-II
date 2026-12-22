@@ -595,6 +595,7 @@ def answer_from_memory(model: WriteLoop, memory, question: Tree, fz: Featurizer,
     ``limit=None`` reads the whole memory, as before lookup existed. The trace goes back to what was read from a source,
     also through thoughts kept from earlier questions."""
     question, _rules = memory.ground(question)
+    question, _sure, _links = memory.fill(question, memory.discourse().copy().read(question))
     if limit is None:
         return _answer(model, ThoughtWeb.from_memory(memory), memory, question, fz, max_steps, keep, retries)
     before, out = None, Answer(None, False)
@@ -634,6 +635,9 @@ def trace_lines(web: ThoughtWeb, sid: int, memory=None) -> List[str]:
     out, older = [], []
     for s in web.trace(sid):
         out.append(line(s.sid, s.status, s.confidence, s.premises, s.tree))
+        for x in s.refers.values():
+            others = ", ".join(f"or {w} {p:.2f}" for w, p in x["instead"].items())
+            out.append(f"    '{x['said']}' is {x['word']} ({x['sure']:.2f})" + (f", {others}" if others else ""))
         for m in web.meanings_used(s.bindings, [web.items[p] for p in s.premises]):
             if m in web.sure:
                 out.append(f"    read as {m} ({web.sure[m]:.2f})")

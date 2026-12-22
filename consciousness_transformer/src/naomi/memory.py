@@ -24,6 +24,7 @@ import numpy as np
 from .reader import FN_PREFIX, _sense_space
 from .score import axis_weights
 from .lookup import LinkIndex
+from .referents import WINDOW, Discourse, fill, node_at
 from .tree import compact, copy_tree, reading_confidence, tree_from_dict, tree_to_dict, walk
 from .statements import STATUS_HYPOTHESIS, STATUS_RETRACTED, STATUS_STATED, STATUS_VERIFIED, Operators
 from .types import KIND_NAME, LAYERS, REL_ROOT, Node, Tree
@@ -153,8 +154,9 @@ class _LayerState:
 class Memory:
     """Layered USVS tree-web memory. Reads and writes belong exclusively to ``Mind``."""
 
-    def __init__(self, usvs=None, trust_fact_ingest: bool = False):
+    def __init__(self, usvs=None, trust_fact_ingest: bool = False, lang: str = "en"):
         self._usvs = usvs
+        self.lang = lang
         self._sw: Optional[np.ndarray] = None
         self._wn = _wn()
         self._next_id = 1
@@ -168,6 +170,8 @@ class Memory:
         self._rests_on: Dict[int, Set[int]] = defaultdict(set)                   # record -> records derived from it
         self._stacked: Optional[tuple] = None                                    # all handles in one array, for similar()
         self._index: Optional[LinkIndex] = None
+        self._discourses: Dict[str, Discourse] = {}
+        self._referred_by: Dict[int, Set[int]] = defaultdict(set)                # record -> records whose pronouns mean somebody in it
         self.trust_fact_ingest: bool = bool(trust_fact_ingest)
         self._ops: Optional[Operators] = None
 
@@ -364,6 +368,8 @@ class Memory:
             self._copies[parent_nid].add(nid)
         for p in rec.provenance.get("premises", ()):
             self._rests_on[p].add(nid)
+        for x in rec.provenance.get("refers", {}).values():
+            self._referred_by[x["record"]].add(nid)
         self._stacked = None
         if self._index is not None:
             self._index.changed(nid)
@@ -430,7 +436,8 @@ class Memory:
                     self._adj_out.pop(k, None)
                     self._adj_in.pop(k, None)
             if self._index is not None:
-                self._index.changed(nid)
+                for k in (nid, *self._referred_by.pop(nid, ())):
+                    self._index.changed(k)
         self._stacked = None
 
     # -- store / layer primitives (pull, decouple, promote, demote, clear) ---
@@ -444,8 +451,35 @@ class Memory:
         if sure < 1.0:                  # words the reader could not place: what was understood may not be what was said
             prov["confidence"] = prov.get("confidence", 1.0) * sure
         prov["sense_rules"] = rules
+        if not prov.get("premises"):                    # what was read, not what was thought
+            links = self.discourse(prov.get("text", "")).read(tree, nid)
+            if links:
+                prov["refers"] = {str(at): x for at, x in links.items()}
         self._wire_record(nid, tree, layer, prov, parent_nid=None)
         return nid
+
+    def discourse(self, text: str = "") -> Discourse:
+        """Who and what the text ``provenance["text"]`` has spoken of lately."""
+        if text not in self._discourses:
+            self._discourses[text] = Discourse(self.ops, self.lang)
+        return self._discourses[text]
+
+    def read_as(self, nid: int) -> Tuple[Tree, float, Dict[int, dict]]:
+        """A record with everybody in place of the pronouns that stand for them, how sure that is, and the links used.
+        The record itself keeps the words that were said; a link whose sentence was withdrawn is not used."""
+        rec = self._recs[nid]
+        return self.fill(rec.tree, {int(k): v for k, v in rec.provenance.get("refers", {}).items()}, nid)
+
+    def fill(self, tree: Tree, links: Dict[int, dict], nid: Optional[int] = None) -> Tuple[Tree, float, Dict[int, dict]]:
+        nodes, used, sure = {}, {}, 1.0
+        for at, x in links.items():
+            there = tree if x["record"] == nid else self._recs[x["record"]].tree if x["record"] in self._recs and self.trust_of(
+                x["record"]).status != STATUS_RETRACTED else None
+            n = node_at(there, x["at"]) if there is not None else None
+            if n is not None:
+                nodes[at], used[at] = n, x
+                sure *= x["sure"]
+        return (fill(tree, nodes, self.ops) if nodes else tree), sure, used
 
     def ground(self, tree: Tree, layer: str = LAYER_CURRENT) -> Tuple[Tree, List[str]]:
         """A copy of ``tree`` with a likely sense per word, for finding things by meaning. It is a first guess: whoever
@@ -479,7 +513,8 @@ class Memory:
     def _set_trust(self, nid: int, **kw) -> None:
         self._recs[nid].provenance.update(kw)
         if self._index is not None:
-            self._index.changed(nid)
+            for k in (nid, *self._referred_by.get(nid, ())):
+                self._index.changed(k)
 
     def write(self, tree: Tree, premises: Sequence[int], *, status: str, confidence: float,
               bindings: Optional[Dict[str, str]] = None, layer: str = LAYER_CURRENT) -> int:
@@ -755,6 +790,10 @@ class Memory:
                 d = json.loads(line)
                 mem._wire_record(d["nid"], tree_from_dict(d["tree"]), d["layer"], d["provenance"], d["parent"])
                 mem._next_id = max(mem._next_id, d["nid"] + 1)
+        for nid in sorted(mem._recs)[-WINDOW:]:             # whom the text was speaking of
+            r = mem._recs[nid]
+            if not r.provenance.get("premises"):
+                mem.discourse(r.provenance.get("text", "")).read(r.tree, nid)
         return mem
 
     def stats(self) -> dict:

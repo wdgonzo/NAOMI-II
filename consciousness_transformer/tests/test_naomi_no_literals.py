@@ -76,6 +76,8 @@ ALLOWED = {
     'selected', 'semantic_goal', 'slot_', 'source_ids', 'source_kind', 'source_node', 'source_order', 'sources', 'sparse', 'stmt',
     'sum', 'tags', 'target', 'target_kind', 'target_node', 'teach', 'thought_loop', 'trace', 'types', 'unknown_weights',
     'unresolved_type', 'unusable', 'version', 'weights', 'width', 'with_axes',
+    # naomi.referents and the links memory keeps: feature names, record keys, a rule name
+    'given', 'refers', 'sure', 'record', 'at', 'said', 'instead', 'referents', 'words', 'total', 'distance', 'same_sentence', 'subject', 'same_place', 'pronoun', 'fits_count', 'person', 'many', 'times', 'same_event', 'inside', 'chain_agrees', 'chain_disagrees', 'solid', 'just_before', 'fresh', 'none_thing', 'none_thing_subject', 'none_thing_alone', 'none_many', 'none_crowd', 'none_thing_crowd', 'thing_',
 }
 _WORDISH = re.compile(r"^[a-z][a-z_]+$")
 
