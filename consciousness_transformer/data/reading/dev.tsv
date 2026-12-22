@@ -1,0 +1,78 @@
+simple	John eats a fish.	eat S=John O=fish
+simple	Mary carries a basket.	carry S=Mary O=basket
+simple	Anna found the coin.	find S=Anna O=coin
+simple	The fox stole a chicken.	steal S=fox O=chicken
+simple	The farmer chased the fox.	chase S=farmer O=fox
+simple	Peter sleeps.	sleep S=Peter
+simple	The old king gave his daughter a golden ring.	give S=king I=daughter O=ring
+simple	The princess lost her ball in the well.	lose S=princess O=ball
+simple	Tom put the hat on the table.	put S=Tom O=hat
+simple	Dogs eat meat.	eat S=dog O=meat
+simple	Yesterday Mary bought a small house.	buy S=Mary O=house
+simple	She opened the red door.	open S=she O=door
+copula	John is sad.	be S=John C=sad
+copula	The princess was very sad.	be S=princess C=sad
+copula	Anna feels brave.	feel S=Anna C=brave
+copula	Hugo became strong.	become S=Hugo C=strong
+copula	Tom is a farmer.	be S=Tom O=farmer
+copula	The soup was hot.	be S=soup C=hot
+copula	Lisa seems tired.	seem S=Lisa C=tired
+name	Bill helped Rose.	help S=Bill O=Rose
+name	Grace met Mark.	meet S=Grace O=Mark
+name	Mark drinks milk.	drink S=Mark O=milk
+name	Yesterday John met Mary.	meet S=John O=Mary
+name	The dog bit Jack.	bite S=dog O=Jack
+name	Rose likes flowers.	like S=Rose O=flower
+name	John gave Mary a book.	give S=John I=Mary O=book
+name	John's dog ate the bread.	eat S=dog O=bread
+name	Will saw Joy.	see S=Will O=Joy
+negation	John does not eat fish.	not eat S=John O=fish
+negation	Mary did not carry the basket.	not carry S=Mary O=basket
+negation	Anna didn't find the coin.	not find S=Anna O=coin
+negation	The king was not happy.	not be S=king C=happy
+negation	Peter never drinks wine.	not drink S=Peter O=wine
+negation	Tom isn't sad.	not be S=Tom C=sad
+question-object	What does John eat?	eat S=John O=?what
+question-object	What does Mary carry?	carry S=Mary O=?what
+question-object	What does John find?	find S=John O=?what
+question-object	What did the fox steal?	steal S=fox O=?what
+question-object	What did the princess lose?	lose S=princess O=?what
+question-object	What will Peter buy?	buy S=Peter O=?what
+question-object	What did the king give his daughter?	give S=king I=daughter O=?what
+question-object	Who did the farmer chase?	chase S=farmer O=?who
+question-object	Whom did Mary help?	help S=Mary O=?whom
+question-object	What did the old woman cook yesterday?	cook S=woman O=?what
+question-object	What has Anna found?	find S=Anna O=?what
+question-object	What is John eating?	eat S=John O=?what
+question-object	What can Hugo carry?	carry S=Hugo O=?what
+question-object	What did Anna put on the table?	put S=Anna O=?what
+question-subject	Who eats fish?	eat S=?who O=fish
+question-subject	Who found the coin?	find S=?who O=coin
+question-subject	Who stole the chicken?	steal S=?who O=chicken
+question-subject	What bit Jack?	bite S=?what O=Jack
+question-subject	Who gave Mary a book?	give S=?who I=Mary O=book
+question-subject	Who sleeps?	sleep S=?who
+question-copula	Who is sad?	be S=?who C=sad
+question-copula	How does Anna feel?	feel S=Anna C=?how
+question-copula	How did the princess feel?	feel S=princess C=?how
+question-copula	Who became strong?	become S=?who C=strong
+question-copula	What does Hugo become?	become S=Hugo O=?what
+question-copula	How is John?	be S=John C=?how
+if	If someone eats a fish, they find a coin.	if eat S=someone O=fish -> find S=they O=coin
+if	If someone carries an animal, they drop a hammer.	if carry S=someone O=animal -> drop S=they O=hammer
+if	If someone finds a coin, they buy an apple.	if find S=someone O=coin -> buy S=they O=apple
+if	If someone loses an animal, they feel sad.	if lose S=someone O=animal -> feel S=they C=sad
+if	If someone feels sad, they eat a cake.	if feel S=someone C=sad -> eat S=they O=cake
+if	If someone becomes strong they carry a stone.	if become S=someone C=strong -> carry S=they O=stone
+if	If someone eats a fish then they find a coin.	if eat S=someone O=fish -> find S=they O=coin
+if	If somebody burns a house, they become poor.	if burn S=somebody O=house -> become S=they C=poor
+if	If anyone steals a horse, they hide a hat.	if steal S=anyone O=horse -> hide S=they O=hat
+if	Someone finds a coin if they eat a fish.	if eat S=they O=fish -> find S=someone O=coin
+if	They buy an apple if someone finds a coin.	if find S=someone O=coin -> buy S=they O=apple
+if	If someone eats a fish and they drink milk, they find a coin.	if eat S=someone O=fish & drink S=they O=milk -> find S=they O=coin
+if	If someone feels brave and they carry a weapon, they become strong.	if feel S=someone C=brave & carry S=they O=weapon -> become S=they C=strong
+if	If someone does not eat, they become weak.	if not eat S=someone -> become S=they C=weak
+if	If someone is hungry, they eat bread.	if be S=someone C=hungry -> eat S=they O=bread
+if	If John eats a fish, he finds a coin.	if eat S=John O=fish -> find S=he O=coin
+if	If it rains, the farmer closes the door.	if rain S=it -> close S=farmer O=door
+if	If someone sleeps, they do not eat.	if sleep S=someone -> not eat S=they

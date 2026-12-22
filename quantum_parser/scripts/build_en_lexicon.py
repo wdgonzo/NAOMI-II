@@ -183,9 +183,37 @@ def build() -> dict:
     return out
 
 
+FRAMES_STATE = {6, 7}                                       # "Somebody ----s Adjective/Noun"
+FRAMES_TWO = {14, 15}                                       # "Somebody ----s somebody something"
+FRAMES_OBJECT = {5, 8, 9, 10, 11, *range(14, 22), 24, 25, 30, 31}
+
+
+def mark_frames(lex: dict) -> dict:
+    """What a verb takes, from the share of its counted uses whose senses list a WordNet verb frame of that kind:
+    LINKING ("feel", "become"), TAKES_TWO ("give"), NO_OBJECT ("go", "sleep"). Added to every form of the verb."""
+    marks = {}
+    for name in wn.all_lemma_names(pos="v"):
+        lems = [x for s in wn.synsets(name, pos="v") for x in s.lemmas() if x.name() == name]
+        total = sum(x.count() + 0.1 for x in lems)
+        if not total:
+            continue
+        share = lambda frames: sum(x.count() + 0.1 for x in lems if frames & set(x.frame_ids())) / total  # noqa: B023,E731
+        marks[name.lower()] = [m for m, on in (("LINKING", share(FRAMES_STATE) >= 0.25 and sum(x.count() for x in lems) > 0),
+                                               ("TAKES_TWO", share(FRAMES_TWO) >= 0.05), ("NO_OBJECT", share(FRAMES_OBJECT) < 0.1)) if on]
+    n = {}
+    for w, entries in lex.items():
+        for _tag, subs in (e for e in entries if e[0] == "VERB"):
+            base = w if w in marks else (wn.morphy(w, "v") or w)
+            subs[:] = sorted({x for x in subs if x not in ("LINKING", "TAKES_TWO", "NO_OBJECT")} | set(marks.get(base, ())))
+            for m in marks.get(base, ()):
+                n[m] = n.get(m, 0) + 1
+    return n
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=None)
+    ap.add_argument("--mark-only", action="store_true", help="keep the existing file and only redo the marks from verb frames")
     args = ap.parse_args()
 
     default_out = os.path.join(
@@ -196,7 +224,12 @@ def main() -> None:
     )
     out_path = args.out or default_out
 
-    lex = build()
+    if args.mark_only:
+        with gzip.open(default_out, "rb") as f:
+            lex = json.load(f)
+    else:
+        lex = build()
+    print("verb forms marked:", mark_frames(lex))
     payload = json.dumps(
         lex, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     ).encode("utf-8")

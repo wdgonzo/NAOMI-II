@@ -238,6 +238,18 @@ class SubType(Enum):
     # sentence and risk being pruned out before it can prove itself).
     PROMOTABLE_BARE = auto()
 
+    # A pronoun: a whole noun phrase by itself (lexicon data)
+    STANDS_ALONE = auto()
+    # A question adverb that can also stand where a complement goes: "how does she feel" (lexicon data)
+    FILLS_COMPLEMENT = auto()
+    # A verb that takes a state as complement: "feel", "become", "seem" (WordNet verb frames 6 and 7)
+    LINKING = auto()
+    # A verb that takes a receiver and a thing ("give"), and one that takes no object ("go", "sleep"); WordNet verb frames
+    TAKES_TWO = auto()
+    NO_OBJECT = auto()
+    # A question word that can stand before a noun: "which ring", "whose dog" (lexicon data)
+    ASKS_WHICH = auto()
+
 
 # SubType → SubCat mapping (what category does each subtype belong to?)
 SUBTYPE_TO_SUBCAT = {

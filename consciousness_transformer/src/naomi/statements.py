@@ -33,6 +33,14 @@ HYPOTHESIS_DISCOUNT = 0.5
 
 AX_SOMEONE, AX_SOMETHING, AX_SOME, AX_ALL = "SOMEONE", "SOMETHING", "SOME", "ALL"
 AX_KNOWN, AX_UNKNOWN, AX_IF, AX_AND, AX_NOT = "KNOWN", "UNKNOWN", "IF", "AND", "NOT"
+AX_WHEN, AX_BE, AX_MINE, AX_NEAR, AX_BECAUSE = "WHEN", "BE_SOMEONE_SOMETHING", "MINE", "NEAR", "BECAUSE"
+MODAL = ("CAN", "MAYBE", "IF")      # on a verb's own helper: said to be possible, not said to be so
+# A helper word with none of these says when something is, or that a thing is already known. The loop has not been trained
+# on such words, so its view leaves them out; memory keeps the sentence as it was read.
+CARRIES = (AX_SOMEONE, AX_SOMETHING, AX_SOME, AX_ALL, AX_UNKNOWN, AX_IF, AX_AND, AX_NOT, AX_MINE, "CAN", "MAYBE")
+
+R_SUBJECT, R_OBJECT, R_INDIRECT, R_COORD = "SUBJECT", "OBJECT", "INDIRECT_OBJECT", "COORDINATION"
+MARK_PAST_PARTICIPLE = "PAST_PARTICIPLE"
 
 Identity = Tuple[str, ...]
 
@@ -121,6 +129,13 @@ class Operators:
         """The question wants this."""
         return self.has(n, AX_UNKNOWN)
 
+    def is_typed_hole(self, n: Node) -> bool:
+        """The question wants one of this kind: "which ring"."""
+        return not is_operator(n) and any(self.is_hole(c) and not self.has(c, AX_MINE) for c in n.children)
+
+    def is_plain_helper(self, n: Node) -> bool:
+        return is_operator(n) and not n.children and (self.has(n, AX_BE) or not self.has(n, *CARRIES))
+
     def fits(self, slot: Node, value: Node) -> bool:
         """Can ``value`` fill the untyped variable or pronoun ``slot``?"""
         sense = sense_of(value)
@@ -169,6 +184,8 @@ class Clause:
     head: Node
     negated: bool
     args: List[Tuple[str, Node]]
+    modal: frozenset = frozenset()      # which of MODAL its helpers carry: "can swim" is not "swims"
+    extra: Tuple[Tuple[str, frozenset], ...] = ()   # what else is said, as (relation, what it mentions): "in the garden"
 
 
 @dataclass
@@ -188,25 +205,114 @@ def identity(n: Node, sid: int, ops: Operators) -> Identity:
     return ("C", sense_of(n) or n.lemma)
 
 
+def mentions(n: Node, ops: Operators, own: bool = False) -> frozenset:
+    """What the words below ``n`` (and ``n`` itself with ``own``) say, leaving out helpers and plain determiners."""
+    out = set()
+    for c, _d, p in walk(n):
+        if p is None and not own:
+            continue
+        if ops.has(c, AX_MINE) and c.kind != KIND_NAME:
+            out.add((AX_MINE,))
+        elif not is_operator(c) or c.children or ops.has(c, AX_NOT, "CAN", "MAYBE") or ops.is_variable(c) or ops.is_hole(c):
+            out.add(identity(c, -1, ops))
+    return frozenset(out)
+
+
 def clause_of(root: Node, ops: Operators) -> Clause:
-    """Head, polarity and content arguments. Operators that are neither slot nor participant are not arguments."""
-    args = [(c.rel, c) for c in root.children
-            if not is_operator(c) or ops.has(c, AX_SOMEONE, AX_SOMETHING) or ops.is_hole(c)]
-    return Clause(root, any(ops.has(c, AX_NOT) for c in root.children), args)
+    """Head, polarity and content arguments. Operators that are neither slot nor participant are not arguments; if they hold
+    content ("in the garden", "a fish or a cake") that content is kept in ``extra``, so nothing said is lost unnoticed."""
+    args, extra, negated, modal = [], [], False, set()
+    for c in root.children:
+        if not is_operator(c) or ops.has(c, AX_SOMEONE, AX_SOMETHING) or ops.is_hole(c):
+            args.append((c.rel, c))
+            negated = negated or any(not k.children and ops.has(k, AX_NOT) for k in c.children)     # "no dog"
+        elif c.children:
+            extra.append((c.rel, mentions(c, ops, own=True)))
+        else:
+            modal.update(a for a in MODAL if ops.has(c, a))
+        negated = negated or ops.has(c, AX_NOT)
+    return Clause(root, negated, args, frozenset(modal), tuple(extra))
+
+
+def _is_general_when(mark: Node, ops: Operators) -> bool:
+    """"When someone eats a fish, ...": an open slot and no past form, so not about one occasion."""
+    return ops.has(mark, AX_WHEN) and any(
+        MARK_PAST_PARTICIPLE not in c.subtypes and any(ops.is_variable(k) for k in c.children) for c in mark.children)
+
+
+UNUSABLE = Clause(Node("", "", None, "", ""), False, [], frozenset({"unusable"}))      # a condition nothing meets
 
 
 def split_conditional(tree: Tree, ops: Operators) -> Optional[Tuple[List[Clause], Clause]]:
-    """(conditions, consequence) of a general statement, or None if nothing in it is conditional."""
-    marks = [c for c in tree.root.children if ops.has(c, AX_IF)]
-    if len(marks) != 1:
+    """(conditions, consequence) of a general statement, or None if nothing in it is conditional.
+
+    A conditional this module cannot express gets a condition that nothing meets: it must never pass for a plain fact."""
+    marks = [c for c in tree.root.children if c.children and (ops.has(c, AX_IF) or _is_general_when(c, ops))]
+    if not marks:
         return None
-    conditions: List[Clause] = []
-    for c in marks[0].children:
-        for part in (c.children if ops.has(c, AX_AND) else [c]):
-            conditions.append(clause_of(part, ops))
-    rest = clause_of(tree.root, ops)
-    rest.args = [(r, a) for r, a in rest.args if a is not marks[0]]
-    return (conditions, rest) if conditions else None
+    rest = clause_of(Node(tree.root.rel, tree.root.token, tree.root.token_index, tree.root.lemma, tree.root.pos, tree.root.kind,
+                          tree.root.senses, tree.root.sense, tree.root.label, tree.root.subtypes,
+                          [c for c in tree.root.children if c is not marks[0]], instance=tree.root.instance), ops)
+    parts = [p for c in marks[0].children if not (is_operator(c) and not c.children) for p in split_and(c, ops)]
+    conditions = [clause_of(p, ops) for p in parts]
+    if len(marks) != 1 or not conditions:
+        return [UNUSABLE], rest
+    if ops.has(marks[0], AX_NOT):       # "unless": the condition is what does not happen
+        if len(conditions) != 1:
+            return [UNUSABLE], rest
+        conditions[0].negated = not conditions[0].negated
+    return conditions, rest
+
+
+def _with(n: Node, children: List[Node], rel: Optional[str] = None) -> Node:
+    m = copy.copy(n)
+    m.children, m.rel = children, n.rel if rel is None else rel
+    return m
+
+
+def split_and(n: Node, ops: Operators, whole: bool = True) -> List[Node]:
+    """The separate things said when a clause is joined by a word marked AND, in itself or in what takes part in it:
+    "John ate and slept", "John and Mary slept". A denied clause is left whole: "not A and B" does not deny each."""
+    joined = [c for c in n.children if c.rel == R_COORD]
+    if ops.has(n, AX_AND) and is_operator(n) and len(joined) > 1:
+        shared = [c for c in n.children if c.rel != R_COORD and not (is_operator(c) and not c.children and not ops.has(c, *CARRIES))]
+        out = []
+        for c in joined:
+            have = {k.rel for k in c.children}
+            m = _with(c, [k for k in shared if k.rel not in have] + c.children, n.rel)
+            out.extend(split_and(m, ops))
+        return out
+    if clause_of(n, ops).negated:
+        return [n]
+    for i, c in enumerate(n.children):
+        parts = [k for k in c.children if k.rel == R_COORD]
+        if is_operator(c) and ops.has(c, AX_AND) and not ops.has(c, AX_IF) and len(parts) > 1 and c.rel != R_COORD:
+            return [x for k in parts for x in split_and(_with(n, n.children[:i] + [_with(k, k.children, c.rel)] + n.children[i + 1:]), ops)]
+    return [n]
+
+
+def view(tree: Tree, ops: Operators) -> Tree:
+    """The tree as the loop reads it: helpers that carry nothing it knows are left out, and a passive says who did what to
+    whom in the same places as its active form. Token numbers stay, so everything points back at the sentence."""
+    def go(n: Node) -> Node:
+        kids = [go(c) for c in n.children]
+        be = [c for c in kids if is_operator(c) and not c.children and ops.has(c, AX_BE) and not ops.has(c, AX_MINE)]
+        if be and MARK_PAST_PARTICIPLE in n.subtypes and not is_operator(n):
+            rels = {c.rel for c in kids}
+            for k, c in enumerate(kids):
+                if c.rel == R_SUBJECT:
+                    kids[k] = _with(c, c.children, R_INDIRECT if R_OBJECT in rels else R_OBJECT)
+                elif is_operator(c) and len(c.children) == 1 and ops.has(c, AX_NEAR) and ops.has(c, AX_BECAUSE):
+                    kids[k] = _with(c.children[0], c.children[0].children, R_SUBJECT)
+        return _with(n, [c for c in kids if not ops.is_plain_helper(c)])
+
+    return Tree(tree.sentence, go(tree.root), tree.source, tree.diagnostics)
+
+
+def assertions(tree: Tree, ops: Operators) -> List[Tree]:
+    """Everything a stored sentence states, one statement each, as the loop reads it."""
+    v = view(tree, ops)
+    return [Tree(v.sentence, r, v.source, v.diagnostics) for r in split_and(v.root, ops)]
 
 
 _Bind = Dict[Identity, Tuple[Identity, Node]]
@@ -220,14 +326,29 @@ def _slot(n: Node, sid: int, ops: Operators) -> Optional[Identity]:
     return None
 
 
-def _same_concept(a: Node, b: Node) -> bool:
-    return (sense_of(a) or a.lemma) == (sense_of(b) or b.lemma)
+def concept_key(n: Node, ops: Operators) -> str:
+    """What a head or concept is, without its tense: "is", "was" and "'s" are one."""
+    if is_operator(n) and ops.has(n, AX_BE):
+        return AX_BE
+    return sense_of(n) or n.lemma
+
+
+def _same_concept(a: Node, b: Node, ops: Operators) -> bool:
+    return concept_key(a, ops) == concept_key(b, ops)
+
+
+def _says(more: Clause, less: Clause) -> bool:
+    """Does ``more`` say every extra thing that ``less`` says?"""
+    return all(any(r == q and want <= got for q, got in more.extra) for r, want in less.extra)
 
 
 def _match(cond: Clause, fact: Clause, gsid: int, fsid: int, bind: _Bind, slots: Dict[Identity, Node],
            ops: Operators) -> Optional[_Bind]:
     """Match one condition to one statement, extending ``bind``; None if they do not fit."""
-    if cond.negated != fact.negated or not _same_concept(cond.head, fact.head):
+    if cond.negated != fact.negated or cond.modal != fact.modal or not _same_concept(cond.head, fact.head, ops):
+        return None
+    # A statement that says more meets a condition that asks less; for denials it is the other way round.
+    if not (_says(cond, fact) and len(cond.args) == len(fact.args) if cond.negated else _says(fact, cond)):
         return None
     bind = dict(bind)
     have = dict(fact.args)
@@ -235,19 +356,22 @@ def _match(cond: Clause, fact: Clause, gsid: int, fsid: int, bind: _Bind, slots:
         got = have.get(rel)
         if got is None:
             return None
-        gid = identity(got, fsid, ops)
+        more, less = (want, got) if cond.negated else (got, want)
+        if not mentions(less, ops) <= mentions(more, ops):
+            return None
+        gid = _own(got, identity(got, fsid, ops), fsid, ops)
         slot = _slot(want, gsid, ops)
         if slot is None and ops.is_anaphor(want):
             slot = _resolve(want, slots, ops)
             if slot is None:
                 return None
         if slot is None:
-            if identity(want, gsid, ops) != gid and not (got.instance is not None and _same_concept(want, got)):
+            if identity(want, gsid, ops) != gid and not (got.instance is not None and _same_concept(want, got, ops)):
                 return None
             continue
         if slot[0] == "T":
             s, t = sense_of(got), sense_of(slots[slot])
-            if got.kind == KIND_NAME or not s or not t or not is_a(s, t):
+            if got.kind == KIND_NAME or is_operator(got) or not s or not t or not is_a(s, t):
                 return None
         elif not ops.fits(slots[slot], got):
             return None
@@ -255,6 +379,11 @@ def _match(cond: Clause, fact: Clause, gsid: int, fsid: int, bind: _Bind, slots:
             return None
         bind[slot] = (gid, got)
     return bind
+
+
+def _own(n: Node, ident: Identity, sid: int, ops: Operators) -> Identity:
+    """"She" in two statements need not be the same person: until it is resolved, a pronoun is only itself."""
+    return ("P", str(sid), str(n.token_index)) if ops.is_anaphor(n) and n.instance is None else ident
 
 
 def _resolve(n: Node, slots: Dict[Identity, Node], ops: Operators) -> Optional[Identity]:
@@ -284,6 +413,8 @@ def derivations(general: Statement, facts: Sequence[Statement], ops: Operators):
     if parts is None:
         return
     conditions, then = parts
+    if then.negated and (then.extra or any(mentions(a, ops) for _r, a in then.args)):
+        return                      # a denial with its details left out would deny too much
     slots = _slots(conditions, general.sid, ops)
     ready = [(f, f.clause(ops)) for f in facts if f.parts(ops) is None]
 
@@ -300,7 +431,7 @@ def derivations(general: Statement, facts: Sequence[Statement], ops: Operators):
                 else:
                     args.append((rel, a))
             names = {":".join(k): ":".join(v[0]) for k, v in bind.items()}
-            yield Clause(then.head, then.negated, args), used, names
+            yield Clause(then.head, then.negated, args, then.modal), used, names
             return
         for f, c in ready:
             if f.sid in used:
@@ -319,7 +450,8 @@ def content_key(tree: Tree, sid: int, ops: Operators) -> Tuple:
 
 
 def _clause_key(c: Clause, sid: int, ops: Operators) -> Tuple:
-    return (sense_of(c.head) or c.head.lemma, c.negated, tuple(sorted((r,) + identity(a, sid, ops) for r, a in c.args)))
+    return (concept_key(c.head, ops), c.negated, tuple(sorted((r,) + identity(a, sid, ops) for r, a in c.args)),
+            tuple(sorted(c.modal)))
 
 
 def check(tree: Tree, premises: Sequence[Statement], ops: Operators) -> CheckResult:
@@ -344,7 +476,7 @@ def answer_nodes(web: "ThoughtWeb", question: Tree) -> List[Tuple[int, int]]:
         if s.parts(ops) is not None:
             continue
         c = s.clause(ops)
-        if c.negated != q.negated or not _same_concept(c.head, q.head):
+        if c.negated != q.negated or c.modal != q.modal or not _same_concept(c.head, q.head, ops) or not _says(c, q):
             continue
         have = dict(c.args)
         fill = None
@@ -352,9 +484,13 @@ def answer_nodes(web: "ThoughtWeb", question: Tree) -> List[Tuple[int, int]]:
             got = have.get(rel)
             if got is None:
                 break
-            if ops.is_hole(a):
+            if ops.is_hole(a) or ops.is_typed_hole(a):
+                if ops.is_variable(got) or ops.is_anaphor(got):     # "someone" and "she" do not say who
+                    break
+                if not ops.is_hole(a) and (got.kind == KIND_NAME or not is_a(sense_of(got) or "", sense_of(a) or "")):
+                    break
                 fill = got
-            elif identity(a, -1, ops) != identity(got, s.sid, ops):
+            elif identity(a, -1, ops) != _own(got, identity(got, s.sid, ops), s.sid, ops) or not mentions(a, ops) <= mentions(got, ops):
                 break
         else:
             if fill is not None:
@@ -450,10 +586,11 @@ class ThoughtWeb:
             t = memory.trust_of(rec.nid)
             if t.status == STATUS_RETRACTED:
                 continue
-            st = web.add(copy.deepcopy(rec.tree), status=t.status, confidence=t.confidence, source_id=t.source_id or str(rec.nid),
-                         claimant=t.claimant, premises=tuple(by_id[p] for p in t.premises if p in by_id),
-                         bindings=dict(t.bindings), layer=rec.layer, memory_id=rec.nid)
-            by_id[rec.nid] = st.sid
+            for tree in assertions(rec.tree, web.ops):
+                st = web.add(tree, status=t.status, confidence=t.confidence, source_id=t.source_id or str(rec.nid),
+                             claimant=t.claimant, premises=tuple(by_id[p] for p in t.premises if p in by_id),
+                             bindings=dict(t.bindings), layer=rec.layer, memory_id=rec.nid)
+                by_id.setdefault(rec.nid, st.sid)
         return web
 
     def commit(self, memory, verified_only: bool = True) -> List[int]:

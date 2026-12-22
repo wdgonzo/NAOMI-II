@@ -1,0 +1,78 @@
+simple	Emma paints a chair.	paint S=Emma O=chair
+simple	Oscar carries a ladder.	carry S=Oscar O=ladder
+simple	Clara sold the horse.	sell S=Clara O=horse
+simple	The wolf ate a sheep.	eat S=wolf O=sheep
+simple	The hunter followed the wolf.	follow S=hunter O=wolf
+simple	Daniel laughs.	laugh S=Daniel
+simple	The young queen gave her son a silver cup.	give S=queen I=son O=cup
+simple	The boy dropped his knife in the river.	drop S=boy O=knife
+simple	Laura hid the letter under the bed.	hide S=Laura O=letter
+simple	Birds eat seeds.	eat S=bird O=seed
+simple	Today David built a wooden boat.	build S=David O=boat
+simple	He closed the heavy gate.	close S=he O=gate
+copula	Emma is angry.	be S=Emma C=angry
+copula	The giant was quite old.	be S=giant C=old
+copula	Oscar feels lonely.	feel S=Oscar C=lonely
+copula	Clara became rich.	become S=Clara C=rich
+copula	Daniel is a teacher.	be S=Daniel O=teacher
+copula	The water was cold.	be S=water C=cold
+copula	Laura seems happy.	seem S=Laura C=happy
+name	Frank visited Lily.	visit S=Frank O=Lily
+name	Hope thanked Jack.	thank S=Hope O=Jack
+name	Dawn eats soup.	eat S=Dawn O=soup
+name	Today Peter helped Anna.	help S=Peter O=Anna
+name	The cat scratched Bill.	scratch S=cat O=Bill
+name	Violet loves music.	love S=Violet O=music
+name	Emma sent Oscar a letter.	send S=Emma I=Oscar O=letter
+name	Clara's cat drank the milk.	drink S=cat O=milk
+name	Rob called Faith.	call S=Rob O=Faith
+negation	Emma does not like cheese.	not like S=Emma O=cheese
+negation	Oscar did not open the box.	not open S=Oscar O=box
+negation	Clara didn't sell the horse.	not sell S=Clara O=horse
+negation	The wolf was not hungry.	not be S=wolf C=hungry
+negation	Daniel never eats meat.	not eat S=Daniel O=meat
+negation	Laura isn't angry.	not be S=Laura C=angry
+question-object	What does Emma paint?	paint S=Emma O=?what
+question-object	What does Oscar carry?	carry S=Oscar O=?what
+question-object	What does Daniel hide?	hide S=Daniel O=?what
+question-object	What did the wolf eat?	eat S=wolf O=?what
+question-object	What did the boy drop?	drop S=boy O=?what
+question-object	What will Clara sell?	sell S=Clara O=?what
+question-object	What did the queen give her son?	give S=queen I=son O=?what
+question-object	Who did the hunter follow?	follow S=hunter O=?who
+question-object	Whom did Laura call?	call S=Laura O=?whom
+question-object	What did the young man build today?	build S=man O=?what
+question-object	What has Daniel stolen?	steal S=Daniel O=?what
+question-object	What is Emma painting?	paint S=Emma O=?what
+question-object	What can Oscar lift?	lift S=Oscar O=?what
+question-object	What did Laura hide under the bed?	hide S=Laura O=?what
+question-subject	Who paints chairs?	paint S=?who O=chair
+question-subject	Who sold the horse?	sell S=?who O=horse
+question-subject	Who ate the sheep?	eat S=?who O=sheep
+question-subject	What scratched Bill?	scratch S=?what O=Bill
+question-subject	Who sent Oscar a letter?	send S=?who I=Oscar O=letter
+question-subject	Who laughs?	laugh S=?who
+question-copula	Who is angry?	be S=?who C=angry
+question-copula	How does Oscar feel?	feel S=Oscar C=?how
+question-copula	How did the queen feel?	feel S=queen C=?how
+question-copula	Who became rich?	become S=?who C=rich
+question-copula	What does Clara become?	become S=Clara O=?what
+question-copula	How is Laura?	be S=Laura C=?how
+if	If someone paints a chair, they sell a horse.	if paint S=someone O=chair -> sell S=they O=horse
+if	If someone hides a tool, they lose a ring.	if hide S=someone O=tool -> lose S=they O=ring
+if	If someone steals a boat, they build an engine.	if steal S=someone O=boat -> build S=they O=engine
+if	If someone drops a cup, they feel angry.	if drop S=someone O=cup -> feel S=they C=angry
+if	If someone feels lonely, they visit a friend.	if feel S=someone C=lonely -> visit S=they O=friend
+if	If someone becomes rich they buy a castle.	if become S=someone C=rich -> buy S=they O=castle
+if	If someone paints a chair then they sell a horse.	if paint S=someone O=chair -> sell S=they O=horse
+if	If somebody breaks a window, they become nervous.	if break S=somebody O=window -> become S=they C=nervous
+if	If anyone opens a box, they find a key.	if open S=anyone O=box -> find S=they O=key
+if	Someone sells a horse if they paint a chair.	if paint S=they O=chair -> sell S=someone O=horse
+if	They visit a friend if someone drops a cup.	if drop S=someone O=cup -> visit S=they O=friend
+if	If someone cooks soup and they burn a pan, they clean a floor.	if cook S=someone O=soup & burn S=they O=pan -> clean S=they O=floor
+if	If someone feels angry and they hold a knife, they become dangerous.	if feel S=someone C=angry & hold S=they O=knife -> become S=they C=dangerous
+if	If someone does not sleep, they become tired.	if not sleep S=someone -> become S=they C=tired
+if	If someone is thirsty, they drink water.	if be S=someone C=thirsty -> drink S=they O=water
+if	If Emma paints a chair, she sells a horse.	if paint S=Emma O=chair -> sell S=she O=horse
+if	If it snows, the hunter lights a fire.	if snow S=it -> light S=hunter O=fire
+if	If someone works, they do not play.	if work S=someone -> not play S=they

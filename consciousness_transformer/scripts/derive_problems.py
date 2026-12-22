@@ -231,7 +231,7 @@ class Generator:
         parents = closure(web)
         answers = {}
         for key in parents:
-            head, negated, args = key
+            head, negated, args, _modal = key
             d = {a[0]: a[1:] for a in args}
             if head == target.verb and not negated and d.get("SUBJECT") == ("R", who) and target.rel in d:
                 answers[key] = d[target.rel][-1]

@@ -49,9 +49,9 @@ def _split_raw_sentences(text: str) -> List[str]:
     return [p for p in parts if p]
 
 
-def _tokenize_words(raw_sentence: str) -> List[str]:
-    """Lowercase + split off contractions/punctuation as their own tokens."""
-    text = raw_sentence.lower()
+def _tokenize_words(raw_sentence: str, keep_case: bool = False) -> List[str]:
+    """Lowercase (unless ``keep_case``) + split off contractions/punctuation as their own tokens."""
+    text = raw_sentence if keep_case else raw_sentence.lower()
     text = text.replace("‘", "'").replace("’", "'")
     text = text.replace("“", '"').replace("”", '"')
     text = text.replace("--", " -- ")

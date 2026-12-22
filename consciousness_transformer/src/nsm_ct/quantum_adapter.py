@@ -78,6 +78,8 @@ class HypGraph:
     edges: List[Tuple[str, int, int]]             # (type, parent, child)
     roots: List[int] = field(default_factory=list)
     flags: Dict[int, List[str]] = field(default_factory=dict)  # idx -> subtype names (M50)
+    pos: Dict[int, str] = field(default_factory=dict)          # idx -> part of speech this reading gave the word
+    word_marks: Dict[int, List[str]] = field(default_factory=dict)  # idx -> the word's own subtypes in this reading, without rule stamps
 
     def node(self, idx: int) -> Optional[Tuple[int, str, Optional[str]]]:
         return next((n for n in self.nodes if n[0] == idx), None)
@@ -98,14 +100,30 @@ class HypGraph:
         return self.flags.get(idx, [])
 
 
+def _word_marks(node: Any) -> list:
+    word = getattr(node, "value", None)
+    if word is None or not hasattr(word, "subtypes"):
+        return []
+    if node.pos == word.pos:
+        return word.subtypes
+    from src.parser.pos_tagger import retagged_subtypes
+    return retagged_subtypes(word, node.pos)
+
+
 def hypothesis_to_graph(hyp: Any) -> HypGraph:
     """Convert a ``quantum_parser`` ``Hypothesis`` to a flat :class:`HypGraph`."""
     nodes: List[Tuple[int, str, Optional[str]]] = []
     flags: Dict[int, List[str]] = {}
+    pos: Dict[int, str] = {}
+    marks: Dict[int, List[str]] = {}
     for i, node in enumerate(getattr(hyp, "nodes", [])):
         idx = _node_index(node)
         node_idx = idx if idx is not None else i
         nodes.append((node_idx, _node_label(node), _node_token(node)))
+        tag = getattr(getattr(node, "pos", None), "name", None)
+        if tag:
+            pos[node_idx] = tag
+            marks[node_idx] = [getattr(st, "name", str(st)) for st in _word_marks(node)]
         node_flags = _node_flags(node)
         if node_flags:
             flags[node_idx] = node_flags
@@ -117,7 +135,7 @@ def hypothesis_to_graph(hyp: Any) -> HypGraph:
         roots = list(hyp.get_unconsumed())
     except Exception:  # pragma: no cover - defensive
         roots = [n[0] for n in nodes[:1]]
-    return HypGraph(nodes=nodes, edges=edges, roots=roots, flags=flags)
+    return HypGraph(nodes=nodes, edges=edges, roots=roots, flags=flags, pos=pos, word_marks=marks)
 
 
 def hypothesis_to_tree(hyp: Any, text: str = "") -> ParseTree:

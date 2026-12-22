@@ -102,6 +102,8 @@ def _merge_graphs(graphs: List["object"]):
     edges: List[Tuple[str, int, int]] = []
     roots: List[int] = []
     flags: Dict[int, List[str]] = {}
+    pos: Dict[int, str] = {}
+    marks: Dict[int, List[str]] = {}
     offset = 0
     for g in graphs:
         idx_map = {idx: idx + offset for idx, _label, _token in g.nodes}
@@ -110,8 +112,10 @@ def _merge_graphs(graphs: List["object"]):
         roots.extend(idx_map.get(r, r) for r in g.roots)
         for idx, fl in getattr(g, "flags", {}).items():
             flags[idx_map.get(idx, idx)] = fl
+        pos.update({idx_map[i]: t for i, t in (getattr(g, "pos", None) or {}).items() if i in idx_map})
+        marks.update({idx_map[i]: list(m) for i, m in (getattr(g, "word_marks", None) or {}).items() if i in idx_map})
         offset += len(g.nodes)
-    return HypGraph(nodes=nodes, edges=edges, roots=roots, flags=flags)
+    return HypGraph(nodes=nodes, edges=edges, roots=roots, flags=flags, pos=pos, word_marks=marks)
 
 
 
@@ -207,7 +211,8 @@ class ParserInputEncoder(AbstractInputEncoder):
                 default_grammar = os.path.join(qp_root, "grammars", "english.json")
 
             grammar = self._grammar_path or default_grammar
-            self._tag = _tag
+            self.known_names = ()       # words the caller knows to be names (memory, or the rest of the text)
+            self._tag = lambda sentence: _tag(sentence, self.known_names) if self.known_names else _tag(sentence)
             self._parser = QuantumParser(grammar)
         except Exception as exc:  # pragma: no cover - depends on optional deps
             self._note(f"quantum_parser unavailable ({exc}); using plain tokenization.")

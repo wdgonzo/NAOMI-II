@@ -24,7 +24,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .statements import (ASSERTABLE, STATUS_STATED, STATUS_HYPOTHESIS, Operators, Statement, ThoughtWeb, answer_nodes, identity,
-                         is_operator, sense_of)
+                         is_operator, sense_of, view)
 from .tree import walk
 from .types import KIND_NAME, REL_ROOT, Answer, Node, Tree
 
@@ -583,12 +583,13 @@ def think(model: WriteLoop, webs: Sequence[ThoughtWeb], questions: Sequence[Tree
     return [r if r is not None else Thought(None, None, max_steps, written[i], stalled=True) for i, r in enumerate(out)]
 
 
-def answer_from_memory(model: WriteLoop, memory, question: Tree, fz: Featurizer, max_steps: int = 12, keep: bool = True) -> Answer:
+def answer_from_memory(model: WriteLoop, memory, question: Tree, fz: Featurizer, max_steps: int = 12, keep: bool = True,
+                       retries: int = 0) -> Answer:
     """Answer from the layered store and leave the verified thoughts, with their trace, in the working layer."""
     web = ThoughtWeb.from_memory(memory)
     if not web.items:
         return Answer(None, False)
-    (r,) = think(model, [web], [question], fz, max_steps)
+    (r,) = think(model, [web], [view(question, web.ops)], fz, max_steps, retries=retries)
     if keep:
         web.commit(memory)
     if r.answer is None:

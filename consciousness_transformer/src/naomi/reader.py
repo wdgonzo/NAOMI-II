@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import sys
 import threading
 import time
 from functools import lru_cache
@@ -36,18 +37,28 @@ _WN_POS = {"NOUN": "n", "VERB": "v", "ADJ": "a", "ADV": "r"}
 # tagger categories whose tokens are names: variables with no meaning point (owner: numerals too, for now)
 _NAME_POS = ("PROPN", "NUM")
 _PUNCT_POS = "PUNCT"
+_PARSER_DIR, _LEXICON_DIR = "quantum_parser", "lexicons"
 FN_PREFIX = "fn."  # id prefix of closed-class lexicon senses (see nsm_ct.ground.usvs)
 _INFLECTED_SUBS = frozenset({"PAST", "PAST_PARTICIPLE", "PRESENT_PARTICIPLE", "PLURAL"})
+
+
+_PARTICLE, _AUX, NOUN_CLITIC, _OWNER = "PART", "AUX", "NOUN_CLITIC_LEFT", "PREPOSITION"
+_CLAUSAL = ("VERBAL", "PREDICATE", "CLAUSE")
+
+
+def _owns(i: int, edges) -> bool:
+    return any(t == _OWNER and p == i for t, p, _c in edges)
 
 
 class _ParserTimeout(Exception):
     pass
 
 
-def normalize(text: str) -> str:
-    """Lowercase + whitespace/punctuation tokenisation, exactly the corpus pipeline's."""
+def normalize(text: str, keep_case: bool = False) -> str:
+    """Lowercase + whitespace/punctuation tokenisation, exactly the corpus pipeline's. ``keep_case`` keeps capitals,
+    which the tagger needs to tell names from words."""
     from nsm_ct.corpus_text import _tokenize_words
-    return " ".join(_tokenize_words(text))
+    return " ".join(_tokenize_words(text, keep_case))
 
 
 # --------------------------------------------------------------------------- wordnet
@@ -166,6 +177,7 @@ class Reader:
         self.use_parser, self.use_encoder = use_parser, use_encoder
         self.cache_path = self._resolve(cache_path) if cache_path else None
         self._parser = None
+        self._names: Tuple[str, ...] = ()       # words of the current sentence known to be names
         self._enc = None
         self._cache: Dict[str, dict] = {}
         if self.cache_path and self.cache_path.exists():
@@ -211,6 +223,7 @@ class Reader:
             from nsm_ct.tokenizer import SimpleTokenizer
             tok = SimpleTokenizer.build([], extra_tokens=list(PARSE_LABELS))
             self._parser = ParserInputEncoder(tok, lang=self.lang)
+        self._parser.known_names = self._names
         return self._parser
 
     def _get_encoder(self):
@@ -234,12 +247,24 @@ class Reader:
         t, p, _ = self.tag_full(norm)
         return t, p
 
+    def tokens_of(self, sentence: str) -> Tuple[List[str], List[str]]:
+        """(tokens, UPOS tags) of a raw sentence."""
+        return self.tag(self._norm(sentence))
+
+    def _norm(self, sentence: str) -> str:
+        return normalize(sentence, keep_case=self._uses_case)
+
+    @property
+    def _uses_case(self) -> bool:
+        """Capitals count only where the language has counted them (lexicons/<lang>_casing.json.gz)."""
+        return (CT_DIR.parent / _PARSER_DIR / _LEXICON_DIR / f"{self.lang}_casing.json.gz").exists()
+
     # ---- parser path -------------------------------------------------------
     def _raw_graph(self, norm: str) -> dict:
         """The parser's own hypothesis graph, JSON-able and cached: nodes (index, label, token),
         typed edges (type, parent, child) in the parser's order, and its unconsumed roots.
         ``{"fail": True}`` when the parser raised, hit the cap, or produced no hypothesis."""
-        key = "g|" + norm
+        key = "g3|" + norm + self._names_key()
         if key in self._cache:
             return self._cache[key]
         parser = self._get_parser()
@@ -256,7 +281,9 @@ class Reader:
                                         max_seconds=self.parser_seconds)
             if graph is not None:
                 out = {"fail": False, "nodes": [list(n) for n in graph.nodes],
-                       "edges": [list(e) for e in graph.edges], "roots": list(graph.roots)}
+                       "edges": [list(e) for e in graph.edges], "roots": list(graph.roots),
+                       "tags": {str(i): t for i, t in graph.pos.items()},
+                       "marks": {str(i): list(f) for i, f in graph.word_marks.items()}}
         except BaseException as exc:  # noqa: BLE001 -- cap hit, no hypothesis, anything
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise
@@ -272,7 +299,13 @@ class Reader:
         if raw.get("fail"):
             return None
         tokens, pos, subs = self.tag_full(norm)
+        # The part of speech is the one this reading of the sentence settled on, not the tagger's first guess.
+        pos = [raw.get("tags", {}).get(str(i), t) for i, t in enumerate(pos)]
+        subs = [raw.get("marks", {}).get(str(i), x) for i, x in enumerate(subs)]
         labels = {n[0]: n[1] for n in raw["nodes"]}
+        # A particle this reading uses as a verb ("who 's sad", "what 's he eating") is a helper verb, not a possessive mark.
+        verbs = {c for _t, p, c in raw["edges"] if labels.get(p) in _CLAUSAL} | {i for i in labels if labels[i] in _CLAUSAL}
+        pos = [_AUX if t == _PARTICLE and i in verbs and NOUN_CLITIC in subs[i] and not _owns(i, raw["edges"]) else t for i, t in enumerate(pos)]
         diags: List[dict] = []
         for idx, _lab, tok in raw["nodes"]:
             if not (0 <= idx < len(tokens)) or (tok or "").lower() != tokens[idx]:
@@ -299,7 +332,7 @@ class Reader:
     def read_parser(self, sentence: str, sentence_index=None) -> Optional[ReadResult]:
         """Parser-only reading, or None if the parser failed (error, cap, no hypothesis)."""
         t0 = time.perf_counter()
-        t = self._cached_tree("tp2", sentence, lambda: self._from_parser(normalize(sentence), sentence))
+        t = self._cached_tree("tp3" + self._names_key(), sentence, lambda: self._from_parser(self._norm(sentence), sentence))
         if t is None:
             return None
         return ReadResult(sentence=sentence, tree=t, source=SOURCE_PARSER, seconds=time.perf_counter() - t0)
@@ -330,8 +363,23 @@ class Reader:
             return ReadResult(sentence=sentence, source=SOURCE_NONE, seconds=time.perf_counter() - t0)
         return ReadResult(sentence=sentence, tree=t, source=SOURCE_ENCODER, seconds=time.perf_counter() - t0)
 
-    def read(self, sentence: str, sentence_index=None) -> ReadResult:
-        """Parser tree; the stage-A encoder's tree if the parser fails."""
+    def _certain_names(self, words) -> set:
+        if not self._uses_case:
+            return set()
+        if str(CT_DIR.parent / _PARSER_DIR) not in sys.path:
+            sys.path.insert(0, str(CT_DIR.parent / _PARSER_DIR))
+        from src.parser.pos_tagger import always_a_name
+        return {w for w in words if always_a_name(w, self.lang)}
+
+    def _names_key(self) -> str:
+        return "|" + ",".join(self._names) if self._names else ""
+
+    def read(self, sentence: str, sentence_index=None, known_names=()) -> ReadResult:
+        """Parser tree; the stage-A encoder's tree if the parser fails. ``known_names``: words already met as names
+        (``Memory.names()``, or the rest of the text), which settles a capital at the start of the sentence."""
+        if self.use_parser:
+            here = set(normalize(sentence).split())
+            self._names = tuple(sorted((here & {n.lower() for n in known_names}) | self._certain_names(here)))
         if self.use_parser:
             rr = self.read_parser(sentence, sentence_index)
             if rr is not None:

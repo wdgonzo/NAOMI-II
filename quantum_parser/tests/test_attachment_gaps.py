@@ -51,8 +51,10 @@ def test_modal_before_copula_and_negator():
          ("MODIFICATION", "be", "found"))
 
 
-def test_negator_attaches_to_predicate_complement():
-    _has("he was not happy", ("SPECIFICATION", "not", "happy"), ("COMPLEMENT", "was", "happy"),
+def test_negator_after_copula_denies_the_statement():
+    # Changed 2026-12-22: under "happy" the negation was invisible to whoever read the clause, so "he was not happy"
+    # was stored as "he was happy".
+    _has("he was not happy", ("MODIFICATION", "was", "not"), ("COMPLEMENT", "was", "happy"),
          ("SUBJECT", "was", "he"))
 
 

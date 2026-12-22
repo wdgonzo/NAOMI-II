@@ -7,22 +7,22 @@
     },
 
     "order": [
-        "adv1", "adv2", "advPrep1", "advPrep2",
+        "pron1", "adv1", "adv2", "advPrep1", "advPrep2",
         "adj1", "adj2", "adjPrep1", "adjPrep2",
         "mixPrep",
-        "noun1", "noun2",
+        "noun1", "whDet1", "noun2",
         "quant1",
-        "question1",
+        "cliticCop0", "question1",
         "exist1",
         "normPP1", "mixPP1", "adjPP1", "advPP1", "verbPP1",
         "normPP2", "adjPP2", "advPP2", "verbPP2", "mixPP2",
         "noun3",
         "nominal1", "nominal2",
-        "inf2", "inf1", "auxProg1", "ger1", "part1",
+        "inf2", "inf1", "poss0", "auxInv0", "auxProg1", "ger1", "part1",
         "poss1", "poss2", "cliticCop1", "poss3",
-        "neg1", "neg2", "negComp1",
+        "neg1", "negCop1", "neg2", "negComp1",
         "auxInv1", "auxChain1",
-        "aux1", "aux2",
+        "whAdv1", "aux1", "aux2",
         "verb1", "verb2",
         "quote1",
         "predicate1", "predicate2", "adjunct1",
@@ -30,7 +30,7 @@
         "noun4",
         "appositive1",
         "linkPunct1",
-        "clause1", "adjunct2", "clause2",
+        "whObj1", "clause1", "adjunct2", "clause2",
         "subord2",
         "suboord1",
         "verb1b", "subord3",
@@ -40,6 +40,27 @@
     ],
 
     "rulesets": {
+        "pron1": {
+            "description": "A pronoun is a whole noun phrase by itself",
+            "result": "NOMINAL",
+            "rules": [
+                {
+                    "result": "NOMINAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "NOUN", "subtypes": ["STANDS_ALONE"]},
+                        "before": [],
+                        "after": []
+                    },
+                    "connections": [
+                        
+                    ],
+                    "consume": [],
+                    "note": "'they', 'someone': takes no adjective in front ('becomes strong they ...') and is not joined to a bare noun ('a fish and they ...')."
+                }
+            ]
+        },
+
         "adv1": {
             "description": "Build adverbial specifiers recursively",
             "result": "SPECIFIER",
@@ -857,6 +878,44 @@
             ]
         },
 
+        "whDet1": {
+            "description": "A question word in front of its noun",
+            "result": "NOUN",
+            "rules": [
+                {
+                    "result": "NOUN",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "NOUN"},
+                        "before": [{"type": "NOMINAL", "subtypes": ["FRONT_LINKER", "ASKS_WHICH"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "DESCRIPTION", "from": "anchor", "to": "before[0]"}
+                    ],
+                    "consume": ["before"],
+                    "push_subtypes": ["FRONT_LINKER"],
+                    "position_constraints": {"before[0]": 0},
+                    "note": "'which ring did she lose', 'whose dog bit him': the noun with its question word is what is asked for."
+                },
+                {
+                    "result": "NOUN",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "NOUN"},
+                        "before": [{"type": "NOMINAL", "subtypes": ["FRONT_LINKER", "ASKS_WHICH"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        
+                    ],
+                    "consume": [],
+                    "position_constraints": {"before[0]": 0},
+                    "note": "The other reading, two separate phrases: 'what dogs eat'."
+                }
+            ]
+        },
+
         "noun2": {
             "description": "Coordinate nouns",
             "result": "NOUN",
@@ -915,6 +974,20 @@
                     ],
                     "consume": ["before", "after"],
                     "note": "Example: cats and dogs -> COORD becomes NOUN"
+                },
+                {
+                    "result": "COORD",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "COORD"},
+                        "before": [],
+                        "after": []
+                    },
+                    "connections": [
+                        
+                    ],
+                    "consume": [],
+                    "note": "Leave the coordinator for a larger phrase to use; which reading holds is decided by the whole sentence."
                 }
             ]
         },
@@ -946,6 +1019,45 @@
                     "connections": [],
                     "consume": [],
                     "note": "Bare quantifier, ADV reading: 'each of the four...', 'most was quiet'"
+                }
+            ]
+        },
+
+        "cliticCop0": {
+            "description": "The clitic after a question word or a third-person pronoun is the short form of 'is'",
+            "result": "MODIFIER",
+            "rules": [
+                {
+                    "result": "MODIFIER",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "MODIFIER", "subtypes": ["NOUN_CLITIC_LEFT"]},
+                        "before": [{"type": "NOMINAL", "subtypes": ["THIRD_PERSON"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        
+                    ],
+                    "consume": [],
+                    "push_subtypes": ["AUX_PART_NEXT"],
+                    "flags": {"pop_categories": ["DESCRIPTOR"]},
+                    "note": "'he 's sad', 'what 's he eating', 'who 's that': from here on it behaves like 'is'."
+                },
+                {
+                    "result": "MODIFIER",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "MODIFIER", "subtypes": ["NOUN_CLITIC_LEFT"]},
+                        "before": [{"type": "SPECIFIER", "subtypes": ["FRONT_LINKER"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        
+                    ],
+                    "consume": [],
+                    "push_subtypes": ["AUX_PART_NEXT"],
+                    "flags": {"pop_categories": ["DESCRIPTOR"]},
+                    "note": "'where 's the ball', 'how 's the king'"
                 }
             ]
         },
@@ -1020,6 +1132,107 @@
                     "push_subtypes": ["PREDICATE_FIRST"],
                     "position_constraints": {"anchor": 0},
                     "note": "Yes/no subject-aux inversion: 'is the ball in the garden ?' -- the copula is fronted with no subject before it. Scoped to sentence-initial copula only (position_constraints), so an ordinary mid-sentence copula ('mary is happy') is never touched."
+                },
+                {
+                    "result": "MODIFIER",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"]},
+                        "before": [{"type": "SPECIFIER", "subtypes": ["FRONT_LINKER", "FILLS_COMPLEMENT"], "quantifier": "one"}],
+                        "after": [{"type": "NOUN", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "anchor", "to": "after[0]"},
+                        {"type": "COMPLEMENT", "from": "anchor", "to": "before[0]"}
+                    ],
+                    "consume": ["before", "after"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "position_constraints": {"before[0]": 0},
+                    "note": "'how is the king': the asked-for state fills the complement."
+                },
+                {
+                    "result": "MODIFIER",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"]},
+                        "before": [{"type": "SPECIFIER", "subtypes": ["FRONT_LINKER", "FILLS_COMPLEMENT"], "quantifier": "one"}],
+                        "after": [{"type": "NOMINAL", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "anchor", "to": "after[0]"},
+                        {"type": "COMPLEMENT", "from": "anchor", "to": "before[0]"}
+                    ],
+                    "consume": ["before", "after"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "position_constraints": {"before[0]": 0},
+                    "note": "'how is the king': the asked-for state fills the complement."
+                },
+                {
+                    "result": "MODIFIER",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"]},
+                        "before": [{"type": "SPECIFIER", "subtypes": ["FRONT_LINKER"], "quantifier": "one"}],
+                        "after": [{"type": "NOMINAL", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "anchor", "to": "after[0]"},
+                        {"type": "SPECIFICATION", "from": "before[0]", "to": "anchor"}
+                    ],
+                    "consume": ["before", "after"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "position_constraints": {"before[0]": 0},
+                    "note": "'where is he'"
+                },
+                {
+                    "result": "MODIFIER",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"]},
+                        "before": [],
+                        "after": [{"type": "NOMINAL", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "anchor", "to": "after[0]"}
+                    ],
+                    "consume": ["after"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "position_constraints": {"anchor": 0},
+                    "note": "'is he in the garden'"
+                },
+                {
+                    "result": "MODIFIER",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"]},
+                        "before": [],
+                        "after": [{"type": "MODIFIER", "subtypes": ["ABSORBED_PREMOD"], "quantifier": "one"}, {"type": "NOUN", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "MODIFICATION", "from": "anchor", "to": "after[0]"},
+                        {"type": "SUBJECT", "from": "anchor", "to": "after[1]"}
+                    ],
+                    "consume": ["after"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "position_constraints": {"anchor": 0},
+                    "note": "'is n't the king happy'"
+                },
+                {
+                    "result": "MODIFIER",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"]},
+                        "before": [],
+                        "after": [{"type": "MODIFIER", "subtypes": ["ABSORBED_PREMOD"], "quantifier": "one"}, {"type": "NOMINAL", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "MODIFICATION", "from": "anchor", "to": "after[0]"},
+                        {"type": "SUBJECT", "from": "anchor", "to": "after[1]"}
+                    ],
+                    "consume": ["after"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "position_constraints": {"anchor": 0},
+                    "note": "'is n't the king happy'"
                 }
             ]
         },
@@ -1045,7 +1258,6 @@
                         {"type": "MODIFICATION", "from": "anchor", "to": "before[0]"}
                     ],
                     "consume": ["before", "after"],
-                    "position_constraints": {"before[0]": 0},
                     "note": "'there is a problem' -- subject directly after the copula"
                 },
                 {
@@ -1067,7 +1279,6 @@
                         {"type": "SPECIFICATION", "from": "after[0]", "to": "anchor"}
                     ],
                     "consume": ["before", "after"],
-                    "position_constraints": {"before[0]": 0},
                     "note": "'there is definitely some ligament damage' -- one adverb between copula and subject"
                 },
                 {
@@ -1089,7 +1300,6 @@
                         {"type": "MODIFICATION", "from": "anchor", "to": "after[0]"}
                     ],
                     "consume": ["before", "after"],
-                    "position_constraints": {"before[0]": 0},
                     "note": "'there was n't a bit of trouble' -- negation particle between copula and subject"
                 }
             ]
@@ -1123,6 +1333,20 @@
                     ],
                     "consume": ["after"],
                     "note": "Example: on table"
+                },
+                {
+                    "result": "PP_NOUN",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "PREP"},
+                        "before": [],
+                        "after": [{"type": "NOMINAL", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "PREPOSITION", "from": "anchor", "to": "after[0]"}
+                    ],
+                    "consume": ["after"],
+                    "note": "Preposition with a pronoun: 'to him'."
                 }
             ]
         },
@@ -1212,6 +1436,20 @@
                     ],
                     "consume": ["after"],
                     "note": "Example: bigger than tall"
+                },
+                {
+                    "result": "PP_DESC",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "PREP_DESC"},
+                        "before": [],
+                        "after": [{"type": "NOMINAL", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "PREPOSITION", "from": "anchor", "to": "after[0]"}
+                    ],
+                    "consume": ["after"],
+                    "note": "'closer to him'"
                 }
             ]
         },
@@ -1244,6 +1482,20 @@
                     ],
                     "consume": ["after"],
                     "note": "Adverbial prep phrase"
+                },
+                {
+                    "result": "PP_SPEC",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "PREP_SPEC"},
+                        "before": [],
+                        "after": [{"type": "NOMINAL", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "PREPOSITION", "from": "anchor", "to": "after[0]"}
+                    ],
+                    "consume": ["after"],
+                    "note": "'right behind him'"
                 }
             ]
         },
@@ -1776,6 +2028,20 @@
                     ],
                     "consume": ["before", "after"],
                     "note": "Example: cats and dogs"
+                },
+                {
+                    "result": "COORD",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "COORD"},
+                        "before": [],
+                        "after": []
+                    },
+                    "connections": [
+                        
+                    ],
+                    "consume": [],
+                    "note": "Leave the coordinator for a larger phrase to use; which reading holds is decided by the whole sentence."
                 }
             ]
         },
@@ -1904,6 +2170,58 @@
             ]
         },
 
+        "negCop1": {
+            "description": "Negation after a copula belongs to the copula",
+            "result": "MODIFIER",
+            "rules": [
+                {
+                    "result": "MODIFIER",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"]},
+                        "before": [],
+                        "after": [{"type": "MODIFIER", "subtypes": ["ABSORBED_PREMOD"], "quantifier": "one"}, {"type": "DESCRIPTOR", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "MODIFICATION", "from": "anchor", "to": "after[0]"},
+                        {"type": "COMPLEMENT", "from": "anchor", "to": "after[1]"}
+                    ],
+                    "consume": ["after"],
+                    "note": "Negated copula: the negation belongs to 'be', so 'was not happy' denies the whole statement."
+                },
+                {
+                    "result": "MODIFIER",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"]},
+                        "before": [],
+                        "after": [{"type": "MODIFIER", "subtypes": ["ABSORBED_PREMOD"], "quantifier": "one"}, {"type": "NOMINAL", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "MODIFICATION", "from": "anchor", "to": "after[0]"},
+                        {"type": "OBJECT", "from": "anchor", "to": "after[1]"}
+                    ],
+                    "consume": ["after"],
+                    "note": "Negated copula: the negation belongs to 'be', so 'was not happy' denies the whole statement."
+                },
+                {
+                    "result": "MODIFIER",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"]},
+                        "before": [],
+                        "after": [{"type": "MODIFIER", "subtypes": ["ABSORBED_PREMOD"], "quantifier": "one"}, {"type": "PP_NOUN", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "MODIFICATION", "from": "anchor", "to": "after[0]"},
+                        {"type": "MODIFICATION", "from": "anchor", "to": "after[1]"}
+                    ],
+                    "consume": ["after"],
+                    "note": "Negated copula: the negation belongs to 'be', so 'was not happy' denies the whole statement."
+                }
+            ]
+        },
+
         "neg2": {
             "description": "Negative adverbs and determiners",
             "result": "NOMINAL",
@@ -1966,6 +2284,37 @@
                     ],
                     "consume": ["after"],
                     "note": "Object-relative clause: the ball that mary found (gap after the verb -- the relative marker is not the embedded subject, so the intervening NOMINAL is; anchor stays NOMINAL so it can still become the matrix clause's own subject)"
+                },
+                {
+                    "result": "NOMINAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "NOMINAL"},
+                        "before": [],
+                        "after": [{"type": "NIL", "subtypes": ["COMMA"], "quantifier": "one"}, {"type": "NOMINAL", "subtypes": ["FRONT_LINKER"], "quantifier": "one"}, {"type": "PREDICATE", "quantifier": "one"}, {"type": "NIL", "subtypes": ["COMMA"], "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "SUBORDINATION", "from": "anchor", "to": "after[2]"},
+                        {"type": "MODIFICATION", "from": "after[2]", "to": "after[1]"}
+                    ],
+                    "consume": ["after"],
+                    "note": "'Mary, who was sad, (ate)'"
+                },
+                {
+                    "result": "NOMINAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "NOMINAL"},
+                        "before": [],
+                        "after": [{"type": "NIL", "subtypes": ["COMMA"], "quantifier": "one"}, {"type": "NOMINAL", "subtypes": ["FRONT_LINKER"], "quantifier": "one"}, {"type": "NOMINAL", "quantifier": "one"}, {"type": "PREDICATE", "quantifier": "one"}, {"type": "NIL", "subtypes": ["COMMA"], "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "after[3]", "to": "after[2]"},
+                        {"type": "SUBORDINATION", "from": "anchor", "to": "after[3]"},
+                        {"type": "MODIFICATION", "from": "after[3]", "to": "after[1]"}
+                    ],
+                    "consume": ["after"],
+                    "note": "'the ring, which she lost, (was)'"
                 }
             ]
         },
@@ -2195,6 +2544,41 @@
             ]
         },
 
+        "whAdv1": {
+            "description": "Fronted question adverb belongs to the inverted verb",
+            "result": "VERBAL",
+            "rules": [
+                {
+                    "result": "VERBAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "VERBAL", "subtypes": ["PREDICATE_FIRST", "LINKING"]},
+                        "before": [{"type": "SPECIFIER", "subtypes": ["FRONT_LINKER", "FILLS_COMPLEMENT"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "COMPLEMENT", "from": "anchor", "to": "before[0]"}
+                    ],
+                    "consume": ["before"],
+                    "note": "'how does he feel': the asked-for state is what the verb needs."
+                },
+                {
+                    "result": "VERBAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "VERBAL", "subtypes": ["PREDICATE_FIRST"]},
+                        "before": [{"type": "SPECIFIER", "subtypes": ["FRONT_LINKER"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "SPECIFICATION", "from": "before[0]", "to": "anchor"}
+                    ],
+                    "consume": ["before"],
+                    "note": "'where did he go', 'why did he go'"
+                }
+            ]
+        },
+
         "aux1": {
             "description": "Auxiliary verbs modify main verbs (modals, perfect, progressive, passive)",
             "result": "VERBAL",
@@ -2243,21 +2627,6 @@
                     "consume": ["anchor"],
                     "pull_categories": ["AUX_PP_NEXT"],
                     "note": "Perfect auxiliary + verb: has run, had eaten"
-                },
-                {
-                    "result": "VERBAL",
-                    "recursive": true,
-                    "pattern": {
-                        "anchor": {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"]},
-                        "before": [],
-                        "after": [{"type": "VERBAL", "quantifier": "one"}]
-                    },
-                    "connections": [
-                        {"type": "MODIFICATION", "from": "anchor", "to": "after[0]"}
-                    ],
-                    "consume": ["anchor"],
-                    "pull_categories": ["AUX_PART_NEXT"],
-                    "note": "Progressive auxiliary + verb: is running, was walking"
                 },
                 {
                     "result": "VERBAL",
@@ -2723,6 +3092,20 @@
                     ],
                     "consume": ["after"],
                     "note": "Example: is happy (copula)"
+                },
+                {
+                    "result": "PREDICATE",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "VERBAL", "subtypes": ["PREDICATE_FIRST"]},
+                        "before": [],
+                        "after": [{"type": "NOMINAL", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "INDIRECT_OBJECT", "from": "anchor", "to": "after[0]"}
+                    ],
+                    "consume": ["after"],
+                    "note": "'what did he give his daughter': the object is fronted, so the noun after the verb is who gets it."
                 }
             ]
         },
@@ -2785,6 +3168,27 @@
                     ],
                     "consume": ["before", "after"],
                     "note": "Coordinate predicates"
+                }
+            ]
+        },
+
+        "whObj1": {
+            "description": "Fronted question pronoun is the object of the inverted verb",
+            "result": "CLAUSE",
+            "rules": [
+                {
+                    "result": "CLAUSE",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "PREDICATE", "subtypes": ["PREDICATE_FIRST"]},
+                        "before": [{"type": "NOMINAL", "subtypes": ["FRONT_LINKER"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "OBJECT", "from": "anchor", "to": "before[0]"}
+                    ],
+                    "consume": ["before"],
+                    "note": "'what did he eat': the subject is already taken, so the fronted pronoun is the object."
                 }
             ]
         },
@@ -3088,6 +3492,169 @@
             ]
         },
 
+        "poss0": {
+            "description": "Possessor + clitic + noun: one phrase, built before inversion looks for the subject",
+            "result": "NOMINAL",
+            "rules": [
+                {
+                    "result": "NOMINAL",
+                    "recursive": true,
+                    "pattern": {
+                        "anchor": {"type": "NOMINAL"},
+                        "before": [{"type": "MODIFIER", "subtypes": ["NOUN_CLITIC_LEFT"], "quantifier": "one"}, {"type": "NOMINAL", "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "MODIFICATION", "from": "anchor", "to": "before[0]"},
+                        {"type": "PREPOSITION", "from": "before[0]", "to": "before[1]"}
+                    ],
+                    "consume": ["before"],
+                    "note": "'(did) the farmer 's wife (cook)'"
+                }
+            ]
+        },
+
+        "auxInv0": {
+            "description": "Subject-auxiliary inversion: subject and auxiliary both belong to the verb after them",
+            "result": "VERBAL",
+            "rules": [
+                {
+                    "result": "VERBAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "VERBAL", "subtypes": ["PARTICIPLE"]},
+                        "before": [{"type": "NOMINAL", "quantifier": "one"}, {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "anchor", "to": "before[0]"},
+                        {"type": "MODIFICATION", "from": "before[1]", "to": "anchor"}
+                    ],
+                    "consume": ["before"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "flags": {"pop_categories": ["DESCRIPTOR"]},
+                    "note": "Subject after its auxiliary: '(what) is he eating', '(what) did he eat', '(what) has he eaten'."
+                },
+                {
+                    "result": "VERBAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "VERBAL", "subtypes": ["PARTICIPLE"]},
+                        "before": [{"type": "NOMINAL", "quantifier": "one"}, {"type": "MODIFIER", "subtypes": ["ABSORBED_PREMOD"], "quantifier": "one"}, {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "anchor", "to": "before[0]"},
+                        {"type": "MODIFICATION", "from": "before[1]", "to": "anchor"},
+                        {"type": "MODIFICATION", "from": "before[2]", "to": "anchor"}
+                    ],
+                    "consume": ["before"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "flags": {"pop_categories": ["DESCRIPTOR"]},
+                    "note": "The same with a negated auxiliary: 'did n't he eat'."
+                },
+                {
+                    "result": "VERBAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "VERBAL", "subtypes": ["PAST_PARTICIPLE"]},
+                        "before": [{"type": "NOMINAL", "quantifier": "one"}, {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "anchor", "to": "before[0]"},
+                        {"type": "MODIFICATION", "from": "before[1]", "to": "anchor"}
+                    ],
+                    "consume": ["before"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "note": "Subject after its auxiliary: '(what) is he eating', '(what) did he eat', '(what) has he eaten'."
+                },
+                {
+                    "result": "VERBAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "VERBAL", "subtypes": ["PAST_PARTICIPLE"]},
+                        "before": [{"type": "NOMINAL", "quantifier": "one"}, {"type": "MODIFIER", "subtypes": ["ABSORBED_PREMOD"], "quantifier": "one"}, {"type": "MODIFIER", "subtypes": ["AUX_PART_NEXT"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "anchor", "to": "before[0]"},
+                        {"type": "MODIFICATION", "from": "before[1]", "to": "anchor"},
+                        {"type": "MODIFICATION", "from": "before[2]", "to": "anchor"}
+                    ],
+                    "consume": ["before"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "note": "The same with a negated auxiliary: 'did n't he eat'."
+                },
+                {
+                    "result": "VERBAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "VERBAL"},
+                        "before": [{"type": "NOMINAL", "quantifier": "one"}, {"type": "MODIFIER", "subtypes": ["AUX_BARE_NEXT"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "anchor", "to": "before[0]"},
+                        {"type": "MODIFICATION", "from": "before[1]", "to": "anchor"}
+                    ],
+                    "consume": ["before"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "note": "Subject after its auxiliary: '(what) is he eating', '(what) did he eat', '(what) has he eaten'."
+                },
+                {
+                    "result": "VERBAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "VERBAL"},
+                        "before": [{"type": "NOMINAL", "quantifier": "one"}, {"type": "MODIFIER", "subtypes": ["ABSORBED_PREMOD"], "quantifier": "one"}, {"type": "MODIFIER", "subtypes": ["AUX_BARE_NEXT"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "anchor", "to": "before[0]"},
+                        {"type": "MODIFICATION", "from": "before[1]", "to": "anchor"},
+                        {"type": "MODIFICATION", "from": "before[2]", "to": "anchor"}
+                    ],
+                    "consume": ["before"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "note": "The same with a negated auxiliary: 'did n't he eat'."
+                },
+                {
+                    "result": "VERBAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "VERBAL"},
+                        "before": [{"type": "NOMINAL", "quantifier": "one"}, {"type": "MODIFIER", "subtypes": ["AUX_PP_NEXT"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "anchor", "to": "before[0]"},
+                        {"type": "MODIFICATION", "from": "before[1]", "to": "anchor"}
+                    ],
+                    "consume": ["before"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "note": "Subject after its auxiliary: '(what) is he eating', '(what) did he eat', '(what) has he eaten'."
+                },
+                {
+                    "result": "VERBAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "VERBAL"},
+                        "before": [{"type": "NOMINAL", "quantifier": "one"}, {"type": "MODIFIER", "subtypes": ["ABSORBED_PREMOD"], "quantifier": "one"}, {"type": "MODIFIER", "subtypes": ["AUX_PP_NEXT"], "quantifier": "one"}],
+                        "after": []
+                    },
+                    "connections": [
+                        {"type": "SUBJECT", "from": "anchor", "to": "before[0]"},
+                        {"type": "MODIFICATION", "from": "before[1]", "to": "anchor"},
+                        {"type": "MODIFICATION", "from": "before[2]", "to": "anchor"}
+                    ],
+                    "consume": ["before"],
+                    "push_subtypes": ["PREDICATE_FIRST"],
+                    "note": "The same with a negated auxiliary: 'did n't he eat'."
+                }
+            ]
+        },
+
         "auxProg1": {
             "description": "Copula/progressive auxiliary directly before a participle attaches to it, before gerund/adjective readings of the participle are tried",
             "result": "VERBAL",
@@ -3141,6 +3708,20 @@
                     "connections": [],
                     "consume": [],
                     "note": "Clitic after a third-person pronoun is the copula, not possession: 'he 's happy', 'it 's a dog' -> the clitic becomes a verbal (predicate1/clause1 then give it its subject and complement)."
+                },
+                {
+                    "result": "VERBAL",
+                    "recursive": false,
+                    "pattern": {
+                        "anchor": {"type": "MODIFIER", "subtypes": ["NOUN_CLITIC_LEFT"]},
+                        "before": [],
+                        "after": [{"type": "DESCRIPTOR", "quantifier": "one"}]
+                    },
+                    "connections": [
+                        {"type": "COMPLEMENT", "from": "anchor", "to": "after[0]"}
+                    ],
+                    "consume": ["after"],
+                    "note": "'John 's sad': an adjective with no noun after it is not owned by anyone."
                 }
             ]
         },

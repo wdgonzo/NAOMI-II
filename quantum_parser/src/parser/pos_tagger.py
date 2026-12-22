@@ -303,14 +303,17 @@ def get_possible_tags(word: Word) -> List[Tag]:
         List of possible POS tags (includes current tag if not in ambiguous dict)
     """
     text_lower = word.text.lower()
+    if word.pos == Tag.PROPN and word.text[:1].isalpha():       # decided by resolve_names
+        return [Tag.PROPN]
+    extra = [Tag.PROPN] if word.maybe_name else []
 
     # Check if word is in ambiguous dictionary
     if text_lower in AMBIGUOUS_WORDS:
-        return AMBIGUOUS_WORDS[text_lower].copy()
+        return AMBIGUOUS_WORDS[text_lower] + extra
 
     # Closed-class hand entries are authoritative: no branching
     if text_lower in WORD_TAG_DICT:
-        return [word.pos]
+        return [word.pos] + extra
 
     # Open-class lexicon: expose every WordNet POS to the lattice
     entry = lexicon_entry(text_lower)
@@ -318,10 +321,108 @@ def get_possible_tags(word: Word) -> List[Tag]:
         tags = [t for t, _subs in entry]
         if word.pos not in tags:  # e.g. PROPN from capitalization heuristic
             tags.append(word.pos)
-        return tags
+        return tags + extra
 
     # Not ambiguous - return current tag as only option
-    return [word.pos]
+    return [word.pos] + extra
+
+
+# ---- capital letters as evidence for names ------------------------------------------------------
+# Inside a sentence a capital marks a name. At the start every word has one, so there the choice rests on counts learned
+# from text (scripts/build_casing.py -> lexicons/<lang>_casing.json.gz), on the spelling in WordNet, or on the same word
+# having been met with a capital elsewhere in the text (``known_names``). No word is listed by hand.
+_casing: Dict[str, dict] = {}
+OPENING_SUBTYPES = (SubType.QUOTE_MARK, SubType.QUOTE_OPEN, SubType.PAREN_OPEN, SubType.TERMINAL, SubType.COLON, SubType.DASH)
+
+
+def _load_casing(lang: str) -> dict:
+    if lang not in _casing:
+        try:
+            with gzip.open(os.path.join(_LEXICONS_DIR, f"{lang}_casing.json.gz"), "rb") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            d = {"words": {}, "name_start_rate": 0.0, "word_start_rate": 1.0}
+        _casing[lang] = d
+    return _casing[lang]
+
+
+def name_probability(text_lower: str, lang: str = "en") -> float:
+    """P(this word is a name | it opens a sentence), from counted capitals; 0 if never seen with a capital inside one."""
+    d = _load_casing(lang)
+    inside, _start, lower = d["words"].get(text_lower, (0, 0, 0))
+    name, word = d["name_start_rate"] * inside, d["word_start_rate"] * lower
+    return name / (name + word) if name > 0 else 0.0
+
+
+def always_a_name(text_lower: str, lang: str = "en") -> bool:
+    """Counted often enough, and (almost) never without a capital: a name even in text written without capitals."""
+    inside, _start, lower = _load_casing(lang)["words"].get(text_lower, (0, 0, 0))
+    return inside >= 5 and lower <= 0.02 * inside
+
+
+def _only_a_name_in_wordnet(text_lower: str) -> bool:
+    wn = _get_wn()
+    if wn is None:
+        return False
+    spellings = {lem.name() for syn in wn.synsets(text_lower) for lem in syn.lemmas() if lem.name().lower() == text_lower}
+    return bool(spellings) and all(x[0].isupper() for x in spellings)
+
+
+def resolve_names(words: List[Word], known_names=(), lang: str = "en") -> None:
+    """Decide in place which capitalised words are names. Text without capitals, or with nothing else, is left alone."""
+    alpha = [w for w in words if w.text[:1].isalpha()]
+    caps = [w for w in alpha if w.text[0].isupper()]
+    if not caps or (len(alpha) > 2 and len(caps) == len(alpha)):
+        known = {k.lower() for k in known_names}
+        for w in alpha:
+            _set_tag(w, Tag.PROPN if w.text.lower() in known and w.text.lower() not in WORD_TAG_DICT else simple_tag(w.text.lower()))
+        return
+    known = {k.lower() for k in known_names}
+    start, after_det = True, False
+    for w in words:
+        det, after_det = after_det, w.pos == Tag.DET
+        if not w.text[:1].isalpha():
+            start = start or any(st in w.subtypes for st in OPENING_SUBTYPES)
+            continue
+        low = w.text.lower()
+        opens, start = start, False
+        if not w.text[0].isupper():
+            _set_tag(w, simple_tag(low))
+        elif low in WORD_TAG_DICT or low in AMBIGUOUS_WORDS:    # a function word may still be somebody's name
+            _set_tag(w, WORD_TAG_DICT.get(low, w.pos))
+            w.maybe_name = low in known or name_probability(low, lang) > 0.0 and len(low) > 1
+        elif det and any(t == Tag.NOUN for t, _s in lexicon_entry(low) or ()):     # a title: "the King" is still a king
+            _set_tag(w, Tag.NOUN)
+        elif not opens or low in known or is_bare_name_token(low) or name_probability(low, lang) >= 0.5 or _only_a_name_in_wordnet(low):
+            _set_tag(w, Tag.PROPN)
+        else:
+            _set_tag(w, simple_tag(low))
+            w.maybe_name = True
+
+
+def _set_tag(w: Word, tag: Tag) -> None:
+    if tag != w.pos:
+        w.pos = tag
+        w.subtypes = subtypes_for(w.text, tag)
+
+
+def subtypes_for(token: str, tag: Tag) -> List[SubType]:
+    """Closed-class subtypes of the word plus the open-class ones of this part of speech."""
+    low = token.lower()
+    if tag == Tag.PROPN:
+        return []
+    subs = list(WORD_SUBTYPES.get(low, []))
+    return subs + [st for st in lexicon_subtypes(low, tag) if st not in subs]
+
+
+def retagged_subtypes(word: Word, tag: Tag) -> List[SubType]:
+    """Subtypes of ``word`` read as another part of speech than the tagger's default: what belongs to the default reading
+    alone is dropped, what the lexicon gives the new reading is added ("bit" as a verb is a past participle)."""
+    old = lexicon_subtypes(word.text.lower(), word.pos)
+    kept = [st for st in word.subtypes if st not in old]
+    if tag == Tag.PROPN:
+        return []
+    return kept + [st for st in lexicon_subtypes(word.text.lower(), tag) if st not in kept]
 
 
 def simple_tag(text: str) -> Tag:
@@ -409,18 +510,21 @@ def resolve_quote_direction(words: List[Word]) -> None:
             opens = not opens
 
 
-def tag_sentence(sentence: str) -> List[Word]:
+def tag_sentence(sentence: str, known_names=()) -> List[Word]:
     """
     Tag an entire sentence.
 
     Args:
-        sentence: Input sentence as string
+        sentence: Input sentence as string. Capitals are used if it has any; lower-case text is read as before.
+        known_names: words already known to be names
 
     Returns:
         List of Word objects with POS tags and subtypes
     """
     words = [_build_word(token) for token in sentence.split() if token.strip()]
     resolve_quote_direction(words)
+    if known_names or any(w.text[:1].isupper() for w in words):
+        resolve_names(words, known_names)
     return words
 
 
@@ -496,7 +600,7 @@ def simple_tag_spanish(text: str) -> Tag:
     return Tag.NOUN
 
 
-def tag_spanish_sentence(sentence: str) -> List[Word]:
+def tag_spanish_sentence(sentence: str, known_names=()) -> List[Word]:
     """
     Tag a Spanish sentence.
 
@@ -512,7 +616,7 @@ def tag_spanish_sentence(sentence: str) -> List[Word]:
     words = []
     for token in tokens:
         if token.strip():  # Skip empty tokens
-            tag = simple_tag_spanish(token)
+            tag = Tag.PROPN if token.lower() in known_names else simple_tag_spanish(token)
 
             # Look up subtypes from Spanish dictionary
             subtypes = SPANISH_WORD_SUBTYPES.get(token.lower(), []).copy()

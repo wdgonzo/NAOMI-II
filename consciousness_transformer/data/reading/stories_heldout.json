@@ -1,0 +1,158 @@
+[
+ {
+  "story": [
+   "Emma paints a chair."
+  ],
+  "question": "What does Emma paint?",
+  "answer": "chair"
+ },
+ {
+  "story": [
+   "Oscar carries a ladder."
+  ],
+  "question": "What does Oscar carry?",
+  "answer": "ladder"
+ },
+ {
+  "story": [
+   "Oscar carries a ladder."
+  ],
+  "question": "Who carries a ladder?",
+  "answer": "oscar"
+ },
+ {
+  "story": [
+   "Emma paints a chair.",
+   "If someone paints a chair, they sell a horse."
+  ],
+  "question": "What does Emma sell?",
+  "answer": "horse"
+ },
+ {
+  "story": [
+   "Daniel hides a hammer.",
+   "If someone hides a tool, they lose a ring."
+  ],
+  "question": "What does Daniel lose?",
+  "answer": "ring"
+ },
+ {
+  "story": [
+   "Clara steals a hammer.",
+   "If someone steals a tool, they build a boat.",
+   "If someone builds a boat, they catch a fish."
+  ],
+  "question": "What does Clara catch?",
+  "answer": "fish"
+ },
+ {
+  "story": [
+   "The wolf ate a sheep.",
+   "The hunter followed the wolf."
+  ],
+  "question": "What did the wolf eat?",
+  "answer": "sheep"
+ },
+ {
+  "story": [
+   "The wolf ate a sheep.",
+   "The hunter followed the wolf."
+  ],
+  "question": "Who followed the wolf?",
+  "answer": "hunter"
+ },
+ {
+  "story": [
+   "The young queen gave her son a silver cup."
+  ],
+  "question": "What did the queen give her son?",
+  "answer": "cup"
+ },
+ {
+  "story": [
+   "The boy dropped his knife in the river.",
+   "He was very angry."
+  ],
+  "question": "What did the boy drop?",
+  "answer": "knife"
+ },
+ {
+  "story": [
+   "Laura dropped a cup.",
+   "If someone drops a cup, they feel angry."
+  ],
+  "question": "How does Laura feel?",
+  "answer": "angry"
+ },
+ {
+  "story": [
+   "Laura dropped a cup.",
+   "If someone drops a cup, they feel angry.",
+   "If someone feels angry, they break a window."
+  ],
+  "question": "What does Laura break?",
+  "answer": "window"
+ },
+ {
+  "story": [
+   "Emma does not paint a chair.",
+   "If someone paints a chair, they sell a horse."
+  ],
+  "question": "What does Emma sell?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Oscar paints a chair.",
+   "If someone paints a chair, they sell a horse."
+  ],
+  "question": "What does Emma sell?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Emma paints a boat.",
+   "If someone paints a chair, they sell a horse."
+  ],
+  "question": "What does Emma sell?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Clara cooked soup.",
+   "Clara burned a pan.",
+   "If someone cooks soup and they burn a pan, they become nervous."
+  ],
+  "question": "How does Clara become?",
+  "answer": "nervous"
+ },
+ {
+  "story": [
+   "Daniel was thirsty.",
+   "If someone is thirsty, they drink water."
+  ],
+  "question": "What does Daniel drink?",
+  "answer": "water"
+ },
+ {
+  "story": [
+   "Frank visited Lily."
+  ],
+  "question": "Who visited Lily?",
+  "answer": "frank"
+ },
+ {
+  "story": [
+   "Frank visited Lily."
+  ],
+  "question": "Who did Frank visit?",
+  "answer": "lily"
+ },
+ {
+  "story": [
+   "Emma sent Oscar a letter."
+  ],
+  "question": "What did Emma send Oscar?",
+  "answer": "letter"
+ }
+]

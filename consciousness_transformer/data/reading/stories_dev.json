@@ -1,0 +1,158 @@
+[
+ {
+  "story": [
+   "John eats a fish."
+  ],
+  "question": "What does John eat?",
+  "answer": "fish"
+ },
+ {
+  "story": [
+   "Mary carries a basket."
+  ],
+  "question": "What does Mary carry?",
+  "answer": "basket"
+ },
+ {
+  "story": [
+   "Mary carries a basket."
+  ],
+  "question": "Who carries a basket?",
+  "answer": "mary"
+ },
+ {
+  "story": [
+   "John eats a fish.",
+   "If someone eats a fish, they find a coin."
+  ],
+  "question": "What does John find?",
+  "answer": "coin"
+ },
+ {
+  "story": [
+   "John carries a dog.",
+   "If someone carries an animal, they drop a hammer."
+  ],
+  "question": "What does John drop?",
+  "answer": "hammer"
+ },
+ {
+  "story": [
+   "Peter carries a dog.",
+   "If someone carries an animal, they find a coin.",
+   "If someone finds a coin, they buy an apple."
+  ],
+  "question": "What does Peter buy?",
+  "answer": "apple"
+ },
+ {
+  "story": [
+   "The fox stole a chicken.",
+   "The farmer chased the fox."
+  ],
+  "question": "What did the fox steal?",
+  "answer": "chicken"
+ },
+ {
+  "story": [
+   "The fox stole a chicken.",
+   "The farmer chased the fox."
+  ],
+  "question": "Who chased the fox?",
+  "answer": "farmer"
+ },
+ {
+  "story": [
+   "The old king gave his daughter a golden ring."
+  ],
+  "question": "What did the king give his daughter?",
+  "answer": "ring"
+ },
+ {
+  "story": [
+   "The princess lost her ball in the well.",
+   "She was very sad."
+  ],
+  "question": "What did the princess lose?",
+  "answer": "ball"
+ },
+ {
+  "story": [
+   "Anna lost a dog.",
+   "If someone loses an animal, they feel sad."
+  ],
+  "question": "How does Anna feel?",
+  "answer": "sad"
+ },
+ {
+  "story": [
+   "Anna lost a dog.",
+   "If someone loses an animal, they feel sad.",
+   "If someone feels sad, they eat a cake."
+  ],
+  "question": "What does Anna eat?",
+  "answer": "cake"
+ },
+ {
+  "story": [
+   "John does not eat a fish.",
+   "If someone eats a fish, they find a coin."
+  ],
+  "question": "What does John find?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Mary eats a fish.",
+   "If someone eats a fish, they find a coin."
+  ],
+  "question": "What does John find?",
+  "answer": null
+ },
+ {
+  "story": [
+   "John eats a cake.",
+   "If someone eats a fish, they find a coin."
+  ],
+  "question": "What does John find?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Hugo found a coin.",
+   "Hugo drinks milk.",
+   "If someone finds a coin and they drink milk, they become strong."
+  ],
+  "question": "How does Hugo become?",
+  "answer": "strong"
+ },
+ {
+  "story": [
+   "John was hungry.",
+   "If someone is hungry, they eat bread."
+  ],
+  "question": "What does John eat?",
+  "answer": "bread"
+ },
+ {
+  "story": [
+   "Bill helped Rose."
+  ],
+  "question": "Who helped Rose?",
+  "answer": "bill"
+ },
+ {
+  "story": [
+   "Bill helped Rose."
+  ],
+  "question": "Who did Bill help?",
+  "answer": "rose"
+ },
+ {
+  "story": [
+   "John gave Mary a book."
+  ],
+  "question": "What did John give Mary?",
+  "answer": "book"
+ }
+]

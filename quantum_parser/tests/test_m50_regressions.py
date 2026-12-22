@@ -134,7 +134,7 @@ def test_bare_all_as_subject():
 
 def test_bare_this_as_subject():
     """M48 example: 'this would help the little peanut districts .'"""
-    _assert_subject("this would help the districts .", "this", "would")
+    _assert_subject("this would help the districts .", "this", "help")      # "would" is its helper (2026-12-22)
 
 
 def test_partitive_each_of_np_as_subject():

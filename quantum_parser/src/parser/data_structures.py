@@ -22,6 +22,7 @@ class Word:
     text: str
     pos: Tag
     subtypes: List[SubType] = field(default_factory=list)
+    maybe_name: bool = False        # capitalised where that alone does not decide: "name" stays a possible reading
 
     def __repr__(self) -> str:
         return f"Word('{self.text}', {self.pos.name})"
@@ -230,6 +231,7 @@ class ParserConfig:
     """Configuration for quantum parser."""
 
     max_hypotheses: int = 20          # Keep top-K hypotheses
+    reserved_per_open_coordinator: int = 8  # places kept for readings with the same number of open coordinators
     prune_threshold: float = 0.4      # Drop hypotheses below this fraction of best score
     score_continuously: bool = True   # Prune during parse (vs. only at end)
     max_sentence_length: int = 100    # Reject sentences longer than this
@@ -296,13 +298,18 @@ class ParseChart:
         best_score = self.hypotheses[0].score
         min_score = self.config.prune_threshold * best_score
 
-        # Keep top-K and above threshold
+        # Keep top-K and above threshold. A reading that leaves a coordinator open for a larger phrase ("he ate the fish
+        # and [they slept]") looks worse until that phrase is built, so each number of open coordinators has its own
+        # reserved places; without them the greedy reading ("the fish and they") always won.
         kept = []
-        for hyp in self.hypotheses[:self.config.max_hypotheses]:
-            if hyp.score >= min_score:
-                kept.append(hyp)
-            else:
+        per_open: Dict[int, int] = {}
+        for rank, hyp in enumerate(self.hypotheses):
+            if hyp.score < min_score:
                 break  # Sorted, so rest are below threshold
+            waiting = sum(1 for i, n in enumerate(hyp.nodes) if n.type == NodeType.COORD and i not in hyp.consumed)
+            per_open[waiting] = per_open.get(waiting, 0) + 1
+            if rank < self.config.max_hypotheses or per_open[waiting] <= self.config.reserved_per_open_coordinator:
+                kept.append(hyp)
 
         self.hypotheses = kept
 
@@ -361,7 +368,7 @@ def create_initial_chart(words: List[Word], config: ParserConfig = None) -> Pars
         return chart
 
     # POS ambiguity handling enabled
-    from .pos_tagger import get_possible_tags
+    from .pos_tagger import get_possible_tags, retagged_subtypes
     import itertools
 
     # Get all possible tags for each word
@@ -400,7 +407,7 @@ def create_initial_chart(words: List[Word], config: ParserConfig = None) -> Pars
                 original_type=node_type,
                 value=word,
                 pos=tag,  # Use assigned tag from this combination
-                flags=word.subtypes.copy(),
+                flags=word.subtypes.copy() if tag == word.pos else retagged_subtypes(word, tag),
                 index=i
             )
             nodes.append(node)

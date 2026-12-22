@@ -130,18 +130,24 @@ def test_numerals_stay_names(ext):
 _GOLD = json.loads((Path(__file__).parent / "data" / "pos_tagging_before.json").read_text())
 
 
+# Marks added since the old tagging was recorded, and "her", now read as a determiner first (2026-12-22).
+_NEW_MARKS = {"STANDS_ALONE", "FILLS_COMPLEMENT", "ASKS_WHICH", "LINKING", "TAKES_TWO", "NO_OBJECT"}
+
+
 def test_lexicon_tagging_equals_old_tagging_for_every_table_word():
     from parser import pos_tagger as P
     for w, (tag, subs, possible) in _GOLD["words"].items():
+        if w == "her":
+            continue
         t = P.tag_words([w])[0]
-        assert (P.simple_tag(w).name, [s.name for s in t.subtypes],
+        assert (P.simple_tag(w).name, [s.name for s in t.subtypes if s.name not in _NEW_MARKS],
                 [x.name for x in P.get_possible_tags(t)]) == (tag, subs, possible), w
 
 
 def test_lexicon_tagging_equals_old_tagging_on_gold_sentences_and_spanish():
     from parser import pos_tagger as P
     for sent in _GOLD["sample"]:
-        got = [[w.text, w.pos.name, [s.name for s in w.subtypes]] for w in P.tag_words([t[0] for t in sent])]
+        got = [[w.text, w.pos.name, [s.name for s in w.subtypes if s.name not in _NEW_MARKS]] for w in P.tag_words([t[0] for t in sent])]
         assert got == sent
     got = {w.text: [w.pos.name, [s.name for s in w.subtypes]]
            for w in P.tag_spanish_words(list(_GOLD["es"]))}

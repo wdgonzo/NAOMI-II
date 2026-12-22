@@ -9,6 +9,41 @@ from typing import Optional, Dict, Any
 
 
 from .data_structures import Hypothesis
+from .enums import ConnectionType, SubType
+
+
+# Weights set on the reading dev set and 400 human-annotated sentences (RESEARCH_NOTES 2026-12-22)
+TAG_WEIGHT = 0.2
+CORE_WEIGHT = 0.05
+VERB_FRAME = 5      # what a verb's own frames say outweighs one unusual part of speech
+CORE = (ConnectionType.SUBJECT, ConnectionType.OBJECT, ConnectionType.INDIRECT_OBJECT,
+        ConnectionType.COMPLEMENT, ConnectionType.SUBJECT_COMPLEMENT)
+
+
+def unusual_tags(hypothesis: Hypothesis) -> int:
+    """Words read as another part of speech than their most common one."""
+    return sum(1 for n in hypothesis.nodes if n.value is not None and n.pos != n.value.pos)
+
+
+def core_arguments(hypothesis: Hypothesis) -> int:
+    """Subjects, objects and complements: words that take part in what is said, rather than hang on loosely. A receiver
+    counts for a verb that takes one; an object counts against a verb that takes none."""
+    slots, against, receivers = [], 0, 0
+    for e in hypothesis.edges:
+        if e.type not in CORE:
+            continue
+        flags = hypothesis.nodes[e.parent].flags
+        if e.type == ConnectionType.INDIRECT_OBJECT:
+            receivers += VERB_FRAME if SubType.TAKES_TWO in flags else 0
+            continue
+        if e.type == ConnectionType.COMPLEMENT and SubType.LINKING not in flags and SubType.AUX_PART_NEXT not in flags:
+            against += 1
+            continue
+        if e.type == ConnectionType.OBJECT and SubType.NO_OBJECT in flags:
+            against += VERB_FRAME
+            continue
+        slots.append((e.parent, e.type))
+    return 2 * len(set(slots)) - len(slots) + receivers - against     # a second filler of the same slot counts against the reading
 
 
 def score_hypothesis(hypothesis: Hypothesis, embeddings: Optional[Dict[str, Any]] = None) -> float:
@@ -81,6 +116,8 @@ def compute_structural_score(hypothesis: Hypothesis) -> float:
         0.3 * connectivity +
         0.2 * projectivity +
         0.1 * balance
+        - TAG_WEIGHT * unusual_tags(hypothesis) / num_nodes
+        + CORE_WEIGHT * core_arguments(hypothesis) / num_nodes
     )
 
     return max(0.0, min(1.0, score))
@@ -155,7 +192,8 @@ def completeness_key(hypothesis: Hypothesis):
         ConnectionType.INDIRECT_OBJECT,
         ConnectionType.SUBJECT_COMPLEMENT,
     }
-    other_count = sum(1 for e in hypothesis.edges if e.type in other_core)
+    other_count = sum(1 for e in hypothesis.edges if e.type in other_core and not (
+        e.type == ConnectionType.INDIRECT_OBJECT and SubType.TAKES_TWO not in hypothesis.nodes[e.parent].flags))
     return (int(subject_count > 0), subject_count, other_count)
 
 
@@ -207,10 +245,9 @@ def compute_tree_depth(hypothesis: Hypothesis) -> int:
         # No clear root, use node 0
         roots = [0]
 
-    # DFS to find maximum depth
-    def dfs(node_idx: int) -> int:
-        if node_idx not in children or not children[node_idx]:
-            return 0
-        return 1 + max(dfs(child) for child in children[node_idx])
+    # Longest path; a word already on the path is not entered again (two rules may point at each other)
+    def dfs(node_idx: int, path: frozenset) -> int:
+        below = [dfs(c, path | {c}) for c in children[node_idx] if c not in path]
+        return 1 + max(below) if below else 0
 
-    return max(dfs(root) for root in roots)
+    return max(dfs(root, frozenset({root})) for root in roots)

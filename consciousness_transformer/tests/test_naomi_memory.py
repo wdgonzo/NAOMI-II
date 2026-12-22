@@ -59,9 +59,12 @@ def test_usvs_retrieval_respects_antonyms_and_referents(reader):
     ranked = mem.similar(t_hap, k=3)
     top_ids = [s.nid for s, _ in ranked]
     assert top_ids[0] == id_h
-    assert top_ids.index(id_j) < top_ids.index(id_u) or ranked[0][1] > ranked[2][1]
-    scores = {s.nid: sc for s, sc in ranked}
-    assert scores[id_h] > scores[id_j] > scores[id_u]
+    assert set(top_ids) == {id_h, id_u, id_j}
+    # Same person or no person given: the opposite is always further away than the same state. (What is said about Mary
+    # may outrank what is said about Jim: "mary" was read as an ordinary noun here until 2026-12-22, which hid that.)
+    id_ju = mem.store(reader.read("jim is unhappy .").tree)
+    scores = {s.nid: sc for s, sc in mem.similar(t_hap, k=4)}
+    assert scores[id_h] > scores[id_u] and scores[id_j] > scores[id_ju]
 
 
 def test_consolidate_moves_layer_and_updates_edges(reader):
