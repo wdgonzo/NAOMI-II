@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from derive_problems import BREAKS, Generator, answer_nodes, next_moves  # noqa: E402
+from derive_problems import BREAKS, NO_RULES, Generator, answer_nodes, next_moves  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
 from naomi.statements import STATUS_VERIFIED, sense_of  # noqa: E402
 from naomi.write_loop import (ABSTAIN, VEC_NO_OPERATORS, VEC_RANDOM, VEC_REAL, Featurizer, SenseTable, Target, WriteLoop,  # noqa: E402
@@ -63,18 +63,18 @@ def examples(p, fz, rng, no_writes: bool):
 class Stream(torch.utils.data.IterableDataset):
     """Endless fresh problems. Workers build plain arrays; no vectors cross process boundaries."""
 
-    def __init__(self, usvs, table, args):
-        self.usvs, self.table, self.a = usvs, table, args
+    def __init__(self, usvs, table, args, start: int = 0):
+        self.usvs, self.table, self.a, self.start = usvs, table, args, start
 
     def __iter__(self):
         info = torch.utils.data.get_worker_info()
-        gen = Generator(self.usvs, seed=self.a.seed * 1000 + (info.id if info else 0) + 1)
+        gen = Generator(self.usvs, seed=self.a.seed * 1000 + (info.id if info else 0) + 1 + 10_000_000 * self.start)   # fresh problems after a resume
         fz, r, buf = Featurizer(self.table, RELATIONS), gen.rng, []
         while True:
             while len(buf) < self.a.batch_size * 8:
-                kind = r.choice(BREAKS) if r.random() < 0.35 else "answerable"
+                kind = r.choice((*BREAKS, NO_RULES)) if r.random() < 0.35 else "answerable"
                 d = r.choice(TRAIN_DEPTHS)
-                buf += examples(gen.problem(max(1, d) if kind in ("missing_rule", "wrong_category") else d, kind), fz, r, self.a.no_writes)
+                buf += examples(gen.problem(max(1, d) if kind in ("missing_rule", "wrong_category", NO_RULES) else d, kind), fz, r, self.a.no_writes)
             r.shuffle(buf)
             now, buf = buf[:self.a.batch_size], buf[self.a.batch_size:]
             yield collate([x for x, _ in now], [t for _, t in now], anywhere=self.a.no_writes)
@@ -104,7 +104,8 @@ def score(model, fz, problems, no_writes: bool, batch_size: int):
     if not no_writes:
         out.update(steps=round(float(np.mean([r.steps for r in res])), 2), stalled=round(float(np.mean([r.stalled for r in res])), 4),
                    writes_verified=round(float(np.mean([w.status == STATUS_VERIFIED for w in wrote])), 4) if wrote else None,
-                   withheld_guesses=round(float(np.mean([r.guess for r in res])), 4))
+                   abstained_itself=round(float(np.mean([r.answer is None and not r.guess and not r.stalled for r in res])), 4),
+                   withheld_by_check=round(float(np.mean([r.guess for r in res])), 4))
     return out
 
 
@@ -167,7 +168,7 @@ def main():
     ap.add_argument("--batch-size", type=int, default=128)
     ap.add_argument("--width", type=int, default=192)
     ap.add_argument("--layers", type=int, default=5)
-    ap.add_argument("--heads", type=int, default=6)
+    ap.add_argument("--heads", type=int, default=8)
     ap.add_argument("--lr", type=float, default=5e-4)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--seed", type=int, default=0)
@@ -181,7 +182,7 @@ def main():
     ap.add_argument("--smoke", action="store_true", help="small and short: checks the machinery, not the idea")
     a = ap.parse_args()
     if a.smoke:
-        a.steps, a.batch_size, a.width, a.layers, a.heads, a.eval_every, a.panel, a.lr = min(a.steps, 1200), 64, 96, 3, 4, 300, 100, 1e-3
+        a.steps, a.batch_size, a.width, a.layers, a.heads, a.eval_every, a.panel, a.lr = min(a.steps, 1200), 64, 96, 3, 8, 300, 100, 1e-3
     torch.manual_seed(a.seed)
     a.out.mkdir(parents=True, exist_ok=True)
     print("loading USVS...", flush=True)
@@ -218,7 +219,7 @@ def main():
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda i: min(1.0, (i + start + 1) / max(1, warm)) * (
         0.05 + 0.95 * 0.5 * (1 + math.cos(math.pi * min(1.0, (i + start) / a.steps)))))
     use_amp = str(a.device).startswith("cuda") and torch.cuda.is_bf16_supported()
-    data = iter(torch.utils.data.DataLoader(Stream(usvs, table, a), batch_size=None, num_workers=a.workers,
+    data = iter(torch.utils.data.DataLoader(Stream(usvs, table, a, start), batch_size=None, num_workers=a.workers,
                                             prefetch_factor=4 if a.workers else None, pin_memory=str(a.device).startswith("cuda")))
     t0, seen, run = time.time(), [], []
     model.train()

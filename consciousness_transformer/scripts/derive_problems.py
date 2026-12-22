@@ -17,13 +17,14 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from naomi.statements import (Operators, Statement, ThoughtWeb, clause_of, content_key, derivations, identity,  # noqa: E402
+from naomi.statements import (Operators, Statement, ThoughtWeb, answer_nodes, content_key, derivations, identity,  # noqa: E402
                               split_conditional)
 from naomi.types import KIND_NAME, REL_ROOT, Node, Tree  # noqa: E402
 
 POOLS = ROOT / "data" / "thought_loop" / "derive_pools.json"
 HELD_OUT_PER_CATEGORY = 3
 BREAKS = ("missing_fact", "negated_fact", "wrong_category", "other_person", "missing_rule")
+NO_RULES = "no_rules"
 
 
 @dataclass
@@ -164,7 +165,15 @@ class Generator:
             trigger = chain[-2]
             miss = self._other(trigger, same_category=False)
             rules.append(([self._condition(miss)], self._other(target, r.random() < 0.5)))
-            facts.append((r.choice(others), miss, False))
+            rival = r.choice(others)
+            if r.random() < 0.6 and len(used) < 14:
+                # Someone else reaches the rival condition by a derivation of their own (see _others_think), so
+                # "use what was just derived" does not single out the right person.
+                x = self._event(used)
+                rules.append(([self._condition(x)], miss))
+                facts.append((rival, x, False))
+            else:
+                facts.append((rival, miss, False))
             facts.append((others[0], self._other(chain[0], r.random() < 0.5), False))
         for _ in range(distractors):
             roll = r.random()
@@ -192,6 +201,8 @@ class Generator:
                 if not depth:
                     return None
                 rules.pop(r.randrange(depth))
+            elif kind == NO_RULES:
+                rules.clear()
 
         web = ThoughtWeb(self.ops)
         trees = [self.fact(*f) for f in facts] + [self.rule(*x) for x in rules]
@@ -204,7 +215,23 @@ class Generator:
                     continue
                 seen.add(k)
             web.add(t, source_id=f"s{len(web.items)}", confidence=round(r.uniform(0.6, 1.0), 2))
-        return self._label(web, who, target, depth, kind)
+        p = self._label(web, who, target, depth, kind)
+        if p is not None and r.random() < 0.8:
+            self._others_think(p)
+        return p
+
+    def _others_think(self, p: Problem, most: int = 3) -> None:
+        """Leave some correct thoughts about other people in the web. They do not bear on the question."""
+        ops = self.ops
+        for _ in range(most):
+            facts = [s for s in p.web.live() if s.parts(ops) is None]
+            have = {s.key(ops) for s in facts}
+            new = [(t, (g.sid,) + used) for g in p.web.live() for clause, used, _n in derivations(g, facts, ops)
+                   for t in [to_tree(clause)] if content_key(t, -1, ops) not in have
+                   and dict(clause.args)["SUBJECT"].lemma != p.who]
+            if not new:
+                return
+            p.web.write(*self.rng.choice(new))
 
     def _label(self, web: ThoughtWeb, who: str, target: Event, depth: int, kind: str) -> Optional[Problem]:
         ops = self.ops
@@ -292,30 +319,3 @@ def next_moves(p: Problem) -> List[Move]:
             if key not in have and (key in p.needed if p.answer else about):
                 out.append(Move("WRITE", t, (g.sid,) + tuple(sorted(used))))
     return out or [Move("ABSTAIN")]
-
-
-def answer_nodes(web: ThoughtWeb, question: Tree) -> List[Tuple[int, int]]:
-    """(statement id, token index) of every node that fills the question's hole in a matching statement."""
-    ops = web.ops
-    q = clause_of(question.root, ops)
-    out = []
-    for s in web.live():
-        if s.parts(ops) is not None:
-            continue
-        c = s.clause(ops)
-        if c.negated != q.negated or (c.head.senses[0] != q.head.senses[0]):
-            continue
-        have = dict(c.args)
-        fill = None
-        for rel, a in q.args:
-            got = have.get(rel)
-            if got is None:
-                break
-            if ops.is_hole(a):
-                fill = got
-            elif identity(a, -1, ops) != identity(got, s.sid, ops):
-                break
-        else:
-            if fill is not None:
-                out.append((s.sid, fill.token_index))
-    return out

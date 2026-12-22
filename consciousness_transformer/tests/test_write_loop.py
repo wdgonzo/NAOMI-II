@@ -9,10 +9,10 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from derive_problems import BREAKS, Generator, answer_nodes, closure, next_moves  # noqa: E402
+from derive_problems import BREAKS, Generator, answer_nodes, next_moves  # noqa: E402
 from naomi.memory import LAYER_CURRENT, Memory  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
-from naomi.statements import STATUS_HYPOTHESIS, STATUS_VERIFIED, content_key, sense_of  # noqa: E402
+from naomi.statements import STATUS_HYPOTHESIS, STATUS_VERIFIED, sense_of  # noqa: E402
 from naomi.write_loop import (ABSTAIN, ANSWER, VEC_NO_OPERATORS, VEC_RANDOM, WRITE, Featurizer, SenseTable, WriteLoop,  # noqa: E402
                               answer_from_memory, collate, think)
 from train_write_loop import RELATIONS, examples, without_rules  # noqa: E402
@@ -92,9 +92,9 @@ def test_padding_does_not_change_the_choice(usvs):
     fz = Featurizer(SenseTable(usvs), RELATIONS)
     arr = [a for a, _ in _batch(usvs, fz)]
     m = small(usvs).eval()
-    whole = m.read(collate(arr), fz.table)
+    whole = m.read(collate(arr), fz.table)[0]
     for i, a in enumerate(arr):
-        torch.testing.assert_close(m.read(collate([a]), fz.table)[0], whole[i, :len(a.vec)], atol=2e-4, rtol=2e-3)
+        torch.testing.assert_close(m.read(collate([a]), fz.table)[0][0], whole[i, :len(a.vec)], atol=2e-4, rtol=2e-3)
 
 
 def test_overfits_and_then_thinks_its_way_to_the_answer(usvs):
@@ -107,8 +107,8 @@ def test_overfits_and_then_thinks_its_way_to_the_answer(usvs):
     pairs = [x for p in fresh() for x in examples(p, fz, r, False)]
     b = collate([a for a, _ in pairs], [t for _, t in pairs])
     m = small(usvs)
-    opt = torch.optim.Adam(m.parameters(), lr=3e-3)
-    for _ in range(250):
+    opt = torch.optim.Adam(m.parameters(), lr=2e-3)
+    for _ in range(500):
         opt.zero_grad()
         loss, _ = m.loss(b, fz.table)
         loss.backward()
@@ -141,6 +141,22 @@ def test_an_answer_resting_on_a_guess_is_withheld(usvs):
     assert r.guess and r.answer is None
     (r,) = think(m, [p.web], [p.question], fz, allow_guess=True)
     assert r.guess and sense_of(r.answer) == p.answer
+
+
+def test_an_answer_that_does_not_fit_the_question_is_withheld(usvs):
+    p = Generator(usvs, seed=6).problem(2)
+    fz = Featurizer(SenseTable(usvs), RELATIONS)
+    a = fz(p.web, p.question)
+    spots = [i for i, n in enumerate(a.nodes) if n is not None and a.stmt[i] < len(a.sids) and not a.general[a.stmt[i]]]
+
+    class Fixed(WriteLoop):
+        def act_greedy(self, b, table):
+            one = torch.zeros(1, dtype=torch.long)
+            return one + ANSWER, torch.zeros(1, 5).long(), one, torch.zeros(1, 4, 2).long(), one + self.spot
+
+    m = Fixed(len(usvs.axes), 48, RELATIONS, width=32, layers=1, heads=4)
+    for m.spot in spots:            # nothing given answers it directly
+        assert think(m, [p.web], [p.question], fz)[0].answer is None
 
 
 def test_answers_only_come_from_statements_never_the_question_or_a_general_one(usvs):
@@ -221,3 +237,17 @@ def test_thoughts_are_kept_in_memory_with_their_trace(usvs):
     assert len(mem.trees()) == before + 1 and len(new) == 1 and new[0].layer == LAYER_CURRENT
     assert len(ans.trace) == 1 + len(move.premises)
     assert not answer_from_memory(m, Memory(usvs=usvs), p.question, spy).stated
+
+
+def test_derived_thoughts_do_not_give_away_the_person_asked_about(usvs):
+    """If only the person asked about ever had derived statements, "use the newest thought" would be a shortcut."""
+    g = Generator(usvs, seed=21)
+    others = 0
+    for _ in range(60):
+        p = g.problem(2)
+        d = [s for s in p.web.live() if s.premises]
+        assert all(s.status == STATUS_VERIFIED for s in d)
+        subjects = {dict(s.clause(p.web.ops).args)["SUBJECT"].lemma for s in d}
+        assert p.who not in subjects
+        others += bool(subjects)
+    assert others > 25

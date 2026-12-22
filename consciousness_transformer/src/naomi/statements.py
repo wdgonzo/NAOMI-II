@@ -335,6 +335,33 @@ def check(tree: Tree, premises: Sequence[Statement], ops: Operators) -> CheckRes
     return CheckResult(False)
 
 
+def answer_nodes(web: "ThoughtWeb", question: Tree) -> List[Tuple[int, int]]:
+    """(statement id, token index) of every node that fills the question's open slot in a statement saying what was asked."""
+    ops = web.ops
+    q = clause_of(question.root, ops)
+    out = []
+    for s in web.live():
+        if s.parts(ops) is not None:
+            continue
+        c = s.clause(ops)
+        if c.negated != q.negated or not _same_concept(c.head, q.head):
+            continue
+        have = dict(c.args)
+        fill = None
+        for rel, a in q.args:
+            got = have.get(rel)
+            if got is None:
+                break
+            if ops.is_hole(a):
+                fill = got
+            elif identity(a, -1, ops) != identity(got, s.sid, ops):
+                break
+        else:
+            if fill is not None:
+                out.append((s.sid, fill.token_index))
+    return out
+
+
 class ThoughtWeb:
     """The live statements one question is answered from. ``Memory`` stays the store; this is the working view."""
 

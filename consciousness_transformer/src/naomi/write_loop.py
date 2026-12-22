@@ -23,7 +23,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .statements import (ASSERTABLE, STATUS_STATED, STATUS_HYPOTHESIS, Operators, Statement, ThoughtWeb, identity,
+from .statements import (ASSERTABLE, STATUS_STATED, STATUS_HYPOTHESIS, Operators, Statement, ThoughtWeb, answer_nodes, identity,
                          is_operator, sense_of)
 from .tree import walk
 from .types import KIND_NAME, REL_ROOT, Answer, Node, Tree
@@ -33,6 +33,7 @@ MAX_PREMISES = 5            # including the stop slot
 MAX_ARGS = 4                # including the stop slot
 N_FLAGS = 7
 N_LINKS = 8
+LINK_START = 4.0
 NEG = -1e9
 VEC_REAL, VEC_RANDOM, VEC_NO_OPERATORS = "real", "random", "random_operators"
 
@@ -269,6 +270,14 @@ class LinkedAttention(nn.Module):
         self.n1, self.n2 = nn.LayerNorm(width), nn.LayerNorm(width)
         self.qkv, self.out = nn.Linear(width, 3 * width), nn.Linear(width, width)
         self.link = nn.Linear(N_LINKS, heads)
+        # Start each head on one kind of link. To stand out among N nodes a link needs a score near log N; from a
+        # near-zero start that takes thousands of steps, and names, which have no meaning point, can only be told
+        # apart through their links. All of it stays trainable.
+        with torch.no_grad():
+            self.link.weight.zero_()
+            self.link.bias.zero_()
+            for k in range(max(heads, N_LINKS)):
+                self.link.weight[k % heads, k % N_LINKS] = LINK_START
         self.ff = nn.Sequential(nn.Linear(width, 4 * width), nn.GELU(), nn.Dropout(drop), nn.Linear(4 * width, width))
 
     def forward(self, x, links, pad):
@@ -299,13 +308,15 @@ class WriteLoop(nn.Module):
         self.start = nn.Embedding(2, width)                                 # begin premises, begin content
         self.stop = nn.Parameter(torch.randn(width) * 0.02)
         self.cited = nn.Parameter(torch.randn(width) * 0.02)                # marks nodes of the chosen premises
+        self.reread = LinkedAttention(width, heads, drop)                   # look again with the chosen general statement in mind
         self.q_prem, self.k_prem = nn.Linear(width, width), nn.Linear(width, width)
         self.q_head, self.q_arg, self.k_node = nn.Linear(width, width), nn.Linear(width, width), nn.Linear(width, width)
         self.q_ans, self.k_ans = nn.Linear(width, width), nn.Linear(width, width)
         self.rel_out = nn.Linear(width, len(self.relations) + 1)            # 0 = stop
 
     # -- reading
-    def read(self, b: Batch, table: SenseTable) -> torch.Tensor:
+    def read(self, b: Batch, table: SenseTable) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Node states [B, N, W] and the links they were read with."""
         uniq, inv = torch.unique(b.vec, return_inverse=True)
         v = table.dense(uniq, b.vec.device)
         x = self.concept(v)[inv] + self.op_in(b.ops) + self.scope_in(b.scope) + self.rel_in(b.rel) + self.flag_in(b.flags)
@@ -313,7 +324,7 @@ class WriteLoop(nn.Module):
         links = self.links(b, v, inv)
         for layer in self.layers:
             x = layer(x, links, b.pad)
-        return self.n_out(x)
+        return self.n_out(x), links
 
     @staticmethod
     def links(b: Batch, v: torch.Tensor, inv: torch.Tensor) -> torch.Tensor:
@@ -347,8 +358,12 @@ class WriteLoop(nn.Module):
                                torch.where(b.stmt < 0, torch.full_like(b.stmt, chosen.shape[1]), b.stmt.clamp(max=chosen.shape[1])))
         return h + in_prem[..., None].to(h.dtype) * self.cited, in_prem
 
+    def _look_again(self, h, links, b, first):
+        one = F.one_hot(first, b.spad.shape[1] + 1)[:, :-1].bool()
+        return self.n_out(self.reread(self._cite(h, b, one)[0], links, b.pad))
+
     def loss(self, b: Batch, table: SenseTable) -> Tuple[torch.Tensor, Dict[str, float]]:
-        h = self.read(b, table)
+        h, links = self.read(b, table)
         t = h[:, 0]
         act = self.act(t).float()
         parts = {"ACTION": F.cross_entropy(act, b.action)}
@@ -373,6 +388,9 @@ class WriteLoop(nn.Module):
                 l, hit = pointer(self._score(self.q_prem(s), keys, ok), F.one_hot(want, keys.shape[1]).bool(), on)
                 tot, right_p = tot + l, right_p & hit
                 s = torch.where(on[:, None], self.cell(rep[torch.arange(len(s)), want], s), s)
+                if j == 0:
+                    h = self._look_again(h, links, b, want)
+                    rep, keys, ok = self._premise_keys(h, b)
             parts["PREMISES"], good["PREMISES"] = tot, right_p
             chosen = torch.zeros((len(t), keys.shape[1] + 1), dtype=torch.bool, device=t.device)
             chosen.scatter_(1, torch.where(b.prem < 0, torch.full_like(b.prem, keys.shape[1]), b.prem), True)
@@ -404,7 +422,7 @@ class WriteLoop(nn.Module):
     @torch.no_grad()
     def act_greedy(self, b: Batch, table: SenseTable):
         """Best move per web: action [B], premises [B, P], head [B], args [B, A, 2], answer [B]."""
-        h = self.read(b, table)
+        h, links = self.read(b, table)
         t = h[:, 0]
         rows = torch.arange(len(t), device=t.device)
         action = self.act(t).argmax(-1)
@@ -422,6 +440,9 @@ class WriteLoop(nn.Module):
             ok[rows, c] = c == stop                 # a premise is cited once
             prem.append(c)
             s = torch.where(live[:, None], self.cell(rep[rows, c], s), s)
+            if len(prem) == 1:
+                h = self._look_again(h, links, b, c)
+                rep, keys, _ = self._premise_keys(h, b)
         hc, _ = self._cite(h, b, chosen[:, :stop])
         nk = self.k_node(hc)
         s = self.cell(self.start.weight[1].expand_as(t), s)
@@ -465,7 +486,7 @@ class Thought:
     statement: Optional[Statement]      # where the answer was read from
     steps: int
     written: List[int]
-    guess: bool = False                 # the only support was a hypothesis, so it was not asserted
+    guess: bool = False                 # the check held the answer back: it rested on a hypothesis, or did not fit the question
     stalled: bool = False               # ran out of steps or kept repeating itself
 
 
@@ -493,7 +514,7 @@ def think(model: WriteLoop, webs: Sequence[ThoughtWeb], questions: Sequence[Tree
                     out[i] = Thought(None, None, step, written[i])
                 elif act[k] == ANSWER:
                     st = web.items[a.sids[a.stmt[ans[k]]]]
-                    sure = st.status in ASSERTABLE
+                    sure = st.status in ASSERTABLE and (st.sid, a.nodes[ans[k]].token_index) in answer_nodes(web, questions[i])
                     out[i] = Thought(a.nodes[ans[k]] if sure or allow_guess else None, st, step, written[i], guess=not sure)
                 else:
                     root = _copy(a.nodes[head[k]] or a.nodes[1], REL_ROOT, 0)
