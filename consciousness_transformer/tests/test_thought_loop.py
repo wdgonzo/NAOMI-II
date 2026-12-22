@@ -102,7 +102,7 @@ class UnifiedThoughtLoopTests(unittest.TestCase):
         self.assertIn(REL_REF_BRIDGE, bridge_rels)
 
         m = UnifiedThoughtLoop(len(usvs.axes), ["OBJECT", "SUBJECT"], width=16, max_steps=3, unk_ax=len(usvs.axes) - 1)
-        loss = m.loss(srcs, vecs, qv, target_root=3, target_children=[2])
+        loss = m.loss(srcs, vecs, qv, target_root=2, target_children=[3])  # box -> study: a real parent/child pair
         loss.backward()
         self.assertTrue(torch.isfinite(loss))
         self.assertGreater(m.msg_down.weight.grad.abs().sum().item(), 0)
@@ -216,6 +216,72 @@ class UnifiedThoughtLoopTests(unittest.TestCase):
         self.assertEqual(ans_t.root.children[0].children[0].token, "box")
         self.assertGreater(m.route_dn.weight.grad.abs().sum().item() + m.route_up.weight.grad.abs().sum().item(), 0)
         self.assertGreater(m.bind_proj.weight.grad.abs().sum().item(), 0)
+
+
+class SectionNineFixTests(unittest.TestCase):
+    """Regressions for THOUGHT_LOOP_DESIGN.md section 9."""
+
+    def _sentence(self):
+        # "her leg was broken": head-first visit order would scramble it.
+        root = Node(REL_ROOT, "was", 2, "was", "AUX", senses=["s_in"])
+        leg = Node("SUBJECT", "leg", 1, "leg", "NOUN", senses=["s_box"])
+        leg.children = [Node("DESCRIPTION", "her", 0, "her", "DET", senses=["s_study"])]
+        root.children = [Node("COMPLEMENT", "broken", 3, "break", "VERB", senses=["s_duck_v"]), leg]
+        return Tree("", root)
+
+    def _setup(self, trees):
+        usvs = _StubUSVS()
+        q = Tree("", Node(REL_ROOT, "who", 0, "who", "PRON", senses=["s_who"]))
+        s, v, qv = encode_context(trees, q, usvs)
+        rels = ["SUBJECT", "OBJECT", "DESCRIPTION", "COMPLEMENT"]
+        return UnifiedThoughtLoop(len(usvs.axes), rels, width=16, max_steps=2, unk_ax=len(usvs.axes) - 1), s, v, qv
+
+    def test_copied_answer_keeps_sentence_order_and_word_forms(self):
+        from naomi.decoder import NaomiDecoder
+        m, s, _v, _q = self._setup([("e1", self._sentence())])
+        tree = m.materialize(s, 0, [1, 2, 3]).answer_tree()
+        self.assertTrue(tree.diagnostics[0]["source_order"])
+        dec = NaomiDecoder(orderer=None, usvs=_StubUSVS(), grammar=None)
+        self.assertEqual(dec.decode_tree(tree).text, "her leg was broken")
+
+    def test_unknown_name_can_be_chosen(self):
+        name = Node("SUBJECT", "assipattle", 0, "assipattle", "PROPN", kind=KIND_NAME)
+        root = Node(REL_ROOT, "box", 1, "box", "NOUN", senses=["s_box"])
+        root.children = [name]
+        m, s, v, qv = self._setup([("e1", Tree("", root))])
+        i = next(k for k, x in enumerate(s) if x.referent == "assipattle")
+        self.assertEqual(float(v[i].abs().sum()), 0.0)
+        m.eval()
+        self.assertGreater(float(m(s, v, qv)[0][i]), 0.0)
+        # single and packed losses agree, and neither is pinned at the masked value
+        a = m.loss(s, v, qv, [i])
+        b = m.loss_batch([(s, v, qv, [i], []), (s, v, qv, [i], [])])
+        self.assertAlmostEqual(float(a), float(b), places=4)
+        self.assertLess(float(a), 15.0)
+
+    def test_answer_words_come_only_from_the_chosen_subtree(self):
+        m, s, v, qv = self._setup([("e1", self._sentence())])
+        m.eval()
+        for k in range(len(s) - 1):
+            real = m._run_loop
+            def forced(*a, _k=k, **kw):
+                p, *rest = real(*a, **kw)
+                p = torch.zeros_like(p); p[_k] = 1.0
+                return (p, *rest)
+            m._run_loop = forced
+            _c, kids, _ws, _t = m.predict(s, v, qv, child_thr=0.0)
+            m._run_loop = real
+            below, stack = set(), [k]
+            while stack:
+                for j, _r in s[stack.pop()].links:
+                    below.add(j); stack.append(j)
+            self.assertEqual(set(kids), below)
+
+    def test_missing_orderer_warns(self):
+        from naomi.decoder import NaomiDecoder
+        with self.assertWarns(RuntimeWarning):
+            NaomiDecoder.load("/nonexistent/orderer.pt", usvs=_StubUSVS(), open_lexicon_path=None)
+
 
 
 if __name__=='__main__': unittest.main()

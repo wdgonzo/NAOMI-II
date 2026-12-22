@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
@@ -45,6 +46,7 @@ _K_READINGS = "READINGS".lower()
 _K_DIMS = "DIMS".lower()
 _K_SUBTYPE = "SUBTYPE".lower()
 _K_TAG = "TAG".lower()
+_K_SOURCE_ORDER = "SOURCE_ORDER".lower()
 
 _CLOSED_CACHE: Dict[str, List[Tuple[str, int, str, Tuple[str, ...], Tuple[str, ...], Dict[str, float]]]] = {}
 _OPEN_INDEX_CACHE: Dict[str, Dict[Tuple[str, str], List[Tuple[str, Tuple[str, ...]]]]] = {}
@@ -240,6 +242,9 @@ class NaomiDecoder:
             usvs = _sense_space()
         ckpt = Path(orderer_ckpt) if orderer_ckpt is not None else DEFAULT_ORDERER_CKPT
         ord_obj = Orderer.load(str(ckpt), usvs=usvs) if ckpt.exists() else None
+        if ord_obj is None:
+            warnings.warn(f"No trained orderer at {ckpt}: composed answers use grammar order only, "
+                          "which scrambles longer answers.", RuntimeWarning, stacklevel=2)
         return cls(
             orderer=ord_obj,
             usvs=usvs,
@@ -497,7 +502,11 @@ class NaomiDecoder:
     ) -> DecodedText:
         """Order ``tree`` and realize its surface tokens into :class:`DecodedText`."""
         real = [n for n, _, _ in walk(tree.root) if n.token_index is not None]
-        if len(real) <= 1:
+        if any(d.get(_K_SOURCE_ORDER) for d in tree.diagnostics):
+            # Copied from one sentence: its order and word forms are already right.
+            ordered = sorted(real, key=lambda n: n.token_index)
+            preserve_tokens = True
+        elif len(real) <= 1:
             ordered = real
         elif self.orderer is not None:
             ordered = self.orderer.order_tree(tree, table=self.grammar)

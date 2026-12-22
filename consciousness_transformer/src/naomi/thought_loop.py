@@ -133,7 +133,18 @@ class Workspace:
         if not any(self.sources[i].evidence for i in used):
             return None
         root.rel = REL_ROOT
-        return Tree('', root, source='thought_loop', diagnostics=[{'source_ids': used}])
+        # Words copied from one sentence keep that sentence's own order; only answers composed from
+        # several sentences need the learned orderer (they keep the visit-order indices set above).
+        origin = [(self.sources[i].provenance, self.sources[i].node.token_index) for i in used]
+        in_order = (len({p for p, _ in origin}) == 1 and all(t is not None for _, t in origin)
+                    and len(set(origin)) == len(origin))
+        if in_order:
+            stack = [root]
+            while stack:
+                n = stack.pop()
+                n.token_index = origin[n.token_index][1]
+                stack.extend(n.children)
+        return Tree('', root, source='thought_loop', diagnostics=[{'source_ids': used, 'source_order': in_order}])
 
 class ThoughtLoop(nn.Module):
     """Learned edit policy with exact source pointers and explicit workspace feedback."""
@@ -339,6 +350,27 @@ def _default_goal_and_anchor(vectors: torch.Tensor, q_vectors: torch.Tensor, unk
     else:
         anchor_cos = max_q
     return max_q, goal_cos, anchor_cos, ev_mask
+
+
+def _has_referent(sources: Sequence[Source], device) -> torch.Tensor:
+    """Names have no meaning point (zero vector) but are still valid answers."""
+    return torch.tensor([s.referent is not None for s in sources], dtype=torch.bool, device=device)
+
+
+def _descendants(sources: Sequence[Source], root_idx: int) -> List[int]:
+    """Indices below ``root_idx`` in its own sentence tree, parents before children."""
+    prov = sources[root_idx].provenance
+    out: List[int] = []
+    seen = {root_idx}
+    queue = [root_idx]
+    while queue:
+        cur = queue.pop(0)
+        for j, rel in sources[cur].links:
+            if rel not in BRIDGE_RELS and 0 <= j < len(sources) and j not in seen and sources[j].provenance == prov:
+                seen.add(j)
+                out.append(j)
+                queue.append(j)
+    return out
 
 
 class UnifiedThoughtLoop(nn.Module):
@@ -550,7 +582,7 @@ class UnifiedThoughtLoop(nn.Module):
         wm_reg, ref_groups = self._build_wm_clusters(sources, vectors.device)
         sync_meta = self._prep_group_sync(ref_groups, vectors.device)
         ev_b = ev_mask > 0.5
-        has_vec = vectors.abs().sum(dim=-1) > 1e-6
+        has_vec = (vectors.abs().sum(dim=-1) > 1e-6) | _has_referent(sources, vectors.device)
         cand_b = (ev_b & has_vec) if (ev_b & has_vec).any() else ev_b
 
         state = base
@@ -679,26 +711,21 @@ class UnifiedThoughtLoop(nn.Module):
         n_src = len(sources)
         if valid_t and 0 <= valid_t[0] < n_src and state_mix.numel() > 0:
             main_root = valid_t[0]
-            main_prov = sources[main_root].provenance
-            tgt = torch.zeros(n_src, device=device, dtype=torch.float32)
-            for ci in target_children:
-                if 0 <= ci < n_src and ci != main_root and sources[ci].evidence and sources[ci].provenance == main_prov:
-                    tgt[ci] = 1.0
-            ev_other = torch.tensor(
-                [1.0 if (i != main_root and s.evidence and s.provenance == main_prov) else 0.0 for i, s in enumerate(sources)],
-                device=device,
-                dtype=torch.float32,
-            )
+            # Only the chosen node's own subtree may be kept, so only it is trained (same rule as predict).
+            below = {j for j in _descendants(sources, main_root) if sources[j].evidence}
+            wanted = below.intersection(target_children)
+            tgt = torch.tensor([1.0 if i in wanted else 0.0 for i in range(n_src)], device=device, dtype=torch.float32)
+            ev_other = torch.tensor([1.0 if i in below else 0.0 for i in range(n_src)], device=device, dtype=torch.float32)
             pos_m = (tgt > 0.5) & (ev_other > 0.5)
             neg_m = (tgt <= 0.5) & (ev_other > 0.5)
             cp = self._child_probs_for_root(state_mix, q_vec, main_root).clamp(1e-6, 1.0 - 1e-6)
             bce = -(tgt * torch.log(cp) + (1.0 - tgt) * torch.log(1.0 - cp))
-            if pos_m.any() or neg_m.any():
-                pos_l = (bce * pos_m).sum() / pos_m.sum() if pos_m.any() else bce.new_tensor(0.0)
-                neg_l = (bce * neg_m).sum() / neg_m.sum() if neg_m.any() else bce.new_tensor(0.0)
-                w_child = 0.35 if pos_m.any() else 0.15
-                denom = (1.0 if pos_m.any() else 0.0) + (1.0 if neg_m.any() else 0.0)
-                total = total + w_child * (pos_l + neg_l) / denom
+            if below:
+                n_neg = len(below) - len(wanted)
+                pos_l = (bce * pos_m).sum() / max(1, len(wanted))
+                neg_l = (bce * neg_m).sum() / max(1, n_neg)
+                w_child = 0.35 if wanted else 0.15
+                total = total + w_child * (pos_l + neg_l) / (int(bool(wanted)) + int(n_neg > 0))
         return total
 
     def loss(
@@ -768,7 +795,7 @@ class UnifiedThoughtLoop(nn.Module):
             graph_clusters.append((wm_g, shifted_grps, node_offset, node_offset + n_s))
             g_id_list.extend([gi] * n_s)
             ev_all_list.extend(s.evidence for s in sources)
-            has_vec_raw.append(vectors.abs().sum(dim=-1) > 1e-6)
+            has_vec_raw.append((vectors.abs().sum(dim=-1) > 1e-6) | _has_referent(sources, device))
             g_meta.append((b_idx, node_offset, node_offset + n_s, len(q_norm)))
             node_offset += n_s
 
@@ -1031,11 +1058,8 @@ class UnifiedThoughtLoop(nn.Module):
         choice = int(probs.argmax().item())
         children: List[int] = []
         if 0 <= choice < len(sources) and state_mix.numel() > 0:
-            c_prov = sources[choice].provenance
-            row = self._child_probs_for_root(state_mix, q_vec, choice)
-            for j in range(len(sources)):
-                if j != choice and sources[j].evidence and sources[j].provenance == c_prov and float(row[j].item()) >= child_thr:
-                    children.append(j)
+            row = self._child_probs_for_root(state_mix, q_vec, choice).tolist()
+            children = [j for j in _descendants(sources, choice) if sources[j].evidence and row[j] >= child_thr]
         ws = self.materialize(sources, choice, children)
         trace = {
             "halt_weights": weights.tolist(),
