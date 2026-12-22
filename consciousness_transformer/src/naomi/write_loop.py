@@ -358,6 +358,12 @@ class WriteLoop(nn.Module):
                                torch.where(b.stmt < 0, torch.full_like(b.stmt, chosen.shape[1]), b.stmt.clamp(max=chosen.shape[1])))
         return h + in_prem[..., None].to(h.dtype) * self.cited, in_prem
 
+    @staticmethod
+    def _example(hc, right, cited):
+        """State of one of several equal nodes: the first within the cited premises, else the first. Training and running
+        must continue from the same copy, or a right choice leads to a state the writer never saw."""
+        return hc[torch.arange(len(hc), device=hc.device), (right.float() + (right & cited).float()).argmax(-1)]
+
     def _look_again(self, h, links, b, first):
         one = F.one_hot(first, b.spad.shape[1] + 1)[:, :-1].bool()
         return self.n_out(self.reread(self._cite(h, b, one)[0], links, b.pad))
@@ -387,7 +393,7 @@ class WriteLoop(nn.Module):
                 want = b.prem[:, j].clamp_min(0)
                 l, hit = pointer(self._score(self.q_prem(s), keys, ok), F.one_hot(want, keys.shape[1]).bool(), on)
                 tot, right_p = tot + l, right_p & hit
-                s = torch.where(on[:, None], self.cell(rep[torch.arange(len(s)), want], s), s)
+                s = torch.where(on[:, None], self.cell(rep[torch.arange(len(s), device=s.device), want], s), s)
                 if j == 0:
                     h = self._look_again(h, links, b, want)
                     rep, keys, ok = self._premise_keys(h, b)
@@ -397,12 +403,9 @@ class WriteLoop(nn.Module):
             hc, cited = self._cite(h, b, chosen[:, :keys.shape[1] - 1])
             nk = self.k_node(hc)
 
-            def example(right):         # feed back one right node, from the cited premises if possible
-                return hc[torch.arange(len(hc)), (right.float() + (right & cited).float()).argmax(-1)]
-
             s = self.cell(self.start.weight[1].expand_as(t), s)
             parts["HEAD"], good["HEAD"] = pointer(self._score(self.q_head(s), nk, b.pad), b.head, is_w)
-            s = self.cell(example(b.head), s)
+            s = self.cell(self._example(hc, b.head, cited), s)
             tot, right_a = 0.0, torch.ones_like(is_w)
             for j in range(MAX_ARGS):
                 on = b.arel[:, j] >= 0
@@ -413,7 +416,7 @@ class WriteLoop(nn.Module):
                 s = torch.where(on[:, None], self.cell(self.rel_in(want), s), s)
                 l, hit = pointer(self._score(self.q_arg(s), nk, b.pad), b.aptr[:, j], on & (want > 0))
                 tot, right_a = tot + l, right_a & hit
-                s = torch.where((on & (want > 0))[:, None], self.cell(example(b.aptr[:, j]), s), s)
+                s = torch.where((on & (want > 0))[:, None], self.cell(self._example(hc, b.aptr[:, j], cited), s), s)
             parts["ARGS"], good["ARGS"] = tot, right_a
         total = sum(parts.values())
         stats = {k.lower(): float(v.float().mean()) for k, v in good.items()} if not self.training else {}
@@ -443,18 +446,22 @@ class WriteLoop(nn.Module):
             if len(prem) == 1:
                 h = self._look_again(h, links, b, c)
                 rep, keys, _ = self._premise_keys(h, b)
-        hc, _ = self._cite(h, b, chosen[:, :stop])
+        hc, cited = self._cite(h, b, chosen[:, :stop])
+
+        def follow(node):
+            return self._example(hc, (b.ident == b.ident[rows, node][:, None]) & b.pad, cited)
+
         nk = self.k_node(hc)
         s = self.cell(self.start.weight[1].expand_as(t), s)
         head = self._score(self.q_head(s), nk, b.pad).argmax(-1)
-        s = self.cell(hc[rows, head], s)
+        s = self.cell(follow(head), s)
         args, done = [], torch.zeros_like(action, dtype=torch.bool)
         for _ in range(MAX_ARGS):
             r = torch.where(done, torch.zeros_like(action), self.rel_out(s).argmax(-1))
             done = done | (r == 0)
             s = torch.where(~done[:, None], self.cell(self.rel_in(r), s), s)
             a = self._score(self.q_arg(s), nk, b.pad).argmax(-1)
-            s = torch.where(~done[:, None], self.cell(hc[rows, a], s), s)
+            s = torch.where(~done[:, None], self.cell(follow(a), s), s)
             args.append(torch.stack([r, a], -1))
         return action, torch.stack(prem, 1), head, torch.stack(args, 1), ans
 

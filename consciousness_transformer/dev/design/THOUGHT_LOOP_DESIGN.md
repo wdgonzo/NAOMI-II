@@ -200,17 +200,17 @@ These distort any result, including the current run:
 - *Answers are checked too.* An answer must come from a stated or verified statement that says what the question asked; otherwise it is withheld. Reports separate `abstained_itself` from `withheld_by_check`, because only the first shows that the loop knows what it lacks.
 - *Every live statement is read each step.* Bounded fetching is not built, so webs should stay under a few hundred statements for now.
 
-**First result: a smoke run, not a gate.** 1,200 steps, width 96, 3 layers, batch 64, one seed, about 25 minutes on two CPU cores, 100 problems per panel, correct trees:
+**First result: a smoke run, not a gate.** 1,200 steps, width 96, 3 layers, batch 64, one seed, about 25 minutes on two CPU cores, scored on 200 problems per panel, correct trees:
 
 | Panel | Correct |
 |---|---|
-| E1 one / two / three steps, trained concepts | 81% / 89% / 90% |
-| E1 one / two / three steps, new concepts | 81% / 87% / 89% |
-| E2 four / five / six steps (trained on at most three) | 86% / 79% / 82% |
-| E3 one general statement changed at test time | 97% |
-| E4 anyone, everyone, somebody (trained on "someone" only) | 89% |
-| E5 must abstain: chose to by itself | 69-73%, but 10% when only the category is wrong |
-| 30 extra distractors | 67% |
+| E1 one / two / three steps, trained concepts | 84% / 87% / 89% |
+| E1 one / two / three steps, new concepts | 82% / 88% / 88% |
+| E2 four / five / six steps (trained on at most three) | 88% / 82% / 77% |
+| E3 one general statement changed at test time | 96% |
+| E4 anyone, everyone, somebody (trained on "someone" only) | 92% |
+| E5 must abstain: chose to by itself | 69-75%, but 11% when only the category is wrong |
+| 30 extra distractors | 70% |
 | Wrong answers given, all panels | 0; the check withheld the rest |
 
 E1's 90% gate is not met yet. No control has been run, so this says nothing about what USVS or writing contribute.
