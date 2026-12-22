@@ -159,22 +159,15 @@ class Generator:
         target = chain[-1]
         n_base = len(facts)             # the facts the chain rests on, all about ``who``
 
-        # A rival rule gives the same kind of outcome with a different answer, on a condition the person misses,
-        # so matching the question to a rule's outcome is not enough.
+        # Rival chains run beside the right one: same verbs, same length, other fillers, started by other people. The
+        # question fits the end of every chain and each last link looks alike, so only following the chain from the
+        # person's own fact shows which end is theirs. (An earlier version had one rival, one or two links long; a model
+        # could then answer from the last link or two, at any depth.)
         if depth > 0:
-            trigger = chain[-2]
-            miss = self._other(trigger, same_category=False)
-            rules.append(([self._condition(miss)], self._other(target, r.random() < 0.5)))
-            rival = r.choice(others)
-            if r.random() < 0.6 and len(used) < 14:
-                # Someone else reaches the rival condition by a derivation of their own (see _others_think), so
-                # "use what was just derived" does not single out the right person.
-                x = self._event(used)
-                rules.append(([self._condition(x)], miss))
-                facts.append((rival, x, False))
-            else:
-                facts.append((rival, miss, False))
-            facts.append((others[0], self._other(chain[0], r.random() < 0.5), False))
+            for rival in others[:r.choice((1, 2))]:
+                lane = [self._other(e, same_category=False) for e in chain]
+                facts.append((rival, lane[0], False))
+                rules += [([self._condition(x)], y) for x, y in zip(lane[:-1], lane[1:])]
         for _ in range(distractors):
             roll = r.random()
             if roll < 0.4 and len(used) < 14:

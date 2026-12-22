@@ -34,6 +34,7 @@ MAX_ARGS = 4                # including the stop slot
 N_FLAGS = 7
 N_LINKS = 8
 LINK_START = 4.0
+MAX_PAIR_TABLE = 4096       # concepts; above this, closeness is computed per batch instead of once
 NEG = -1e9
 VEC_REAL, VEC_RANDOM, VEC_NO_OPERATORS = "real", "random", "random_operators"
 
@@ -56,6 +57,8 @@ class SenseTable:
         self.val: List[np.ndarray] = [np.zeros(0, dtype=np.float32)]
         self._op_rand: Dict[bytes, np.ndarray] = {}
         self._dense: Optional[torch.Tensor] = None
+        self._used: Optional[torch.Tensor] = None
+        self._pairs = None                      # (table it was computed from, closeness, containment)
 
     def __len__(self) -> int:
         return len(self.idx)
@@ -99,7 +102,26 @@ class SenseTable:
             for i, (ix, v) in enumerate(zip(self.idx, self.val)):
                 m[i, torch.from_numpy(ix)] = torch.from_numpy(v)
             self._dense = m.to(device)
+            self._used = torch.from_numpy(np.unique(np.concatenate(self.idx))).to(device)
         return self._dense[rows]
+
+    def project(self, rows: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
+        """rows @ weight.T, skipping axes that no concept in the table has."""
+        v = self.dense(rows, weight.device)
+        return v[:, self._used] @ weight[:, self._used].T
+
+    def pairs(self, rows: torch.Tensor, device) -> Tuple[torch.Tensor, torch.Tensor]:
+        """[R, R] closeness of the requested rows, and how much of each row's meaning lies within each column's."""
+        def both(v):
+            return v @ v.T, (v * v) @ (v != 0).to(v.dtype).T
+
+        v = self.dense(rows, device)
+        if len(self) > MAX_PAIR_TABLE:
+            return both(v)
+        if self._pairs is None or self._pairs[0] is not self._dense:
+            self._pairs = (self._dense, *both(self._dense))
+        pick = (rows[:, None], rows[None, :])
+        return self._pairs[1][pick], self._pairs[2][pick]
 
 
 # ------------------------------------------------------------------ web -> arrays
@@ -264,9 +286,9 @@ def collate(items: Sequence[WebArrays], targets: Optional[Sequence[Target]] = No
 class LinkedAttention(nn.Module):
     """Self-attention over the web whose scores also depend on how two nodes are linked."""
 
-    def __init__(self, width: int, heads: int, drop: float):
+    def __init__(self, width: int, heads: int, drop: float, attn_drop: float):
         super().__init__()
-        self.h, self.drop = heads, drop
+        self.h, self.drop = heads, attn_drop
         self.n1, self.n2 = nn.LayerNorm(width), nn.LayerNorm(width)
         self.qkv, self.out = nn.Linear(width, 3 * width), nn.Linear(width, width)
         self.link = nn.Linear(N_LINKS, heads)
@@ -291,9 +313,9 @@ class LinkedAttention(nn.Module):
 
 class WriteLoop(nn.Module):
     def __init__(self, d_axes: int, n_ops: int, relations: Sequence[str], width: int = 128, layers: int = 4, heads: int = 4,
-                 drop: float = 0.1):
+                 drop: float = 0.1, attn_drop: float = 0.1):
         super().__init__()
-        self.config = dict(d_axes=d_axes, n_ops=n_ops, relations=list(relations), width=width, layers=layers, heads=heads, drop=drop)
+        self.config = dict(d_axes=d_axes, n_ops=n_ops, relations=list(relations), width=width, layers=layers, heads=heads, drop=drop, attn_drop=attn_drop)
         self.relations = list(relations)
         self.concept = nn.Linear(d_axes, width, bias=False)
         nn.init.normal_(self.concept.weight, std=1.0 / width ** 0.5)
@@ -301,14 +323,14 @@ class WriteLoop(nn.Module):
         self.rel_in, self.flag_in = nn.Embedding(len(self.relations) + 1, width), nn.Linear(N_FLAGS, width)
         self.thought = nn.Parameter(torch.randn(width) * 0.02)
         self.n_in = nn.LayerNorm(width)
-        self.layers = nn.ModuleList([LinkedAttention(width, heads, drop) for _ in range(layers)])
+        self.layers = nn.ModuleList([LinkedAttention(width, heads, drop, attn_drop) for _ in range(layers)])
         self.n_out = nn.LayerNorm(width)
         self.act = nn.Sequential(nn.Linear(width, width), nn.GELU(), nn.Linear(width, 3))
         self.cell = nn.GRUCell(width, width)
         self.start = nn.Embedding(2, width)                                 # begin premises, begin content
         self.stop = nn.Parameter(torch.randn(width) * 0.02)
         self.cited = nn.Parameter(torch.randn(width) * 0.02)                # marks nodes of the chosen premises
-        self.reread = LinkedAttention(width, heads, drop)                   # look again with the chosen general statement in mind
+        self.reread = LinkedAttention(width, heads, drop, attn_drop)                   # look again with the chosen general statement in mind
         self.q_prem, self.k_prem = nn.Linear(width, width), nn.Linear(width, width)
         self.q_head, self.q_arg, self.k_node = nn.Linear(width, width), nn.Linear(width, width), nn.Linear(width, width)
         self.q_ans, self.k_ans = nn.Linear(width, width), nn.Linear(width, width)
@@ -318,16 +340,15 @@ class WriteLoop(nn.Module):
     def read(self, b: Batch, table: SenseTable) -> Tuple[torch.Tensor, torch.Tensor]:
         """Node states [B, N, W] and the links they were read with."""
         uniq, inv = torch.unique(b.vec, return_inverse=True)
-        v = table.dense(uniq, b.vec.device)
-        x = self.concept(v)[inv] + self.op_in(b.ops) + self.scope_in(b.scope) + self.rel_in(b.rel) + self.flag_in(b.flags)
+        x = table.project(uniq, self.concept.weight)[inv] + self.op_in(b.ops) + self.scope_in(b.scope) + self.rel_in(b.rel) + self.flag_in(b.flags)
         x = self.n_in(torch.cat([self.thought.expand(len(x), 1, -1), x[:, 1:]], dim=1))
-        links = self.links(b, v, inv)
+        links = self.links(b, *table.pairs(uniq, b.vec.device), inv)
         for layer in self.layers:
             x = layer(x, links, b.pad)
         return self.n_out(x), links
 
     @staticmethod
-    def links(b: Batch, v: torch.Tensor, inv: torch.Tensor) -> torch.Tensor:
+    def links(b: Batch, close: torch.Tensor, inside: torch.Tensor, inv: torch.Tensor) -> torch.Tensor:
         """[B, N, N, N_LINKS]: how each node (row) is linked to each other node (column)."""
         n = b.vec.shape[1]
         at = torch.arange(n, device=b.vec.device)
@@ -335,9 +356,6 @@ class WriteLoop(nn.Module):
         same_stmt = b.stmt[:, :, None] == b.stmt[:, None, :]
         same_id = (b.ident[:, :, None] == b.ident[:, None, :]) & (b.ident[:, :, None] >= 0)
         sibling = (b.parent[:, :, None] == b.parent[:, None, :]) & (b.parent[:, :, None] >= 0)
-        with torch.no_grad():
-            close = v @ v.T                                         # closeness
-            inside = (v * v) @ (v != 0).to(v.dtype).T               # how much of row's meaning lies within column's
         pick = (inv[:, :, None], inv[:, None, :])
         return torch.stack([up.float(), up.transpose(1, 2).float(), sibling.float(), same_stmt.float(), same_id.float(),
                             (same_id & ~same_stmt).float(), close[pick].float(), inside[pick].float()], dim=-1)

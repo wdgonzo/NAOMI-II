@@ -13,6 +13,7 @@ checkpoint; the test panels use their own seeds and are scored once at the end.
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import math
 import sys
@@ -68,16 +69,24 @@ class Stream(torch.utils.data.IterableDataset):
 
     def __iter__(self):
         info = torch.utils.data.get_worker_info()
+        gc.collect()
+        gc.freeze()         # the sense space is millions of permanent objects; rescanning them costs more than the problems do
         gen = Generator(self.usvs, seed=self.a.seed * 1000 + (info.id if info else 0) + 1 + 10_000_000 * self.start)   # fresh problems after a resume
         fz, r, buf = Featurizer(self.table, RELATIONS), gen.rng, []
         while True:
-            while len(buf) < self.a.batch_size * 8:
+            while len(buf) < self.a.batch_size * 16:
                 kind = r.choice((*BREAKS, NO_RULES)) if r.random() < 0.35 else "answerable"
                 d = r.choice(TRAIN_DEPTHS)
-                buf += examples(gen.problem(max(1, d) if kind in ("missing_rule", "wrong_category", NO_RULES) else d, kind), fz, r, self.a.no_writes)
+                crowd = r.randint(6, 15) if r.random() < 0.1 else None      # some large webs, or size alone becomes a reason to abstain
+                buf += examples(gen.problem(max(1, d) if kind in ("missing_rule", "wrong_category", NO_RULES) else d, kind, crowd), fz, r, self.a.no_writes)
+            # Webs of similar size share a batch: attention cost grows with the square of the longest one.
             r.shuffle(buf)
-            now, buf = buf[:self.a.batch_size], buf[self.a.batch_size:]
-            yield collate([x for x, _ in now], [t for _, t in now], anywhere=self.a.no_writes)
+            buf.sort(key=lambda x: len(x[0].vec))
+            groups = [buf[i:i + self.a.batch_size] for i in range(0, self.a.batch_size * 16, self.a.batch_size)]
+            buf = buf[self.a.batch_size * 16:]
+            r.shuffle(groups)
+            for now in groups:
+                yield collate([x for x, _ in now], [t for _, t in now], anywhere=self.a.no_writes)
 
 
 def pool_table(usvs, mode, seed):
@@ -124,6 +133,8 @@ def panels(usvs, n: int, seed: int):
     out["E4 anyone / everyone / somebody"] = lambda: [g.problem(2) for g in [gen(50, variables="test")] for _ in range(n)]
     for i, k in enumerate(BREAKS):
         out[f"E5 {k} (must abstain)"] = lambda i=i, k=k: [g.problem(2, k) for g in [gen(60 + i)] for _ in range(n)]
+    for i, k in enumerate(("missing_rule", "wrong_category")):
+        out[f"E5 depth 5 {k} (must abstain)"] = lambda i=i, k=k: [g.problem(5, k) for g in [gen(80 + i)] for _ in range(n)]
     out["crowded: 30 extra distractors"] = lambda: [g.problem(2, distractors=30) for g in [gen(70)] for _ in range(n)]
     return out
 
@@ -169,6 +180,7 @@ def main():
     ap.add_argument("--width", type=int, default=192)
     ap.add_argument("--layers", type=int, default=5)
     ap.add_argument("--heads", type=int, default=8)
+    ap.add_argument("--attn-drop", type=float, default=0.1, help="0 is much faster on CPU")
     ap.add_argument("--lr", type=float, default=5e-4)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--seed", type=int, default=0)
@@ -195,7 +207,7 @@ def main():
         start, best = blob.get("STEP", 0), blob.get("BEST", -1.0)
     else:
         n_ops = len([x for x in usvs.axes if ":" not in x])
-        model = WriteLoop(len(usvs.axes), n_ops, RELATIONS, a.width, a.layers, a.heads).to(a.device)
+        model = WriteLoop(len(usvs.axes), n_ops, RELATIONS, a.width, a.layers, a.heads, attn_drop=a.attn_drop).to(a.device)
     table = pool_table(usvs, a.vectors, 7)
     fz = Featurizer(table, RELATIONS)
     print(f"device={a.device} parameters={sum(p.numel() for p in model.parameters()):,} vectors={a.vectors} writes={not a.no_writes}", flush=True)
@@ -212,13 +224,13 @@ def main():
 
     decay = [p for p in model.parameters() if p.ndim > 1]
     opt = torch.optim.AdamW([{"params": decay, "weight_decay": 0.01}, {"params": [p for p in model.parameters() if p.ndim < 2], "weight_decay": 0.0}],
-                            lr=a.lr, betas=(0.9, 0.98))
+                            lr=a.lr, betas=(0.9, 0.98), fused=True)
     if "OPT" in blob:
         opt.load_state_dict(blob["OPT"])
     warm = min(500, a.steps // 10)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda i: min(1.0, (i + start + 1) / max(1, warm)) * (
         0.05 + 0.95 * 0.5 * (1 + math.cos(math.pi * min(1.0, (i + start) / a.steps)))))
-    use_amp = str(a.device).startswith("cuda") and torch.cuda.is_bf16_supported()
+    use_amp = str(a.device).startswith("cuda") and torch.cuda.is_bf16_supported(including_emulation=False)
     data = iter(torch.utils.data.DataLoader(Stream(usvs, table, a, start), batch_size=None, num_workers=a.workers,
                                             prefetch_factor=4 if a.workers else None, pin_memory=str(a.device).startswith("cuda")))
     t0, seen, run = time.time(), [], []
