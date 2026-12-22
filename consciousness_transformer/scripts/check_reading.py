@@ -82,10 +82,10 @@ def stories(split: str, verbose: bool, ckpt: str, retries: int) -> None:
     for it in items:
         mem = Memory(usvs)
         for s in it["story"]:
-            rr = rd.read(s)
+            rr = rd.read(s, known_names=mem.names())
             if rr.tree is not None:
                 mem.store(rr.tree, provenance={"source_id": s})
-        q = rd.read(it["question"]).tree
+        q = rd.read(it["question"], known_names=mem.names()).tree
         got = answer_from_memory(model, mem, q, fz, retries=retries).text if q is not None else None
         right += got == it["answer"]
         wrong += got is not None and got != it["answer"]

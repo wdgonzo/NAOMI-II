@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from derive_problems import BREAKS, NO_RULES, Generator, answer_nodes, next_moves  # noqa: E402
+from derive_problems import BREAKS, NO_RULES, Generator, answer_nodes, next_moves, value_of  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
 from naomi.statements import STATUS_VERIFIED, sense_of  # noqa: E402
 from naomi.write_loop import (ABSTAIN, VEC_NO_OPERATORS, VEC_RANDOM, VEC_REAL, Featurizer, SenseTable, Target, WriteLoop,  # noqa: E402
@@ -44,7 +44,7 @@ def examples(p, fz, rng, no_writes: bool):
         a = fz(p.web, p.question)
         if p.answer is None:
             return [(a, Target(ABSTAIN))]
-        right = np.array([n is not None and sense_of(n) == p.answer and a.stmt[i] < len(a.sids) for i, n in enumerate(a.nodes)])
+        right = np.array([n is not None and value_of(n) == p.answer and a.stmt[i] < len(a.sids) for i, n in enumerate(a.nodes)])
         t = answer_target(a, [])
         t.answer = right
         return [(a, t)]
@@ -71,7 +71,7 @@ class Stream(torch.utils.data.IterableDataset):
         info = torch.utils.data.get_worker_info()
         gc.collect()
         gc.freeze()         # the sense space is millions of permanent objects; rescanning them costs more than the problems do
-        gen = Generator(self.usvs, seed=self.a.seed * 1000 + (info.id if info else 0) + 1 + 10_000_000 * self.start)   # fresh problems after a resume
+        gen = Generator(self.usvs, seed=self.a.seed * 1000 + (info.id if info else 0) + 1 + 10_000_000 * self.start, typed=self.a.typed)   # fresh problems after a resume
         fz, r, buf = Featurizer(self.table, RELATIONS), gen.rng, []
         while True:
             while len(buf) < self.a.batch_size * 16:
@@ -105,7 +105,7 @@ def score(model, fz, problems, no_writes: bool, batch_size: int, retries: int = 
     res = think(model, webs, [p.question for p in problems], fz, anywhere=no_writes, batch_size=batch_size,
                 max_steps=1 if no_writes else 12, allow_guess=no_writes, retries=0 if no_writes else retries)
     # Getting stuck also ends without an answer, but it is not a decision to abstain, so it never counts as correct.
-    ok = [not (r.stalled and not no_writes) and (sense_of(r.answer) if r.answer is not None else None) == p.answer for r, p in zip(res, problems)]
+    ok = [not (r.stalled and not no_writes) and (value_of(r.answer) if r.answer is not None else None) == p.answer for r, p in zip(res, problems)]
     wrote = [webs[i].items[s] for i, r in enumerate(res) for s in r.written]
     out = {"n": len(ok), "accuracy": round(float(np.mean(ok)), 4),
            "answered": round(float(np.mean([r.answer is not None for r in res])), 4),
@@ -135,6 +135,8 @@ def panels(usvs, n: int, seed: int):
         out[f"E5 {k} (must abstain)"] = lambda i=i, k=k: [g.problem(2, k) for g in [gen(60 + i)] for _ in range(n)]
     for i, k in enumerate(("missing_rule", "wrong_category")):
         out[f"E5 depth 5 {k} (must abstain)"] = lambda i=i, k=k: [g.problem(5, k) for g in [gen(80 + i)] for _ in range(n)]
+    for d in (0, 1, 2, 3, 5):
+        out[f"E6 depth {d}, typed look"] = lambda d=d: [g.problem(d) for g in [gen(90 + d, typed=1.0)] for _ in range(n)]
     out["crowded: 30 extra distractors"] = lambda: [g.problem(2, distractors=30) for g in [gen(70)] for _ in range(n)]
     return out
 
@@ -190,6 +192,8 @@ def main():
     ap.add_argument("--panel", type=int, default=400, help="problems per test panel")
     ap.add_argument("--out", type=Path, default=ROOT / "runs" / "write_loop")
     ap.add_argument("--resume", type=Path)
+    ap.add_argument("--start-from", type=Path, help="begin with these weights but a new schedule (further training on harder problems)")
+    ap.add_argument("--typed", type=float, default=0.0, help="share of training problems that look like typed sentences with many general statements (Generator)")
     ap.add_argument("--retries", type=int, default=0, help="test panels only: redraw a thought that fails the check up to this often")
     ap.add_argument("--eval-only", action="store_true")
     ap.add_argument("--smoke", action="store_true", help="small and short: checks the machinery, not the idea")
@@ -206,6 +210,8 @@ def main():
         saved = blob.get("ARGS", {})
         a.vectors, a.no_writes, a.seed = saved.get("vectors", a.vectors), saved.get("no_writes", a.no_writes), saved.get("seed", a.seed)
         start, best = blob.get("STEP", 0), blob.get("BEST", -1.0)
+    elif a.start_from:
+        model, _ = WriteLoop.load(a.start_from, usvs, a.device)
     else:
         n_ops = len([x for x in usvs.axes if ":" not in x])
         model = WriteLoop(len(usvs.axes), n_ops, RELATIONS, a.width, a.layers, a.heads, attn_drop=a.attn_drop).to(a.device)
@@ -221,7 +227,8 @@ def main():
     def validation():
         g = Generator(usvs, seed=500_000 + a.seed)
         k = max(20, a.panel // 4)
-        return [g.problem(d) for d in (1, 2, 3) for _ in range(k)] + [g.problem(2, b) for b in BREAKS for _ in range(k // 2)]
+        t = Generator(usvs, seed=510_000 + a.seed, typed=1.0)
+        return [t.problem(d) for d in (0, 1, 2, 3) for _ in range(k)] * (a.typed > 0) + [g.problem(d) for d in (1, 2, 3) for _ in range(k)] + [g.problem(2, b) for b in BREAKS for _ in range(k // 2)]
 
     decay = [p for p in model.parameters() if p.ndim > 1]
     opt = torch.optim.AdamW([{"params": decay, "weight_decay": 0.01}, {"params": [p for p in model.parameters() if p.ndim < 2], "weight_decay": 0.0}],

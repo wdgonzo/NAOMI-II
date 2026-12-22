@@ -11,16 +11,20 @@ Layers follow strict parent rank: ``fact`` > ``long_term`` > ``short_term`` > ``
 
 from __future__ import annotations
 
-import copy
-from collections import defaultdict, deque
+import gzip
+import json
+import os
+from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
 from .reader import FN_PREFIX, _sense_space
 from .score import axis_weights
-from .tree import compact, walk
+from .lookup import LinkIndex
+from .tree import compact, copy_tree, reading_confidence, tree_from_dict, tree_to_dict, walk
 from .statements import STATUS_HYPOTHESIS, STATUS_RETRACTED, STATUS_STATED, STATUS_VERIFIED, Operators
 from .types import KIND_NAME, LAYERS, REL_ROOT, Node, Tree
 
@@ -78,7 +82,6 @@ class WebNode:
     kind: str                          # WEB_REFERENT | WEB_CONCEPT | WEB_OPERATOR | WEB_VARIABLE | WEB_INSTANCE
     label: str                         # display token / lemma
     sense: Optional[str] = None
-    usvs_vec: Optional[np.ndarray] = None
     tree_ids: Set[int] = field(default_factory=set)
 
 
@@ -97,10 +100,15 @@ class Stored:
     tree: Tree
     layer: str
     provenance: dict
-    handle: np.ndarray
+    rec: "_Rec" = field(repr=False)
     referents: Tuple[str, ...] = ()
     concepts: Tuple[str, ...] = ()
     parent_nid: Optional[int] = None
+
+    @property
+    def handle(self) -> np.ndarray:
+        """The record's pooled meaning vector, spelled out on demand: whole ones would take 70 KB per record."""
+        return self.rec.handle
 
 
 @dataclass
@@ -108,12 +116,37 @@ class _Rec:
     tree: Tree
     layer: str
     provenance: dict
-    handle: np.ndarray
+    points: Tuple[np.ndarray, np.ndarray]      # the handle's nonzero axes and their values: about 200 of 17,334
+    size: int
     referents: Tuple[str, ...]
     concepts: Tuple[str, ...]
-    node_keys: Dict[int, str]
+    keys: Set[str]
     edges: List[WebEdge]
     parent_nid: Optional[int] = None
+
+    @property
+    def handle(self) -> np.ndarray:
+        v = np.zeros(self.size, dtype=np.float32)
+        v[self.points[0]] = self.points[1]
+        return v
+
+
+class _LayerState:
+    """What sense choice needs to know about a layer, kept up to date instead of recounted for every stored tree."""
+
+    def __init__(self, size: int):
+        self.total, self.n = np.zeros(size, dtype=np.float64), 0
+        self.senses: Counter = Counter()
+
+    def change(self, rec: "_Rec", by: int) -> None:
+        if len(rec.points[0]):
+            self.total[rec.points[0]] += by * rec.points[1]
+            self.n += by
+        for f in _nodes(rec.tree):
+            if f.sense:
+                self.senses[f.sense] += by
+                if self.senses[f.sense] <= 0:
+                    del self.senses[f.sense]
 
 
 class Memory:
@@ -126,10 +159,14 @@ class Memory:
         self._next_id = 1
         self._recs: Dict[int, _Rec] = {}
         self.web_nodes: Dict[str, WebNode] = {}
-        self.edges: List[WebEdge] = []
-        self._adj_out: Dict[str, List[WebEdge]] = defaultdict(list)
-        self._adj_in: Dict[str, List[WebEdge]] = defaultdict(list)
-        self._lemma_sense: Dict[str, str] = {}
+        self._adj_out: Dict[str, Dict[int, List[WebEdge]]] = defaultdict(dict)   # web node -> record -> edges
+        self._adj_in: Dict[str, Dict[int, List[WebEdge]]] = defaultdict(dict)
+        self._lemma_senses: Dict[str, Dict[str, int]] = {}                       # lemma -> senses in use, oldest first
+        self._layers: Dict[str, _LayerState] = {}
+        self._copies: Dict[int, Set[int]] = defaultdict(set)                     # record -> soft copies pointing at it
+        self._rests_on: Dict[int, Set[int]] = defaultdict(set)                   # record -> records derived from it
+        self._stacked: Optional[tuple] = None                                    # all handles in one array, for similar()
+        self._index: Optional[LinkIndex] = None
         self.trust_fact_ingest: bool = bool(trust_fact_ingest)
         self._ops: Optional[Operators] = None
 
@@ -138,6 +175,26 @@ class Memory:
         if self._usvs is None:
             self._usvs = _sense_space()
         return self._usvs
+
+    @property
+    def edges(self) -> List[WebEdge]:
+        return [e for r in self._recs.values() for e in r.edges]
+
+    @property
+    def index(self) -> LinkIndex:
+        """Links from what is asked to the statements that bear on it (naomi.lookup). Brought up to date when used."""
+        if self._index is None:
+            self._index = LinkIndex(self)
+        return self._index
+
+    def names(self) -> Set[str]:
+        """Every name met so far. Helps the reader with a capital at the start of a sentence."""
+        return {k[2:] for k in self.web_nodes if k.startswith("R:")}
+
+    def _layer(self, layer: str) -> _LayerState:
+        if layer not in self._layers:
+            self._layers[layer] = _LayerState(len(self.usvs.axes))
+        return self._layers[layer]
 
     def set_trust_facts(self, enabled: bool) -> None:
         """Toggle permission to store or promote directly into the ``fact`` layer."""
@@ -185,14 +242,9 @@ class Memory:
         return (acc / nrm).astype(np.float32) if nrm > 1e-12 else acc
 
     # -- contextual WSD ------------------------------------------------------
-    def _layer_senses(self, layer: str) -> Set[str]:
-        return {n.sense for r in self._recs.values() if r.layer == layer for n in _nodes(r.tree) if n.sense}
-
     def _layer_context_vec(self, layer: str) -> Optional[np.ndarray]:
-        vecs = [r.handle for r in self._recs.values() if r.layer == layer and np.linalg.norm(r.handle) > 0]
-        if not vecs:
-            return None
-        return _norm_vec(np.mean(vecs, axis=0))
+        st = self._layer(layer)
+        return _norm_vec((st.total / st.n).astype(np.float32)) if st.n else None
 
     def _choose_sense(
         self, f: Node, layer: str, own: Set[str], ctx_vec: Optional[np.ndarray],
@@ -201,11 +253,12 @@ class Memory:
             return f.sense, RULE_NONE
         if f.senses[0].startswith(FN_PREFIX) or len(f.senses) == 1:
             return f.senses[0], RULE_FIRST
-        if f.lemma in self._lemma_sense and self._lemma_sense[f.lemma] in f.senses:
-            return self._lemma_sense[f.lemma], RULE_REUSE
-        pool = self._layer_senses(layer) | own
+        used = next(iter(self._lemma_senses.get(f.lemma, ())), None)
+        if used in f.senses:
+            return used, RULE_REUSE
+        here = self._layer(layer).senses
         for c in f.senses:
-            if c in pool:
+            if c in here or c in own:
                 return c, RULE_SAME
 
         if ctx_vec is not None:
@@ -218,14 +271,14 @@ class Memory:
             if len(scored) >= 2 and scored[0][0] - scored[1][0] > 0.04:
                 return scored[0][1], RULE_USVS
 
-        if self._wn is not None and pool:
+        if self._wn is not None and (here or own):
             for c in f.senses:
                 try:
                     s = self._wn.synset(c)
                     nbrs = {x.name() for x in s.hypernyms() + s.hyponyms()}
                 except Exception:
                     continue
-                if nbrs & pool:
+                if any(x in here or x in own for x in nbrs):
                     return c, RULE_HYP
         return f.senses[0], RULE_FIRST
 
@@ -255,13 +308,11 @@ class Memory:
         key, wkind = self._web_key(n, tree_id)
         wnode = self.web_nodes.get(key)
         if wnode is None:
-            vec = None if wkind == WEB_REFERENT else self._node_vec(n)
             wnode = WebNode(
                 key=key,
                 kind=wkind,
                 label=n.token if wkind == WEB_REFERENT else n.lemma,
                 sense=n.sense,
-                usvs_vec=vec,
             )
             self.web_nodes[key] = wnode
         wnode.tree_ids.add(tree_id)
@@ -282,75 +333,112 @@ class Memory:
         for f in _nodes(tree):
             if f.token_index is None:
                 continue
-            wk = self._touch_web_node(f, nid)
-            node_keys[id(f)] = wk
+            node_keys[id(f)] = self._touch_web_node(f, nid)
             if f.kind == KIND_NAME:
                 refs.add(f.token)
             elif f.sense and not f.sense.startswith(FN_PREFIX):
                 concepts.add(f.sense)
-
-        new_edges: List[WebEdge] = []
-        for f, _d, p in walk(tree.root):
-            if p is None or p.token_index is None or f.token_index is None:
-                continue
-            src = node_keys[id(p)]
-            dst = node_keys[id(f)]
-            e = WebEdge(src=src, rel=f.rel, dst=dst, tree_id=nid, layer=layer)
-            new_edges.append(e)
-            self.edges.append(e)
-            self._adj_out[src].append(e)
-            self._adj_in[dst].append(e)
-
-        rec = _Rec(
-            tree=tree,
-            layer=layer,
-            provenance=dict(provenance),
-            handle=self.handle_of(tree),
-            referents=tuple(sorted(refs)),
-            concepts=tuple(sorted(concepts)),
-            node_keys=node_keys,
-            edges=new_edges,
-            parent_nid=parent_nid,
-        )
+        edges = [WebEdge(node_keys[id(p)], f.rel, node_keys[id(f)], nid, layer) for f, _d, p in walk(tree.root)
+                 if p is not None and p.token_index is not None and f.token_index is not None]
+        h = self.handle_of(tree)
+        at = np.flatnonzero(h)
+        rec = _Rec(tree, layer, dict(provenance), (at.astype(np.int32), h[at]), len(h), tuple(sorted(refs)),
+                   tuple(sorted(concepts)), set(node_keys.values()), edges, parent_nid)
         self._recs[nid] = rec
+        self._link(nid, rec)
+        self._layer(layer).change(rec, 1)
+        self._count_senses(rec, 1)
+        if parent_nid is not None:
+            self._copies[parent_nid].add(nid)
+        for p in rec.provenance.get("premises", ()):
+            self._rests_on[p].add(nid)
+        self._stacked = None
+        if self._index is not None:
+            self._index.changed(nid)
         return rec
 
-    def _rebuild_adj(self) -> None:
-        self._adj_out.clear()
-        self._adj_in.clear()
-        for e in self.edges:
-            self._adj_out[e.src].append(e)
-            self._adj_in[e.dst].append(e)
+    def _link(self, nid: int, rec: _Rec) -> None:
+        for k in rec.keys:
+            self._adj_out[k].pop(nid, None)
+            self._adj_in[k].pop(nid, None)
+        for e in rec.edges:
+            self._adj_out[e.src].setdefault(nid, []).append(e)
+            self._adj_in[e.dst].setdefault(nid, []).append(e)
+
+    def _count_senses(self, rec: _Rec, by: int) -> None:
+        for f in _nodes(rec.tree):
+            if f.kind != KIND_NAME and f.sense and not f.sense.startswith(FN_PREFIX):
+                used = self._lemma_senses.setdefault(f.lemma, {})
+                used[f.sense] = used.get(f.sense, 0) + by
+                if used[f.sense] <= 0:
+                    del used[f.sense]
+                if not used:
+                    del self._lemma_senses[f.lemma]
+
+    def _move(self, nid: int, rec: _Rec, layer: str) -> None:
+        self._layer(rec.layer).change(rec, -1)
+        rec.layer = layer
+        self._layer(layer).change(rec, 1)
+        rec.edges = [WebEdge(e.src, e.rel, e.dst, e.tree_id, layer) for e in rec.edges]
+        self._link(nid, rec)
+
+    def _set_parent(self, nid: int, rec: _Rec, parent: Optional[int]) -> None:
+        if rec.parent_nid is not None:
+            self._copies[rec.parent_nid].discard(nid)
+        rec.parent_nid = parent
+        if parent is not None:
+            self._copies[parent].add(nid)
+        if self._index is not None:
+            self._index.changed(nid)
 
     def _deindex_records(self, drop: Set[int]) -> None:
         """Remove ``drop`` records, prune orphaned web nodes/edges, and clear broken soft links."""
-        if not drop:
-            return
         for nid in drop:
-            self._recs.pop(nid, None)
-        for r in self._recs.values():
-            if r.parent_nid in drop:
-                r.parent_nid = None
-        self.edges = [e for e in self.edges if e.tree_id not in drop]
-        self._rebuild_adj()
-        for key in list(self.web_nodes):
-            wn = self.web_nodes[key]
-            wn.tree_ids -= drop
-            if not wn.tree_ids:
-                del self.web_nodes[key]
-        self._lemma_sense = {}
-        for r in self._recs.values():
-            for f in _nodes(r.tree):
-                if f.sense and not f.sense.startswith(FN_PREFIX):
-                    self._lemma_sense.setdefault(f.lemma, f.sense)
+            rec = self._recs.pop(nid, None)
+            if rec is None:
+                continue
+            self._layer(rec.layer).change(rec, -1)
+            self._count_senses(rec, -1)
+            if rec.parent_nid is not None:
+                self._copies[rec.parent_nid].discard(nid)
+            for c in self._copies.pop(nid, ()):
+                if c in self._recs:
+                    self._recs[c].parent_nid = None
+                    if self._index is not None:
+                        self._index.changed(c)
+            for p in rec.provenance.get("premises", ()):
+                self._rests_on[p].discard(nid)
+            for k in rec.keys:
+                self._adj_out[k].pop(nid, None)
+                self._adj_in[k].pop(nid, None)
+                wn = self.web_nodes[k]
+                wn.tree_ids.discard(nid)
+                if not wn.tree_ids:
+                    del self.web_nodes[k]
+                    self._adj_out.pop(k, None)
+                    self._adj_in.pop(k, None)
+            if self._index is not None:
+                self._index.changed(nid)
+        self._stacked = None
 
     # -- store / layer primitives (pull, decouple, promote, demote, clear) ---
     def store(self, tree: Tree, layer: str = LAYER_CURRENT, provenance: Optional[dict] = None) -> int:
         self._require_writable_layer(layer)
-        tree = copy.deepcopy(tree)
+        tree, rules = self.ground(tree, layer)
         nid = self._next_id
         self._next_id += 1
+        prov = dict(provenance or {})
+        sure = reading_confidence(tree)
+        if sure < 1.0:                  # words the reader could not place: what was understood may not be what was said
+            prov["confidence"] = prov.get("confidence", 1.0) * sure
+        prov["sense_rules"] = rules
+        self._wire_record(nid, tree, layer, prov, parent_nid=None)
+        return nid
 
+    def ground(self, tree: Tree, layer: str = LAYER_CURRENT) -> Tuple[Tree, List[str]]:
+        """A copy of ``tree`` with one sense chosen per word, the way ``store`` chooses it. A question has to go through
+        this too, or it may ask about another sense than the one in memory."""
+        tree = copy_tree(tree)
         sent_vecs = [
             self._sense_vec(n.senses[0]) for n in _nodes(tree)
             if n.kind != KIND_NAME and len(n.senses) == 1
@@ -359,7 +447,6 @@ class Memory:
         layer_ctx = self._layer_context_vec(layer)
         ctx_parts = ([layer_ctx] if layer_ctx is not None else []) + sent_vecs
         ctx_vec = _norm_vec(np.mean(ctx_parts, axis=0)) if ctx_parts else None
-
         rules: List[str] = []
         own: Set[str] = set()
         for f in _nodes(tree):
@@ -368,14 +455,8 @@ class Memory:
             f.sense, rule = self._choose_sense(f, layer, own, ctx_vec)
             if f.sense:
                 own.add(f.sense)
-                if not f.sense.startswith(FN_PREFIX):
-                    self._lemma_sense.setdefault(f.lemma, f.sense)
                 rules.append(f"{f.lemma}:{rule}")
-
-        prov = dict(provenance or {})
-        prov["sense_rules"] = rules
-        self._wire_record(nid, tree, layer, prov, parent_nid=None)
-        return nid
+        return tree, rules
 
     # -- trace and trust -----------------------------------------------------
     def trust_of(self, nid: int) -> Trust:
@@ -385,6 +466,8 @@ class Memory:
 
     def _set_trust(self, nid: int, **kw) -> None:
         self._recs[nid].provenance.update(kw)
+        if self._index is not None:
+            self._index.changed(nid)
 
     def write(self, tree: Tree, premises: Sequence[int], *, status: str, confidence: float,
               bindings: Optional[Dict[str, str]] = None, layer: str = LAYER_CURRENT) -> int:
@@ -408,14 +491,31 @@ class Memory:
                 continue
             self._set_trust(k, status=STATUS_RETRACTED)
             gone.append(k)
-            todo.extend(o for o in self._recs if k in self.trust_of(o).premises)
+            todo.extend(sorted(self._rests_on.get(k, ())))
+            todo.extend(sorted(self._copies.get(k, ())))        # a soft copy says the same thing
         return gone
+
+    def trace(self, nid: int) -> List[Stored]:
+        """A record and everything it rests on, conclusions first, down to what was read from a source."""
+        out, todo, seen = [], [nid], set()
+        while todo:
+            k = todo.pop(0)
+            if k in self._recs and k not in seen:
+                seen.add(k)
+                out.append(self._view(k, self._recs[k]))
+                todo.extend(self.trust_of(k).premises)
+        return out
+
+    def sources(self, nid: int) -> Set[str]:
+        """The original sources a record finally rests on."""
+        ends = [r.nid for r in self.trace(nid) if not self.trust_of(r.nid).premises]
+        return {self.trust_of(n).source_id or str(n) for n in ends}
 
     def store_all(self, trees: Iterable[Tree], layer: str = LAYER_CURRENT, provenance=None) -> List[int]:
         return [self.store(t, layer, provenance) for t in trees]
 
     def _view(self, nid: int, r: _Rec) -> Stored:
-        return Stored(nid, r.tree, r.layer, r.provenance, r.handle, r.referents, r.concepts, r.parent_nid)
+        return Stored(nid, r.tree, r.layer, r.provenance, r, r.referents, r.concepts, r.parent_nid)
 
     def get(self, nid: int) -> Optional[Stored]:
         r = self._recs.get(nid)
@@ -426,7 +526,7 @@ class Memory:
 
     def soft_children(self, parent_nid: int) -> List[Stored]:
         """Return lower-tier soft copies currently pointing up to ``parent_nid``."""
-        return [self._view(n, r) for n, r in self._recs.items() if r.parent_nid == parent_nid]
+        return [self._view(n, self._recs[n]) for n in sorted(self._copies.get(parent_nid, ()))]
 
     def pull(
         self,
@@ -453,20 +553,17 @@ class Memory:
             parent_ids = [st.nid for st, sc in hits if sc > 0.0]
 
         pulled: List[int] = []
-        existing = {
-            r.parent_nid: n for n, r in self._recs.items()
-            if r.layer == to_layer and r.parent_nid is not None
-        }
         for pid in parent_ids:
-            if pid in existing:
-                pulled.append(existing[pid])
+            here = [n for n in sorted(self._copies.get(pid, ())) if self._recs[n].layer == to_layer]
+            if here:
+                pulled.append(here[-1])
                 continue
             parent = self._recs[pid]
             nid = self._next_id
             self._next_id += 1
             self._wire_record(
                 nid,
-                copy.deepcopy(parent.tree),
+                copy_tree(parent.tree),
                 to_layer,
                 dict(parent.provenance),
                 parent_nid=pid,
@@ -479,7 +576,7 @@ class Memory:
         r = self._recs.get(nid)
         if r is None or r.parent_nid is None:
             return False
-        r.parent_nid = None
+        self._set_parent(nid, r, None)
         return True
 
     def promote(
@@ -503,22 +600,15 @@ class Memory:
             raise PermissionError("Hypotheses and retracted statements cannot become facts")
 
         orig_layer = r.layer
-        r.layer = target
-        r.parent_nid = None
-        moved_set = {nid}
-        self.edges = [
-            WebEdge(e.src, e.rel, e.dst, e.tree_id, target if e.tree_id in moved_set else e.layer)
-            for e in self.edges
-        ]
-        r.edges = [e for e in self.edges if e.tree_id == nid]
-        self._rebuild_adj()
+        self._move(nid, r, target)
+        self._set_parent(nid, r, None)
 
         if keep_soft_copy:
             copy_nid = self._next_id
             self._next_id += 1
             self._wire_record(
                 copy_nid,
-                copy.deepcopy(r.tree),
+                copy_tree(r.tree),
                 orig_layer,
                 dict(r.provenance),
                 parent_nid=nid,
@@ -535,17 +625,11 @@ class Memory:
             return True
         if to_layer not in LAYER_RANK or LAYER_RANK[to_layer] >= LAYER_RANK[r.layer]:
             return False
-        r.layer = to_layer
+        self._move(nid, r, to_layer)
         if r.parent_nid is not None:
             pr = self._recs.get(r.parent_nid)
             if pr is None or LAYER_RANK[pr.layer] <= LAYER_RANK[to_layer]:
-                r.parent_nid = None
-        self.edges = [
-            WebEdge(e.src, e.rel, e.dst, e.tree_id, to_layer if e.tree_id == nid else e.layer)
-            for e in self.edges
-        ]
-        r.edges = [e for e in self.edges if e.tree_id == nid]
-        self._rebuild_adj()
+                self._set_parent(nid, r, None)
         return True
 
     def consolidate(
@@ -579,21 +663,26 @@ class Memory:
             q = np.asarray(query_tree_or_vec, dtype=np.float32)
             q_refs = set(query_referents)
         qn = float(np.linalg.norm(q))
-        out: List[Tuple[Stored, float]] = []
-        for nid, r in self._recs.items():
+        if not self._recs:
+            return []
+        if self._stacked is None:
+            ids = list(self._recs)
+            sizes = np.array([len(self._recs[i].points[0]) for i in ids])
+            self._stacked = (ids, np.repeat(np.arange(len(ids)), sizes), np.concatenate([self._recs[i].points[0] for i in ids]),
+                             np.concatenate([self._recs[i].points[1] for i in ids]))
+        ids, row, at, val = self._stacked
+        cos = np.bincount(row, weights=val * q[at], minlength=len(ids)) / qn if qn > 1e-8 else np.zeros(len(ids))
+        out: List[Tuple[int, float]] = []
+        for i, c in zip(ids, cos.tolist()):
+            r = self._recs[i]
             if layers is not None and r.layer not in layers:
                 continue
-            hn = float(np.linalg.norm(r.handle))
-            cos = (float(q @ r.handle) / (qn * hn)) if (qn > 1e-8 and hn > 1e-8) else 0.0
             if q_refs:
                 r_refs = set(r.referents)
-                ref_ov = len(q_refs & r_refs) / len(q_refs | r_refs) if (q_refs | r_refs) else 0.0
-                score = 0.7 * cos + 0.3 * ref_ov
-            else:
-                score = cos
-            out.append((self._view(nid, r), score))
-        out.sort(key=lambda t: (-t[1], t[0].nid))
-        return out[:k]
+                c = 0.7 * c + 0.3 * len(q_refs & r_refs) / len(q_refs | r_refs)
+            out.append((i, c))
+        out.sort(key=lambda t: (-t[1], t[0]))
+        return [(self._view(i, self._recs[i]), c) for i, c in out[:k]]
 
     def referent_trees(self, name: str, layers: Optional[Sequence[str]] = None) -> List[Stored]:
         """All stored episodes mentioning ``REFERENT`` ``name``."""
@@ -608,8 +697,8 @@ class Memory:
 
     def neighbours(self, web_key: str, layers: Optional[Sequence[str]] = None) -> List[WebEdge]:
         """All outgoing and incoming structural edges touching ``web_key``."""
-        out = [e for e in self._adj_out.get(web_key, ()) if layers is None or e.layer in layers]
-        inc = [e for e in self._adj_in.get(web_key, ()) if layers is None or e.layer in layers]
+        out = [e for es in self._adj_out.get(web_key, {}).values() for e in es if layers is None or e.layer in layers]
+        inc = [e for es in self._adj_in.get(web_key, {}).values() for e in es if layers is None or e.layer in layers]
         return out + inc
 
     def find_paths(self, src_key: str, dst_key: str, max_hops: int = 4, layers: Optional[Sequence[str]] = None) -> List[List[WebEdge]]:
@@ -634,6 +723,27 @@ class Memory:
                     visited.add(nxt)
                     q.append((nxt, np_path))
         return paths
+
+    # -- on disk --------------------------------------------------------------
+    def save(self, path) -> None:
+        """One JSON line per record. Everything else (web, index, handles) is rebuilt from the trees by ``load``."""
+        path = Path(path)
+        part = path.with_name(path.name + ".part")
+        with gzip.open(part, "wt", encoding="utf-8") as f:
+            for nid, r in self._recs.items():
+                f.write(json.dumps({"nid": nid, "layer": r.layer, "parent": r.parent_nid, "provenance": r.provenance,
+                                    "tree": tree_to_dict(r.tree)}, ensure_ascii=False) + "\n")
+        os.replace(part, path)          # an interrupted save never leaves half a memory behind
+
+    @classmethod
+    def load(cls, path, usvs=None, trust_fact_ingest: bool = False) -> "Memory":
+        mem = cls(usvs, trust_fact_ingest)
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            for line in f:
+                d = json.loads(line)
+                mem._wire_record(d["nid"], tree_from_dict(d["tree"]), d["layer"], d["provenance"], d["parent"])
+                mem._next_id = max(mem._next_id, d["nid"] + 1)
+        return mem
 
     def stats(self) -> dict:
         by = {L: 0 for L in LAYERS}

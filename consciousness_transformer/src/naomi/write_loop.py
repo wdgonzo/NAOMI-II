@@ -583,10 +583,33 @@ def think(model: WriteLoop, webs: Sequence[ThoughtWeb], questions: Sequence[Tree
     return [r if r is not None else Thought(None, None, max_steps, written[i], stalled=True) for i, r in enumerate(out)]
 
 
+READ_FIRST = (8, 16)        # look up this many statements, and more only if there is no answer yet
+READ_LIMIT = 32             # training webs hold about as many
+
+
 def answer_from_memory(model: WriteLoop, memory, question: Tree, fz: Featurizer, max_steps: int = 12, keep: bool = True,
-                       retries: int = 0) -> Answer:
-    """Answer from the layered store and leave the verified thoughts, with their trace, in the working layer."""
-    web = ThoughtWeb.from_memory(memory)
+                       retries: int = 0, limit: Optional[int] = READ_LIMIT) -> Answer:
+    """Look up what bears on the question, think, and leave the verified thoughts, with their trace, in the working layer.
+
+    ``limit=None`` reads the whole memory, as before lookup existed. The trace goes back to what was read from a source,
+    also through thoughts kept from earlier questions."""
+    question, _rules = memory.ground(question)
+    if limit is None:
+        return _answer(model, ThoughtWeb.from_memory(memory), memory, question, fz, max_steps, keep, retries)
+    before, out = None, Answer(None, False)
+    for size in sorted({min(limit, s) for s in (*READ_FIRST, limit)}):
+        found = memory.index.find(question, size)
+        if found.nids == before:            # a wider look brings nothing new
+            break
+        before = found.nids
+        out = _answer(model, ThoughtWeb.from_memory(memory, only=found.nids), memory, question, fz, max_steps, keep, retries)
+        out.looked_up, out.left_out = found.why, found.left_out
+        if out.text is not None:
+            break
+    return out
+
+
+def _answer(model: WriteLoop, web: ThoughtWeb, memory, question: Tree, fz: Featurizer, max_steps: int, keep: bool, retries: int) -> Answer:
     if not web.items:
         return Answer(None, False)
     (r,) = think(model, [web], [view(question, web.ops)], fz, max_steps, retries=retries)
@@ -594,6 +617,24 @@ def answer_from_memory(model: WriteLoop, memory, question: Tree, fz: Featurizer,
         web.commit(memory)
     if r.answer is None:
         return Answer(None, False)
-    lines = [f"[{s.sid}] {s.status} {s.confidence:.2f} <- {list(s.premises)}: " + " ".join(n.token for n, _d, _p in walk(s.tree.root))
-             for s in web.trace(r.statement.sid)]
-    return Answer(r.answer.token, True, support=r.statement.tree, score=r.statement.confidence, trace=lines)
+    sure, trace = r.statement.confidence, trace_lines(web, r.statement.sid, memory)
+    for s in web.against(r.statement.sid):          # memory also says the opposite: say so, and be less sure
+        sure *= 1.0 - s.confidence / (s.confidence + r.statement.confidence)
+        trace.append(f"opposed by [{s.sid}] {s.confidence:.2f}: " + " ".join(n.token for n, _d, _p in walk(s.tree.root)))
+    return Answer(r.answer.token, True, support=r.statement.tree, score=sure, trace=trace)
+
+
+def trace_lines(web: ThoughtWeb, sid: int, memory=None) -> List[str]:
+    def line(k, status, confidence, premises, tree):
+        return f"[{k}] {status} {confidence:.2f} <- {list(premises)}: " + " ".join(n.token for n, _d, _p in walk(tree.root))
+
+    out, older = [], []
+    for s in web.trace(sid):
+        out.append(line(s.sid, s.status, s.confidence, s.premises, s.tree))
+        if memory is not None and s.memory_id is not None and not s.premises:
+            older += [p for p in memory.trust_of(s.memory_id).premises if p not in older]
+    for nid in older:                   # kept thoughts whose own premises were not looked up again
+        for rec in memory.trace(nid):
+            t = memory.trust_of(rec.nid)
+            out.append(line(f"#{rec.nid}", t.status, t.confidence, (f"#{p}" for p in t.premises), rec.tree))
+    return out

@@ -1,0 +1,235 @@
+[
+ {
+  "story": [
+   "The window was broken by Oscar."
+  ],
+  "question": "Who broke the window?",
+  "answer": "oscar"
+ },
+ {
+  "story": [
+   "The letter was hidden by Clara.",
+   "If someone hides a letter, they feel nervous."
+  ],
+  "question": "How does Clara feel?",
+  "answer": "nervous"
+ },
+ {
+  "story": [
+   "Emma painted a chair and sold a boat."
+  ],
+  "question": "What did Emma sell?",
+  "answer": "boat"
+ },
+ {
+  "story": [
+   "Emma and Daniel found a coin.",
+   "If someone finds a coin, they buy a cake."
+  ],
+  "question": "What does Daniel buy?",
+  "answer": "cake"
+ },
+ {
+  "story": [
+   "When someone drinks coffee, they feel awake.",
+   "Laura drinks coffee."
+  ],
+  "question": "How does Laura feel?",
+  "answer": "awake"
+ },
+ {
+  "story": [
+   "Unless someone sleeps, they become tired.",
+   "Frank does not sleep."
+  ],
+  "question": "How does Frank become?",
+  "answer": "tired"
+ },
+ {
+  "story": [
+   "Unless someone sleeps, they become tired.",
+   "Frank sleeps."
+  ],
+  "question": "How does Frank become?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Oscar can carry a ladder.",
+   "If someone carries a ladder, they become strong."
+  ],
+  "question": "How does Oscar become?",
+  "answer": null
+ },
+ {
+  "story": [
+   "No child opened the door."
+  ],
+  "question": "Who opened the door?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Nobody opened the door."
+  ],
+  "question": "Who opened the door?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Someone opened the door."
+  ],
+  "question": "Who opened the door?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Emma might buy a horse."
+  ],
+  "question": "What does Emma buy?",
+  "answer": null
+ },
+ {
+  "story": [
+   "The wolf was not hungry."
+  ],
+  "question": "Who is hungry?",
+  "answer": null
+ },
+ {
+  "story": [
+   "If someone eats soup or bread, they feel happy.",
+   "Clara eats a stone."
+  ],
+  "question": "How does Clara feel?",
+  "answer": null
+ },
+ {
+  "story": [
+   "If someone eats a red apple, they become ill.",
+   "David eats a green apple."
+  ],
+  "question": "How does David become?",
+  "answer": null
+ },
+ {
+  "story": [
+   "If someone eats a red apple, they become ill.",
+   "David eats a red apple."
+  ],
+  "question": "How does David become?",
+  "answer": "ill"
+ },
+ {
+  "story": [
+   "If someone sleeps in a barn, they feel cold.",
+   "Peter sleeps in a barn."
+  ],
+  "question": "How does Peter feel?",
+  "answer": "cold"
+ },
+ {
+  "story": [
+   "If someone sleeps in a barn, they feel cold.",
+   "Peter sleeps in a castle."
+  ],
+  "question": "How does Peter feel?",
+  "answer": null
+ },
+ {
+  "story": [
+   "What Emma saw was a wolf.",
+   "Daniel saw a fox."
+  ],
+  "question": "What did Daniel see?",
+  "answer": "fox"
+ },
+ {
+  "story": [
+   "Mary's dog ate the bread.",
+   "John's dog ate the meat."
+  ],
+  "question": "What did John's dog eat?",
+  "answer": "meat"
+ },
+ {
+  "story": [
+   "Who's there?",
+   "The queen gave the farmer a horse."
+  ],
+  "question": "What did the queen give the farmer?",
+  "answer": "horse"
+ },
+ {
+  "story": [
+   "The hunter lost his knife.",
+   "The boy found the knife."
+  ],
+  "question": "Who found the knife?",
+  "answer": "boy"
+ },
+ {
+  "story": [
+   "Anna is angry.",
+   "If someone is angry, they break a cup.",
+   "If someone breaks a cup, they feel sorry."
+  ],
+  "question": "How does Anna feel?",
+  "answer": "sorry"
+ },
+ {
+  "story": [
+   "Rose is happy.",
+   "Lily is sad."
+  ],
+  "question": "Who's sad?",
+  "answer": "lily"
+ },
+ {
+  "story": [
+   "Rose is happy.",
+   "Lily is sad."
+  ],
+  "question": "How is Rose?",
+  "answer": "happy"
+ },
+ {
+  "story": [
+   "Hugo steals a violin.",
+   "If someone steals an instrument, they hide a hat."
+  ],
+  "question": "What does Hugo hide?",
+  "answer": "hat"
+ },
+ {
+  "story": [
+   "Hugo steals a flower.",
+   "If someone steals an instrument, they hide a hat."
+  ],
+  "question": "What does Hugo hide?",
+  "answer": null
+ },
+ {
+  "story": [
+   "The princess was given a ring by the king."
+  ],
+  "question": "Who gave the princess a ring?",
+  "answer": "king"
+ },
+ {
+  "story": [
+   "Emma lost her cat.",
+   "Emma's sister found a coin."
+  ],
+  "question": "What did Emma find?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Clara didn't lose the ring.",
+   "If someone loses a ring, they feel sad."
+  ],
+  "question": "How does Clara feel?",
+  "answer": null
+ }
+]

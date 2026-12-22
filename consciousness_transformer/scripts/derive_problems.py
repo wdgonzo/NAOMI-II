@@ -17,14 +17,20 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from naomi.statements import (Operators, Statement, ThoughtWeb, answer_nodes, content_key, derivations, identity,  # noqa: E402
-                              split_conditional)
+from naomi.statements import (AX_BE, Operators, Statement, ThoughtWeb, answer_nodes, content_key, derivations, identity,  # noqa: E402
+                              sense_of, split_conditional)
 from naomi.types import KIND_NAME, REL_ROOT, Node, Tree  # noqa: E402
 
 POOLS = ROOT / "data" / "thought_loop" / "derive_pools.json"
 HELD_OUT_PER_CATEGORY = 3
 BREAKS = ("missing_fact", "negated_fact", "wrong_category", "other_person", "missing_rule")
 NO_RULES = "no_rules"
+BE = "be"                           # the state verb that is a function word: "is hungry"
+
+
+def value_of(n: Node) -> str:
+    """What an answer says: a sense, or a name."""
+    return n.lemma if n.kind == KIND_NAME else sense_of(n)
 
 
 @dataclass
@@ -51,7 +57,10 @@ class Problem:
 
 
 class Generator:
-    def __init__(self, usvs, seed: int = 0, concepts: str = "train", variables: str = "train", pools: Path = POOLS):
+    def __init__(self, usvs, seed: int = 0, concepts: str = "train", variables: str = "train", pools: Path = POOLS, typed: float = 0.0):
+        """``typed``: share of problems made to look like sentences someone typed: "a" before things, adjectives and places in
+        the statements, "is"/"was" as a verb, who-questions, and many general statements over the same few verbs."""
+        self.typed, self.now_typed = typed, False
         self.p = json.loads(Path(pools).read_text(encoding="utf-8"))
         self.ops = Operators(usvs)
         self.rng = random.Random(seed)
@@ -71,10 +80,19 @@ class Generator:
         lemma = sense.split(".")[0]
         return Node(rel, lemma, next(idx), lemma, pos, senses=[sense], children=list(kids))
 
-    def _filler(self, e: Event, idx):
+    def _verb(self, rel, verb, idx, kids, past=False):
+        if verb != BE:
+            return self._concept(rel, verb, "VERB", idx, kids)
+        w = "was" if past else "is"
+        return Node(rel, w, next(idx), w, "AUX", senses=[f"fn.en.{w}.1"], children=list(kids))
+
+    def _filler(self, e: Event, idx, told: bool = False):
+        """``told``: in a plain statement, which may say more than any condition asks for."""
         if e.kind == "state":
             return self._concept(e.rel, e.filler, "ADJ", idx)
-        kids = [self._word("DESCRIPTION", "a", "DET", idx)] if e.kind == "category" else []
+        kids = [self._word("DESCRIPTION", "a", "DET", idx)] if e.kind == "category" or (self.now_typed and self.rng.random() < 0.6) else []
+        if told and self.now_typed and self.rng.random() < 0.15:
+            kids.append(self._concept("DESCRIPTION", self.rng.choice(self.p["states"][self.concepts]), "ADJ", idx))
         return self._concept(e.rel, e.filler, "NOUN", idx, kids)
 
     def fact(self, who: str, e: Event, negated: bool = False) -> Tree:
@@ -82,8 +100,11 @@ class Generator:
         kids = [Node("SUBJECT", who, next(idx), who, "PROPN", kind=KIND_NAME)]
         if negated:
             kids.append(self._word("MODIFICATION", "not", "PART", idx))
-        kids.append(self._filler(e, idx))
-        return Tree("", self._concept(REL_ROOT, e.verb, "VERB", idx, kids))
+        kids.append(self._filler(e, idx, told=True))
+        if self.now_typed and not negated and self.rng.random() < 0.15:
+            place = self._concept("PREPOSITION", self.rng.choice(self.members["building.n.01"]), "NOUN", idx)
+            kids.append(Node("MODIFICATION", "in", next(idx), "in", "ADP", senses=["fn.en.in.1"], children=[place]))
+        return Tree("", self._verb(REL_ROOT, e.verb, idx, kids, past=self.rng.random() < 0.5))
 
     def rule(self, conditions: Sequence[Event], then: Event) -> Tree:
         idx = iter(range(99))
@@ -92,25 +113,29 @@ class Generator:
         parts = []
         for i, c in enumerate(conditions):
             subj = self._word("SUBJECT", var if i == 0 else "they", "PRON", idx)
-            parts.append(self._concept(rel, c.verb, "VERB", idx, [subj, self._filler(c, idx)]))
+            parts.append(self._verb(rel, c.verb, idx, [subj, self._filler(c, idx)]))
         if len(parts) > 1:
             parts = [self._word("MODIFICATION", "and", "CCONJ", idx, parts)]
         mark = self._word("SUBORDINATION", "if", "SCONJ", idx, parts)
-        return Tree("", self._concept(REL_ROOT, then.verb, "VERB", idx,
+        return Tree("", self._verb(REL_ROOT, then.verb, idx,
                                       [mark, self._word("SUBJECT", "they", "PRON", idx), self._filler(then, idx)]))
 
-    def ask(self, who: str, e: Event) -> Tree:
+    def ask(self, who: Optional[str], e: Event) -> Tree:
+        """"What did ``who`` ...?", or "Who ...?" if ``who`` is None."""
         idx = iter(range(99))
+        if who is None:
+            hole = Node("SUBJECT", "who", next(idx), "who", "PRON", senses=["fn.en.who.1"])
+            return Tree("", self._verb(REL_ROOT, e.verb, idx, [hole, self._filler(e, idx)]))
         subj = Node("SUBJECT", who, next(idx), who, "PROPN", kind=KIND_NAME)
         hole = self._word(e.rel, "how" if e.kind == "state" else "what", "ADV" if e.kind == "state" else "PRON", idx)
-        return Tree("", self._concept(REL_ROOT, e.verb, "VERB", idx, [subj, hole]))
+        return Tree("", self._verb(REL_ROOT, e.verb, idx, [subj, hole]))
 
     # -- content
     def _event(self, avoid: Set[str]) -> Event:
         """A concrete event whose verb is new to this problem, so chains cannot cross by accident."""
         r = self.rng
         if r.random() < 0.3:
-            free = [v for v in self.p["state_verbs"][self.concepts] if v not in avoid]
+            free = [v for v in self.p["state_verbs"][self.concepts] + [BE] * self.now_typed if v not in avoid]
             if free:
                 e = Event(r.choice(free), r.choice(self.p["states"][self.concepts]), "state")
                 avoid.add(e.verb)
@@ -143,6 +168,7 @@ class Generator:
 
     def _try(self, depth: int, kind: str, distractors: int) -> Optional[Problem]:
         r = self.rng
+        self.now_typed = r.random() < self.typed
         who, *others = r.sample(self.p["names"], 4)
         used: Set[str] = set()
         chain = [self._event(used) for _ in range(depth + 1)]
@@ -197,6 +223,11 @@ class Generator:
             elif kind == NO_RULES:
                 rules.clear()
 
+        crowd = r.randint(3, 22) if self.now_typed and kind == "answerable" and depth and r.random() < 0.5 else 0
+        verbs = self.p["event_verbs"]["train"] + self.p["state_verbs"]["train"] + [BE]
+        extra = [([self._any(verbs) for _ in range(1 + (r.random() < 0.2))], self._any([target.verb] if r.random() < 0.3 else verbs)) for _ in range(crowd)]
+        rules += [([self._condition(c) for c in cs], t) for cs, t in extra if t != target]
+
         web = ThoughtWeb(self.ops)
         trees = [self.fact(*f) for f in facts] + [self.rule(*x) for x in rules]
         r.shuffle(trees)
@@ -208,7 +239,8 @@ class Generator:
                     continue
                 seen.add(k)
             web.add(t, source_id=f"s{len(web.items)}", confidence=round(r.uniform(0.6, 1.0), 2))
-        p = self._label(web, who, target, depth, kind)
+        ask_who = self.now_typed and (kind == NO_RULES or kind == "answerable") and r.random() < 0.3
+        p = self._label(web, who, target, depth, kind, ask_who, bool(crowd))
         if p is not None and r.random() < 0.8:
             self._others_think(p)
         return p
@@ -226,34 +258,62 @@ class Generator:
                 return
             p.web.write(*self.rng.choice(new))
 
-    def _label(self, web: ThoughtWeb, who: str, target: Event, depth: int, kind: str) -> Optional[Problem]:
+    def _any(self, verbs: Sequence[str]) -> Event:
+        """Any event at all, over verbs that are already in use."""
+        v = self.rng.choice(verbs)
+        if v == BE or v in self.p["state_verbs"]["train"]:
+            return Event(v, self.rng.choice(self.p["states"][self.concepts]), "state")
+        return Event(v, self.rng.choice(self.members[self.rng.choice(sorted(self.members))]), "thing")
+
+    def _label(self, web: ThoughtWeb, who: str, target: Event, depth: int, kind: str, ask_who: bool = False,
+               crowded: bool = False) -> Optional[Problem]:
         ops = self.ops
-        parents = closure(web)
-        answers = {}
-        for key in parents:
+        verb = AX_BE if target.verb == BE else target.verb
+
+        def fits(key) -> bool:
             head, negated, args, _modal = key
             d = {a[0]: a[1:] for a in args}
-            if head == target.verb and not negated and d.get("SUBJECT") == ("R", who) and target.rel in d:
-                answers[key] = d[target.rel][-1]
-        q = self.ask(who, target)
-        if kind == "answerable":
-            if set(answers.values()) != {target.filler}:
+            if head != verb or negated or target.rel not in d or "SUBJECT" not in d:
+                return False
+            return d[target.rel][-1] == target.filler if ask_who else d["SUBJECT"] == ("R", who)
+
+        def says(key) -> str:
+            return next(a[-1] for a in key[2] if a[0] == ("SUBJECT" if ask_who else target.rel))
+
+        want = who if ask_who else target.filler
+        for _ in range(12):
+            via: Dict[tuple, int] = {}
+            parents = closure(web, via=via)
+            answers = {k: says(k) for k in parents if fits(k)}
+            odd = [k for k, v in answers.items() if v != want]
+            if not (crowded and odd):
+                break
+            # A general statement of the crowd leads to another true answer: take out the last one on that way.
+            if parents[odd[0]] is None:
                 return None
-            (goal,) = answers
+            web.retract(via[odd[0]])
+        else:
+            return None
+        q = self.ask(None if ask_who else who, target)
+        if kind == "answerable":
+            if set(answers.values()) != {want}:
+                return None
+            goal = next(iter(answers))
             needed, todo = set(), [goal]
             while todo:
                 k = todo.pop()
                 if k not in needed and parents[k] is not None:
                     needed.add(k)
                     todo.extend(parents[k])
-            if len(needed) != depth:
+            if len(needed) != depth and not (crowded and 0 < len(needed) <= depth):
                 return None
-            return Problem(web, q, who, depth, target.filler, needed)
+            return Problem(web, q, who, depth, want, needed)
         return None if answers else Problem(web, q, who, depth, None, set(), kind)
 
 
-def closure(web: ThoughtWeb, limit: int = 200) -> Dict[tuple, Optional[Tuple[tuple, ...]]]:
-    """Everything that follows: content key -> keys of the facts it was first derived from (None if given)."""
+def closure(web: ThoughtWeb, limit: int = 200, via: Optional[Dict[tuple, int]] = None) -> Dict[tuple, Optional[Tuple[tuple, ...]]]:
+    """Everything that follows: content key -> keys of the facts it was first derived from (None if given).
+    ``via`` is filled with the general statement each one came from."""
     ops = web.ops
     given = [s for s in web.live() if s.parts(ops) is None]
     general = [s for s in web.live() if s.parts(ops) is not None]
@@ -271,6 +331,8 @@ def closure(web: ThoughtWeb, limit: int = 200) -> Dict[tuple, Optional[Tuple[tup
                     continue
                 by_id = {f.sid: f for f in facts}
                 out[key] = tuple(by_id[u].key(ops) for u in used)
+                if via is not None:
+                    via[key] = g.sid
                 sid -= 1
                 facts.append(Statement(sid, t))
                 grew = True

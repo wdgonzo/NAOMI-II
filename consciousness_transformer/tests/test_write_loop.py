@@ -253,7 +253,7 @@ def test_thoughts_are_kept_in_memory_with_their_trace(usvs):
             return seen[-1]
     spy = Spy(fz.table, RELATIONS)
     m = Scripted(len(usvs.axes), 48, RELATIONS, width=32, layers=1, heads=4)
-    ans = answer_from_memory(m, mem, p.question, spy)
+    ans = answer_from_memory(m, mem, p.question, spy, limit=None)      # the script knows the statement numbers of the whole web
     assert ans.stated and sense_of(next(n for n in ans.support.root.children if n.rel != "SUBJECT")) == p.answer
     new = [r for r in mem.trees() if mem.trust_of(r.nid).premises]
     assert len(mem.trees()) == before + 1 and len(new) == 1 and new[0].layer == LAYER_CURRENT

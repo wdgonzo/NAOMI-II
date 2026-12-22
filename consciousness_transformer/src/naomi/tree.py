@@ -26,9 +26,25 @@ def walk(node: Node, depth: int = 0) -> Iterator[Tuple[Node, int, Optional[Node]
             stack.append((c, d + 1, n))
 
 
+def copy_node(n: Node) -> Node:
+    return Node(n.rel, n.token, n.token_index, n.lemma, n.pos, n.kind, list(n.senses), n.sense, n.label, list(n.subtypes),
+                [copy_node(c) for c in n.children], n.originally, n.instance)
+
+
+def copy_tree(t: Tree) -> Tree:
+    return Tree(t.sentence, copy_node(t.root), t.source, [dict(d) for d in t.diagnostics])
+
+
 def token_nodes(tree: Tree) -> List[Node]:
     """All real (non-synthetic) nodes in token order."""
     return sorted((n for n, _, _ in walk(tree.root) if n.token_index is not None), key=lambda n: n.token_index)
+
+
+def reading_confidence(tree: Tree) -> float:
+    """Share of the words that found a place in the tree."""
+    words = token_nodes(tree)
+    loose = sum(1 for n in words if n.rel == REL_UNATTACHED)
+    return 1.0 - loose / len(words) if words else 0.0
 
 
 def max_depth(tree: Tree) -> int:

@@ -103,3 +103,5 @@ class Answer:
     support: Optional[Tree] = None
     score: float = 0.0
     trace: List[str] = field(default_factory=list)
+    looked_up: dict = field(default_factory=dict)   # memory record -> why the lookup brought it in
+    left_out: int = 0                               # records that also had a link to the question but did not fit

@@ -155,6 +155,7 @@ class Statement:
     bindings: Dict[str, str] = field(default_factory=dict)
     layer: str = LAYER_CURRENT
     memory_id: Optional[int] = None     # the Memory record this came from or was saved to
+    origins: frozenset = frozenset()    # original sources, if this rests on records that are not in the web
     _seen: dict = field(default_factory=dict, repr=False, compare=False)
 
     # The tree of a stored statement does not change, so its analysis is done once.
@@ -545,7 +546,7 @@ class ThoughtWeb:
         """The original sources a statement finally rests on."""
         s = self.items[sid]
         if not s.premises:
-            return {s.source_id}
+            return set(s.origins) or {s.source_id}
         return set().union(*(self.sources(p) for p in s.premises))
 
     def support(self, sid: int) -> float:
@@ -563,6 +564,12 @@ class ThoughtWeb:
             doubt *= 1.0 - s.confidence
         return 1.0 - doubt if same else self.items[sid].confidence
 
+    def against(self, sid: int) -> List[Statement]:
+        """Live statements that say the opposite."""
+        head, negated, *rest = self.items[sid].key(self.ops)
+        return [s for s in self.live() if s.status in ASSERTABLE and s.parts(self.ops) is None
+                and s.key(self.ops) == (head, not negated, *rest)]
+
     def trace(self, sid: int) -> List[Statement]:
         """The statement and everything it rests on, conclusions first."""
         out, todo, seen = [], [sid], set()
@@ -577,18 +584,21 @@ class ThoughtWeb:
 
     # -- bridge to the layered store
     @classmethod
-    def from_memory(cls, memory, layers: Optional[Sequence[str]] = None) -> "ThoughtWeb":
-        web = cls(Operators(memory.usvs))
+    def from_memory(cls, memory, layers: Optional[Sequence[str]] = None, only: Optional[Sequence[int]] = None) -> "ThoughtWeb":
+        """The live statements of ``memory``, or just the records in ``only`` (what a lookup found)."""
+        web = cls(memory.ops)
         by_id: Dict[int, int] = {}
-        for rec in sorted(memory.trees(), key=lambda r: r.nid):
+        for rec in sorted(memory.trees() if only is None else [r for r in map(memory.get, set(only)) if r is not None], key=lambda r: r.nid):
             if (layers is not None and rec.layer not in layers) or rec.parent_nid is not None:
                 continue
             t = memory.trust_of(rec.nid)
             if t.status == STATUS_RETRACTED:
                 continue
+            whole = all(p in by_id for p in t.premises)
             for tree in assertions(rec.tree, web.ops):
                 st = web.add(tree, status=t.status, confidence=t.confidence, source_id=t.source_id or str(rec.nid),
-                             claimant=t.claimant, premises=tuple(by_id[p] for p in t.premises if p in by_id),
+                             claimant=t.claimant, premises=tuple(by_id[p] for p in t.premises) if whole else (),
+                             origins=frozenset() if whole else frozenset(memory.sources(rec.nid)),
                              bindings=dict(t.bindings), layer=rec.layer, memory_id=rec.nid)
                 by_id.setdefault(rec.nid, st.sid)
         return web
