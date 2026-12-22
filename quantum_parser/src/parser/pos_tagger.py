@@ -572,8 +572,12 @@ def tag_spanish_words(text_list: List[str]) -> List[Word]:
     return words
 
 
-# Optional: Try to import spaCy for better tagging
+# spaCy replaces the tagger above only when QUANTUM_PARSER_USE_SPACY=1. It used to do so whenever it was installed,
+# which it is on Colab and is not in CI: the same text then got other tags and no subtypes, and USVS came out with
+# other property axes (527 of 17,334), so results differed by machine without any message.
 try:
+    if os.environ.get("QUANTUM_PARSER_USE_SPACY") != "1":
+        raise ImportError("spaCy tagging not requested")
     import spacy
     _nlp = None
 
@@ -621,9 +625,8 @@ try:
 
         return words
 
-    # Use spaCy by default if available
     tag_sentence = tag_sentence_spacy
 
 except ImportError:
-    # spaCy not available, use simple tagger
+    # not requested or not installed: keep the tagger above
     pass

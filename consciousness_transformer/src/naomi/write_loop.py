@@ -441,8 +441,16 @@ class WriteLoop(nn.Module):
         return total, stats
 
     @torch.no_grad()
-    def act_greedy(self, b: Batch, table: SenseTable):
-        """Best move per web: action [B], premises [B, P], head [B], args [B, A, 2], answer [B]."""
+    def act_greedy(self, b: Batch, table: SenseTable, loose: Optional[torch.Tensor] = None):
+        """Best move per web: action [B], premises [B, P], head [B], args [B, A, 2], answer [B].
+
+        ``loose`` [B] bool: draw this web's premises, head and arguments from the model's own distribution instead."""
+        def best(x):
+            if loose is None or not loose.any():
+                return x.argmax(-1)
+            u = torch.rand_like(x.float()).clamp(1e-9, 1 - 1e-9)
+            return (x.float() + torch.where(loose[:, None], -torch.log(-torch.log(u)), torch.zeros_like(u))).argmax(-1)
+
         h, links = self.read(b, table)
         t = h[:, 0]
         rows = torch.arange(len(t), device=t.device)
@@ -455,7 +463,7 @@ class WriteLoop(nn.Module):
         chosen = torch.zeros_like(ok)
         for _ in range(MAX_PREMISES):
             live = ~done
-            c = torch.where(done, torch.full_like(action, stop), self._score(self.q_prem(s), keys, ok).argmax(-1))
+            c = torch.where(done, torch.full_like(action, stop), best(self._score(self.q_prem(s), keys, ok)))
             done = done | (c == stop)
             chosen[rows, c] = True
             ok[rows, c] = c == stop                 # a premise is cited once
@@ -471,14 +479,14 @@ class WriteLoop(nn.Module):
 
         nk = self.k_node(hc)
         s = self.cell(self.start.weight[1].expand_as(t), s)
-        head = self._score(self.q_head(s), nk, b.pad).argmax(-1)
+        head = best(self._score(self.q_head(s), nk, b.pad))
         s = self.cell(follow(head), s)
         args, done = [], torch.zeros_like(action, dtype=torch.bool)
         for _ in range(MAX_ARGS):
-            r = torch.where(done, torch.zeros_like(action), self.rel_out(s).argmax(-1))
+            r = torch.where(done, torch.zeros_like(action), best(self.rel_out(s)))
             done = done | (r == 0)
             s = torch.where(~done[:, None], self.cell(self.rel_in(r), s), s)
-            a = self._score(self.q_arg(s), nk, b.pad).argmax(-1)
+            a = best(self._score(self.q_arg(s), nk, b.pad))
             s = torch.where(~done[:, None], self.cell(follow(a), s), s)
             args.append(torch.stack([r, a], -1))
         return action, torch.stack(prem, 1), head, torch.stack(args, 1), ans
@@ -521,20 +529,28 @@ def _copy(n: Node, rel: str, idx: int) -> Node:
 
 @torch.no_grad()
 def think(model: WriteLoop, webs: Sequence[ThoughtWeb], questions: Sequence[Tree], fz: Featurizer, max_steps: int = 12,
-          allow_guess: bool = False, anywhere: bool = False, batch_size: int = 128) -> List[Thought]:
-    """Run the loop on many webs at once. Each web is extended in place with what the loop wrote."""
+          allow_guess: bool = False, anywhere: bool = False, batch_size: int = 128, retries: int = 0) -> List[Thought]:
+    """Run the loop on many webs at once. Each web is extended in place with what the loop wrote.
+
+    ``retries``: how often in a row a thought that fails the check is withdrawn and another one drawn from the model.
+    After that the failed thought stays, marked as a hypothesis, as it does with 0. Retries do not count as steps."""
     model.eval()
     device = next(model.parameters()).device
     out: List[Optional[Thought]] = [None] * len(webs)
     written: List[List[int]] = [[] for _ in webs]
-    for step in range(1, max_steps + 1):
-        todo = [i for i, r in enumerate(out) if r is None]
+    steps, tries = [0] * len(webs), [0] * len(webs)
+    while True:
+        todo = [i for i, r in enumerate(out) if r is None and steps[i] < max_steps]
+        if not todo:
+            break
         for lo in range(0, len(todo), batch_size):
             part = todo[lo:lo + batch_size]
             arr = [fz(webs[i], questions[i]) for i in part]
-            act, prem, head, args, ans = (x.tolist() for x in model.act_greedy(collate(arr, anywhere=anywhere).to(device), fz.table))
+            redraw = (torch.tensor([tries[i] > 0 for i in part], device=device),) if retries else ()
+            act, prem, head, args, ans = (x.tolist() for x in model.act_greedy(collate(arr, anywhere=anywhere).to(device), fz.table, *redraw))
             for k, (i, a) in enumerate(zip(part, arr)):
-                web = webs[i]
+                web, step = webs[i], steps[i] + 1
+                steps[i] = step
                 if act[k] == ABSTAIN or (act[k] == ANSWER and (ans[k] >= len(a.nodes) or a.nodes[ans[k]] is None)):
                     out[i] = Thought(None, None, step, written[i])
                 elif act[k] == ANSWER:
@@ -549,11 +565,21 @@ def think(model: WriteLoop, webs: Sequence[ThoughtWeb], questions: Sequence[Tree
                         if j and j < len(a.nodes):
                             root.children.append(_copy(a.nodes[j], model.relations[r - 1], len(root.children) + 1))
                     tree = Tree("", root)
+                    again = tries[i] < retries
                     if web.find(tree) is not None:
+                        if tries[i] and again:              # a redraw that repeats something known: draw once more
+                            tries[i], steps[i] = tries[i] + 1, step - 1
+                            continue
                         out[i] = Thought(None, None, step, written[i], stalled=True)
                         continue
                     cites = [a.sids[p] for p in prem[k] if p < len(a.sids)]
-                    written[i].append(web.write(tree, cites).sid)
+                    st = web.write(tree, cites)
+                    if st.status == STATUS_HYPOTHESIS and again:
+                        web.retract(st.sid)
+                        tries[i], steps[i] = tries[i] + 1, step - 1
+                        continue
+                    tries[i] = 0
+                    written[i].append(st.sid)
     return [r if r is not None else Thought(None, None, max_steps, written[i], stalled=True) for i, r in enumerate(out)]
 
 

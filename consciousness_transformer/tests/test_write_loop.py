@@ -14,7 +14,7 @@ from naomi.memory import LAYER_CURRENT, Memory  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
 from naomi.statements import STATUS_HYPOTHESIS, STATUS_VERIFIED, sense_of  # noqa: E402
 from naomi.write_loop import (ABSTAIN, ANSWER, VEC_NO_OPERATORS, VEC_RANDOM, WRITE, Featurizer, SenseTable, WriteLoop,  # noqa: E402
-                              answer_from_memory, collate, think)
+                              answer_from_memory, collate, think, write_target)
 from train_write_loop import RELATIONS, examples, without_rules  # noqa: E402
 
 
@@ -141,6 +141,28 @@ def test_an_answer_resting_on_a_guess_is_withheld(usvs):
     assert r.guess and r.answer is None
     (r,) = think(m, [p.web], [p.question], fz, allow_guess=True)
     assert r.guess and sense_of(r.answer) == p.answer
+
+
+@pytest.mark.parametrize("retries", [0, 1])
+def test_a_thought_that_fails_the_check_can_be_drawn_again(usvs, retries):
+    """With retries the failed thought is withdrawn and does not cost a step; without, it stays as a hypothesis."""
+    p = Generator(usvs, seed=2).problem(1)
+    fz = Featurizer(SenseTable(usvs), RELATIONS)
+    move = next_moves(p)[0]
+
+    class Scripted(WriteLoop):
+        def act_greedy(self, b, table, loose=None):
+            t = write_target(fz(p.web, p.question), move.tree, move.premises, fz)
+            stop, good = b.spad.shape[1], loose is not None and bool(loose[0])
+            prem = (t.premises if good else t.premises[:1]) + [stop] * 5
+            args = [[r, int(w.argmax())] for r, w in t.args] + [[0, 0]] * 4
+            return (torch.zeros(1).long() + WRITE, torch.tensor([prem[:5]]), torch.tensor([int(t.head.argmax())]),
+                    torch.tensor([args[:4]]), torch.zeros(1).long())
+
+    m = Scripted(len(usvs.axes), 48, RELATIONS, width=32, layers=1, heads=4)
+    (r,) = think(m, [p.web], [p.question], fz, max_steps=1, retries=retries)
+    assert [p.web.items[s].status for s in r.written] == [STATUS_VERIFIED if retries else STATUS_HYPOTHESIS]
+    assert r.steps == 1
 
 
 def test_an_answer_that_does_not_fit_the_question_is_withheld(usvs):

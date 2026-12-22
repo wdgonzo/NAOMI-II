@@ -100,10 +100,10 @@ def pool_table(usvs, mode, seed):
     return t
 
 
-def score(model, fz, problems, no_writes: bool, batch_size: int):
+def score(model, fz, problems, no_writes: bool, batch_size: int, retries: int = 0):
     webs = [p.web for p in problems]
     res = think(model, webs, [p.question for p in problems], fz, anywhere=no_writes, batch_size=batch_size,
-                max_steps=1 if no_writes else 12, allow_guess=no_writes)
+                max_steps=1 if no_writes else 12, allow_guess=no_writes, retries=0 if no_writes else retries)
     # Getting stuck also ends without an answer, but it is not a decision to abstain, so it never counts as correct.
     ok = [not (r.stalled and not no_writes) and (sense_of(r.answer) if r.answer is not None else None) == p.answer for r, p in zip(res, problems)]
     wrote = [webs[i].items[s] for i, r in enumerate(res) for s in r.written]
@@ -126,7 +126,7 @@ def panels(usvs, n: int, seed: int):
     for d in TRAIN_DEPTHS:
         out[f"E1 depth {d}, trained concepts"] = lambda d=d: [g.problem(d) for g in [gen(10 + d)] for _ in range(n)]
         out[f"E1 depth {d}, new concepts"] = lambda d=d: [g.problem(d) for g in [gen(20 + d, concepts="test")] for _ in range(n)]
-    for d in (4, 5, 6):
+    for d in (4, 5, 6, 8):
         out[f"E2 depth {d} (longer than trained)"] = lambda d=d: [g.problem(d) for g in [gen(30 + d)] for _ in range(n)]
     out["E3 general statements removed (must abstain)"] = lambda: [without_rules(g.problem(2)) for g in [gen(40)] for _ in range(n)]
     out["E3 outcome of a general statement changed"] = lambda: [changed_rule(g) for g in [gen(41)] for _ in range(n)]
@@ -167,7 +167,7 @@ def changed_rule(g):
 def report(model, fz, usvs, a, n):
     out = {}
     for name, make in panels(usvs, n, 900_000 + a.seed).items():
-        out[name] = score(model, fz, make(), a.no_writes, a.batch_size)
+        out[name] = score(model, fz, make(), a.no_writes, a.batch_size, a.retries)
         print(f"  {name:<48} {out[name]}", flush=True)
     return out
 
@@ -190,6 +190,7 @@ def main():
     ap.add_argument("--panel", type=int, default=400, help="problems per test panel")
     ap.add_argument("--out", type=Path, default=ROOT / "runs" / "write_loop")
     ap.add_argument("--resume", type=Path)
+    ap.add_argument("--retries", type=int, default=0, help="test panels only: redraw a thought that fails the check up to this often")
     ap.add_argument("--eval-only", action="store_true")
     ap.add_argument("--smoke", action="store_true", help="small and short: checks the machinery, not the idea")
     a = ap.parse_args()
