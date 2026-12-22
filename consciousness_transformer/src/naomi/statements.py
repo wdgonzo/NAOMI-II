@@ -372,9 +372,10 @@ def _match(cond: Clause, fact: Clause, gsid: int, fsid: int, bind: _Bind, slots:
             continue
         if slot[0] == "T":
             s, t = sense_of(got), sense_of(slots[slot])
-            if got.kind == KIND_NAME or is_operator(got) or not s or not t or not is_a(s, t):
+            # "Does not eat an animal" is met by eating no animal, or nothing alive; not by leaving out one kind.
+            if got.kind == KIND_NAME or is_operator(got) or not s or not t or not (is_a(t, s) if cond.negated else is_a(s, t)):
                 return None
-        elif not ops.fits(slots[slot], got):
+        elif not ops.fits(slots[slot], got) or (cond.negated and rel != R_SUBJECT and not ops.is_variable(got)):
             return None
         if slot in bind and bind[slot][0] != gid:
             return None

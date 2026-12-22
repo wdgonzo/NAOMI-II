@@ -50,3 +50,33 @@ def test_a_conditional_never_passes_for_a_fact(text, ops, reader):
 def test_unless_turns_the_condition_round(ops, reader):
     (cond,), then = split_conditional(reader.read("Unless someone sleeps, they become weak.").tree, ops)
     assert cond.negated and not then.negated
+
+
+@pytest.mark.parametrize("facts, rule, follows", [
+    ("John eats a fish.", "If someone eats an animal, they feel sad.", True),
+    ("John does not eat a fish.", "If someone does not eat an animal, they feel sad.", False),      # may eat others
+    ("John does not eat an animal.", "If someone does not eat a fish, they feel sad.", True),
+    ("John does not eat a fish.", "Unless someone eats a fish, they feel sad.", True),
+    ("John eats a fish.", "Unless someone eats a fish, they feel sad.", False),
+    ("John does not eat a fish.", "If someone does not eat, they feel sad.", False),
+    ("John does not eat a fish.", "If someone does not eat anything, they feel sad.", False),
+    ("John can eat a fish.", "If someone eats a fish, they feel sad.", False),
+    ("John eats a red apple.", "If someone eats an apple, they feel sad.", True),
+    ("John eats an apple.", "If someone eats a red apple, they feel sad.", False),
+    ("John sleeps in a castle.", "If someone sleeps in a barn, they feel sad.", False),
+    ("John sleeps in a barn.", "If someone sleeps in a barn, they feel sad.", True),
+    ("John sleeps in a barn.", "If someone sleeps, they feel sad.", True),
+    ("John eats a fish.", "If someone eats a fish or a cake, they feel sad.", False),               # true, but not expressible yet
+    ("John was seen.", "If someone sees, they feel sad.", False),
+    ("Nobody eats a fish.", "If someone eats a fish, they feel sad.", False),
+    ("She eats a fish.", "If someone eats a fish, they feel sad.", True),
+])
+def test_what_follows_from_typed_sentences(facts, rule, follows, ops, reader):
+    from naomi.statements import ThoughtWeb, derivations
+    web = ThoughtWeb(ops)
+    for text in (facts, rule):
+        for t in assertions(reader.read(text).tree, ops):
+            web.add(t)
+    general = [s for s in web.live() if s.parts(ops) is not None]
+    plain = [s for s in web.live() if s.parts(ops) is None]
+    assert len(general) == 1 and bool(list(derivations(general[0], plain, ops))) == follows

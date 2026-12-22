@@ -1,0 +1,189 @@
+[
+ {
+  "story": [
+   "The gate was closed by Martin."
+  ],
+  "question": "Who closed the gate?",
+  "answer": "martin"
+ },
+ {
+  "story": [
+   "Sophie washed a shirt and burned a coat."
+  ],
+  "question": "What did Sophie burn?",
+  "answer": "coat"
+ },
+ {
+  "story": [
+   "Leo and Sophie caught a fish.",
+   "If someone catches a fish, they cook a soup."
+  ],
+  "question": "What does Leo cook?",
+  "answer": "soup"
+ },
+ {
+  "story": [
+   "When someone reads a book, they feel calm.",
+   "Julia reads a book."
+  ],
+  "question": "How does Julia feel?",
+  "answer": "calm"
+ },
+ {
+  "story": [
+   "Unless someone eats, they become weak.",
+   "Martin does not eat."
+  ],
+  "question": "How does Martin become?",
+  "answer": "weak"
+ },
+ {
+  "story": [
+   "Unless someone eats, they become weak.",
+   "Martin eats."
+  ],
+  "question": "How does Martin become?",
+  "answer": null
+ },
+ {
+  "story": [
+   "If someone does not work, they become poor.",
+   "Leo does not work."
+  ],
+  "question": "How does Leo become?",
+  "answer": "poor"
+ },
+ {
+  "story": [
+   "If someone does not work, they become poor.",
+   "Leo works."
+  ],
+  "question": "How does Leo become?",
+  "answer": null
+ },
+ {
+  "story": [
+   "If someone works in a garage, they repair a car.",
+   "Julia works in a garage."
+  ],
+  "question": "What does Julia repair?",
+  "answer": "car"
+ },
+ {
+  "story": [
+   "If someone works in a garage, they repair a car.",
+   "Julia works in a hospital."
+  ],
+  "question": "What does Julia repair?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Sophie can play a violin.",
+   "If someone plays a violin, they feel proud."
+  ],
+  "question": "How does Sophie feel?",
+  "answer": null
+ },
+ {
+  "story": [
+   "No farmer sold the cow."
+  ],
+  "question": "Who sold the cow?",
+  "answer": null
+ },
+ {
+  "story": [
+   "Someone burned the house."
+  ],
+  "question": "Who burned the house?",
+  "answer": null
+ },
+ {
+  "story": [
+   "The lion was not angry."
+  ],
+  "question": "Who is angry?",
+  "answer": null
+ },
+ {
+  "story": [
+   "If someone buys a big house, they become poor.",
+   "Leo buys a small house."
+  ],
+  "question": "How does Leo become?",
+  "answer": null
+ },
+ {
+  "story": [
+   "If someone buys a big house, they become poor.",
+   "Leo buys a big house."
+  ],
+  "question": "How does Leo become?",
+  "answer": "poor"
+ },
+ {
+  "story": [
+   "Martin is lazy.",
+   "If someone is lazy, they lose a coin.",
+   "If someone loses a coin, they feel angry."
+  ],
+  "question": "How does Martin feel?",
+  "answer": "angry"
+ },
+ {
+  "story": [
+   "The witch gave the girl an apple."
+  ],
+  "question": "What did the witch give the girl?",
+  "answer": "apple"
+ },
+ {
+  "story": [
+   "The witch gave the girl an apple."
+  ],
+  "question": "Who gave the girl an apple?",
+  "answer": "witch"
+ },
+ {
+  "story": [
+   "Julia rides a horse.",
+   "If someone rides an animal, they wear a coat.",
+   "If someone wears a coat, they visit a castle."
+  ],
+  "question": "What does Julia visit?",
+  "answer": "castle"
+ },
+ {
+  "story": [
+   "Julia rides a bicycle.",
+   "If someone rides an animal, they wear a coat."
+  ],
+  "question": "What does Julia wear?",
+  "answer": null
+ },
+ {
+  "story": [
+   "The giant slept.",
+   "The dwarf stole the gold."
+  ],
+  "question": "Who stole the gold?",
+  "answer": "dwarf"
+ },
+ {
+  "story": [
+   "Leo is hungry.",
+   "Sophie is tired."
+  ],
+  "question": "Who's tired?",
+  "answer": "sophie"
+ },
+ {
+  "story": [
+   "What's Leo eating?",
+   "Leo is eating a pear."
+  ],
+  "question": "What is Leo eating?",
+  "answer": "pear"
+ }
+]

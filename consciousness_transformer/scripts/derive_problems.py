@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import random
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
@@ -39,6 +39,8 @@ class Event:
     verb: str
     filler: str
     kind: str                       # "thing" | "category" | "state"
+    denied: bool = False            # "does not ..."
+    place: Optional[str] = None     # "... in a barn"; a condition with a place is met only there
 
     @property
     def rel(self) -> str:
@@ -58,7 +60,9 @@ class Problem:
 
 class Generator:
     def __init__(self, usvs, seed: int = 0, concepts: str = "train", variables: str = "train", pools: Path = POOLS, typed: float = 0.0):
-        """``typed``: share of problems made to look like sentences someone typed: "a" before things, adjectives and places in
+        """Conditions that are denied ("does not", "unless") or tied to a place appear in typed-looking problems only.
+
+        ``typed``: share of problems made to look like sentences someone typed: "a" before things, adjectives and places in
         the statements, "is"/"was" as a verb, who-questions, and many general statements over the same few verbs."""
         self.typed, self.now_typed = typed, False
         self.p = json.loads(Path(pools).read_text(encoding="utf-8"))
@@ -95,15 +99,21 @@ class Generator:
             kids.append(self._concept("DESCRIPTION", self.rng.choice(self.p["states"][self.concepts]), "ADJ", idx))
         return self._concept(e.rel, e.filler, "NOUN", idx, kids)
 
+    def _place(self, place: str, idx) -> Node:
+        inside = self._concept("PREPOSITION", place, "NOUN", idx)
+        return Node("MODIFICATION", "in", next(idx), "in", "ADP", senses=["fn.en.in.1"], children=[inside])
+
     def fact(self, who: str, e: Event, negated: bool = False) -> Tree:
+        negated = negated != e.denied
         idx = iter(range(99))
         kids = [Node("SUBJECT", who, next(idx), who, "PROPN", kind=KIND_NAME)]
         if negated:
             kids.append(self._word("MODIFICATION", "not", "PART", idx))
         kids.append(self._filler(e, idx, told=True))
-        if self.now_typed and not negated and self.rng.random() < 0.15:
-            place = self._concept("PREPOSITION", self.rng.choice(self.members["building.n.01"]), "NOUN", idx)
-            kids.append(Node("MODIFICATION", "in", next(idx), "in", "ADP", senses=["fn.en.in.1"], children=[place]))
+        if e.place:
+            kids.append(self._place(e.place, idx))
+        elif self.now_typed and not negated and self.rng.random() < 0.15:
+            kids.append(self._place(self.rng.choice(self.members["building.n.01"]), idx))
         return Tree("", self._verb(REL_ROOT, e.verb, idx, kids, past=self.rng.random() < 0.5))
 
     def rule(self, conditions: Sequence[Event], then: Event) -> Tree:
@@ -113,10 +123,20 @@ class Generator:
         parts = []
         for i, c in enumerate(conditions):
             subj = self._word("SUBJECT", var if i == 0 else "they", "PRON", idx)
-            parts.append(self._verb(rel, c.verb, idx, [subj, self._filler(c, idx)]))
+            kids = [subj]
+            unless = c.denied and len(conditions) == 1 and self.rng.random() < 0.5
+            if c.denied and not unless:
+                kids.append(self._word("MODIFICATION", "not", "PART", idx))
+            kids.append(self._filler(c, idx))
+            if c.place:
+                kids.append(self._place(c.place, idx))
+            parts.append(self._verb(rel, c.verb, idx, kids))
         if len(parts) > 1:
             parts = [self._word("MODIFICATION", "and", "CCONJ", idx, parts)]
-        mark = self._word("SUBORDINATION", "if", "SCONJ", idx, parts)
+        if conditions[0].denied and unless:
+            mark = Node("SUBORDINATION", "unless", next(idx), "unless", "SCONJ", senses=["fn.en.unless.1"], children=parts)
+        else:
+            mark = self._word("SUBORDINATION", "if", "SCONJ", idx, parts)
         return Tree("", self._verb(REL_ROOT, then.verb, idx,
                                       [mark, self._word("SUBJECT", "they", "PRON", idx), self._filler(then, idx)]))
 
@@ -147,7 +167,9 @@ class Generator:
 
     def _condition(self, e: Event) -> Event:
         """The condition an event satisfies: its category, or the exact thing or state."""
-        return Event(e.verb, self.category[e.filler], "category") if e.kind == "thing" and self.rng.random() < 0.7 else e
+        if e.kind == "thing" and not e.denied and self.rng.random() < 0.7:
+            return replace(e, filler=self.category[e.filler], kind="category")
+        return e
 
     def _other(self, e: Event, same_category: bool) -> Event:
         """Same verb, different filler."""
@@ -172,6 +194,11 @@ class Generator:
         who, *others = r.sample(self.p["names"], 4)
         used: Set[str] = set()
         chain = [self._event(used) for _ in range(depth + 1)]
+        special = r.random() if self.now_typed and depth else 1.0
+        if special < 0.15:              # only what is stated can be denied or placed: thoughts say neither
+            chain[0] = replace(chain[0], denied=True)
+        elif special < 0.35:
+            chain[0] = replace(chain[0], place=r.choice(self.members["building.n.01"]))
         facts: List[Tuple[str, Event, bool]] = [(who, chain[0], False)]
         rules: List[Tuple[List[Event], Event]] = []
         for a, b in zip(chain[:-1], chain[1:]):
@@ -211,9 +238,11 @@ class Generator:
             if kind == "missing_fact":
                 facts.pop(i)
             elif kind == "negated_fact":
-                facts[i] = (who, facts[i][1], True)
+                facts[i] = (who, facts[i][1], True)         # the opposite of what the condition asks
             elif kind == "wrong_category":
-                facts[i] = (who, self._other(facts[i][1], same_category=False), False)
+                e = facts[i][1]
+                elsewhere = [m for m in self.members["building.n.01"] if m != e.place]
+                facts[i] = (who, replace(e, place=r.choice(elsewhere)) if e.place else self._other(e, same_category=False), False)
             elif kind == "other_person":
                 facts[i] = (others[1], facts[i][1], False)
             elif kind == "missing_rule":
