@@ -1,4 +1,4 @@
-"""Main model and its controls, same data and steps, one run per GPU at a time. Made for unattended sessions.
+"""Main model and its controls, same data and steps, one or more runs per GPU. Made for unattended sessions.
 
   python scripts/fair_test.py --out /kaggle/working/write_loop --hours 10.5
 
@@ -36,17 +36,21 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--hours", type=float, default=10.5)
+    ap.add_argument("--per-gpu", type=int, default=1, help="runs sharing one GPU; these models are small, so a big GPU has room")
+    ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--steps", type=int, default=20000, help="upper limit")
     ap.add_argument("--runs", nargs="+", default=list(RUNS), choices=list(RUNS))
     a = ap.parse_args()
-    t0, gpus = time.time(), max(1, torch.cuda.device_count())
+    t0, cards = time.time(), max(1, torch.cuda.device_count())
+    gpus = cards * a.per_gpu            # places to run; place i uses card i % cards
+    more = ("--workers", str(a.workers))
     plan = a.out / "plan.json"
     if plan.exists():
         steps = json.loads(plan.read_text())["steps"]
     else:
         probe = a.out / "timing"
-        names = [n for n in ("main", "no_writes") if n in a.runs][:gpus] or a.runs[:1]
-        ts = [threading.Thread(target=run, args=(n, i, 200, probe, ("--panel", "4", "--eval-every", "200"))) for i, n in enumerate(names)]
+        names = a.runs[:gpus]               # timed together, because they will share the machine
+        ts = [threading.Thread(target=run, args=(n, i % cards, 200, probe, (*more, "--panel", "4", "--eval-every", "200"))) for i, n in enumerate(names)]
         [t.start() for t in ts]
         [t.join() for t in ts]
         per = []
@@ -62,8 +66,8 @@ def main():
         steps = min(a.steps, int(left / rounds / (1.15 * max(per))) // 1000 * 1000)
         if steps < 1000:
             sys.exit(f"Too slow for this session: {per} s/step")
-        plan.write_text(json.dumps({"steps": steps, "s_per_step": per, "gpus": gpus}))
-    print(f"{gpus} GPU(s), {steps} steps per run", flush=True)
+        plan.write_text(json.dumps({"steps": steps, "s_per_step": per, "places": gpus, "cards": cards}))
+    print(f"{cards} GPU(s), {gpus} runs at a time, {steps} steps per run", flush=True)
     todo = queue.Queue()
     [todo.put(n) for n in a.runs if not (a.out / n / "eval.json").exists()]
 
@@ -73,8 +77,8 @@ def main():
                 n = todo.get_nowait()
             except queue.Empty:
                 return
-            print(f"{n}: started on GPU {gpu}", flush=True)
-            print(f"{n}: exit {run(n, gpu, steps, a.out)} after {(time.time() - t0) / 3600:.1f} h", flush=True)
+            print(f"{n}: started on GPU {gpu % cards}", flush=True)
+            print(f"{n}: exit {run(n, gpu % cards, steps, a.out, more)} after {(time.time() - t0) / 3600:.1f} h", flush=True)
 
     ts = [threading.Thread(target=worker, args=(i,)) for i in range(gpus)]
     [t.start() for t in ts]
