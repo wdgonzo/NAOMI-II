@@ -48,7 +48,7 @@ def test_signed_bipolar_scales_and_semantic_geometry(usvs):
     assert any(hap[k] * unhap[k] < 0 for k in shared_scales)
 
     assert cosine(usvs.sense_dense("dog.n.01"), usvs.sense_dense("puppy.n.01")) > 0.50
-    assert cosine(usvs.sense_dense("dog.n.01"), usvs.sense_dense("justice.n.01")) == pytest.approx(0.0)
+    assert cosine(usvs.sense_dense("dog.n.01"), usvs.sense_dense("justice.n.01")) < 0.001      # both are entities, no more
     assert cosine(usvs.sense_dense("happy.a.01"), usvs.sense_dense("unhappy.a.01")) < 0.0
 
     # With IDF weights (as naomi.score uses), antonyms are clearly negative.

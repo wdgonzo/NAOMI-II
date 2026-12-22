@@ -24,7 +24,8 @@ from torch import nn
 from torch.nn import functional as F
 
 from .statements import (ASSERTABLE, STATUS_STATED, STATUS_HYPOTHESIS, Operators, Statement, ThoughtWeb, answer_nodes, identity,
-                         is_operator, sense_of, view)
+                         is_operator, open_senses, sense_of, view)
+from .senses import settle
 from .tree import walk
 from .types import KIND_NAME, REL_ROOT, Answer, Node, Tree
 
@@ -612,7 +613,9 @@ def answer_from_memory(model: WriteLoop, memory, question: Tree, fz: Featurizer,
 def _answer(model: WriteLoop, web: ThoughtWeb, memory, question: Tree, fz: Featurizer, max_steps: int, keep: bool, retries: int) -> Answer:
     if not web.items:
         return Answer(None, False)
-    (r,) = think(model, [web], [view(question, web.ops)], fz, max_steps, retries=retries)
+    question = view(open_senses(question), web.ops)
+    settle(web, question)
+    (r,) = think(model, [web], [question], fz, max_steps, retries=retries)
     if keep:
         web.commit(memory)
     if r.answer is None:
@@ -631,6 +634,9 @@ def trace_lines(web: ThoughtWeb, sid: int, memory=None) -> List[str]:
     out, older = [], []
     for s in web.trace(sid):
         out.append(line(s.sid, s.status, s.confidence, s.premises, s.tree))
+        for m in web.meanings_used(s.bindings, [web.items[p] for p in s.premises]):
+            if m in web.sure:
+                out.append(f"    read as {m} ({web.sure[m]:.2f})")
         if memory is not None and s.memory_id is not None and not s.premises:
             older += [p for p in memory.trust_of(s.memory_id).premises if p not in older]
     for nid in older:                   # kept thoughts whose own premises were not looked up again

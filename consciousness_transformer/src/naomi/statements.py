@@ -12,13 +12,12 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass, field
-from functools import lru_cache
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
 from .reader import FN_PREFIX
-from .tree import walk
+from .tree import copy_tree, walk
 from .types import KIND_NAME, LAYERS, Node, Tree
 
 LAYER_CURRENT = LAYERS[0]
@@ -41,6 +40,7 @@ CARRIES = (AX_SOMEONE, AX_SOMETHING, AX_SOME, AX_ALL, AX_UNKNOWN, AX_IF, AX_AND,
 
 R_SUBJECT, R_OBJECT, R_INDIRECT, R_COORD = "SUBJECT", "OBJECT", "INDIRECT_OBJECT", "COORDINATION"
 MARK_PAST_PARTICIPLE = "PAST_PARTICIPLE"
+PERSON = "person.n.01"
 
 Identity = Tuple[str, ...]
 
@@ -52,31 +52,6 @@ def sense_of(n: Node) -> Optional[str]:
 def is_operator(n: Node) -> bool:
     s = sense_of(n)
     return bool(s and s.startswith(FN_PREFIX))
-
-
-@lru_cache(maxsize=200000)
-def _categories(sense: str) -> frozenset:
-    out: Set[str] = {sense}
-    try:
-        from nltk.corpus import wordnet as wn
-        todo = [wn.synset(sense)]
-        while todo:
-            for h in (lambda x: x.hypernyms() + x.instance_hypernyms())(todo.pop()):
-                if h.name() not in out:
-                    out.add(h.name())
-                    todo.append(h)
-    except Exception:
-        pass
-    return frozenset(out)
-
-
-def is_a(sense: str, category: str) -> bool:
-    """Category links from WordNet (the same relations USVS is built from)."""
-    return category in _categories(sense)
-
-
-def is_person(sense: str) -> bool:
-    return is_a(sense, "person.n.01")
 
 
 class Operators:
@@ -112,6 +87,10 @@ class Operators:
         return not on.isdisjoint(axes)
 
     # -- the three kinds of open slot (design section 4)
+    def is_a(self, sense: Optional[str], category: Optional[str]) -> bool:
+        """Read off USVS: does ``sense`` lie on the axis of ``category``?"""
+        return bool(sense and category) and self.usvs.is_a(sense, category)
+
     def is_variable(self, n: Node) -> bool:
         """Fill this in: a person or thing marked as some or all."""
         return self.has(n, AX_SOMEONE, AX_SOMETHING) and self.has(n, AX_SOME, AX_ALL)
@@ -139,7 +118,7 @@ class Operators:
     def fits(self, slot: Node, value: Node) -> bool:
         """Can ``value`` fill the untyped variable or pronoun ``slot``?"""
         sense = sense_of(value)
-        person = value.kind == KIND_NAME or bool(sense and is_person(sense)) or self.has(value, AX_SOMEONE)
+        person = value.kind == KIND_NAME or self.is_a(sense, PERSON) or self.has(value, AX_SOMEONE)
         return (person and self.has(slot, AX_SOMEONE)) or (not person and self.has(slot, AX_SOMETHING))
 
 
@@ -373,7 +352,7 @@ def _match(cond: Clause, fact: Clause, gsid: int, fsid: int, bind: _Bind, slots:
         if slot[0] == "T":
             s, t = sense_of(got), sense_of(slots[slot])
             # "Does not eat an animal" is met by eating no animal, or nothing alive; not by leaving out one kind.
-            if got.kind == KIND_NAME or is_operator(got) or not s or not t or not (is_a(t, s) if cond.negated else is_a(s, t)):
+            if got.kind == KIND_NAME or is_operator(got) or not s or not t or not (ops.is_a(t, s) if cond.negated else ops.is_a(s, t)):
                 return None
         elif not ops.fits(slots[slot], got) or (cond.negated and rel != R_SUBJECT and not ops.is_variable(got)):
             return None
@@ -469,6 +448,20 @@ def check(tree: Tree, premises: Sequence[Statement], ops: Operators) -> CheckRes
     return CheckResult(False)
 
 
+def _all_clauses(s: Statement, ops: Operators) -> List[Clause]:
+    parts = s.parts(ops)
+    return [s.clause(ops)] if parts is None else [*parts[0], parts[1]]
+
+
+def open_senses(tree: Tree) -> Tree:
+    """A copy in which every meaning is possible again."""
+    t = copy_tree(tree)
+    for n, _d, _p in walk(t.root):
+        if len(n.senses) > 1:
+            n.sense = None
+    return t
+
+
 def answer_nodes(web: "ThoughtWeb", question: Tree) -> List[Tuple[int, int]]:
     """(statement id, token index) of every node that fills the question's open slot in a statement saying what was asked."""
     ops = web.ops
@@ -489,7 +482,7 @@ def answer_nodes(web: "ThoughtWeb", question: Tree) -> List[Tuple[int, int]]:
             if ops.is_hole(a) or ops.is_typed_hole(a):
                 if ops.is_variable(got) or ops.is_anaphor(got):     # "someone" and "she" do not say who
                     break
-                if not ops.is_hole(a) and (got.kind == KIND_NAME or not is_a(sense_of(got) or "", sense_of(a) or "")):
+                if not ops.is_hole(a) and (got.kind == KIND_NAME or not ops.is_a(sense_of(got), sense_of(a))):
                     break
                 fill = got
             elif identity(a, -1, ops) != _own(got, identity(got, s.sid, ops), s.sid, ops) or not mentions(a, ops) <= mentions(got, ops):
@@ -506,6 +499,7 @@ class ThoughtWeb:
     def __init__(self, ops: Operators):
         self.ops = ops
         self.items: Dict[int, Statement] = {}
+        self.sure: Dict[str, float] = {}        # meaning chosen for this web -> how sure (naomi.senses); not listed = certain
         self._next = 1
 
     def add(self, tree: Tree, **kw) -> Statement:
@@ -521,11 +515,21 @@ class ThoughtWeb:
         """Add a statement written by the loop. The check decides its status; confidence never exceeds its weakest premise."""
         prem = [self.items[p] for p in premises if p in self.items and self.items[p].status != STATUS_RETRACTED]
         res = check(tree, prem, self.ops)
-        weakest = min((p.confidence for p in prem), default=0.0)
+        weakest = min((p.confidence for p in prem), default=0.0) * min(
+            (self.sure.get(m, 1.0) for m in self.meanings_used(res.bindings, prem)), default=1.0)
         return self.add(
             tree, premises=tuple(p.sid for p in prem), bindings=res.bindings,
             status=STATUS_VERIFIED if res.ok else STATUS_HYPOTHESIS,
             confidence=weakest if res.ok else weakest * HYPOTHESIS_DISCOUNT)
+
+    def meanings_used(self, bindings: Dict[str, str], premises: Sequence[Statement]) -> List[str]:
+        """The meanings a derivation needs: a thing taken as one of a kind, and the kind."""
+        kinds = {":".join(_slot(a, p.sid, self.ops) or ()): sense_of(a) for p in premises for c in _all_clauses(p, self.ops) for _r, a in c.args}
+        out = []
+        for slot, value in bindings.items():
+            if slot.startswith("T:"):
+                out += [m for m in (kinds.get(slot), value[2:] if value.startswith("C:") else None) if m]
+        return out
 
     def find(self, tree: Tree) -> Optional[Statement]:
         key = content_key(tree, -1, self.ops)
@@ -596,7 +600,8 @@ class ThoughtWeb:
             if t.status == STATUS_RETRACTED:
                 continue
             whole = all(p in by_id for p in t.premises)
-            for tree in assertions(rec.tree, web.ops):
+            # What was read may mean anything its words can mean; a thought keeps the meanings it was derived with.
+            for tree in assertions(rec.tree if t.premises else open_senses(rec.tree), web.ops):
                 st = web.add(tree, status=t.status, confidence=t.confidence, source_id=t.source_id or str(rec.nid),
                              claimant=t.claimant, premises=tuple(by_id[p] for p in t.premises) if whole else (),
                              origins=frozenset() if whole else frozenset(memory.sources(rec.nid)),

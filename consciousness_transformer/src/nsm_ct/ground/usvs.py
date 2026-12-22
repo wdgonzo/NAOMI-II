@@ -43,7 +43,7 @@ from .relations import (
     extract_word_genus,
 )
 
-SCHEMA_VERSION = "usvs-3"
+SCHEMA_VERSION = "usvs-4"        # 4: every category has its own axis (2026-12-22)
 
 _MORPHY_POS_ORDER: Tuple[str, ...] = ("n", "v", "a")
 _UPOS_TO_WN: Dict[str, Tuple[str, ...]] = {
@@ -138,6 +138,34 @@ class USVS:
         lo, hi = self.sense_indptr[i], self.sense_indptr[i + 1]
         v[self.sense_axis_idx[lo:hi]] = self.sense_axis_val[lo:hi]
         return v
+
+    def is_a(self, sense_id: str, category: str) -> bool:
+        """Is this a kind of ``category`` (or the category itself)? Read off the vector: it lies on the category's own axis."""
+        if sense_id == category:
+            return True
+        j = self._axis_index.get("anc:" + category)
+        i = self._sense_index.get(sense_id)
+        if i is None or j is None or _wn_pos_of_sense_id(sense_id) != _wn_pos_of_sense_id(category):
+            return False        # a noun also carries a little of the verb it is related to; that is not a kind
+        return bool(np.any(self.sense_axis_idx[self.sense_indptr[i]:self.sense_indptr[i + 1]] == j))
+
+    def kind_overlap(self, wanted: str, given: str) -> float:
+        """How much of what kind of thing ``wanted`` is, ``given`` is too: 1 for a member, less for a cousin, 0 for nothing
+        in common. Specific kinds weigh more than general ones (the axes carry that weight)."""
+        a, b = self._kinds(wanted), self._kinds(given)
+        total = sum(v * v for v in a.values())
+        return sum(v * v for k, v in a.items() if k in b) / total if total else float(wanted == given)
+
+    def _kinds(self, sense_id: str) -> Dict[int, float]:
+        i = self._sense_index.get(sense_id)
+        if i is None:
+            return {}
+        if self._kind_axes is None:
+            self._kind_axes = np.array([_wn_pos_of_sense_id(a[4:]) or "" if a.startswith("anc:") else "" for a in self.axes])
+        lo, hi = self.sense_indptr[i], self.sense_indptr[i + 1]
+        ix = self.sense_axis_idx[lo:hi]
+        on = self._kind_axes[ix] == (_wn_pos_of_sense_id(sense_id) or "-")
+        return dict(zip(ix[on].tolist(), self.sense_axis_val[lo:hi][on].tolist()))
 
     def form_signature(self, sense_id: str, subtypes: Iterable[str] = ()) -> Dict[str, float]:
         """Sense signature plus Block A morphological inflection offsets (e.g. `BEFORE`, `MUCH_MANY`)."""
@@ -261,6 +289,7 @@ class USVS:
             else:
                 self.core_coords = np.zeros((0, len(self.axes)), dtype=np.float32)
             self._axis_index = {a: i for i, a in enumerate(self.axes)}
+            self._kind_axes = None
 
         idxs: List[int] = []
         vals: List[float] = []
@@ -299,6 +328,7 @@ class USVS:
         return self
 
     def __post_init__(self) -> None:
+        self._kind_axes: Optional[np.ndarray] = None
         if self.n_base_axes < 0:
             self.n_base_axes = len(self.axes)
         self._axis_index = {a: i for i, a in enumerate(self.axes)}
@@ -319,7 +349,7 @@ class USVS:
 def build_usvs(
     *,
     max_senses: Optional[int] = None,
-    min_anc_df: int = 8,
+    min_anc_df: int = 2,
     dedup_r: float = 0.94,
     sim_decay: float = 0.85,
     also_decay: float = 0.50,

@@ -191,8 +191,8 @@ def build_block_b(
     graph: SynsetGraph,
     *,
     hyp_train_mask: Optional[np.ndarray] = None,
-    min_anc_df: int = 8,
-    max_anc_frac: float = 0.5,
+    min_anc_df: int = 2,
+    max_anc_frac: float = 1.0,
     dedup_r: float = 0.94,
     min_dom_df: int = 2,
     domain_decay: float = 0.7,
@@ -214,16 +214,32 @@ def build_block_b(
         parents[ci].append(pi)
         children[pi].append(ci)
 
-    # 1. WordNet lexicographer categories (`lex:*`)
+    # 1. WordNet lexicographer categories (`lex:*`). The topmost synsets are filed under "Tops" there; they get the field
+    #    of what is below them, or "animal" would share none with a horse.
+    field_of = [ss.lexname() for ss in all_ss]
+    for i, ss in enumerate(all_ss):
+        if field_of[i].endswith(".Tops"):
+            below: Counter = Counter()
+            seen_b, q_b = {i}, deque(children[i])
+            while q_b:
+                c = q_b.popleft()
+                if c not in seen_b:
+                    seen_b.add(c)
+                    if not all_ss[c].lexname().endswith(".Tops"):
+                        below[all_ss[c].lexname()] += 1
+                    q_b.extend(children[c])
+            if below:
+                field_of[i] = min(below, key=lambda k: (-below[k], k))
     lexnames = sorted({ss.lexname() for ss in all_ss})
     lex_idx = {lx: k for k, lx in enumerate(lexnames)}
     A_lex = sparse.csr_matrix(
-        (np.ones(n_syn, dtype=np.float64), (np.arange(n_syn), [lex_idx[ss.lexname()] for ss in all_ss])),
+        (np.ones(n_syn, dtype=np.float64), (np.arange(n_syn), [lex_idx[f] for f in field_of])),
         shape=(n_syn, len(lexnames)),
     )
     lex_axes = [f"lex:{lx}" for lx in lexnames]
 
-    # 2. All-depth branch-deduplicated hypernym ancestors (`anc:*`)
+    # 2. All-depth hypernym ancestors (`anc:*`): every synset with anything below it has its own axis, so that whether one
+    #    thing is a kind of another can be read off the vectors (``USVS.is_a``). No pruning of rare or similar ones.
     anc_sets: List[Set[int]] = [set() for _ in range(n_syn)]
     anc_df: Counter = Counter()
     for i in range(n_syn):
@@ -243,7 +259,7 @@ def build_block_b(
     max_df = int(max_anc_frac * n_syn)
     cand_anc = sorted(
         a for a, df in anc_df.items()
-        if min_anc_df <= df <= max_df and ((all_ss[a].pos() == "v") or all_ss[a].min_depth() >= 1)
+        if min_anc_df <= df <= max_df
     )
     cand_pos = {a: k for k, a in enumerate(cand_anc)}
     a_rows, a_cols, a_vals = [], [], []
@@ -259,7 +275,7 @@ def build_block_b(
                 a_cols.append(k)
                 a_vals.append(1.0)
     A_anc = sparse.csr_matrix((a_vals, (a_rows, a_cols)), shape=(n_syn, len(cand_anc)), dtype=np.float64)
-    keep_anc = dedup_sparse_columns(A_anc, r_thresh=dedup_r, max_cols=7000)
+    keep_anc = list(range(len(cand_anc)))
     kept_anc_ids = [cand_anc[k] for k in keep_anc]
     A_anc = A_anc[:, keep_anc].tocsr()
     if ic_weight_anc and A_anc.shape[1] > 0:
@@ -348,7 +364,12 @@ def build_block_b(
             dc.extend((bi, ai))
             dv.extend((deriv_tax_decay / max(1, d_deg[ai]), deriv_tax_decay / max(1, d_deg[bi])))
         D_deriv = sparse.csr_matrix((dv, (dr, dc)), shape=(n_syn, n_syn), dtype=np.float64)
-        A_proj = (D_deriv @ A_tax).tocsr()
+        A_proj = (D_deriv @ A_tax).tocoo()
+        # Cross-POS only, for kinds: "belief" is related to "believer", but it is not a kind of person.
+        row_pos = np.array([ss.pos() for ss in all_ss])
+        col_pos = np.array([all_ss[k].pos() for k in kept_anc_ids] + ["-"] * (A_tax.shape[1] - len(kept_anc_ids)))
+        ok = row_pos[A_proj.row] != col_pos[A_proj.col]
+        A_proj = sparse.csr_matrix((A_proj.data[ok], (A_proj.row[ok], A_proj.col[ok])), shape=A_proj.shape)
         # Antonym-safety on deriv projection: never project a shared taxonomy axis onto opposite antonym poles
         ant_edges = graph.edges.get("ant", np.zeros((0, 2), dtype=np.int64))
         if len(ant_edges) > 0:

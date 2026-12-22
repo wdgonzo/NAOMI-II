@@ -92,10 +92,11 @@ def _wn_senses(lemma: str, pos: Optional[str], strict_pos: bool = False) -> Tupl
             ss = list(wn.synsets(lemma, pos=pos))
             if pos == "a":
                 ss += list(wn.synsets(lemma, pos="s"))
-        if strict_pos and pos:
-            return tuple(s.name() for s in ss[:5])
-        rest = [s for s in wn.synsets(lemma) if s not in ss]
-        return tuple(s.name() for s in (ss + rest)[:5])
+        # Every meaning of this part of speech; those of others only if it has none (and never with ``strict_pos``).
+        # Nothing is cut off here: which one it is, is decided where the statement is used (naomi.senses).
+        if not ss and not (strict_pos and pos):
+            ss = wn.synsets(lemma)
+        return tuple(s.name() for s in ss)
     except Exception:
         return ()
 
@@ -139,8 +140,6 @@ def sense_candidates(token: str, lemma: str, wn_pos: Optional[str], pos: Optiona
         for xs in per_lemma:
             if idx < len(xs) and xs[idx] not in merged:
                 merged.append(xs[idx])
-                if len(merged) >= 6:
-                    return merged
     return merged
 
 

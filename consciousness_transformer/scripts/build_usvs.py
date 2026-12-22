@@ -23,7 +23,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-senses", type=int, default=None)
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "data" / "usvs"))
-    ap.add_argument("--min-anc-df", type=int, default=8)
+    ap.add_argument("--min-anc-df", type=int, default=2)
     ap.add_argument("--dedup-r", type=float, default=0.94)
     ap.add_argument("--min-prop-df", type=int, default=5)
     ap.add_argument("--no-dictionary", action="store_true")

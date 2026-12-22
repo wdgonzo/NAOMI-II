@@ -39,6 +39,7 @@ WEB_INSTANCE = "INSTANCE"
 
 RULE_NONE = "no_candidates"
 RULE_REUSE = "reuse_lemma_sense"
+RULE_GIVEN = "given"
 RULE_SAME = "same_synset_in_layer"
 RULE_USVS = "usvs"
 RULE_HYP = "hypernym_hyponym_neighbour"
@@ -116,7 +117,7 @@ class _Rec:
     tree: Tree
     layer: str
     provenance: dict
-    points: Tuple[np.ndarray, np.ndarray]      # the handle's nonzero axes and their values: about 200 of 17,334
+    points: Tuple[np.ndarray, np.ndarray]      # the handle's nonzero axes and their values: about 200 of 32,572
     size: int
     referents: Tuple[str, ...]
     concepts: Tuple[str, ...]
@@ -246,6 +247,16 @@ class Memory:
         st = self._layer(layer)
         return _norm_vec((st.total / st.n).astype(np.float32)) if st.n else None
 
+    def _closeness(self, sense: str, vec: np.ndarray) -> float:
+        """Cosine of a sense with a unit vector, over the sense's few nonzero axes."""
+        u, i = self.usvs, self.usvs._sense_index.get(sense)
+        if i is None:
+            return 0.0
+        lo, hi = u.sense_indptr[i], u.sense_indptr[i + 1]
+        val = u.sense_axis_val[lo:hi] * self._sqrt_idf()[u.sense_axis_idx[lo:hi]]
+        size = float(np.sqrt(val @ val))
+        return float(val @ vec[u.sense_axis_idx[lo:hi]]) / size if size else 0.0
+
     def _choose_sense(
         self, f: Node, layer: str, own: Set[str], ctx_vec: Optional[np.ndarray],
     ) -> Tuple[Optional[str], str]:
@@ -253,9 +264,8 @@ class Memory:
             return f.sense, RULE_NONE
         if f.senses[0].startswith(FN_PREFIX) or len(f.senses) == 1:
             return f.senses[0], RULE_FIRST
-        used = next(iter(self._lemma_senses.get(f.lemma, ())), None)
-        if used in f.senses:
-            return used, RULE_REUSE
+        if f.sense in f.senses:             # a thought keeps the meaning it was derived with
+            return f.sense, RULE_GIVEN
         here = self._layer(layer).senses
         for c in f.senses:
             if c in here or c in own:
@@ -264,8 +274,7 @@ class Memory:
         if ctx_vec is not None:
             scored: List[Tuple[float, str]] = []
             for rank, c in enumerate(f.senses):
-                cv = self._sense_vec(c)
-                sim = float(np.dot(cv, ctx_vec)) if cv is not None else 0.0
+                sim = self._closeness(c, ctx_vec)
                 scored.append((sim + 0.03 / (rank + 1), c))
             scored.sort(key=lambda t: -t[0])
             if len(scored) >= 2 and scored[0][0] - scored[1][0] > 0.04:
@@ -280,6 +289,9 @@ class Memory:
                     continue
                 if any(x in here or x in own for x in nbrs):
                     return c, RULE_HYP
+        used = next(iter(self._lemma_senses.get(f.lemma, ())), None)
+        if used in f.senses:                # only if nothing here speaks for another
+            return used, RULE_REUSE
         return f.senses[0], RULE_FIRST
 
     # -- web nodes & edges ---------------------------------------------------
@@ -436,8 +448,8 @@ class Memory:
         return nid
 
     def ground(self, tree: Tree, layer: str = LAYER_CURRENT) -> Tuple[Tree, List[str]]:
-        """A copy of ``tree`` with one sense chosen per word, the way ``store`` chooses it. A question has to go through
-        this too, or it may ask about another sense than the one in memory."""
+        """A copy of ``tree`` with a likely sense per word, for finding things by meaning. It is a first guess: whoever
+        thinks about the statement weighs every meaning again, together with what it is read with (naomi.senses)."""
         tree = copy_tree(tree)
         sent_vecs = [
             self._sense_vec(n.senses[0]) for n in _nodes(tree)

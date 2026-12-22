@@ -17,15 +17,14 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
-import numpy as np
-
-from .statements import (STATUS_RETRACTED, Clause, Operators, Statement, assertions, clause_of, concept_key, identity,
-                         is_a, is_operator, sense_of, view)
+from .statements import (AX_BE, STATUS_RETRACTED, Clause, Operators, Statement, assertions, clause_of, identity, is_operator,
+                         view)
 from .types import KIND_NAME, Node, Tree
 
 Head = Tuple[str, bool]             # an event or state, and whether it is denied
 WHY_ASKED, WHY_LEADS, WHY_NEEDED, WHY_OPPOSITE = "about what is asked", "ends in what is asked", "may meet a condition", "denies what is asked"
 FAR = 0.02                          # closeness of things that share nothing: low, not zero, so that nothing is ruled out here
+RARER = 0.97                        # per place further down a word's list of meanings
 STEP = 0.9                          # each further step back counts a little less
 MAX_GENERAL = 3000                  # general statements weighed for one question
 MAX_FACTS = 400                     # statements weighed per condition
@@ -46,8 +45,20 @@ class _Entry:
     then: Optional[Clause]
 
 
+MEANINGS = 4                        # of a word, that count for "may be the same thing"
+
+
+def _word(n: Node, ops: Operators) -> str:
+    """What links go by: the word, not one meaning of it. Its meanings stay open until the statements are read together."""
+    return AX_BE if is_operator(n) and ops.has(n, AX_BE) else n.lemma
+
+
 def _head(c: Clause, ops: Operators) -> Head:
-    return concept_key(c.head, ops), c.negated
+    return _word(c.head, ops), c.negated
+
+
+def _party(n: Node, ops: Operators) -> tuple:
+    return identity(n, -1, ops) if n.kind == KIND_NAME or n.instance is not None or is_operator(n) else ("W", n.lemma)
 
 
 class LinkIndex:
@@ -59,7 +70,8 @@ class LinkIndex:
         self._facts: Dict[Head, Dict[int, None]] = defaultdict(dict)
         self._facts_with: Dict[Tuple[Head, tuple], Dict[int, None]] = defaultdict(dict)
         self._general: Dict[Head, Dict[int, None]] = defaultdict(dict)
-        self._sparse: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
+        self._meaning: Dict[str, Dict[str, None]] = defaultdict(dict)       # meaning -> words in memory that can have it
+        self._words: Dict[str, Tuple[str, ...]] = {}                        # word -> its first meanings
         self._close: Dict[Tuple[str, str], float] = {}
 
     def changed(self, nid: int) -> None:
@@ -73,7 +85,7 @@ class LinkIndex:
         h = _head(e.clauses[0], self.ops)
         yield self._facts, h
         for _r, a in e.clauses[0].args:
-            yield self._facts_with, (h, identity(a, -1, self.ops))
+            yield self._facts_with, (h, _party(a, self.ops))
 
     def refresh(self) -> None:
         for nid in sorted(self._dirty):
@@ -91,38 +103,49 @@ class LinkIndex:
                 entries.append(_Entry([clause_of(t.root, self.ops)], None) if parts is None else _Entry(*parts))
             self._entries[nid] = entries
             for e in entries:
+                for c in [*e.clauses, *([e.then] if e.then else [])]:
+                    for n in [c.head, *(a for _r, a in c.args)]:
+                        self._learn(n)
+            for e in entries:
                 for table, key in self._keys(e):
                     table[key][nid] = None
         self._dirty.clear()
 
+    def _learn(self, n: Node) -> None:
+        if n.kind == KIND_NAME or is_operator(n) or n.lemma in self._words:
+            return
+        self._words[n.lemma] = tuple(n.senses[:MEANINGS])
+        for m in self._words[n.lemma]:
+            self._meaning[m][n.lemma] = None
+
+    def _like(self, word: str) -> List[str]:
+        """The word itself, then others in memory that can mean the same."""
+        return list(dict.fromkeys([word, *(w for m in self._words.get(word, ()) for w in self._meaning[m])]))
+
+    def _heads(self, h: Head) -> List[Head]:
+        return [(w, h[1]) for w in self._like(h[0])]
+
     # ---- closeness
-    def _points(self, sense: str):
-        if sense not in self._sparse:
-            v = self.memory.usvs.sense_dense(sense)
-            ix = np.flatnonzero(v) if v is not None else np.zeros(0, dtype=np.int64)
-            val = v[ix] / np.linalg.norm(v[ix]) if len(ix) else np.zeros(0, dtype=np.float32)
-            self._sparse[sense] = (ix, val)
-        return self._sparse[sense]
-
-    def closeness(self, wanted: str, given: str) -> float:
-        """1 along a category link (a dog is an animal). Otherwise how much of what ``wanted`` means is part of what ``given``
-        means, at most a half. The links are needed: some members share almost nothing with their category in USVS-3."""
-        if is_a(given, wanted):
-            return 1.0
-        key = (wanted, given)
-        if key not in self._close:
-            (wi, wv), (gi, _gv) = self._points(wanted), self._points(given)
-            self._close[key] = max(FAR, 0.5 * float((wv[np.isin(wi, gi, assume_unique=True)] ** 2).sum()) if len(wi) else 0.0)
-        return self._close[key]
-
     def _node_fit(self, want: Node, got: Node) -> float:
-        ops = self.ops
+        """1 for the same thing or a member of the kind wanted, in any of the words' meanings; less for a rarer meaning."""
+        ops, usvs = self.ops, self.memory.usvs
         if is_operator(want) or is_operator(got):       # an open slot, a pronoun or a question word takes anything
             return 1.0
         if want.kind == KIND_NAME or got.kind == KIND_NAME:
             return 1.0 if identity(want, -1, ops) == identity(got, -1, ops) else FAR
-        a, b = sense_of(want), sense_of(got)
-        return 1.0 if (a or want.lemma) == (b or got.lemma) else self.closeness(a, b) if a and b else FAR
+        if want.lemma == got.lemma:
+            return 1.0
+        key = (want.lemma, got.lemma)
+        if key not in self._close:
+            best = FAR
+            for i, a in enumerate(want.senses[:3 * MEANINGS]):
+                for j, b in enumerate(got.senses[:3 * MEANINGS]):
+                    near = 1.0 if usvs.is_a(b, a) else 0.5 * usvs.kind_overlap(a, b)
+                    best = max(best, near * RARER ** (i + j))
+                    if best > RARER ** (i + j + 1):
+                        break
+            self._close[key] = best
+        return self._close[key]
 
     def fit(self, want: Clause, got: Clause) -> float:
         out = 1.0
@@ -142,7 +165,10 @@ class LinkIndex:
         ops, mem = self.ops, self.memory
         q = clause_of(view(question, ops).root, ops)
         ask = _head(q, ops)
-        known = {identity(a, -1, ops) for _r, a in q.args if not ops.is_hole(a) and not ops.is_typed_hole(a)}
+        for n in [q.head, *(a for _r, a in q.args)]:
+            self._learn(n)
+        known = {k for _r, a in q.args if not ops.is_hole(a) and not ops.is_typed_hole(a) for k in (
+            [("W", w) for w in self._like(a.lemma)] if _party(a, ops)[0] == "W" else [_party(a, ops)])}
         whose_unknown = any(ops.is_hole(a) or ops.is_typed_hole(a) for r, a in q.args if r == "SUBJECT")
         allowed = (lambda n: True) if layers is None else (lambda n: mem.get(n).layer in layers)
 
@@ -150,10 +176,11 @@ class LinkIndex:
             """Plain statements about this event with someone or something from the question in them. If the question asks
             who, the person is not known yet, so further back anyone will do."""
             ids: Dict[int, None] = {}
-            for k in known:
-                ids.update(dict.fromkeys(self._some(self._facts_with.get((h, k), {}))))
-            if not known or (whose_unknown and not first):
-                ids.update(dict.fromkeys(self._some(self._facts.get(h, {}))))
+            for g in self._heads(h):
+                for k in known:
+                    ids.update(dict.fromkeys(self._some(self._facts_with.get((g, k), {}))))
+                if not known or (whose_unknown and not first):
+                    ids.update(dict.fromkeys(self._some(self._facts.get(g, {}))))
             return [n for n in ids if allowed(n)]
 
         # Backwards: which general statements could bear on this, and what do their conditions speak of?
@@ -164,32 +191,35 @@ class LinkIndex:
         for _ in range(steps):
             nxt = []
             for h in todo:
-                facts[h] = [(n, e.clauses[0]) for n in about(h, h == ask) for e in self._entries[n] if e.then is None and _head(e.clauses[0], ops) == h]
-                for n in self._general.get(h, ()):
+                same = self._heads(h)
+                ending = [n for g in same for n in self._general.get(g, ())]
+                facts[h] = [(n, e.clauses[0]) for n in about(h, h == ask) for e in self._entries[n] if e.then is None and _head(e.clauses[0], ops) in same]
+                for n in ending:
                     if n in general or not allowed(n) or len(general) >= MAX_GENERAL:
                         continue
                     general[n] = self._entries[n]
-                for n in self._general.get(h, ()):
+                for n in ending:
                     for e in general.get(n, ()):
-                        if _head(e.then, ops) == h:
+                        if _head(e.then, ops) in same:
                             ends[h].append((n, e))
                             nxt += [k for c in e.clauses for k in [_head(c, ops)] if k not in seen and not seen.add(k)]
             todo = nxt
             if not todo:
                 break
         for h in todo:                                      # the last step's conditions still need their facts
-            facts[h] = [(n, e.clauses[0]) for n in about(h, False) for e in self._entries[n] if e.then is None and _head(e.clauses[0], ops) == h]
+            same = self._heads(h)
+            facts[h] = [(n, e.clauses[0]) for n in about(h, False) for e in self._entries[n] if e.then is None and _head(e.clauses[0], ops) in same]
         weighed = len(general) + sum(len(v) for v in facts.values())
 
         # Forwards: how well is each general statement supported by what is known, directly or through others?
         keyed: Dict[tuple, Clause] = {}
 
         def key(c: Clause) -> tuple:
-            k = (_head(c, ops), tuple((r, None if is_operator(a) else identity(a, -1, ops)) for r, a in c.args))
+            k = (_head(c, ops), tuple((r, None if is_operator(a) else _party(a, ops)) for r, a in c.args))
             keyed.setdefault(k, c)
             return k
 
-        rules = [(n, key(e.then), [key(c) for c in e.clauses]) for v in ends.values() for n, e in v]
+        rules = [(n, key(e.then), [key(c) for c in e.clauses]) for n, e in {id(e): (n, e) for v in ends.values() for n, e in v}.values()]
         base = {k: max((self.fit(keyed[k], c) for _n, c in facts.get(k[0], ())), default=0.0) for k in {c for _n, _t, cs in rules for c in cs}}
         worth = dict(base)
         value = [0.0] * len(rules)
@@ -202,7 +232,7 @@ class LinkIndex:
             for t, v in best.items():
                 if v > 0:
                     by_head[t[0]].append((t, v))
-            grown = {k: max([base[k]] + [STEP * v * self.fit(keyed[k], keyed[t]) for t, v in by_head.get(k[0], ())]) for k in base}
+            grown = {k: max([base[k]] + [STEP * v * self.fit(keyed[k], keyed[t]) for h in self._heads(k[0]) for t, v in by_head.get(h, ())]) for k in base}
             if all(abs(grown[k] - worth[k]) < 1e-6 for k in worth):
                 break
             worth = grown
@@ -213,11 +243,12 @@ class LinkIndex:
             why[n] = WHY_ASKED
         for n in about((ask[0], not ask[1]), True)[-2:]:    # so that a contradiction can be seen
             why.setdefault(n, WHY_OPPOSITE)
-        ending: Dict[Head, List[int]] = defaultdict(list)
+        by_end: Dict[Head, List[int]] = defaultdict(list)
         for i, (_n, t, _c) in enumerate(rules):
-            ending[t[0]].append(i)
+            by_end[t[0]].append(i)
+        lead = lambda h: [i for g in self._heads(h) for i in by_end.get(g, ())]  # noqa: E731
         heap: List[tuple] = []
-        for i in ending.get(ask, ()):
+        for i in lead(ask):
             if value[i] > 0:
                 heapq.heappush(heap, (-value[i] * self.fit(q, keyed[rules[i][1]]), i, 0))
         done: Set[int] = set()
@@ -233,7 +264,7 @@ class LinkIndex:
                 for _s, m in near[:2 if len(conds) == 1 else 1]:
                     if len(why) < limit:
                         why.setdefault(m, f"{WHY_NEEDED} of #{n}")
-                for j in ending.get(c[0], ()):
+                for j in lead(c[0]):
                     if j not in done and value[j] > 0:
                         heapq.heappush(heap, (p * STEP * self.fit(keyed[c], keyed[rules[j][1]]), j, back + 1))
         return Found(sorted(why), why, max(0, weighed - len(why)), weighed)
