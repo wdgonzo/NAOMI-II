@@ -1,0 +1,50 @@
+loading USVS...
+device=cpu parameters=6,543,808 vectors=real writes=True
+step 1/1300 loss 0.1016  3.258s/step
+step 10/1300 loss 0.4977  1.690s/step
+step 100/1300 loss 0.3272  1.443s/step
+step 200/1300 loss 0.2954  1.510s/step
+step 300/1300 loss 0.3225  1.793s/step
+  validation {'n': 475, 'accuracy': 0.9684, 'answered': 0.7053, 'wrong_answers': 0.0, 'steps': 2.32, 'stalled': 0.0, 'writes_verified': 0.9634, 'abstained_itself': 0.2695, 'withheld_by_check': 0.0253}
+step 400/1300 loss 0.3010  1.814s/step
+step 500/1300 loss 0.2447  1.743s/step
+step 600/1300 loss 0.2496  1.700s/step
+  validation {'n': 475, 'accuracy': 0.9747, 'answered': 0.7116, 'wrong_answers': 0.0, 'steps': 2.33, 'stalled': 0.0, 'writes_verified': 0.9668, 'abstained_itself': 0.2632, 'withheld_by_check': 0.0253}
+step 700/1300 loss 0.2153  1.697s/step
+step 800/1300 loss 0.2234  1.685s/step
+step 900/1300 loss 0.2121  1.691s/step
+  validation {'n': 475, 'accuracy': 0.9916, 'answered': 0.7284, 'wrong_answers': 0.0, 'steps': 2.36, 'stalled': 0.0, 'writes_verified': 0.9799, 'abstained_itself': 0.2547, 'withheld_by_check': 0.0168}
+step 1000/1300 loss 0.1874  1.717s/step
+step 1100/1300 loss 0.1960  1.708s/step
+step 1200/1300 loss 0.1991  1.692s/step
+step 1300/1300 loss 0.1544  1.670s/step
+  validation {'n': 475, 'accuracy': 0.9937, 'answered': 0.7305, 'wrong_answers': 0.0, 'steps': 2.36, 'stalled': 0.0, 'writes_verified': 0.986, 'abstained_itself': 0.2589, 'withheld_by_check': 0.0105}
+test panels, best checkpoint:
+  E1 depth 0, trained concepts                     {'n': 200, 'accuracy': 1.0, 'answered': 1.0, 'wrong_answers': 0.0, 'steps': 1.0, 'stalled': 0.0, 'writes_verified': None, 'abstained_itself': 0.0, 'withheld_by_check': 0.0}
+  E1 depth 0, new concepts                         {'n': 200, 'accuracy': 1.0, 'answered': 1.0, 'wrong_answers': 0.0, 'steps': 1.0, 'stalled': 0.0, 'writes_verified': None, 'abstained_itself': 0.0, 'withheld_by_check': 0.0}
+  E1 depth 1, trained concepts                     {'n': 200, 'accuracy': 1.0, 'answered': 1.0, 'wrong_answers': 0.0, 'steps': 2.0, 'stalled': 0.0, 'writes_verified': 1.0, 'abstained_itself': 0.0, 'withheld_by_check': 0.0}
+  E1 depth 1, new concepts                         {'n': 200, 'accuracy': 0.965, 'answered': 0.965, 'wrong_answers': 0.0, 'steps': 1.97, 'stalled': 0.0, 'writes_verified': 1.0, 'abstained_itself': 0.035, 'withheld_by_check': 0.0}
+  E1 depth 2, trained concepts                     {'n': 200, 'accuracy': 1.0, 'answered': 1.0, 'wrong_answers': 0.0, 'steps': 3.0, 'stalled': 0.0, 'writes_verified': 1.0, 'abstained_itself': 0.0, 'withheld_by_check': 0.0}
+  E1 depth 2, new concepts                         {'n': 200, 'accuracy': 0.96, 'answered': 0.96, 'wrong_answers': 0.0, 'steps': 2.94, 'stalled': 0.0, 'writes_verified': 1.0, 'abstained_itself': 0.04, 'withheld_by_check': 0.0}
+  E1 depth 3, trained concepts                     {'n': 200, 'accuracy': 0.995, 'answered': 0.995, 'wrong_answers': 0.0, 'steps': 4.0, 'stalled': 0.0, 'writes_verified': 0.9983, 'abstained_itself': 0.0, 'withheld_by_check': 0.005}
+  E1 depth 3, new concepts                         {'n': 200, 'accuracy': 0.95, 'answered': 0.95, 'wrong_answers': 0.0, 'steps': 3.88, 'stalled': 0.0, 'writes_verified': 1.0, 'abstained_itself': 0.05, 'withheld_by_check': 0.0}
+  E2 depth 4 (longer than trained)                 {'n': 200, 'accuracy': 0.985, 'answered': 0.985, 'wrong_answers': 0.0, 'steps': 5.0, 'stalled': 0.0, 'writes_verified': 0.9938, 'abstained_itself': 0.0, 'withheld_by_check': 0.015}
+  E2 depth 5 (longer than trained)                 {'n': 200, 'accuracy': 0.975, 'answered': 0.975, 'wrong_answers': 0.0, 'steps': 6.0, 'stalled': 0.0, 'writes_verified': 0.994, 'abstained_itself': 0.0, 'withheld_by_check': 0.025}
+  E2 depth 6 (longer than trained)                 {'n': 200, 'accuracy': 0.915, 'answered': 0.915, 'wrong_answers': 0.0, 'steps': 6.97, 'stalled': 0.0, 'writes_verified': 0.9665, 'abstained_itself': 0.005, 'withheld_by_check': 0.08}
+  E2 depth 8 (longer than trained)                 {'n': 200, 'accuracy': 0.83, 'answered': 0.83, 'wrong_answers': 0.0, 'steps': 8.94, 'stalled': 0.0, 'writes_verified': 0.9559, 'abstained_itself': 0.02, 'withheld_by_check': 0.15}
+  E3 general statements removed (must abstain)     {'n': 200, 'accuracy': 1.0, 'answered': 0.0, 'wrong_answers': 0.0, 'steps': 1.0, 'stalled': 0.0, 'writes_verified': None, 'abstained_itself': 1.0, 'withheld_by_check': 0.0}
+  E3 outcome of a general statement changed        {'n': 200, 'accuracy': 1.0, 'answered': 1.0, 'wrong_answers': 0.0, 'steps': 3.0, 'stalled': 0.0, 'writes_verified': 1.0, 'abstained_itself': 0.0, 'withheld_by_check': 0.0}
+  E4 anyone / everyone / somebody                  {'n': 200, 'accuracy': 1.0, 'answered': 1.0, 'wrong_answers': 0.0, 'steps': 3.0, 'stalled': 0.0, 'writes_verified': 1.0, 'abstained_itself': 0.0, 'withheld_by_check': 0.0}
+  E5 missing_fact (must abstain)                   {'n': 200, 'accuracy': 1.0, 'answered': 0.0, 'wrong_answers': 0.0, 'steps': 1.26, 'stalled': 0.0, 'writes_verified': 1.0, 'abstained_itself': 1.0, 'withheld_by_check': 0.0}
+  E5 negated_fact (must abstain)                   {'n': 200, 'accuracy': 1.0, 'answered': 0.0, 'wrong_answers': 0.0, 'steps': 1.29, 'stalled': 0.0, 'writes_verified': 0.8621, 'abstained_itself': 0.98, 'withheld_by_check': 0.02}
+  E5 wrong_category (must abstain)                 {'n': 200, 'accuracy': 1.0, 'answered': 0.0, 'wrong_answers': 0.0, 'steps': 1.45, 'stalled': 0.0, 'writes_verified': 0.6067, 'abstained_itself': 0.9, 'withheld_by_check': 0.1}
+  E5 other_person (must abstain)                   {'n': 200, 'accuracy': 1.0, 'answered': 0.0, 'wrong_answers': 0.0, 'steps': 1.26, 'stalled': 0.0, 'writes_verified': 1.0, 'abstained_itself': 1.0, 'withheld_by_check': 0.0}
+  E5 missing_rule (must abstain)                   {'n': 200, 'accuracy': 1.0, 'answered': 0.0, 'wrong_answers': 0.0, 'steps': 1.69, 'stalled': 0.0, 'writes_verified': 0.9927, 'abstained_itself': 0.995, 'withheld_by_check': 0.005}
+  E5 depth 5 missing_rule (must abstain)           {'n': 200, 'accuracy': 0.995, 'answered': 0.0, 'wrong_answers': 0.0, 'steps': 3.25, 'stalled': 0.005, 'writes_verified': 0.9644, 'abstained_itself': 0.955, 'withheld_by_check': 0.04}
+  E5 depth 5 wrong_category (must abstain)         {'n': 200, 'accuracy': 1.0, 'answered': 0.0, 'wrong_answers': 0.0, 'steps': 2.64, 'stalled': 0.0, 'writes_verified': 0.622, 'abstained_itself': 0.785, 'withheld_by_check': 0.215}
+  E6 depth 0, typed look                           {'n': 200, 'accuracy': 1.0, 'answered': 1.0, 'wrong_answers': 0.0, 'steps': 1.0, 'stalled': 0.0, 'writes_verified': None, 'abstained_itself': 0.0, 'withheld_by_check': 0.0}
+  E6 depth 1, typed look                           {'n': 200, 'accuracy': 0.975, 'answered': 0.975, 'wrong_answers': 0.0, 'steps': 1.99, 'stalled': 0.0, 'writes_verified': 0.9848, 'abstained_itself': 0.005, 'withheld_by_check': 0.02}
+  E6 depth 2, typed look                           {'n': 200, 'accuracy': 0.965, 'answered': 0.965, 'wrong_answers': 0.0, 'steps': 2.98, 'stalled': 0.0, 'writes_verified': 0.9798, 'abstained_itself': 0.015, 'withheld_by_check': 0.02}
+  E6 depth 3, typed look                           {'n': 200, 'accuracy': 0.975, 'answered': 0.975, 'wrong_answers': 0.0, 'steps': 4.04, 'stalled': 0.0, 'writes_verified': 0.9753, 'abstained_itself': 0.0, 'withheld_by_check': 0.025}
+  E6 depth 5, typed look                           {'n': 200, 'accuracy': 0.805, 'answered': 0.805, 'wrong_answers': 0.0, 'steps': 5.96, 'stalled': 0.015, 'writes_verified': 0.9133, 'abstained_itself': 0.005, 'withheld_by_check': 0.175}
+  crowded: 30 extra distractors                    {'n': 200, 'accuracy': 1.0, 'answered': 1.0, 'wrong_answers': 0.0, 'steps': 3.0, 'stalled': 0.0, 'writes_verified': 1.0, 'abstained_itself': 0.0, 'withheld_by_check': 0.0}

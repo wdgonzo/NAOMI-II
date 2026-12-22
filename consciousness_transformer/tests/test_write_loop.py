@@ -243,7 +243,8 @@ def test_thoughts_are_kept_in_memory_with_their_trace(usvs):
                 for j, (r, w) in enumerate(t.args):
                     args[0, j] = torch.tensor([r, int(w.argmax())])
                 return one, prem, one + int(t.head.argmax()), args, one
-            hit = next(i for i, n in enumerate(a.nodes) if n is not None and b.grounded[0, i] and sense_of(n) == p.answer)
+            # The answer inside the thought just written: the same word may also stand in someone else's statement.
+            hit = next(i for i, n in enumerate(a.nodes) if n is not None and a.stmt[i] == len(a.sids) - 1 and sense_of(n) == p.answer)
             return one + ANSWER, prem, one, args, one + hit
 
     seen = []

@@ -233,3 +233,9 @@ Two lessons from getting here. *Names can only be told apart through links*, so 
 **Before real text (stage C):** on two example sentences the rule-based parser attached "an animal" to the wrong verb in "If someone loses an animal, they feel sad", and read the name "Anna" as the WordNet noun `anna.n.01`, a coin. Both break derivations. The learned encoder was not tested on these.
 
 **USVS builds differ between machines.** On Colab the cause was spaCy, which is preinstalled there: the parser replaced its own tagger with it whenever it could be imported, which changed 527 property axes. It is now used only with `QUANTUM_PARSER_USE_SPACY=1`. The runs above used the spaCy build, the same for every arm. Separately, rebuilding from unchanged sources gave 70 different axes and shifted 4,540 positions against the committed `usvs_meta.json`, with the same total, so the existing size check does not notice. `usvs.npz` now carries its own axis names, and WRITE loop checkpoints match axes by name. **Encoder, orderer and mind checkpoints still check only the count**, so load them with the USVS build they were trained on.
+
+## 13. Typed English and large memories (2026-12-22)
+
+Added after section 12: `naomi.lookup` (which statements one question reads), `view` and `assertions` in `naomi.statements`
+(what a read sentence states), typed-looking training problems (`Generator(typed=...)`). Results, limits and open questions:
+RESEARCH_NOTES, entry of 2026-12-22 "typed English and large memories work end to end".

@@ -1,0 +1,50 @@
+[
+  {
+    "step": 325,
+    "n": 475,
+    "accuracy": 0.9684,
+    "answered": 0.7053,
+    "wrong_answers": 0.0,
+    "steps": 2.32,
+    "stalled": 0.0,
+    "writes_verified": 0.9634,
+    "abstained_itself": 0.2695,
+    "withheld_by_check": 0.0253
+  },
+  {
+    "step": 650,
+    "n": 475,
+    "accuracy": 0.9747,
+    "answered": 0.7116,
+    "wrong_answers": 0.0,
+    "steps": 2.33,
+    "stalled": 0.0,
+    "writes_verified": 0.9668,
+    "abstained_itself": 0.2632,
+    "withheld_by_check": 0.0253
+  },
+  {
+    "step": 975,
+    "n": 475,
+    "accuracy": 0.9916,
+    "answered": 0.7284,
+    "wrong_answers": 0.0,
+    "steps": 2.36,
+    "stalled": 0.0,
+    "writes_verified": 0.9799,
+    "abstained_itself": 0.2547,
+    "withheld_by_check": 0.0168
+  },
+  {
+    "step": 1300,
+    "n": 475,
+    "accuracy": 0.9937,
+    "answered": 0.7305,
+    "wrong_answers": 0.0,
+    "steps": 2.36,
+    "stalled": 0.0,
+    "writes_verified": 0.986,
+    "abstained_itself": 0.2589,
+    "withheld_by_check": 0.0105
+  }
+]

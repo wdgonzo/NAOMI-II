@@ -85,7 +85,7 @@ def main():
     ap.add_argument("--n", type=int, default=20)
     ap.add_argument("--retries", type=int, default=0)
     ap.add_argument("--limit", type=int, default=32)
-    ap.add_argument("--ckpt", default=str(ROOT / "runs" / "write_loop_2026-12-22" / "main_seed0.pt"))
+    ap.add_argument("--ckpt", default=str(ROOT / "runs" / "write_loop_typed_2026-12-22" / "best.pt"))
     ap.add_argument("--rows", default="0,0,0;20000,0,0;0,1000,0;0,0,1000;5000,300,300;5000,1000,1000")
     a = ap.parse_args()
     torch.set_num_threads(2)

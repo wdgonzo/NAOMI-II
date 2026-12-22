@@ -19,11 +19,11 @@ memory, written by ordinary graph/tensor writes, never by training. See
 
 | Goal | Status |
 |---|---|
-| Read | usable on short simple text (5-8% of links wrong at <=10 words; ~20% beyond); `Reader` upgraded to form-aware USVS-3 (`src/naomi/reader.py`, `src/nsm_ct/ground/usvs.py`) |
-| Remember | live layered 4-tier USVS tree-web (`src/naomi/memory.py`: `current`, `short_term`, `long_term`, `fact`) + domain-general `FactBank` (`5,997` `LAYER_FACT` trees, `scripts/build_fact_bank.py`) |
+| Read | typed sentences, questions and if-sentences 74 of 78 held out (2026-12-22, `Claude_Redemption`); real prose unchanged; usable on short simple text (5-8% of links wrong at <=10 words; ~20% beyond); `Reader` upgraded to form-aware USVS-3 (`src/naomi/reader.py`, `src/nsm_ct/ground/usvs.py`) |
+| Remember | lookup, save/load, constant storing cost (2026-12-22, `src/naomi/lookup.py`); live layered 4-tier USVS tree-web (`src/naomi/memory.py`: `current`, `short_term`, `long_term`, `fact`) + domain-general `FactBank` (`5,997` `LAYER_FACT` trees, `scripts/build_fact_bank.py`) |
 | Resolve | contextual candidate-sense selection inside `MindLoopNet` (`_sense_weights`: rank + episode-LOO coherence + cross-attention); open WSD edge cases remain |
 | Answer from memory | **active pivot (`MindLoopNet` v6 -> v7 -> v8):** early Transformer loop v1-v3 failed (`0.000-0.180` ROUGE-L); reworked tree-first `MindLoopNet` (`src/naomi/mind.py`) **beats cheat baselines** on held-out `test.json` (`1,007` rows): `v6` decoded ROUGE-L `0.2618` / subtree `0.2837` (cheat `0.200`, `wrong_passage_abstain=0.84`, `empty_memory_abstain=True`); `v7` Ep 10 raises `oracle_ep_root_acc` `0.3576 -> 0.3870` (`valid` `0.4565` at Ep 9) and `feeling` `0.1298 -> 0.1535`, `prediction` `0.1047 -> 0.1342`, while `eval_naomi_mind.py --with-usvs-score` exposes why naive parent-climbing `graft` hurt USVS meaning (`0.2395 -> 0.2086`). Next (`v8`): structural `LAYER_FACT` episode masking + clean `graft` supervision + USVS semantic scoring (`tree_usvs_cosine`, `score_pair`) |
-| Reason | `MindLoopNet` multi-hop message passing across syntactic + referent/concept/coref web bridges with differentiable PonderNet adaptive halting (`mean_steps ~ 4.8-5.0`) |
+| Reason | WRITE loop answers typed stories, 22 of 24 on a set frozen before scoring, none wrong (2026-12-22, `src/naomi/write_loop.py`); `MindLoopNet` multi-hop message passing across syntactic + referent/concept/coref web bridges with differentiable PonderNet adaptive halting (`mean_steps ~ 4.8-5.0`) |
 | Speak | **live (`src/naomi/decoder.py`, `src/naomi/orderer.py`):** deterministic lexicon + `NaomiOrderer` (`runs/naomi_orderer/usvs3_best.pt`) realizes USVS `Tree`s (`roundtrip_meaning=0.6303` on test; no token LM) |
 | Any language | working at curriculum scale (archived code), not yet at real-text scale |
 

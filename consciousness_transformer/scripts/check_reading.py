@@ -150,7 +150,7 @@ if __name__ == "__main__":
     ap.add_argument("--skip", type=int, default=0, help="leave out the first sentences (0-399 were used while changing the grammar)")
     ap.add_argument("--retries", type=int, default=0)
     ap.add_argument("--out", default="")
-    ap.add_argument("--ckpt", default=str(ROOT / "runs" / "write_loop_2026-12-22" / "main_seed0.pt"))
+    ap.add_argument("--ckpt", default=str(ROOT / "runs" / "write_loop_typed_2026-12-22" / "best.pt"))
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
     if a.treebank:

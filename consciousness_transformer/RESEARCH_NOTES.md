@@ -5610,3 +5610,31 @@ Probes on `main_seed0.pt`, CPU, small n. (1) Exhaustive rule application solves 
 Limits of (4): the lookup is a hand-written probe, not in `src/naomi`. It works by exact name, the added facts are only about other people, and all rules are still read, so it says nothing yet about a memory with thousands of rules or facts about the same person.
 
 Next: fix question and "if" sentence reading, move lookup into Memory, then real story text. Probes: `scripts/probes/`.
+
+
+### Read + Remember + Reason: typed English and large memories work end to end; what still does not (2026-12-22) -> branch Claude_Redemption
+**Reading.** Rules in the grammar file for questions ("what does John find"), if/when/unless sentences, "and" joining clauses, negated and short "is"; capitals decide names, with counts learned from text for sentence starts (`quantum_parser/scripts/build_casing.py`); WordNet verb frames say which verbs take an object, a receiver or a state. The part of speech and word features in a tree now come from the chosen reading, not from the tagger's first guess. Typed set: 22 -> 75 of 78 (dev), 28 -> 74 of 78 (held out, same author). Independent check, 900 UD sentences not used for tuning: right head 57.9 -> 61.2%, head and relation 50.7 -> 55.0%, whole tree 13.3 -> 16.2%.
+
+**What a sentence states** (`naomi.statements`). Found and fixed, each could have produced a false "verified": passives read as active, "no dog eats" and "was not happy" stored as true, "unless" denying the wrong half, when/unless sentences taken for facts, "can" and "might" taken for "does", "a fish or a cake", "a red apple" and "in a barn" losing their condition, "does not eat a fish" meeting "does not eat an animal", "she" in two sentences taken for one person. 17 follow-or-not cases in `tests/test_typed_english.py`.
+
+**Memory.** Lookup (`naomi.lookup`) walks links back from the question, says why each statement was read, starts with 8 and widens to 32. It orders, it never answers. Storing no longer slows down with size (2,000 statements: 63 s -> 0.6 s). New: save/load, confidence lowered for words the reader could not place, contradicting statements reported and counted against the answer, traces that reach the source through kept thoughts.
+
+**Loop.** `main_seed0` answered none of the 17 answerable dev stories even with the trees right, because helper words ("does", "the") were in the tree and it had never seen them; the loop's view now leaves out helpers that carry nothing it knows, which gave 16 of 20 (memory keeps them). Trained on for 2,600 + 1,300 steps on this CPU with typed-looking problems, who-questions, "is", crowds of general statements, denied and placed conditions. Stories right, old weights -> new, both with the new reader and memory: dev 16 -> 20 of 20, held out 14 -> 18 of 20, fresh 21 -> 26 of 30, final (written before scoring) 16 -> 22 of 24. Wrong answers: none. Part of each score is correct silence: of the items that have an answer, it gave 15 of 17 (held out), 13 of 17 (fresh), 13 of 15 (final). The older panels hold (4/5/6/8 steps: 98.5/97.5/91.5/83.0%, n=200); new words fell slightly, 97.5 -> 95.0% at 3 steps between the two rounds. One seed.
+
+**Large memories** (`scripts/check_memory.py`, correct trees, right = follows from the whole memory):
+- depth 2 | others 0 same person 0 general 0 | right 20/20 wrong 0 | read 7 | store 0.0s answer 0.05s | peak 1.0 GB
+- depth 2 | others 20000 same person 0 general 0 | right 5/5 wrong 0 | read 6 | store 8.6s answer 0.04s | peak 1.3 GB
+- depth 2 | others 0 same person 1000 general 0 | right 20/20 wrong 0 | read 8 | store 0.4s answer 0.02s | peak 1.3 GB
+- depth 2 | others 0 same person 0 general 1000 | right 20/20 wrong 0 | read 14 | store 1.1s answer 0.56s | peak 1.3 GB
+- depth 2 | others 5000 same person 1000 general 1000 | right 20/20 wrong 0 | read 8 | store 4.2s answer 0.38s | peak 1.3 GB
+- depth 5 | others 0 same person 0 general 0 | right 20/20 wrong 0 | read 10 | store 0.0s answer 6.54s | peak 1.3 GB
+- depth 5 | others 20000 same person 0 general 0 | right 5/5 wrong 0 | read 11 | store 9.6s answer 4.54s | peak 1.3 GB
+- depth 5 | others 0 same person 1000 general 0 | right 20/20 wrong 0 | read 8 | store 0.5s answer 0.59s | peak 1.3 GB
+- depth 5 | others 0 same person 0 general 1000 | right 16/20 wrong 0 | read 25 | store 1.3s answer 6.83s | peak 1.3 GB
+
+Times at 5 steps were taken while the test suite was running, so they are too high.
+
+**Still failing.** Words with several senses: "hammer" is taken for the part of a gun, so it is not a tool (3 stories). Denied conditions without an object ("does not work"). Possessors ("John's dog" next to "Mary's dog"): withheld, not wrong. "Given a ring by the king": "by" attached to the ring. Lower-case first words that are also names (Dawn, Violet). Pronouns across sentences are not resolved.
+Real prose: on 150 Grimm sentences of 3-20 words, every word finds a place in 59, as before (58). The rules help typed sentences, not yet stories.
+
+**Questions for the owner.** (1) *Meaning lives in USVS* does not hold for categories: a horse holds 3% of what "animal" means (cow, snake, sheep, mouse too), a poppy 80% of "flower". The check and the lookup therefore still use WordNet's category links. (2) One sense per word for the whole memory: the first use decides. Harmless in a story, wrong for a large fact base. (3) `perception_readings.py` matches English sentences by length and word position in Python, against the no-patterns rule; the encoder imports it. (4) The learned encoder that should take over where the parser fails cannot load: its checkpoint is for an older USVS. (5) The view drops tense: "John ate" and "John will eat" are the same to the loop.
