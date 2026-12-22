@@ -21,6 +21,7 @@ import numpy as np
 from .reader import FN_PREFIX, _sense_space
 from .score import axis_weights
 from .tree import compact, walk
+from .statements import STATUS_HYPOTHESIS, STATUS_RETRACTED, STATUS_STATED, STATUS_VERIFIED, Operators
 from .types import KIND_NAME, LAYERS, REL_ROOT, Node, Tree
 
 LAYER_CURRENT, LAYER_SHORT, LAYER_LONG, LAYER_FACT = LAYERS
@@ -29,6 +30,8 @@ LAYER_RANK: Dict[str, int] = {name: i for i, name in enumerate(LAYERS)}
 WEB_REFERENT = "REFERENT"
 WEB_CONCEPT = "CONCEPT"
 WEB_OPERATOR = "OPERATOR"
+WEB_VARIABLE = "VARIABLE"
+WEB_INSTANCE = "INSTANCE"
 
 RULE_NONE = "no_candidates"
 RULE_REUSE = "reuse_lemma_sense"
@@ -59,9 +62,20 @@ def _norm_vec(v: Optional[np.ndarray]) -> Optional[np.ndarray]:
 
 
 @dataclass
+class Trust:
+    """Where a record came from and how far to believe it. Kept inside the record's provenance."""
+    status: str = STATUS_STATED
+    confidence: float = 1.0
+    source_id: str = ""
+    claimant: str = ""
+    premises: Tuple[int, ...] = ()
+    bindings: Dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
 class WebNode:
     key: str
-    kind: str                          # WEB_REFERENT | WEB_CONCEPT | WEB_OPERATOR
+    kind: str                          # WEB_REFERENT | WEB_CONCEPT | WEB_OPERATOR | WEB_VARIABLE | WEB_INSTANCE
     label: str                         # display token / lemma
     sense: Optional[str] = None
     usvs_vec: Optional[np.ndarray] = None
@@ -117,6 +131,7 @@ class Memory:
         self._adj_in: Dict[str, List[WebEdge]] = defaultdict(list)
         self._lemma_sense: Dict[str, str] = {}
         self.trust_fact_ingest: bool = bool(trust_fact_ingest)
+        self._ops: Optional[Operators] = None
 
     @property
     def usvs(self):
@@ -215,9 +230,20 @@ class Memory:
         return f.senses[0], RULE_FIRST
 
     # -- web nodes & edges ---------------------------------------------------
-    def _web_key(self, n: Node) -> Tuple[str, str]:
+    @property
+    def ops(self) -> Operators:
+        if self._ops is None:
+            self._ops = Operators(self.usvs)
+        return self._ops
+
+    def _web_key(self, n: Node, tree_id: int) -> Tuple[str, str]:
         if n.kind == KIND_NAME:
             return f"R:{n.token}", WEB_REFERENT
+        if n.instance is not None:
+            return f"I:{n.instance}", WEB_INSTANCE
+        if self.ops.is_variable(n):
+            # An open slot belongs to its own statement: filling it in one must not touch the others.
+            return f"V:{tree_id}:{n.token_index}", WEB_VARIABLE
         sid = n.sense or (n.senses[0] if n.senses else None)
         if sid and sid.startswith(FN_PREFIX):
             return f"O:{sid}", WEB_OPERATOR
@@ -226,7 +252,7 @@ class Memory:
         return f"C:{n.lemma}:{n.pos}", WEB_CONCEPT
 
     def _touch_web_node(self, n: Node, tree_id: int) -> str:
-        key, wkind = self._web_key(n)
+        key, wkind = self._web_key(n, tree_id)
         wnode = self.web_nodes.get(key)
         if wnode is None:
             vec = None if wkind == WEB_REFERENT else self._node_vec(n)
@@ -351,6 +377,40 @@ class Memory:
         self._wire_record(nid, tree, layer, prov, parent_nid=None)
         return nid
 
+    # -- trace and trust -----------------------------------------------------
+    def trust_of(self, nid: int) -> Trust:
+        """Trust fields of a record; records stored without any count as stated by an unnamed source."""
+        p = self._recs[nid].provenance
+        return Trust(**{k: p[k] for k in Trust.__dataclass_fields__ if k in p})
+
+    def _set_trust(self, nid: int, **kw) -> None:
+        self._recs[nid].provenance.update(kw)
+
+    def write(self, tree: Tree, premises: Sequence[int], *, status: str, confidence: float,
+              bindings: Optional[Dict[str, str]] = None, layer: str = LAYER_CURRENT) -> int:
+        """Store a derived statement. It must cite live premises and may not be surer than the weakest of them."""
+        if not premises or any(p not in self._recs or self.trust_of(p).status == STATUS_RETRACTED for p in premises):
+            raise ValueError("A derived statement needs live premises")
+        if status not in (STATUS_VERIFIED, STATUS_HYPOTHESIS):
+            raise ValueError(f"Not a derived status: {status!r}")
+        if layer == LAYER_FACT:
+            raise PermissionError("Derived statements reach the fact layer only through promote")
+        ceiling = min(self.trust_of(p).confidence for p in premises)
+        return self.store(tree, layer, vars(Trust(
+            status=status, confidence=min(confidence, ceiling), premises=tuple(premises), bindings=dict(bindings or {}))))
+
+    def retract(self, nid: int) -> List[int]:
+        """Withdraw a record and every record that depended on it. Nothing is deleted, so the trace survives."""
+        gone, todo = [], [nid]
+        while todo:
+            k = todo.pop()
+            if k not in self._recs or self.trust_of(k).status == STATUS_RETRACTED:
+                continue
+            self._set_trust(k, status=STATUS_RETRACTED)
+            gone.append(k)
+            todo.extend(o for o in self._recs if k in self.trust_of(o).premises)
+        return gone
+
     def store_all(self, trees: Iterable[Tree], layer: str = LAYER_CURRENT, provenance=None) -> List[int]:
         return [self.store(t, layer, provenance) for t in trees]
 
@@ -439,6 +499,8 @@ class Memory:
         self._require_writable_layer(target)
         if LAYER_RANK[target] <= cur_rank:
             return None
+        if target == LAYER_FACT and self.trust_of(nid).status in (STATUS_HYPOTHESIS, STATUS_RETRACTED):
+            raise PermissionError("Hypotheses and retracted statements cannot become facts")
 
         orig_layer = r.layer
         r.layer = target

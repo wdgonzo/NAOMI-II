@@ -75,6 +75,7 @@ class Node:
     subtypes: List[str] = field(default_factory=list)  # the tagger's own subtype names (diagnostic only)
     children: List["Node"] = field(default_factory=list)
     originally: Optional[str] = None  # original POS before phrase-coordination promotion (e.g. "CCONJ")
+    instance: Optional[str] = None    # which particular one (two people's dogs share a concept, not an instance)
 
 
 @dataclass

@@ -42,6 +42,8 @@ def node_to_dict(n: Node) -> dict:
          "subtypes": list(n.subtypes), "children": [node_to_dict(c) for c in n.children]}
     if n.originally is not None:
         d["originally"] = n.originally
+    if n.instance is not None:
+        d["instance"] = n.instance
     return d
 
 
@@ -49,7 +51,7 @@ def node_from_dict(d: dict) -> Node:
     return Node(rel=d["rel"], token=d["token"], token_index=d["token_index"], lemma=d["lemma"], pos=d["pos"],
                 kind=d["kind"], senses=list(d["senses"]), sense=d["sense"], label=d["label"],
                 subtypes=list(d["subtypes"]), children=[node_from_dict(c) for c in d["children"]],
-                originally=d.get("originally"))
+                originally=d.get("originally"), instance=d.get("instance"))
 
 
 def tree_to_dict(t: Tree) -> dict:
