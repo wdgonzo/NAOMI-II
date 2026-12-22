@@ -141,6 +141,16 @@ class CompactVecTable:
         idx = torch.tensor(vids, dtype=torch.long, device=device)
         return tbl[idx].float()
 
+    def randomize(self, seed: int = 0) -> None:
+        """USVS control: each concept keeps its own fixed point but the point means nothing."""
+        g = np.random.default_rng(seed)
+        for i in range(1, len(self._vecs)):
+            v = np.zeros(self.dim, dtype=np.float32)
+            ix = g.choice(self.dim, int((self._vecs[i] != 0).sum()), replace=False)
+            v[ix] = g.standard_normal(len(ix))
+            self._vecs[i] = v / np.linalg.norm(v)
+        self._tensor = None
+
     def state_dict_compact(self) -> dict:
         return {
             "dim": self.dim,
@@ -570,6 +580,8 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--eval-only", action="store_true")
     ap.add_argument("--eval-split", choices=["valid", "test"], default="valid")
+    ap.add_argument("--vectors", choices=["real", "random"], default="real",
+                    help="random = USVS control; use a separate --out. Links between sentences still come from real USVS")
     ap.add_argument("--with-decoder", action="store_true", default=True)
     ap.add_argument("--no-decoder", dest="with_decoder", action="store_false")
     args = ap.parse_args()
@@ -642,6 +654,11 @@ def main() -> None:
             f"| t_stats={t_stats} | v_stats={v_stats}"
         )
 
+    if args.vectors == "random":
+        if args.eval_only and args.eval_split == "test":
+            ap.error("--vectors random supports the valid split only")
+        vec_table.randomize(args.seed)
+        print("[control] concept vectors replaced by random points")
     vec_table.pin(device)
 
     if args.eval_only:
@@ -659,7 +676,8 @@ def main() -> None:
             vec_table.pin(device)
         else:
             eval_pos, eval_neg = valid_pos, valid_neg
-        metrics = evaluate(model, eval_pos, eval_neg, vec_table, decoder, usvs, device)
+        # The counterfactual check re-encodes with real vectors, so it does not apply to the control.
+        metrics = evaluate(model, eval_pos, eval_neg, vec_table, decoder, usvs, device, max_cf=0 if args.vectors == "random" else 80)
         out_json = args.out.with_name(f"eval_{args.eval_split}.json")
         out_json.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
         print(f"[eval {args.eval_split}] { {k: v for k, v in metrics.items() if k != 'samples'} }")
@@ -757,7 +775,7 @@ def main() -> None:
                 )
 
         sched.step()
-        val_m = evaluate(model, valid_pos, valid_neg, vec_table, decoder, usvs, device, max_cf=40)
+        val_m = evaluate(model, valid_pos, valid_neg, vec_table, decoder, usvs, device, max_cf=0 if args.vectors == "random" else 40)
         compact = {k: v for k, v in val_m.items() if k != "samples"}
         ep_loss = round(float(np.mean(ep_losses)), 4)
         _log(f"[ep {ep}/{args.epochs}] loss={ep_loss:.4f} ({time.time() - t_ep:.1f}s) valid={compact}")

@@ -47,18 +47,26 @@ def is_operator(n: Node) -> bool:
 
 
 @lru_cache(maxsize=200000)
-def is_a(sense: str, category: str) -> bool:
-    """Category links from WordNet (the same relations USVS is built from)."""
-    if sense == category:
-        return True
+def _categories(sense: str) -> frozenset:
+    out: Set[str] = {sense}
     try:
         from nltk.corpus import wordnet as wn
-        return category in {h.name() for h in wn.synset(sense).closure(lambda s: s.hypernyms() + s.instance_hypernyms())}
+        todo = [wn.synset(sense)]
+        while todo:
+            for h in (lambda x: x.hypernyms() + x.instance_hypernyms())(todo.pop()):
+                if h.name() not in out:
+                    out.add(h.name())
+                    todo.append(h)
     except Exception:
-        return False
+        pass
+    return frozenset(out)
 
 
-@lru_cache(maxsize=200000)
+def is_a(sense: str, category: str) -> bool:
+    """Category links from WordNet (the same relations USVS is built from)."""
+    return category in _categories(sense)
+
+
 def is_person(sense: str) -> bool:
     return is_a(sense, "person.n.01")
 
@@ -71,9 +79,9 @@ class Operators:
         self.axes: List[str] = [a for a in usvs.axes if ":" not in a]
         index = {a: i for i, a in enumerate(usvs.axes)}
         self._cols = np.array([index[a] for a in self.axes], dtype=np.int64)
-        self._pos = {a: i for i, a in enumerate(self.axes)}
         self._zero = np.zeros(len(self.axes), dtype=np.float32)
         self._cache: Dict[Tuple[str, ...], np.ndarray] = {}
+        self._active: Dict[tuple, frozenset] = {}
 
     def dims(self, n: Node) -> np.ndarray:
         if n.kind == KIND_NAME or not is_operator(n):
@@ -88,8 +96,12 @@ class Operators:
         return out
 
     def has(self, n: Node, *axes: str) -> bool:
-        d = self.dims(n)
-        return any(a in self._pos and d[self._pos[a]] > 0 for a in axes)
+        key = (n.kind, n.sense, *n.senses)
+        on = self._active.get(key)
+        if on is None:
+            d = self.dims(n)
+            on = self._active[key] = frozenset(a for a, x in zip(self.axes, d) if x > 0)
+        return not on.isdisjoint(axes)
 
     # -- the three kinds of open slot (design section 4)
     def is_variable(self, n: Node) -> bool:
@@ -128,6 +140,28 @@ class Statement:
     bindings: Dict[str, str] = field(default_factory=dict)
     layer: str = LAYER_CURRENT
     memory_id: Optional[int] = None     # the Memory record this came from or was saved to
+    _seen: dict = field(default_factory=dict, repr=False, compare=False)
+
+    # The tree of a stored statement does not change, so its analysis is done once.
+    def parts(self, ops: "Operators"):
+        """(conditions, consequence) if this is a general statement, else None."""
+        if 0 not in self._seen:
+            self._seen[0] = split_conditional(self.tree, ops)
+        return self._seen[0]
+
+    def clause(self, ops: "Operators") -> "Clause":
+        if 1 not in self._seen:
+            self._seen[1] = clause_of(self.tree.root, ops)
+        return self._seen[1]
+
+    def key(self, ops: "Operators") -> tuple:
+        if 2 not in self._seen:
+            self._seen[2] = _clause_key(self.clause(ops), self.sid, ops)
+        return self._seen[2]
+
+    def changed(self) -> None:
+        """Call after editing ``tree`` in place."""
+        self._seen.clear()
 
 
 @dataclass
@@ -246,12 +280,12 @@ def derivations(general: Statement, facts: Sequence[Statement], ops: Operators):
 
     Used by the check and by the training-data generator. The model never calls it.
     """
-    parts = split_conditional(general.tree, ops)
+    parts = general.parts(ops)
     if parts is None:
         return
     conditions, then = parts
     slots = _slots(conditions, general.sid, ops)
-    ready = [(f, clause_of(f.tree.root, ops)) for f in facts if split_conditional(f.tree, ops) is None]
+    ready = [(f, f.clause(ops)) for f in facts if f.parts(ops) is None]
 
     def go(i: int, bind: _Bind, used: Tuple[int, ...]):
         if i == len(conditions):
@@ -290,8 +324,8 @@ def _clause_key(c: Clause, sid: int, ops: Operators) -> Tuple:
 
 def check(tree: Tree, premises: Sequence[Statement], ops: Operators) -> CheckResult:
     """Do exactly these premises, with the one general statement among them, give ``tree``?"""
-    general = [p for p in premises if split_conditional(p.tree, ops) is not None]
-    facts = [p for p in premises if split_conditional(p.tree, ops) is None]
+    general = [p for p in premises if p.parts(ops) is not None]
+    facts = [p for p in premises if p.parts(ops) is None]
     if len(general) != 1 or not facts or any(p.status not in ASSERTABLE for p in premises):
         return CheckResult(False)
     want = content_key(tree, -1, ops)
@@ -330,8 +364,7 @@ class ThoughtWeb:
 
     def find(self, tree: Tree) -> Optional[Statement]:
         key = content_key(tree, -1, self.ops)
-        return next((s for s in self.live() if split_conditional(s.tree, self.ops) is None
-                     and content_key(s.tree, -1, self.ops) == key), None)
+        return next((s for s in self.live() if s.parts(self.ops) is None and s.key(self.ops) == key), None)
 
     def retract(self, sid: int) -> List[int]:
         """Withdraw a statement and everything that depended on it."""
@@ -354,8 +387,8 @@ class ThoughtWeb:
 
     def support(self, sid: int) -> float:
         """Confidence after independent agreement. Statements that share any original source count once."""
-        key = content_key(self.items[sid].tree, sid, self.ops)
-        same = sorted((s for s in self.live() if s.status in ASSERTABLE and content_key(s.tree, s.sid, self.ops) == key),
+        key = self.items[sid].key(self.ops)
+        same = sorted((s for s in self.live() if s.status in ASSERTABLE and s.key(self.ops) == key),
                       key=lambda s: -s.confidence)
         seen: Set[str] = set()
         doubt = 1.0

@@ -17,6 +17,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
@@ -423,6 +424,8 @@ def save_usvs(u: USVS, out_dir) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
         out / "usvs.npz",
+        fingerprint=np.asarray(u.fingerprint),
+        axes=np.asarray(u.axes),
         core_words=np.asarray(u.core_words),
         core_coords=u.core_coords,
         sense_ids=np.asarray(u.sense_ids),
@@ -456,10 +459,20 @@ def _load_base(in_dir) -> USVS:
     m = json.loads((p / "usvs_meta.json").read_text(encoding="utf-8"))
     with gzip.open(p / "usvs_senses.json.gz", "rt", encoding="utf-8") as f:
         sense_lemmas = json.load(f)
+    # The vectors and their axis names are separate files and only one is committed, so they can come from
+    # different builds, which reorders thousands of axes without any error. Trust the names saved with the vectors.
+    if "axes" in z.files:
+        fingerprint, axes = str(z["fingerprint"]), [str(a) for a in z["axes"]]
+        if fingerprint != m["fingerprint"]:
+            warnings.warn(f"{p / 'usvs_meta.json'} is from another USVS build; using the axis names saved in usvs.npz", RuntimeWarning, stacklevel=3)
+    else:
+        fingerprint, axes = m["fingerprint"], m["axes"]
+        warnings.warn(f"{p / 'usvs.npz'} predates the axis check, so its axes cannot be verified. "
+                      "Rebuild with scripts/build_usvs.py if usvs_meta.json was changed since", RuntimeWarning, stacklevel=3)
     return USVS(
         version=m["version"],
-        fingerprint=m["fingerprint"],
-        axes=m["axes"],
+        fingerprint=fingerprint,
+        axes=axes,
         core_words=[str(w) for w in z["core_words"]],
         core_coords=z["core_coords"],
         sense_ids=[str(s) for s in z["sense_ids"]],

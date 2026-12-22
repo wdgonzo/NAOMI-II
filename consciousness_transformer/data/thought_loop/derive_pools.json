@@ -1,0 +1,47 @@
+{
+ "note": "Concept pools for scripts/derive_problems.py. In each category the last 3 members are held out for testing. Categories do not overlap.",
+ "categories": {
+  "animal.n.01": ["horse.n.01", "dog.n.01", "cow.n.01", "snake.n.01", "sheep.n.01", "mouse.n.01", "duck.n.01", "owl.n.01", "cat.n.01", "goose.n.01", "shark.n.01"],
+  "flower.n.01": ["poppy.n.01", "peony.n.01", "daisy.n.01", "columbine.n.01", "larkspur.n.01", "verbena.n.01", "gentian.n.01", "orchid.n.01", "snapdragon.n.01", "wallflower.n.01"],
+  "vehicle.n.01": ["car.n.01", "ship.n.01", "airplane.n.01", "truck.n.01", "boat.n.01", "submarine.n.01", "wagon.n.01", "jeep.n.01", "barge.n.01", "skiff.n.01"],
+  "fruit.n.01": ["avocado.n.01", "lemon.n.01", "pear.n.01", "melon.n.01", "grape.n.01", "apple.n.01", "blackberry.n.01", "strawberry.n.01", "orange.n.01", "citron.n.01"],
+  "musical_instrument.n.01": ["piano.n.01", "drum.n.01", "violin.n.01", "bugle.n.01", "guitar.n.01", "banjo.n.01", "gong.n.01", "harp.n.01", "flute.n.01", "bagpipe.n.01"],
+  "garment.n.01": ["coat.n.01", "shirt.n.01", "suit.n.01", "slacks.n.01", "robe.n.01", "swimsuit.n.01", "necktie.n.01", "jacket.n.01", "poncho.n.01", "sweatshirt.n.01"],
+  "furniture.n.01": ["bed.n.01", "chair.n.01", "desk.n.01", "bench.n.01", "cabinet.n.01", "bookcase.n.01", "sofa.n.01", "wardrobe.n.01", "stool.n.01", "crib.n.01"],
+  "building.n.01": ["house.n.01", "hotel.n.01", "hospital.n.01", "barn.n.01", "theater.n.01", "garage.n.01", "restaurant.n.01", "temple.n.01", "palace.n.01", "chapel.n.01"],
+  "beverage.n.01": ["coffee.n.01", "whiskey.n.01", "milk.n.01", "beer.n.01", "wine.n.01", "champagne.n.01", "tea.n.01", "brandy.n.01", "sherry.n.01"],
+  "weapon.n.01": ["rifle.n.01", "pistol.n.01", "sword.n.01", "musket.n.01", "bayonet.n.01", "revolver.n.01", "spear.n.01", "shotgun.n.01", "carbine.n.01"]
+ },
+ "event_verbs": {
+  "train": ["lose.v.01", "find.v.01", "visit.v.01", "buy.v.01", "sell.v.01", "paint.v.01", "break.v.02", "hide.v.01", "borrow.v.01", "clean.v.01", "steal.v.01", "pull.v.01", "burn.v.01", "repair.v.01", "watch.v.01", "guard.v.01"],
+  "test": ["photograph.v.01", "polish.v.01", "rent.v.01", "admire.v.01", "wash.v.01"]
+ },
+ "state_verbs": {
+  "train": ["feel.v.01", "become.v.01"],
+  "test": ["feel.v.01", "become.v.01"]
+ },
+ "states": {
+  "train": ["sad.a.01", "happy.a.01", "angry.a.01", "proud.a.01", "tired.a.01", "hungry.a.01", "strong.a.01", "brave.a.01", "weak.a.01", "rich.a.01", "free.a.01", "warm.a.01", "quiet.a.01", "careful.a.01"],
+  "test": ["afraid.a.01", "wise.a.01", "generous.a.01", "guilty.a.01", "patient.a.01"]
+ },
+ "names": ["anna", "bob", "clara", "david", "ella", "finn", "greta", "hugo", "iris", "jonas"],
+ "words": {
+  "if": "fn.en.if.1",
+  "and": "fn.en.and.1",
+  "not": "fn.en.not.1",
+  "a": "fn.en.a.1",
+  "they": ["fn.en.they.1", "fn.en.they.2"],
+  "what": "fn.en.what.1",
+  "how": "fn.en.how.1"
+ },
+ "variables": {
+  "train": {
+   "someone": "fn.en.someone.1"
+  },
+  "test": {
+   "anyone": "fn.en.anyone.1",
+   "everyone": "fn.en.everyone.1",
+   "somebody": "fn.en.somebody.1"
+  }
+ }
+}
