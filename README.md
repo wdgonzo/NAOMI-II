@@ -1,5 +1,8 @@
 # NAOMI
 
+NAOMI separates knowing from thinking: knowledge is stored, reasoning is trained. How it works, in two pages:
+[`NAOMI_MODEL.md`](consciousness_transformer/dev/design/NAOMI_MODEL.md).
+
 ## Start here (new agent? read in this order)
 
 1. This file (`README.md`) — what NAOMI is, repo map, setup.

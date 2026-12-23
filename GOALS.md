@@ -15,6 +15,11 @@ how to perceive, recall, infer, respond); all content lives in a graph/tensor
 memory, written by ordinary graph/tensor writes, never by training. See
 `consciousness_transformer/MIND_ARCHITECTURE.md` for the design contract.
 
+**What NAOMI is for (owner, 2026-12-23).** It separates knowing from thinking: knowledge is stored, reasoning is trained, so it can
+learn on the device by writing to memory. Three parts, one shared space: an encoder (language to meaning trees), a memory, and a
+trained loop that walks the memory and writes thoughts until it can answer; USVS is the space all three speak in. If something is
+neither stored nor trained, it does not belong. The model in detail: `consciousness_transformer/dev/design/NAOMI_MODEL.md`.
+
 ## Goal status at a glance
 
 | Goal | Status |

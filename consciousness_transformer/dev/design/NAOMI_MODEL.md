@@ -1,0 +1,87 @@
+# NAOMI: what it is and how the model works
+
+Agreed with the owner, 2026-12-23. This is the design the code has to follow. Older proposals in this folder are history.
+
+## The point
+
+**NAOMI separates knowing from thinking.** Knowledge is stored, reasoning is trained. Learning a new fact means writing it to
+memory, never retraining, so it can learn on the device it runs on.
+
+1. **Encoder**: turns language into meaning trees, using that language's grammar and lexicon files.
+2. **Memory**: holds facts, rules and working thoughts, each with its certainty and time.
+3. **Loop**: the trained reasoning. It walks the memory and writes thoughts until it can answer.
+
+**USVS** is the space all three speak in. If something is neither stored nor trained, it does not belong. No fallbacks.
+
+## Who does what
+
+| | given | learned | taught by |
+|---|---|---|---|
+| Encoder | grammar file, lexicon file, USVS | which tree a sentence has, what its form implies | trees made by people; the grammar as a teacher |
+| Memory | what was read and thought | nothing: it is storage | - |
+| Loop | trees with weights, USVS points, links | what every dimension does, where to look, what to write, when to stop | right answers only |
+
+The encoder says what the *form* of a sentence says ("he laughed, and said" implies a somebody who said). The loop works out
+what follows in the *world* (who that is; that you no longer have what you gave away).
+
+## USVS
+
+A meaning is a sparse point on about 32,600 axes, each traceable to a dictionary relation or a line in a data file. Words that
+share a dimension share its use: "never", "nobody" and Spanish "no" lie on NOT. A name has no point: it is a variable. A pronoun,
+spoken or implied, is a variable with a description (SOMEONE, KNOWN, MALE).
+
+Certainty and time are USVS too, not numbers beside a sentence: how open something is, is its place on MAYBE; "before" links two
+events.
+
+## The loop, step by step
+
+**The graph.** Every word of every statement in reach is a node. A node starts as a learned projection of its USVS point (several
+possible meanings: a weighted mix, sharpened by context), its relation, and whether it is a name.
+
+**Links** between nodes, all of them facts about storage: head and dependent, same statement, same name, earlier or later in the
+text, part of the question. Two more come from vector math: how close two points are, and how much of one lies within the other
+("dog" within "animal").
+
+**One step** (the same weights every time):
+1. *Look*: every node attends to every other. The score is vector math (query times key) plus a learned weight for each link. So
+   it compares meanings and follows the graph in one operation.
+2. *Write*: the loop adds one thought to the graph: a head and its parts, each a pointer into the graph (stored words or earlier
+   thoughts), and its own values on the function-word dimensions (this is NOT so, this holds AFTER that, this is MAYBE so).
+   Pointers are soft while training, so the whole chain learns from the answer. Taking the strongest one of each gives a readable
+   trace.
+3. *Stop or go on*: a learned probability of stopping. More steps cost a little.
+
+**The answer** is a pointer too: to a word in the graph, or to one of the words the language's lexicon has for yes (TRUE), no
+(NOT), maybe (MAYBE) and not known (UNKNOWN). There is no vocabulary to predict from.
+
+## Two rules for the code
+
+1. **The loop's code never names a dimension.** It sees vectors and links. Training decides what NOT or MAYBE does. A test checks
+   the source for this. The names are for people, and live in data files.
+2. **Nothing between the encoder and the loop decides anything**: not which meaning, not who "he" is, not what follows, not
+   whether an answer may be given.
+
+## Training
+
+Answers come from simulated worlds: who has what, who is where, what came first, what holds of every dog. The simulator describes
+a world in sentences, the encoder reads them, the loop is asked and told only the right answer. The simulator knows what "not"
+means; it is a teacher and never part of NAOMI. All kinds of puzzle are mixed in one story, many of them absurd ("the bread ate
+the dog"), so that neither likelihood nor the kind of puzzle gives the answer away. Real stories with questions written by people
+come after.
+
+Learned rules go into a memory layer of their own, in the same form as anything read, with their certainty and the sentences they
+come from.
+
+## How we know it thinks
+
+- longer chains than in training; words, and combinations, it never met
+- memory swapped for another story: the answer changes. Emptied: it does not know
+- the same loop held to one step, and one that sees only the question: both must be clearly worse
+- a dimension scrambled: what depends on it fails, the rest stays
+- Spanish, with a loop trained on English
+
+## What was wrong before (removed)
+
+Hand-written logic for if, not, all and some produced the training steps and could veto answers; function words such as tenses
+were dropped before the loop saw them; meanings and pronouns were chosen outside the loop; confidence was a number beside the
+sentence.
