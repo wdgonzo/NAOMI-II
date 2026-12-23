@@ -1,0 +1,98 @@
+"""The loop: it names no dimension, it only gets storage, and its answers are pointers."""
+import ast
+import json
+import random
+import re
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+
+from naomi import loop as L
+from naomi.reader import _sense_space
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_no_dimension_is_named_in_the_loop():
+    """What NOT, MAYBE or BEFORE does is for training to find out. The only place their names may stand is data."""
+    names = {a for a in _sense_space().axes if ":" not in a}
+    tree = ast.parse((ROOT / "src" / "naomi" / "loop.py").read_text())
+    doc = {id(n.body[0].value) for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef)) and n.body
+           and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+    said = {w for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in doc for w in re.findall(r"[A-Z_]+", n.value)}
+    said |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    assert not said & (names - {"I"}), said & names
+
+
+def test_the_loop_imports_no_rules():
+    src = (ROOT / "src" / "naomi" / "loop.py").read_text()
+    assert set(re.findall(r"^\s*from \.(\w+) import", src, re.M)) <= {"tree", "types", "memory"}
+
+
+@pytest.fixture(scope="module")
+def made():
+    from train_loop import USUAL, Maker
+    mk = Maker(_sense_space())
+    return mk, mk.many(12, 5, **USUAL)
+
+
+def test_every_word_reaches_the_loop(made):
+    from naomi.tree import token_nodes
+    mk, items = made
+    for p, g in items:
+        trees = [mk.read(s)[0] for s in [*p.story, p.question]]
+        assert len(g.words) == 1 + len(mk.graph.answers) + sum(len(token_nodes(t)) for t in trees)
+
+
+def test_answers_are_pointers_and_stopping_adds_up(made):
+    mk, items = made
+    u = _sense_space()
+    m = L.Loop(len(u.axes), L.function_axes(u), width=32, heads=4).eval()
+    b = L.Batch([g for _p, g in items], mk.graph.points)
+    o = m(b, 4, len(mk.graph.answers))
+    assert torch.allclose(o.stop.sum(0), torch.ones(len(items)), atol=1e-5)
+    assert torch.allclose(o.how.exp().sum(-1), torch.ones(4, len(items)), atol=1e-4)
+    n = b.n
+    assert (o.what.exp()[:, :, : 1 + len(mk.graph.answers)] < 1e-6).all() and o.what.shape[-1] == n
+    loss, _ = m.loss(o, b)
+    loss.backward()
+    assert all(p.grad is not None and torch.isfinite(p.grad).all() for k, p in m.named_parameters())
+    assert m.part_q.weight.grad.abs().sum() > 0 and m.tone.weight.grad.abs().sum() > 0        # the thoughts are taught by the answer
+
+
+def test_saved_and_loaded_it_answers_the_same(made, tmp_path):
+    mk, items = made
+    u = _sense_space()
+    m = L.Loop(len(u.axes), L.function_axes(u), width=32, heads=4).eval()
+    m.save(tmp_path / "m.pt", u)
+    m2, _ = L.Loop.load(tmp_path / "m.pt", u)
+    b = L.Batch([g for _p, g in items], mk.graph.points)
+    assert torch.allclose(m(b, 3, 4).how, m2(b, 3, 4).how, atol=5e-2)
+
+
+# ------------------------------------------------------------------ the worlds that teach it
+def test_worlds_are_right():
+    from puzzles import MAYBE, NO, UNKNOWN, YES, Words, make, text_of
+    rng, w = random.Random(0), Words()
+    seen = set()
+    for _ in range(1500):
+        p = make(rng, w)
+        seen.add((p.kind, p.how))
+        said, q = " ".join(text_of(s) for s in p.story), text_of(p.question)
+        assert all(x in said or x + "s" in said for x in p.what)
+        if p.how in (NO, UNKNOWN):
+            assert not p.what
+        if p.kind == "acts" and p.question.frame.startswith("Who"):
+            v, x = p.question.get("v"), p.question.get("x")
+            told = [s for s in p.story if dict(s.fill).get("v") == v and dict(s.fill).get("x") == x]
+            assert len(told) == 1 and (p.how == YES) == (told[0].frame in w.frames["act"] + w.frames["pas"])
+    assert {k for k, _h in seen} == {"things", "rules", "order", "acts"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
+
+
+def test_new_words_are_new():
+    from puzzles import Words
+    a, b = Words("train"), Words("new")
+    for f in ("names", "things", "places", "states"):
+        assert not set(getattr(a, f)) & set(getattr(b, f)) and getattr(b, f)

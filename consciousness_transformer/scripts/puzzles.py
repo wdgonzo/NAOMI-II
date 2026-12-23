@@ -1,0 +1,442 @@
+"""Puzzle worlds: stories with questions whose answers are true in a simulated world. The teacher of the loop, never part of it.
+
+A story mixes several small worlds (who has what and is where; what holds of which kind; what came before what; who did what to
+whom), told in sentences that the real encoder reads. Every participant is drawn at random, so most stories are absurd and what is
+likely says nothing about what is true. The world keeps what the sentences settle and what they leave open; from that follow
+"yes", "no", "maybe" and "not known", and who or what it is about if that is asked. The loop is told the answer and nothing else.
+
+  python scripts/puzzles.py --show 5
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src")]
+
+YES, NO, MAYBE, UNKNOWN = range(4)          # places in the "answers" of the language's lexicon file
+# An answer is (how, what): how it stands with it, and the words that are right if one is asked for. "Sonia probably repaired the
+# rabbit. Who did?" -> (maybe, Sonia).
+SHOWN = ("yes", "no", "maybe", "not known")
+STAND_IN = {"name": ("Anna", "Peter", "Clara", "David"), "noun": ("queen", "wolf", "monk", "horse"), "x": ("lamp",), "p": ("garden",), "k": ("dog",),
+            "j": ("hungry",), "i": ("angry",)}
+
+
+@dataclass(frozen=True)
+class Who:
+    word: str
+    name: bool = False
+    gender: str = ""            # what a pronoun for it would be, if the word says so
+
+
+@dataclass(frozen=True)
+class Said:
+    """A frame and what fills it."""
+    frame: str
+    fill: Tuple[Tuple[str, object], ...]
+
+    def get(self, slot):
+        return dict(self.fill)[slot]
+
+
+@dataclass
+class Puzzle:
+    story: List[Said]
+    question: Said
+    how: int                    # one of the four above
+    what: Tuple[str, ...]       # the words any of which is right; empty if the question asks for none, or it is not known
+    kind: str
+    steps: int
+
+
+def plural(w: str) -> str:
+    odd = {"wolf": "wolves", "mouse": "mice", "trout": "trout", "salmon": "salmon", "fish": "fish", "butterfly": "butterflies", "person": "people", "fox": "foxes"}
+    return odd.get(w, w + "s")
+
+
+class Words:
+    """``part``: "train", or "new" for the quarter of the words that training never shows."""
+
+    def __init__(self, part: str = "train", lang: str = "en"):
+        d = json.loads((ROOT / "data" / "puzzles" / f"{lang}.json").read_text(encoding="utf-8"))
+        self.frames = d["frames"]
+
+        def cut(xs):
+            new = xs[3::4]
+            return [x for x in xs if x not in new] if part == "train" else new
+        self.names = cut(d["names"])
+        self.beings = [Who(w, gender=g) for g, ws in d["people"].items() for w in cut(ws)] + [Who(w) for w in cut(d["animals"])]
+        self.things, self.places, self.states = cut(d["things"]), cut(d["places"]), cut(d["states"])
+        self.kinds, self.acts, self.doings, self.compare = cut(d["kinds"]), cut(d["acts"]), cut(d["doings"]), cut(d["compare"])
+        self.things_can_act = [Who(w) for w in self.things]
+
+
+class Draw:
+    """Words for one story, none of them twice."""
+
+    def __init__(self, words: Words, rng: random.Random):
+        self.w, self.rng, self.used = words, rng, set()
+
+    def one(self, xs, key=lambda x: x):
+        for _ in range(200):
+            x = self.rng.choice(xs)
+            if key(x) not in self.used:
+                self.used.add(key(x))
+                return x
+        raise RuntimeError("out of words")
+
+    def who(self, odd: float = 0.0) -> Who:
+        r = self.rng.random()
+        if r < odd:
+            return self.one(self.w.things_can_act, lambda x: x.word)
+        if r < 0.55:
+            return Who(self.one(self.w.names), name=True)
+        return self.one(self.w.beings, lambda x: x.word)
+
+    def frame(self, key: str) -> str:
+        return self.rng.choice(self.w.frames[key])
+
+
+def say(draw: Draw, key: str, /, **fill) -> Said:
+    return Said(draw.frame(key), tuple(fill.items()))
+
+
+# --------------------------------------------------------------------------- the worlds
+def things_and_places(d: Draw, n: int):
+    """Who has what and is where. A thing is where whoever has it is."""
+    rng = d.rng
+    ps, xs, ls = [d.who() for _ in range(rng.randint(2, 3))], [d.one(d.w.things) for _ in range(rng.randint(1, 2))], [d.one(d.w.places) for _ in range(2)]
+    has: Dict[str, Optional[Who]] = {x: None for x in xs}           # who surely has it
+    may: Dict[str, set] = {x: set(ps) for x in xs}                  # who may have it, for all that was said
+    first: Dict[str, Who] = {}
+    at: Dict[Who, Optional[str]] = {p: None for p in ps}
+    not_at: Dict[Who, set] = {p: set() for p in ps}
+    out, last = [], None
+
+    def hold(x, p):
+        has[x], may[x] = p, {p}
+        first.setdefault(x, p)
+
+    def go(p, l):
+        at[p], not_at[p] = l, set()
+    touched, unsure = {}, set()         # unsure: last said to be perhaps given away, so one of two has it
+    for _ in range(n):
+        x, a, l = rng.choice(xs), rng.choice(ps), rng.choice(ls)
+        b = rng.choice([p for p in ps if p != a])
+        h, act = has[x], rng.random()
+        if act < 0.55:
+            if h is None:
+                k = rng.choice(["have", "find", "find", "nothave", "takego", "goget"])
+                if k == "nothave":
+                    if a not in may[x] or len(may[x]) == 1 or first.get(x):
+                        continue
+                    may[x].discard(a)
+                    out.append(say(d, k, A=a, x=x))
+                elif k == "have" and a not in may[x]:
+                    continue
+                else:
+                    hold(x, a)
+                    if k in ("takego", "goget"):
+                        go(a, l)
+                        out.append(say(d, k, A=a, x=x, p=l))
+                    else:
+                        out.append(say(d, k, A=a, x=x))
+            else:
+                b = rng.choice([p for p in ps if p != h])
+                k = rng.choice(["give", "give", "take", "lose", "maygive"])
+                if k == "maygive":
+                    has[x], may[x] = None, {h, b}
+                    unsure.add(x)
+                elif k == "lose":
+                    has[x], may[x] = None, set(ps) - {h}
+                    unsure.discard(x)
+                else:
+                    hold(x, b)
+                out.append(say(d, k, A=h, B=b, x=x) if k != "lose" else say(d, k, A=h, x=x))
+            touched[x] = touched.get(x, 0) + 1
+        else:
+            k = rng.choice(["go", "go", "be", "leave", "notgo"])
+            if k == "leave":
+                if at[a] is None:
+                    continue
+                l, at[a] = at[a], None
+                not_at[a] = {l}
+            elif k == "notgo":
+                if at[a] is not None or l in not_at[a]:
+                    continue
+                not_at[a].add(l)
+            elif k == "be" and (at[a] is not None or l in not_at[a]):
+                continue
+            else:
+                if at[a] == l:
+                    continue
+                go(a, l)
+            out.append(say(d, k, A=a, p=l))
+    if not out:
+        return None
+    qs = []
+    for x in xs:
+        for p in ps:
+            qs.append((say(d, "q_have", A=p, x=x), YES if has[x] == p else MAYBE if has[x] is None and p in may[x] else NO, touched.get(x, 0)))
+        given = may[x] if x in unsure and has[x] is None else set()
+        qs.append((say(d, "q_whohas", x=x), has[x] or ((MAYBE, *given) if given else UNKNOWN), touched.get(x, 0)))
+        if x in first and touched.get(x, 0) > 1:
+            qs.append((say(d, "q_first", x=x), first[x], touched[x]))
+        where = at[has[x]] if has[x] else None
+        qs.append((say(d, "q_wherex", x=x), where or UNKNOWN, 1 + touched.get(x, 0)))
+        for l in ls:
+            if where:
+                qs.append((say(d, "q_xin", x=x, p=l), YES if where == l else NO, 1 + touched.get(x, 0)))
+    for p in ps:
+        qs.append((say(d, "q_where", A=p), at[p] or UNKNOWN, 1))
+        for l in ls:
+            qs.append((say(d, "q_in", A=p, p=l), YES if at[p] == l else NO if at[p] or l in not_at[p] else MAYBE, 1))
+    return out, qs
+
+
+def kinds_and_rules(d: Draw, n: int):
+    """What holds of which kind, and what follows from what. A chain of up to ``n`` rules."""
+    from nltk.corpus import wordnet as wn
+    rng = d.rng
+    k, above = d.one(d.w.kinds, lambda x: x[0])
+    a, b = d.who() if rng.random() < 0.3 else Who(d.one(d.w.names), True), Who(d.one(d.w.names), True)
+    js = [d.one(d.w.states) for _ in range(n + 2)]
+    out, holds = [], {}         # (who, state) -> True / False, where it follows
+    how = rng.choice(["every", "every", "no", "some", "above", "below", "plain", "back"])
+    told = k
+    if how == "plain":
+        out.append(say(d, "isj", A=a, j=js[0]))
+        holds[(a, js[0])] = True
+    elif how == "back":         # every dog is hungry; A is not hungry: A is not a dog
+        out += [say(d, "every", k=k, j=js[0]), say(d, "notj", A=a, j=js[0])]
+        holds[(a, js[0])] = False
+    else:
+        rule_of = above if how == "above" else k
+        told = above if how == "below" else k           # told only that it is an animal: nothing follows about dogs
+        out += [say(d, "no" if how == "no" else "some" if how == "some" else "every", k=rule_of, j=js[0]), say(d, "isa", A=a, k=told)]
+        if how in ("every", "above"):
+            holds[(a, js[0])] = True
+        elif how == "no":
+            holds[(a, js[0])] = False
+    now, chain = holds.get((a, js[0])), 1
+    for j, i in zip(js, js[1:n + 1]):
+        r = rng.choice(["ifj", "ifj", "ifj", "ifnotj", "ifjnot"])
+        out.append(say(d, r, j=j, i=i))
+        now = None if now is None else (True if r == "ifj" else False if r == "ifjnot" else None) if now else (True if r == "ifnotj" else None)
+        if now is not None:
+            holds[(a, i)] = now
+            chain += 1
+    out.append(say(d, rng.choice(["isj", "notj"]), A=b, j=js[-1]))
+    holds[(b, js[-1])] = out[-1].frame in d.w.frames["isj"]
+    rng.shuffle(out)
+    qs = [(say(d, "q_j", A=a, j=j), YES if holds.get((a, j)) else NO if (a, j) in holds else MAYBE, i + 1) for i, j in enumerate(js)]
+    qs = qs[:-1] + qs[max(0, chain - 1):chain] * 2 + [(say(d, "q_j", A=b, j=js[-1]), YES if holds[(b, js[-1])] else NO, 1)]
+    if how == "back":
+        qs += [(say(d, "q_a", A=a, k=k), NO, 2)] * 2
+    elif how != "plain":
+        qs.append((say(d, "q_a", A=a, k=above), YES, 1))
+    for j in js[:n + 1]:
+        sure = [w for (w, s), v in holds.items() if s == j and v]
+        if len(sure) == 1:
+            qs.append((say(d, "q_whoj", j=j), sure[0], js.index(j) + 1))
+    return out, qs
+
+
+def order(d: Draw, n: int):
+    """What came before what, or who is more than whom, told in pieces."""
+    rng = d.rng
+    ps = [d.who() for _ in range(n + 2)]
+    time = rng.random() < 0.6
+    out = []
+    if time:
+        did, do = d.one(d.w.doings, lambda x: x[0])
+        for a, b in zip(ps, ps[1:]):
+            out.append(say(d, rng.choice(["bef", "aft"]), A=a, B=b, d=did))
+        fill, ask, back = {"e": do}, "q_bef", "q_aft"
+    else:
+        c = d.one(d.w.compare)
+        out = [say(d, "more", A=a, B=b, c=c) for a, b in zip(ps, ps[1:])]
+        fill, ask, back = {"c": c}, "q_more", None
+    drop = rng.randrange(len(out)) if len(out) > 1 and rng.random() < 0.3 else None         # a piece left out: the two halves cannot be compared
+    if drop is not None:
+        del out[drop]
+    rng.shuffle(out)
+    half = (lambda i: 0 if drop is None or i <= drop else 1)
+    qs = []
+    for i in range(len(ps)):
+        for j in range(len(ps)):
+            if i != j:
+                same = half(i) == half(j)
+                key = back if back and rng.random() < 0.4 else ask
+                q = say(d, key, A=ps[i], B=ps[j], **fill)
+                qs.append((q, MAYBE if not same else YES if i < j else NO, abs(i - j)))
+    if time and drop is None:
+        qs += [(say(d, "q_who1", d=did), ps[0], n), (say(d, "q_wholast", d=did), ps[-1], n)] * 2
+    return out, qs
+
+
+def acts(d: Draw, n: int):
+    """Who did what to what: said to be so, not so, maybe so, or only said by somebody."""
+    rng = d.rng
+    out, qs = [], []
+    ps = [d.who(odd=0.3) for _ in range(3)]
+    for _ in range(min(n, 3)):
+        v, u, w = d.one(d.w.acts, lambda x: x[0])
+        x = rng.choice([d.one(d.w.things), d.one(d.w.beings, lambda q: q.word).word])
+        a, b, c = rng.sample(ps, 3)
+        f = {"v": v, "u": u, "w": w, "x": x}
+        how = rng.choice(["act", "act", "pas", "notact", "mayact", "said", "nobody", "everybody"])
+        fill = {"act": {"A": a}, "pas": {"A": a}, "notact": {"A": a}, "mayact": {"A": a}, "said": {"A": a, "B": b}}.get(how, {})
+        out.append(say(d, how, **fill, **f))
+        say_of = {"act": YES, "pas": YES, "notact": NO, "mayact": MAYBE, "said": MAYBE, "nobody": NO, "everybody": YES}[how]
+        qs.append((say(d, "q_did", A=a, **f), say_of, 1))
+        if how not in ("nobody", "everybody"):
+            qs.append((say(d, "q_did", A=c, **f), MAYBE, 1))
+        if how != "everybody":
+            sure = how in ("act", "pas")
+            if how != "nobody":
+                it = (lambda w: w if sure else (MAYBE, w) if how in ("mayact", "said") else UNKNOWN)
+                qs.append((say(d, "q_whodid", **f), it(a), 1))
+                qs.append((say(d, "q_whatdid", A=a, **f), it(x), 1))
+    return out, qs
+
+
+def answer(a) -> Tuple[int, Tuple[str, ...]]:
+    """What the worlds say, as (how, what)."""
+    how, what = (YES, (a,)) if not isinstance(a, (int, tuple)) else (a, ()) if isinstance(a, int) else (a[0], a[1:])
+    return how, tuple(sorted(w.word if isinstance(w, Who) else w for w in what))
+
+
+WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts}
+
+
+def pronouns(story: List[Said], rng: random.Random) -> List[Said]:
+    """Say "she" for whoever the sentence before was about, where nobody else in it could be meant."""
+    out = []
+    for i, s in enumerate(story):
+        a = dict(s.fill).get("A")
+        if i and s.frame.startswith("{A}") and isinstance(a, Who) and a.gender and rng.random() < 0.6:
+            before = dict(story[i - 1].fill)
+            others = [w for w in before.values() if isinstance(w, Who) and w != a and (w.gender in ("", a.gender))]
+            if before.get("A") == a and story[i - 1].frame.startswith("{A}") and not others:
+                s = Said(s.frame, tuple((k, Who(a.gender) if k == "A" else v) for k, v in s.fill))
+        out.append(s)
+    return out
+
+
+def make(rng: random.Random, words: Words, size: Tuple[int, int] = (1, 4), worlds: Tuple[int, int] = (1, 3), only: str = "") -> Puzzle:
+    """One story of several worlds and a question about one of them."""
+    while True:
+        try:
+            d = Draw(words, rng)
+            names = [only] if only else []
+            names += [rng.choice(list(WORLDS)) for _ in range(rng.randint(*worlds) - len(names))]
+            got = []
+            for w in names:
+                n = rng.randint(*size)
+                r = WORLDS[w](d, n + 2 if w == "things" else n)
+                if r is None:
+                    break
+                got.append((w, *r))
+            if len(got) < len(names):
+                continue
+        except RuntimeError:
+            continue
+        kind, _story, qs = got[0]
+        qs = [(q, *answer(a), n) for q, a, n in qs]
+        want = rng.choice(sorted({(q[1], bool(q[2])) for q in qs}))          # every kind of answer about as often
+        q, how, what, steps = rng.choice([x for x in qs if (x[1], bool(x[2])) == want])
+        parts, story = [pronouns(s, rng) for _w, s, _q in got], []
+        while any(parts):                   # the worlds told in turns, each in its own order
+            i = rng.choice([i for i, p in enumerate(parts) if p])
+            n = 1
+            while n < len(parts[i]) and any(isinstance(v, Who) and v.word in ("he", "she") for v in dict(parts[i][n].fill).values()):
+                n += 1                      # a pronoun stays with the sentence it leans on
+            story += parts[i][:n]
+            del parts[i][:n]
+        return Puzzle(story, q, how, what, kind, steps)
+
+
+# --------------------------------------------------------------------------- reading them
+def text_of(s: Said) -> str:
+    def put(m):
+        slot, _, form = m[1].partition(":")
+        v = s.get(slot)
+        if isinstance(v, Who):
+            return v.word if v.name or v.word in ("he", "she") else "the " + v.word
+        return plural(v) if form == "s" else ("an " if v[0] in "aeiou" else "a ") + v if form == "a" else v
+    t = re.sub(r"\{([\w:]+)\}", put, s.frame)
+    return t[0].upper() + t[1:]
+
+
+class ReadPuzzles:
+    """Trees of the sentences, as the encoder reads them. A frame is read once for each kind of filler (name, noun, pronoun), with
+    stand-ins, and the words are then exchanged in the tree; so a story costs no reading, and its trees have the encoder's faults."""
+
+    def __init__(self, lang: str = "en"):
+        from naomi.reader import Reader
+        self.rd, self.lang, self.trees = Reader(lang=lang), lang, {}
+
+    def shape(self, s: Said) -> Tuple[Said, Dict[str, str]]:
+        fill, swap, k = {}, {}, 0
+        for slot, v in s.fill:
+            if "{" + slot not in s.frame:
+                continue
+            if isinstance(v, Who):
+                if v.word in ("he", "she"):
+                    fill[slot] = v
+                    continue
+                c = STAND_IN["name" if v.name else "noun"][k]
+                k += 1
+                fill[slot] = Who(c, v.name)
+                swap[c.lower()] = v.word
+            elif slot in STAND_IN:
+                c = STAND_IN[slot][0]
+                many = "{" + slot + ":s}" in s.frame
+                fill[slot] = c
+                swap[plural(c) if many else c] = plural(v) if many else v
+            else:
+                fill[slot] = v          # verbs and comparisons are read as they are: their forms differ too much to exchange
+        return Said(s.frame, tuple(sorted(fill.items()))), swap
+
+    def __call__(self, s: Said):
+        from naomi.reader import make_node
+        from naomi.tree import copy_tree, walk
+        shape, swap = self.shape(s)
+        t = self.trees.get(shape)
+        if t is None:
+            t = self.trees[shape] = self.rd.read(text_of(shape))
+        tree = copy_tree(t.tree)
+        for n, _d, _p in walk(tree.root):
+            new = swap.get(n.token)
+            if new is not None:
+                m = make_node(n.rel, new, n.token_index, n.pos, None, list(n.subtypes), self.lang, strict_pos=True)
+                n.token, n.lemma, n.senses, n.kind = m.token, m.lemma, m.senses, m.kind
+        return tree, t.sure
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--show", type=int, default=3)
+    ap.add_argument("--trees", action="store_true")
+    a = ap.parse_args()
+    rng, words, read = random.Random(1), Words(), ReadPuzzles() if a.trees else None
+    for _ in range(a.show):
+        p = make(rng, words)
+        print(f"[{p.kind}, {p.steps}] " + " ".join(text_of(s) for s in p.story))
+        print("   ", text_of(p.question), "->", SHOWN[p.how], *p.what)
+        if a.trees:
+            from naomi.tree import compact
+            for s in [*p.story, p.question]:
+                print("       ", compact(read(s)[0]))
+
+
+if __name__ == "__main__":
+    main()

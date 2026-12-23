@@ -17,6 +17,7 @@ import os
 from contextlib import contextmanager
 from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
@@ -46,6 +47,20 @@ RULE_SAME = "same_synset_in_layer"
 RULE_USVS = "usvs"
 RULE_HYP = "hypernym_hyponym_neighbour"
 RULE_FIRST = "first_candidate"
+
+
+@lru_cache(maxsize=None)
+def usual(lemma: str, senses: Tuple[str, ...]) -> Tuple[float, ...]:
+    """How common each meaning of a word is: counts in WordNet's tagged text, then its order. Storage: nothing is chosen."""
+    wn, out = _wn(), []
+    for rank, s in enumerate(senses):
+        try:
+            count = max((x.count() for x in wn.synset(s).lemmas() if x.name().lower() == lemma), default=0)
+        except Exception:
+            count = 0
+        out.append((count + 1.0) / (rank + 1.0))
+    total = sum(out)
+    return tuple(x / total for x in out)
 
 
 def _wn():

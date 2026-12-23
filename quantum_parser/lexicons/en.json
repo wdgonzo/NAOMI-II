@@ -24,6 +24,7 @@
 "grammar": "english",
 "wordnet": "eng",
 "writing": {"written_together": {"cannot": ["can", "not"]}, "_doc": "How this language is written: endings split off a word, words that begin with an apostrophe and are one word, abbreviations whose full stop does not end a sentence.", "endings": ["n't", "'s", "'re", "'ve", "'ll", "'d", "'m"], "begin_with_apostrophe": ["'em", "'tis", "'twas", "'til", "'cause", "'bout", "'round"], "abbreviations": ["mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "etc", "no", "prof", "capt", "gen", "col"]},
+"answers": [["yes", {"TRUE": 1}], ["no", {"NOT": 1}], ["maybe", {"MAYBE": 1}], ["not known", {"UNKNOWN": 1}]],
 "entries": {
 "the": {"tag": "DET", "readings": [{"pos": ["DET"], "dims": {"KNOWN": 1.0}}]},
 "a": {"tag": "DET", "readings": [{"pos": ["DET"], "dims": {"ONE": 0.5, "SOME": 0.5}, "j": true, "j_dims": ["ONE", "SOME"], "note": "KNOWN absent = not marked known"}]},

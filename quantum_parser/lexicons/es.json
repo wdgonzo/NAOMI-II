@@ -7,6 +7,7 @@
 "grammar": "spanish",
 "wordnet": "spa",
 "writing": {"written_together": {}, "_doc": "How this language is written; see en.json.", "endings": [], "begin_with_apostrophe": [], "abbreviations": ["sr", "sra", "srta", "dr", "dra", "ud", "uds", "etc", "prof", "gral", "núm"]},
+"answers": [["sí", {"TRUE": 1}], ["no", {"NOT": 1}], ["quizás", {"MAYBE": 1}], ["no se sabe", {"UNKNOWN": 1}]],
 "entries": {
 "si": {"tag": "SCONJ", "readings": [{"pos": ["SCONJ"], "dims": {"IF": 1}}]},
 "porque": {"tag": "SCONJ", "readings": [{"pos": ["SCONJ"], "dims": {"BECAUSE": 1}}]},

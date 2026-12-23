@@ -1,0 +1,178 @@
+"""Train the loop (naomi.loop) on puzzle worlds (scripts/puzzles.py), by right answers only.
+
+  python scripts/train_loop.py --out runs/loop_X --minutes 60
+  python scripts/train_loop.py --score runs/loop_X/best.pt
+
+Tests kept apart from training: words it never met, longer stories and chains than in training, the story taken away or exchanged
+for another, one step instead of many, a dimension scrambled, and the same puzzles in Spanish words' points.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import sys
+import time
+import warnings
+from collections import defaultdict
+from multiprocessing import Pool
+from pathlib import Path
+
+import numpy as np
+import torch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
+warnings.filterwarnings("ignore")
+
+from naomi.loop import Batch, Grapher, Loop, answers_of, function_axes  # noqa: E402
+from naomi.reader import _sense_space  # noqa: E402
+from puzzles import MAYBE, NO, SHOWN, UNKNOWN, YES, Puzzle, ReadPuzzles, Words, make, text_of  # noqa: E402
+
+EASY, USUAL, LONG = dict(size=(1, 1), worlds=(1, 1)), dict(size=(1, 3), worlds=(1, 3)), dict(size=(5, 7), worlds=(2, 4))
+
+
+class Maker:
+    def __init__(self, usvs, lang="en"):
+        self.read, self.graph, self.words = ReadPuzzles(lang), Grapher(usvs, answers_of(lang)), {p: Words(p) for p in ("train", "new")}
+
+    def graph_of(self, p: Puzzle, story=None):
+        g = self.graph([self.read(s)[0] for s in (p.story if story is None else story)], self.read(p.question)[0])
+        g.how = p.how
+        if p.what:
+            want = {w.lower() for w in p.what}
+            g.what = np.array([w in want and not q for w, q in zip(g.words, g.asked)])
+            if not g.what.any():
+                g.what = None
+        return g
+
+    def many(self, n, seed, part="train", **kw):
+        rng, out = random.Random(seed), []
+        while len(out) < n:
+            p = make(rng, self.words[part], **kw)
+            g = self.graph_of(p)
+            if p.what and g.what is None or len(g.words) > 260:         # the encoder lost the word asked for, or too long to batch
+                continue
+            out.append((p, g))
+        return out
+
+
+def right(m, o, b):
+    """Per puzzle: both parts of the answer right."""
+    how, _p, what, stop = m.answers(o)
+    word = what.argmax(-1)
+    asks = b.what.any(-1)
+    return ((how == b.how) & (~asks | b.what[torch.arange(len(word), device=word.device), word])).cpu(), stop.cpu()
+
+
+@torch.no_grad()
+def score(m, items, points, steps, answers, write=True, size=32, device="cpu"):
+    m.eval()
+    got, stops, by = [], [], defaultdict(list)
+    for lo in range(0, len(items), size):
+        part = items[lo:lo + size]
+        b = Batch([g for _p, g in part], points, device)
+        r, st = right(m, m(b, steps, answers, write), b)
+        got += r.tolist()
+        stops += st.tolist()
+        for (p, _g), x in zip(part, r.tolist()):
+            by[p.kind].append(x)
+            by[SHOWN[p.how] + ("+word" if p.what else "")].append(x)
+    return {"right": round(float(np.mean(got)), 3), "steps": round(float(np.mean(stops)) + 1, 1), **{k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}}
+
+
+def batches(items, rng, size):
+    """Stories of about the same length together."""
+    ids = sorted(range(len(items)), key=lambda i: (len(items[i][1].words) // 8, rng.random()))
+    out = [ids[i:i + size] for i in range(0, len(ids), size)]
+    rng.shuffle(out)
+    return out
+
+
+def panels(mk, n):
+    return {"usual": mk.many(n, 101, **USUAL), "new words": mk.many(n, 102, "new", **USUAL), "long": mk.many(n, 103, **LONG)}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="runs/loop")
+    ap.add_argument("--minutes", type=float, default=60)
+    ap.add_argument("--pool", type=int, default=20000)
+    ap.add_argument("--steps", type=int, default=6)
+    ap.add_argument("--width", type=int, default=128)
+    ap.add_argument("--layers", type=int, default=2)
+    ap.add_argument("--batch", type=int, default=32)
+    ap.add_argument("--lr", type=float, default=6e-4)
+    ap.add_argument("--no-writes", action="store_true", help="control: looks as often, writes nothing")
+    ap.add_argument("--one-step", action="store_true", help="control: looks once")
+    ap.add_argument("--no-story", action="store_true", help="control: sees only the question")
+    ap.add_argument("--init", default="")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--test-size", type=int, default=300)
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    a = ap.parse_args()
+    torch.manual_seed(a.seed)
+    usvs = _sense_space()
+    mk = Maker(usvs)
+    answers, points = len(mk.graph.answers), mk.graph.points
+    t0 = time.time()
+    test = panels(mk, a.test_size)
+    pool = mk.many(a.pool // 5, 1000 + a.seed, **EASY) + mk.many(a.pool - a.pool // 5, 2000 + a.seed, **USUAL)
+    if a.no_story:
+        pool = [(p, mk.graph_of(p, [])) for p, _g in pool]
+    easy = pool[:a.pool // 5]
+    print(f"{len(pool)} puzzles, {sum(len(g.words) for _p, g in pool) / len(pool):.0f} words each, {len(points.idx)} points; {time.time() - t0:.0f}s", flush=True)
+    m = Loop(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers).to(a.device)
+    if a.init:
+        m.load_state_dict(Loop.load(a.init, usvs)[0].state_dict())
+    print("parameters without unused axes:", sum(p.numel() for n, p in m.named_parameters() if n != "point.weight") + len(np.unique(np.concatenate(points.idx))) * a.width, flush=True)
+    with torch.no_grad():               # axes never met say nothing
+        off = torch.ones(len(usvs.axes), dtype=torch.bool)
+        off[np.unique(np.concatenate(points.idx))] = False
+        off[m.own.cpu()] = False
+        m.point.weight[off.to(a.device)] = 0.0
+    opt = torch.optim.AdamW(m.parameters(), lr=a.lr, weight_decay=0.01, betas=(0.9, 0.95))
+    out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
+    out.mkdir(parents=True, exist_ok=True)
+    steps, write = 1 if a.one_step else a.steps, not a.no_writes
+    rng, best, step, tot, seen, t0 = random.Random(a.seed), 0.0, 0, 0.0, 0, time.time()
+    shown = 0.0
+    done = False
+    while not done:
+        used = (time.time() - t0) / 60 / a.minutes
+        src = easy if used < 0.08 else pool
+        for ids in batches(src, rng, a.batch):
+            used = (time.time() - t0) / 60 / a.minutes
+            if used >= 1:
+                done = True
+                break
+            if src is easy and used >= 0.08:
+                break
+            step += 1
+            for g in opt.param_groups:
+                g["lr"] = a.lr * min(1.0, step / 300) * max(0.03, 1 - used)
+            m.train()
+            b = Batch([src[i][1] for i in ids], points, a.device)
+            loss, _each = m.loss(m(b, steps, answers, write), b)
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(m.parameters(), 1.0)
+            opt.step()
+            tot, seen = tot + float(loss.detach()), seen + 1
+            if used - shown > 0.1:
+                shown = used
+                s = {k: score(m, v[:200], points, steps, answers, write, device=a.device) for k, v in test.items()}
+                print(f"step {step} {(time.time() - t0) / 60:.1f} min loss {tot / seen:.3f} " + json.dumps({k: v['right'] for k, v in s.items()}) + " " + json.dumps(s["usual"]), flush=True)
+                tot, seen = 0.0, 0
+                if s["usual"]["right"] >= best:
+                    best = s["usual"]["right"]
+                    m.save(out / "best.pt", usvs, {"args": vars(a), "score": s, "step": step})
+    s = {k: score(m, v, points, steps, answers, write, device=a.device) for k, v in test.items()}
+    if s["usual"]["right"] >= best - 0.01:
+        m.save(out / "best.pt", usvs, {"args": vars(a), "score": s, "step": step})
+    print("end", json.dumps(s), flush=True)
+    (out / "score.json").write_text(json.dumps(s, indent=1))
+
+
+if __name__ == "__main__":
+    main()

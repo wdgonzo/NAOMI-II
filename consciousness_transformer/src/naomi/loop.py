@@ -1,0 +1,351 @@
+"""The loop: it walks the memory and writes thoughts until it can answer. See dev/design/NAOMI_MODEL.md.
+
+What it is given is storage: words of statements as USVS points, how they hang together, what the lexicon has for yes, no, maybe
+and not known. What it does with them is trained, and only by whether its answers are right. No dimension is named in this file,
+and nothing here says what one means (tests/test_loop.py looks).
+
+One step: every node looks at every node, by vector math (query times key) and by the links of the graph at once; then one thought
+is written, a head and its parts, each a pointer into the graph, with values of its own on the function-word dimensions; then it
+stops or goes on. The same weights serve every step, so more steps are only more time.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from .tree import walk
+from .types import KIND_NAME, Node, Tree
+
+MEANINGS = 4                    # possible meanings of a word that are kept in view, the commonest
+LINKS = ("head", "dependent", "sibling", "same_statement", "same_name", "earlier", "later", "close", "within", "around")
+PARTS = 5                       # a thought: a head and up to four parts
+RELATIONS = ("ROOT", "SUBJECT", "OBJECT", "INDIRECT_OBJECT", "COMPLEMENT", "MODIFICATION", "DESCRIPTION", "SPECIFICATION", "PREPOSITION",
+             "SUBORDINATION", "COORDINATION", "APPOSITION", "UNATTACHED")
+REL_ID = {r: i + 1 for i, r in enumerate(RELATIONS)}
+
+
+class Points:
+    """USVS points by row, sparse; row 0 is no meaning (a name). How close two points are and how much of one lies within the
+    other is worked out once per pair."""
+
+    def __init__(self, usvs):
+        self.usvs, self.at = usvs, {None: 0}
+        self.idx, self.val = [np.zeros(0, dtype=np.int64)], [np.zeros(0, dtype=np.float32)]
+        self._pairs: Optional[Tuple[np.ndarray, np.ndarray]] = None
+        n = len(usvs.sense_ids)
+        df = np.bincount(usvs.sense_axis_idx, minlength=len(usvs.axes)).astype(np.float64)
+        self.weight = np.log((n + 1.0) / (df + 1.0)).astype(np.float32)         # an axis that few meanings lie on says more
+
+    def row(self, sense: Optional[str]) -> int:
+        if sense not in self.at:
+            i = self.usvs._sense_index.get(sense)
+            if i is None:
+                return 0
+            lo, hi = self.usvs.sense_indptr[i], self.usvs.sense_indptr[i + 1]
+            self._new(sense, self.usvs.sense_axis_idx[lo:hi], self.usvs.sense_axis_val[lo:hi])
+        return self.at[sense]
+
+    def mix(self, rows: Sequence[int], share: Sequence[float]) -> int:
+        """The point between several meanings, for comparing words whose meaning is open."""
+        key = (tuple(rows), tuple(round(float(s), 3) for s in share))
+        if key not in self.at:
+            total: Dict[int, float] = {}
+            for r, s in zip(rows, share):
+                for a, v in zip(self.idx[r], self.val[r]):
+                    total[int(a)] = total.get(int(a), 0.0) + s * float(v)
+            axes = sorted(total)
+            self._new(key, np.array(axes, dtype=np.int64), np.array([total[a] for a in axes], dtype=np.float32))
+        return self.at[key]
+
+    def lexicon(self, name: str, dims: Dict[str, float]) -> int:
+        key = ("lexicon", name, tuple(sorted(dims.items())))
+        if key not in self.at:
+            axes = sorted((self.usvs._axis_index[a], v) for a, v in dims.items())
+            self._new(key, np.array([a for a, _ in axes], dtype=np.int64), np.array([v for _, v in axes], dtype=np.float32))
+        return self.at[key]
+
+    def _new(self, key, idx, val) -> None:
+        self.at[key] = len(self.idx)
+        self.idx.append(np.asarray(idx, dtype=np.int64))
+        self.val.append(np.asarray(val, dtype=np.float32))
+
+    def pairs(self) -> Tuple[np.ndarray, np.ndarray]:
+        """(closeness [R, R], share of the column's point that lies within the row's [R, R]) for all rows known by now."""
+        n, old = len(self.idx), 0 if self._pairs is None else len(self._pairs[0])
+        if old < n:
+            from scipy import sparse
+            ptr = np.concatenate([[0], np.cumsum([len(i) for i in self.idx])])
+            m = sparse.csr_matrix((np.concatenate(self.val), np.concatenate(self.idx), ptr), shape=(n, len(self.weight)))
+            w = m @ sparse.diags(self.weight)
+            size = np.sqrt(np.asarray(w.multiply(w).sum(1)).ravel()) + 1e-9
+            close = np.asarray((w @ w.T).todense(), dtype=np.float32) / np.outer(size, size)
+            pos = w.maximum(0)
+            on = (m > 0).astype(np.float32)
+            within = np.asarray((on @ pos.T).todense(), dtype=np.float32) / (np.asarray(pos.sum(1)).ravel()[None, :] + 1e-9)
+            self._pairs = close.astype(np.float32), within.astype(np.float32)
+        return self._pairs
+
+
+@dataclass
+class Graph:
+    """What the loop has in reach, as arrays. Node 0 is the thinker itself; then the lexicon's answers; then the words."""
+    meanings: np.ndarray        # [N, MEANINGS] rows of Points
+    share: np.ndarray           # [N, MEANINGS] how common each is (sums to 1, or 0 for a name)
+    mixed: np.ndarray           # [N] the row that stands for all of them together
+    rel: np.ndarray
+    name: np.ndarray            # [N] 1 for a name
+    asked: np.ndarray           # [N] 1 for the words of the question
+    parent: np.ndarray
+    stmt: np.ndarray            # [N] which statement, -1 for none
+    ident: np.ndarray           # [N] the same number for the same name, -1 for none
+    words: List[str]
+    how: int = -1               # the right answer, while training
+    what: Optional[np.ndarray] = None
+
+
+class Grapher:
+    """Trees -> Graph. Only bookkeeping: nothing is left out, nothing is chosen."""
+
+    def __init__(self, usvs, answers: Sequence[Tuple[str, Dict[str, float]]]):
+        self.points = Points(usvs)
+        self.answers = [(w, self.points.lexicon(w, d)) for w, d in answers]
+        self._open: Dict[tuple, tuple] = {}
+
+    def meaning(self, n: Node) -> Tuple[tuple, tuple, int]:
+        if n.kind == KIND_NAME or not n.senses:
+            return (0,) * MEANINGS, (0.0,) * MEANINGS, 0
+        key = (n.lemma, tuple(n.senses))
+        if key not in self._open:
+            from .memory import usual
+            ps = sorted(zip(usual(n.lemma, key[1]), key[1]), key=lambda x: -x[0])[:MEANINGS]
+            ps = [(p, self.points.row(s)) for p, s in ps]
+            total = sum(p for p, _r in ps)
+            rows, share = [r for _p, r in ps], [p / total for p, _r in ps]
+            pad = MEANINGS - len(rows)
+            self._open[key] = (*rows, *(0,) * pad), (*share, *(0.0,) * pad), self.points.mix(rows, share)
+        return self._open[key]
+
+    def __call__(self, story: Sequence[Tree], question: Tree) -> Graph:
+        rows = [((0,) * MEANINGS, (0.0,) * MEANINGS, 0, 0, 0, 0, -1, -1, -1, "")]
+        for w, r in self.answers:
+            rows.append(((r, 0, 0, 0)[:MEANINGS], (1.0, 0.0, 0.0, 0.0)[:MEANINGS], r, 0, 0, 0, -1, -1, -1, w))
+        names: Dict[str, int] = {}
+        for s, t in enumerate([*story, question]):
+            pos: Dict[int, int] = {}
+            for n, _d, p in walk(t.root):
+                pos[id(n)] = len(rows)
+                m, share, mixed = self.meaning(n)
+                rows.append((m, share, mixed, REL_ID.get(n.rel, 0), int(n.kind == KIND_NAME), int(t is question), pos[id(p)] if p is not None else -1, s,
+                             names.setdefault(n.lemma, len(names)) if n.kind == KIND_NAME else -1, n.lemma))
+        c = list(zip(*rows))
+        return Graph(np.array(c[0]), np.array(c[1], dtype=np.float32), *(np.array(x) for x in c[2:9]), list(c[9]))
+
+
+class Batch:
+    def __init__(self, gs: Sequence[Graph], points: Points, device="cpu"):
+        B, N = len(gs), max(len(g.words) for g in gs)
+        self.graphs, self.n = gs, N
+
+        def pad(name, fill=0, dtype=np.int64):
+            out = np.full((B, N, *getattr(gs[0], name).shape[1:]), fill, dtype=dtype)
+            for b, g in enumerate(gs):
+                out[b, :len(g.words)] = getattr(g, name)
+            return out
+        mixed, parent, stmt, ident = pad("mixed"), pad("parent", -1), pad("stmt", -1), pad("ident", -1)
+        self.here = np.zeros((B, N), dtype=bool)
+        for b, g in enumerate(gs):
+            self.here[b, :len(g.words)] = True
+        meanings = pad("meanings")
+        used, inv = np.unique(meanings, return_inverse=True)
+        i = np.concatenate([points.idx[r] for r in used])
+        size = np.array([len(points.idx[r]) for r in used])
+        to = (lambda a: torch.from_numpy(a).to(device))
+        self.axis, self.value = to(i), to(np.concatenate([points.val[r] for r in used]))
+        self.start = to(np.concatenate([[0], np.cumsum(size)[:-1]]))
+        self.meanings, self.share = to(inv.reshape(meanings.shape)), to(pad("share", 0.0, np.float32))
+        self.rel, self.name, self.asked = to(pad("rel")), to(pad("name")), to(pad("asked"))
+        at = np.arange(N)
+        up = parent[:, :, None] == at[None, None, :]
+        some = (stmt[:, :, None] >= 0) & (stmt[:, None, :] >= 0)
+        close, within = points.pairs()
+        pick = (mixed[:, :, None], mixed[:, None, :])
+        real = (mixed[:, :, None] > 0) & (mixed[:, None, :] > 0)
+        inside = within[pick] * real
+        self.links = to(np.stack([up, up.transpose(0, 2, 1), (parent[:, :, None] == parent[:, None, :]) & (parent[:, :, None] >= 0),
+                                  (stmt[:, :, None] == stmt[:, None, :]) & some, (ident[:, :, None] == ident[:, None, :]) & (ident[:, :, None] >= 0),
+                                  (stmt[:, :, None] > stmt[:, None, :]) & some, (stmt[:, :, None] < stmt[:, None, :]) & some,
+                                  close[pick] * real, inside, inside.transpose(0, 2, 1)], -1).astype(np.float32))
+        self.here = to(self.here)
+        self.how = torch.tensor([g.how for g in gs], device=device)
+        what = np.zeros((B, N), dtype=bool)
+        for b, g in enumerate(gs):
+            if g.what is not None:
+                what[b, :len(g.words)] = g.what
+        self.what = to(what)
+
+
+class Look(nn.Module):
+    """Every node looks at every node: vector math and the graph's links in one score."""
+
+    def __init__(self, width: int, heads: int, n_links: int, drop: float):
+        super().__init__()
+        self.h, self.q, self.k, self.v = heads, nn.Linear(width, width), nn.Linear(width, width), nn.Linear(width, width)
+        self.link = nn.Linear(n_links, heads, bias=False)
+        self.out = nn.Linear(width, width)
+        self.n1, self.n2 = nn.LayerNorm(width), nn.LayerNorm(width)
+        self.ff = nn.Sequential(nn.Linear(width, 2 * width), nn.GELU(), nn.Linear(2 * width, width))
+        self.drop = nn.Dropout(drop)
+
+    def forward(self, x, links, here):
+        B, N, W = x.shape
+        y = self.n1(x)
+        q, k, v = (f(y).view(B, N, self.h, -1).transpose(1, 2) for f in (self.q, self.k, self.v))
+        s = q @ k.transpose(-1, -2) / (W // self.h) ** 0.5 + self.link(links).permute(0, 3, 1, 2)
+        a = s.masked_fill(~here[:, None, None, :], -1e9).softmax(-1)
+        x = x + self.drop(self.out((a @ v).transpose(1, 2).reshape(B, N, W)))
+        return x + self.drop(self.ff(self.n2(x)))
+
+
+@dataclass
+class Out:
+    how: torch.Tensor           # [T, B, answers] log-probability
+    what: torch.Tensor          # [T, B, N] log-probability over the words
+    stop: torch.Tensor          # [T, B] probability of stopping at each step (sums to 1)
+    parts: torch.Tensor         # [T, B, PARTS, N+T] what each thought points at
+    tone: torch.Tensor          # [T, B, function-word dimensions] each thought's own values
+
+
+class Loop(nn.Module):
+    def __init__(self, n_axes: int, own: Sequence[int], width: int = 160, heads: int = 8, layers: int = 2, drop: float = 0.1):
+        """``own``: the axes that function words lie on, all of them alike; a thought can have values there."""
+        super().__init__()
+        self.config = dict(width=width, heads=heads, layers=layers, drop=drop)
+        self.register_buffer("own", torch.tensor(list(own)))
+        self.point = nn.EmbeddingBag(n_axes, width, mode="sum")
+        nn.init.normal_(self.point.weight, std=0.05)
+        self.rel, self.name, self.asked = nn.Embedding(len(RELATIONS) + 1, width), nn.Embedding(2, width), nn.Embedding(2, width)
+        self.thinker, self.thought = nn.Parameter(torch.randn(width) * 0.05), nn.Parameter(torch.randn(width) * 0.05)
+        self.which_q, self.which_k = nn.Linear(width, width), nn.Linear(width, width)
+        self.again = nn.Linear(width, width)
+        self.layers = nn.ModuleList(Look(width, heads, len(LINKS) + 2 * PARTS, drop) for _ in range(layers))
+        self.norm = nn.LayerNorm(width)
+        self.part_q, self.part_k = nn.Linear(width, PARTS * width), nn.Linear(width, width)
+        self.part_v = nn.ModuleList(nn.Linear(width, width) for _ in range(PARTS))
+        self.nothing = nn.Parameter(torch.zeros(PARTS))
+        self.tone = nn.Linear(width, len(self.own))
+        self.how_q, self.how_k = nn.Linear(width, width), nn.Linear(width, width)
+        self.what_q, self.what_k = nn.Linear(width, width), nn.Linear(width, width)
+        self.stop = nn.Linear(width, 1)
+        nn.init.constant_(self.stop.bias, -1.0)
+
+    def forward(self, b: Batch, steps: int, answers: int, write: bool = True) -> Out:
+        B, N = b.rel.shape
+        dev = b.rel.device
+        T = N + steps
+        each = self.point(b.axis, b.start, per_sample_weights=b.value)[b.meanings]          # [B, N, meanings, W]
+        frame = self.rel(b.rel) + self.name(b.name) + self.asked(b.asked)
+        first = frame + (each * b.share[..., None]).sum(2)
+        x0 = torch.cat([first, self.thought.expand(B, steps, -1)], 1)
+        x0 = torch.cat([self.thinker.expand(B, 1, -1), x0[:, 1:]], 1)
+        links = torch.zeros(B, T, T, len(LINKS) + 2 * PARTS, device=dev)
+        links[:, :N, :N, :len(LINKS)] = b.links
+        here = torch.cat([b.here, torch.zeros(B, steps, dtype=torch.bool, device=dev)], 1)
+        x, going, outs = x0, torch.ones(B, device=dev), []
+        words = b.here & (b.rel > 0)
+        for t in range(steps):
+            y = x + self.again(x0)
+            for layer in self.layers:
+                y = layer(y, links, here)
+            x = y
+            z = self.norm(x)
+            me = z[:, 0]
+            if t == 0:                          # which meaning of each word: seen in context, weighed with how common it is
+                s = (self.which_q(z[:, :N])[:, :, None] * self.which_k(each)).sum(-1) / z.shape[-1] ** 0.5 + torch.log(b.share + 1e-6)
+                x0 = torch.cat([x0[:, :1], (frame + (each * (s.softmax(-1) * (b.share.sum(-1, keepdim=True) > 0))[..., None]).sum(2))[:, 1:], x0[:, N:]], 1)
+            how = F.log_softmax((self.how_q(me)[:, None] * self.how_k(z[:, 1:1 + answers])).sum(-1) / z.shape[-1] ** 0.5, -1)
+            what = (self.what_q(me)[:, None] * self.what_k(z[:, :N])).sum(-1) / z.shape[-1] ** 0.5
+            what = F.log_softmax(what.masked_fill(~words, -1e9), -1)
+            stop = torch.sigmoid(self.stop(me)[:, 0]) if t + 1 < steps else torch.ones(B, device=dev)
+            # the thought
+            q = self.part_q(me).view(B, PARTS, -1)
+            s = torch.einsum("bpw,bnw->bpn", q, self.part_k(z)) / z.shape[-1] ** 0.5
+            s = s.masked_fill(~here[:, None, :], -1e9)
+            s = torch.cat([s[:, :, 1:], self.nothing[None, :, None].expand(B, -1, 1)], -1).softmax(-1)
+            at = torch.cat([torch.zeros(B, PARTS, 1, device=dev), s[:, :, :-1]], -1)        # [B, PARTS, T]; the thinker is no part of a thought
+            tone = torch.sigmoid(self.tone(me) - 2.0)
+            outs.append((how, what, going * stop, at, tone))
+            going = going * (1 - stop)
+            if write and t + 1 < steps:
+                i = N + t
+                v = self.thought + tone @ self.point.weight[self.own] + sum(f(at[:, p, None] @ x0)[:, 0] for p, f in enumerate(self.part_v))
+                x0 = torch.cat([x0[:, :i], v[:, None], x0[:, i + 1:]], 1)
+                x = torch.cat([x[:, :i], v[:, None], x[:, i + 1:]], 1)
+                links, here = links.clone(), here.clone()
+                here[:, i] = True
+                links[:, i, :, len(LINKS):len(LINKS) + PARTS] = at.transpose(1, 2)
+                links[:, :, i, len(LINKS) + PARTS:] = at.transpose(1, 2)
+        return Out(*(torch.stack(c) for c in zip(*outs)))
+
+    def loss(self, o: Out, b: Batch, thrift: float = 0.01, usual_stop: float = 0.25) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Right answers, wherever it stops; a small price for not stopping about where most puzzles need."""
+        how = -o.how.gather(2, b.how[None, :, None].expand(len(o.how), -1, 1))[..., 0]
+        asks = b.what.any(-1)
+        what = -torch.logsumexp(o.what.masked_fill(~b.what[None], -1e9), -1).masked_fill(~asks[None], 0.0)
+        t = torch.arange(len(o.stop), device=o.stop.device)
+        prior = usual_stop * (1 - usual_stop) ** t
+        prior = prior / prior.sum()
+        kl = (o.stop * (torch.log(o.stop + 1e-9) - torch.log(prior)[:, None])).sum(0)
+        return ((how + what) * o.stop).sum(0).mean() + thrift * kl.mean(), (how + what).mean(1).detach()
+
+    @torch.no_grad()
+    def answers(self, o: Out) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """(how [B], its probability, word [B], step it most likely stopped at)."""
+        how = (o.how.exp() * o.stop[..., None]).sum(0)
+        what = (o.what.exp() * o.stop[..., None]).sum(0)
+        p, i = how.max(-1)
+        return i, p, what, o.stop.argmax(0)
+
+    # ---- files: axes by name, so a rebuilt USVS keeps what was learned
+    def save(self, path, usvs, meta: Optional[dict] = None) -> None:
+        st = self.state_dict()
+        w = st.pop("point.weight")
+        used = torch.nonzero(w.abs().sum(1) > 0)[:, 0]
+        st.pop("own")
+        torch.save({"config": self.config, "state": {k: v.half() for k, v in st.items() if k != "tone.weight" and k != "tone.bias"},
+                    "tone": (st["tone.weight"].half(), st["tone.bias"].half()), "own": [usvs.axes[i] for i in self.own.tolist()],
+                    "axes": [usvs.axes[i] for i in used.tolist()], "point": w[used].half(), "meta": meta or {}}, path)
+
+    @classmethod
+    def load(cls, path, usvs) -> Tuple["Loop", dict]:
+        ck = torch.load(path, map_location="cpu", weights_only=False)
+        m = cls(len(usvs.axes), function_axes(usvs), **ck["config"])
+        w = torch.zeros_like(m.point.weight)
+        for a, v in zip(ck["axes"], ck["point"].float()):
+            if a in usvs._axis_index:
+                w[usvs._axis_index[a]] = v
+        st = {**m.state_dict(), **{k: v.float() for k, v in ck["state"].items()}, "point.weight": w}
+        old = {a: i for i, a in enumerate(ck["own"])}
+        for i, j in enumerate(m.own.tolist()):
+            if usvs.axes[j] in old:
+                st["tone.weight"][i], st["tone.bias"][i] = (x[old[usvs.axes[j]]].float() for x in ck["tone"])
+        m.load_state_dict(st)
+        return m.eval(), ck["meta"]
+
+
+def function_axes(usvs) -> List[int]:
+    """The axes that are named after no dictionary relation: those that function words lie on."""
+    return [i for i, a in enumerate(usvs.axes) if ":" not in a]
+
+
+def answers_of(lang: str) -> List[Tuple[str, Dict[str, float]]]:
+    """The words the language's lexicon file has for yes, no, maybe and not known, with their points."""
+    import json
+    path = Path(__file__).resolve().parents[3] / "quantum_parser" / "lexicons" / f"{lang}.json"
+    with open(path, encoding="utf-8") as f:
+        return [(w, d) for w, d in json.load(f)["answers"]]
