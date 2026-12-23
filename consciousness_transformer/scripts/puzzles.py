@@ -254,17 +254,23 @@ def kinds_and_rules(d: Draw, n: int):
             holds[(a, js[0])] = False
     now, chain = holds.get((a, js[0])), 1
     for j, i in zip(js, js[1:n + 1]):
-        r = rng.choice(["ifj", "ifj", "ifj", "ifnotj", "ifjnot"])
+        r = rng.choice(["ifnotj"] * 9 + ["ifj"] if now is False else ["ifj"] * 9 + ["ifjnot"] * 4 + ["ifnotj"])     # mostly one that applies: the chain goes on
         out.append(tell(r, j=j, i=i))
         now = None if now is None else (True if r == "ifj" else False if r == "ifjnot" else None) if now else (True if r == "ifnotj" else None)
         if now is not None:
             holds[(a, i)] = now
             chain += 1
+    fake = []
+    pool = d.w.abilities if can else d.w.states
+    if rng.random() < 0.7 and len(pool) >= 2 * (n + 2):            # a chain just as long that begins with what nobody is said to be
+        fake = [d.one(pool) for _ in range(n + 1)]
+        out += [tell(rng.choice(["ifj"] * 4 + ["ifjnot"]), j=j, i=i) for j, i in zip(fake, fake[1:])]
     out.append(tell(rng.choice(["isj", "notj"]), A=b, j=js[-1]))
     holds[(b, js[-1])] = "not" not in out[-1].frame
     rng.shuffle(out)
     qs = [(tell("q_j", A=a, j=j), YES if holds.get((a, j)) else NO if (a, j) in holds else MAYBE, i + 1) for i, j in enumerate(js)]
     qs = qs[:-1] + qs[max(0, chain - 1):chain] * 2 + [(tell("q_j", A=b, j=js[-1]), YES if holds[(b, js[-1])] else NO, 1)]
+    qs += [(tell("q_j", A=a, j=j), MAYBE, max(1, i)) for i, j in enumerate(fake)]
     if how == "back":
         qs += [(tell("q_a", A=a, k=k), NO, 2)] * 2
     elif how != "plain":
@@ -277,35 +283,38 @@ def kinds_and_rules(d: Draw, n: int):
 
 
 def order(d: Draw, n: int):
-    """What came before what, or who is more than whom, told in pieces."""
+    """What came before what, or who is more than whom, told in pieces. Two chains of the same length, joined or not: who stands at
+    an end, or was told of once, does not give the answer away."""
     rng = d.rng
     ps = [d.who() for _ in range(n + 2)]
+    rival = [d.who() for _ in range(n + 2)] if rng.random() < 0.7 else []
+    joined = rival and rng.random() < 0.35                  # the last of one before the first of the other
+    pairs = list(zip(ps, ps[1:])) + list(zip(rival, rival[1:])) + ([(ps[-1], rival[0])] if joined else [])
     time = rng.random() < 0.6
-    out = []
     if time:
         did, do = d.one(d.w.doings, lambda x: x[0])
-        for a, b in zip(ps, ps[1:]):
-            out.append(say(d, rng.choice(["bef", "aft"]), A=a, B=b, d=did))
+        out = [say(d, rng.choice(["bef", "aft"]), A=a, B=b, d=did) for a, b in pairs]
         fill, ask, back = {"e": do}, "q_bef", "q_aft"
     else:
         c = d.one(d.w.compare)
-        out = [say(d, "more", A=a, B=b, c=c) for a, b in zip(ps, ps[1:])]
+        out = [say(d, "more", A=a, B=b, c=c) for a, b in pairs]
         fill, ask, back = {"c": c}, "q_more", None
-    drop = rng.randrange(len(out)) if len(out) > 1 and rng.random() < 0.3 else None         # a piece left out: the two halves cannot be compared
+    drop = rng.randrange(1, n) if n > 1 and not rival and rng.random() < 0.3 else None          # a piece left out: the halves cannot be compared
     if drop is not None:
         del out[drop]
     rng.shuffle(out)
-    half = (lambda i: 0 if drop is None or i <= drop else 1)
-    qs = []
-    for i in range(len(ps)):
-        for j in range(len(ps)):
-            if i != j:
-                same = half(i) == half(j)
-                key = back if back and rng.random() < 0.4 else ask
-                q = say(d, key, A=ps[i], B=ps[j], **fill)
-                qs.append((q, MAYBE if not same else YES if i < j else NO, abs(i - j)))
-    if time and drop is None:
-        qs += [(say(d, "q_who1", d=did), ps[0], n), (say(d, "q_wholast", d=did), ps[-1], n)] * 2
+    at = {p: (0 if drop is None or i <= drop else 1, i) for i, p in enumerate(ps)}
+    at.update({p: (0, len(ps) + i) if joined else (2, i) for i, p in enumerate(rival)})
+    qs, everybody = [], list(at)
+    for p in everybody:
+        for q in everybody:
+            if p != q:
+                (g, i), (h, j) = at[p], at[q]
+                how = say(d, back if back and rng.random() < 0.4 else ask, A=p, B=q, **fill)
+                far = abs(i - j)
+                qs += [(how, MAYBE if g != h else YES if i < j else NO, far if g == h and far <= n + 1 else min(n, i + j + 1))]
+    if time and drop is None and (joined or not rival):
+        qs += [(say(d, "q_who1", d=did), ps[0], n), (say(d, "q_wholast", d=did), (rival or ps)[-1], n)] * 3
     return out, qs
 
 
@@ -341,7 +350,7 @@ def deeds(d: Draw, n: int):
         return None
     rng = d.rng
     a, b = d.who(), d.who()
-    vs = [d.one(d.w.deeds, lambda x: x[0]) for _ in range(min(n, len(d.w.deeds) - 3) + 2)]
+    vs = [d.one(d.w.deeds, lambda x: x[0]) for _ in range(min(n, len(d.w.deeds) - 5) + 2)]
     xs = [d.one(d.w.things) for _ in vs]
     out, does, state = [], {}, {}               # does: (who, i) -> True / False, where it follows
     told = xs[0]
@@ -354,7 +363,7 @@ def deeds(d: Draw, n: int):
         does[(a, 0)] = now
     for i in range(len(vs) - 2):
         f = dict(s=vs[i][0], u=vs[i][1], x=xs[i], o=vs[i + 1][1], t=vs[i + 1][0], y=xs[i + 1])
-        r = rng.choice(["ifdo"] * 5 + ["ifdonot", "ifnotdo", "state"])
+        r = rng.choice(["ifnotdo"] * 9 + ["ifdo"] if now is False else ["ifdo"] * 9 + ["ifdonot"] * 4 + ["ifnotdo"] + ["state"] * 2)
         if r == "state":                        # does it, so is so, so does that
             j = d.one(d.w.states)
             out += [say(d, "ifdois", s=f["s"], x=f["x"], j=j), say(d, "ifisdo", j=j, o=f["o"], y=f["y"])]
@@ -367,6 +376,12 @@ def deeds(d: Draw, n: int):
         if now is None:
             break
         does[(a, i + 1)], depth[i + 1] = now, i + 1
+    fake = []
+    if rng.random() < 0.7:                      # a chain just as long that begins with what nobody is said to do
+        room = max(2, min(len(vs) - 1, len(d.w.deeds) - len(vs)))
+        fake = [(d.one(d.w.deeds, lambda x: x[0]), d.one(d.w.things)) for _ in range(room)]
+        for (v, x), (o, y) in zip(fake, fake[1:]):
+            out.append(say(d, rng.choice(["ifdo"] * 4 + ["ifdonot"]), s=v[0], u=v[1], x=x, o=o[1], t=o[0], y=y))
     k = len(vs) - 1                             # the other one does something of its own, and maybe the last thing
     out.append(say(d, "does", A=b, s=vs[k][0], u=vs[k][1], x=xs[k]))
     does[(b, k)] = True
@@ -379,6 +394,8 @@ def deeds(d: Draw, n: int):
             qs += [(say(d, "q_whatdoes", A=a, u=u), xs[i], depth[i]), (say(d, "q_whodoes", s=s, x=xs[i]), a, depth[i])]
         elif (a, i) not in does and i:
             qs.append((say(d, "q_whatdoes", A=a, u=u), UNKNOWN, 1))
+    for i, ((_s, u), x) in enumerate(fake):
+        qs.append((say(d, "q_does", A=a, u=u, x=x), MAYBE, max(1, i)))
     if told != xs[0] and first:
         qs.append((say(d, "q_whatdoes", A=a, u=vs[0][1]), told, 0))
     qs += [(say(d, "q_does", A=b, u=vs[0][1], x=xs[0]), MAYBE, 1), (say(d, "q_whodoes", s=vs[k][0], x=xs[k]), b, 1), (say(d, "q_whatdoes", A=b, u=vs[k][1]), xs[k], 1)]
@@ -435,7 +452,9 @@ def make(rng: random.Random, words: Words, size: Tuple[int, int] = (1, 4), world
         q, how, what, steps = rng.choice([x for x in qs if (x[1], bool(x[2])) == want])
         if deep and rng.random() < deep:
             most = max(x[3] for x in qs)
-            q, how, what, steps = rng.choice([x for x in qs if x[3] >= max(2, most - 1)] or qs)
+            far = [x for x in qs if x[3] >= max(2, most - 1)] or qs
+            want = rng.choice(sorted({(x[1], bool(x[2])) for x in far}))
+            q, how, what, steps = rng.choice([x for x in far if (x[1], bool(x[2])) == want])
         if untold and rng.random() < untold:
             asks = any(q.frame in f for k, f in words.frames.items() if k.startswith(("q_who", "q_what", "q_where", "q_first")))
             got, how, what, steps = got[1:], UNKNOWN if asks else MAYBE, (), 0

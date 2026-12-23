@@ -43,13 +43,18 @@ text, part of the question. Two more come from vector math: how close two points
 ("dog" within "animal").
 
 **One step** (the same weights every time):
-1. *Look*: every node attends to every other. The score is vector math (query times key) plus a learned weight for each link. So
-   it compares meanings and follows the graph in one operation.
-2. *Write*: the loop adds one thought to the graph: a head and its parts, each a pointer into the graph (stored words or earlier
+1. *Look*: every node takes in what the others have, in two ways at once. By vector math: query times key, plus a learned weight
+   for each link. And along the graph: what each kind of link brings it, which also tells that a link is missing. With the first
+   alone it stalled at 45% (2026-12-23); with both it learned.
+2. *Write*: the loop adds a few thoughts to the graph, each a head and its parts, each a pointer into the graph (stored words or earlier
    thoughts), and its own values on the function-word dimensions (this is NOT so, this holds AFTER that, this is MAYBE so).
    Pointers are soft while training, so the whole chain learns from the answer. Taking the strongest one of each gives a readable
    trace.
 3. *Stop or go on*: a learned probability of stopping. More steps cost a little.
+
+**Only what is written lasts.** What a node took in while looking is gone at the next step; the thoughts stay. Without this rule the
+loop reasoned in hidden numbers and its thoughts were decoration: taking them away cost it 1 point. With it, taking them away
+costs it nearly half its answers, so its reasoning stands in the graph.
 
 **The answer** is a pointer too: to a word in the graph, or to one of the words the language's lexicon has for yes (TRUE), no
 (NOT), maybe (MAYBE) and not known (UNKNOWN). There is no vocabulary to predict from.
