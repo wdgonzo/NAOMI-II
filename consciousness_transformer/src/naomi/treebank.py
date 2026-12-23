@@ -62,6 +62,7 @@ class Sent:
     text: str
     toks: List[Tok]
     mwts: List[Tuple[int, int, str]]
+    kind: str = ""          # what people called the sentence, where they did (GUM: decl, imp, wh, q, frag, intj, ...)
 
 
 def parse_conllu(lines) -> List[Sent]:
@@ -70,7 +71,7 @@ def parse_conllu(lines) -> List[Sent]:
         line = line.rstrip("\n")
         if not line:
             if toks:
-                out.append(Sent(meta.get("sent_id", ""), meta.get("text", ""), toks, mwts))
+                out.append(Sent(meta.get("sent_id", ""), meta.get("text", ""), toks, mwts, meta.get("s_type", "")))
             meta, toks, mwts = {}, [], []
         elif line.startswith("#"):
             if "=" in line:
@@ -361,6 +362,48 @@ def implied_subjects(sent: Sent) -> Dict[int, str]:
             many = verb.get("Number") == "Plur"
             out[at] = {"1": "WE" if many else "I", "2": "YOU"}.get(verb["Person"][0]) or ("THEY" if many else "ONE")
     return out
+
+
+def how_it_is_said(sent: Sent) -> Tuple[Dict[int, str], Dict[int, bool], Dict[int, bool]]:
+    """(what the form of each clause says beside its words: that it is wanted ("WANT", an order), open ("WHETHER", a yes-or-no
+    question; "who" says so itself), felt ("FEEL", an exclamation), or "" nothing; for each verb whether its subject is
+    the one acted on; for each preposition whether it brings in who does it), by word id, from the treebank's own marks."""
+    kids: Dict[int, list] = {}
+    for t in sent.toks:
+        kids.setdefault(t.head, []).append(t)
+
+    def feats(t):
+        return dict(kv.split("=", 1) for kv in t.feats.split("|") if "=" in kv)
+
+    force, passive, agent = {}, {}, {}
+    asked = (sent.kind == "q" if sent.kind else any("?" in t.form for t in sent.toks[-3:])) and not any(
+        "Int" in feats(t).get("PronType", "") for t in sent.toks)
+    cried = any("!" in t.form for t in sent.toks[-3:])
+
+    def head(t, top):
+        mine = kids.get(t.id, ())
+        cop = next((k for k in mine if base(k.deprel) == "cop"), None)
+        verbal = cop is not None or t.upos in ("VERB", "AUX")
+        parts = [t, *([cop] if cop else []), *(k for k in mine if base(k.deprel) == "aux")]
+        at = cop.id if cop else t.id
+        if any(feats(x).get("Mood") == "Imp" for x in parts):
+            force[at] = "WANT"
+        elif top:
+            force[at] = "FEEL" if sent.kind == "intj" or not verbal and cried else "WHETHER" if asked and verbal else ""
+        for k in mine:
+            if top and base(k.deprel) in ("conj", "parataxis"):
+                head(k, True)
+            elif base(k.deprel) != "punct":
+                head(k, False)
+        if t.upos in ("VERB", "AUX"):
+            passive[t.id] = any(k.deprel in ("nsubj:pass", "csubj:pass", "aux:pass", "expl:pass", "obl:agent") for k in mine) or feats(t).get("Voice") == "Pass"
+        first = next((k for k in mine if base(k.deprel) == "case"), None)
+        if first is not None:
+            agent[first.id] = t.deprel == "obl:agent"
+
+    for t in kids.get(0, ()):
+        head(t, True)
+    return force, passive, agent
 
 
 # ----------------------------------------------------------------------------- alignment to the project's tokens

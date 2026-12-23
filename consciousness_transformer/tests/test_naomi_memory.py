@@ -12,7 +12,7 @@ from naomi.types import REL_ROOT, Tree
 
 @pytest.fixture(scope="module")
 def reader():
-    return Reader(use_encoder=False)
+    return Reader()
 
 
 def test_tree_web_stores_referents_concepts_operators_and_prunes_cleanly(reader):

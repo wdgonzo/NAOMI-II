@@ -284,18 +284,10 @@ def split_and(n: Node, ops: Operators, whole: bool = True) -> List[Node]:
 
 
 def view(tree: Tree, ops: Operators) -> Tree:
-    """The tree as the loop reads it: helpers that carry nothing it knows are left out, and a passive says who did what to
-    whom in the same places as its active form. Token numbers stay, so everything points back at the sentence."""
+    """The tree as the loop reads it: helpers that carry nothing it knows are left out. Token numbers stay, so everything
+    points back at the sentence."""
     def go(n: Node) -> Node:
         kids = [go(c) for c in n.children]
-        be = [c for c in kids if is_operator(c) and not c.children and ops.has(c, AX_BE) and not ops.has(c, AX_MINE)]
-        if be and MARK_PAST_PARTICIPLE in n.subtypes and not is_operator(n):
-            rels = {c.rel for c in kids}
-            for k, c in enumerate(kids):
-                if c.rel == R_SUBJECT:
-                    kids[k] = _with(c, c.children, R_INDIRECT if R_OBJECT in rels else R_OBJECT)
-                elif is_operator(c) and len(c.children) == 1 and ops.has(c, AX_NEAR) and ops.has(c, AX_BECAUSE):
-                    kids[k] = _with(c.children[0], c.children[0].children, R_SUBJECT)
         out = _with(n, [c for c in kids if not ops.is_plain_helper(c)])
         if ops.having and n.pos in VERBAL and is_operator(n) and ops.has(n, AX_MINE) and not ops.has(n, AX_BE):       # "had" and "has" are the point of "have"
             out.senses, out.sense = [ops.having], ops.having

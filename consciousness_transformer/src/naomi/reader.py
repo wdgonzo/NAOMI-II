@@ -30,7 +30,7 @@ from .types import (KIND_NAME, KIND_WORD, REL_ROOT, REL_UNATTACHED, SOURCE_NONE,
 CT_DIR = Path(__file__).resolve().parents[2]  # .../consciousness_transformer
 
 PARSER_MAX_HYPOTHESES = 4000
-DEFAULT_ENCODER_CKPT = "runs/trees_implied_2026-12-22/best.pt"
+DEFAULT_ENCODER_CKPT = "runs/trees_2026-12-23/best.pt"
 SOURCE_ENCODER = "encoder"
 # tagger categories (the pipeline's own UPOS names) -> WordNet part-of-speech letters (lexicon access)
 _WN_POS = {"NOUN": "n", "VERB": "v", "ADJ": "a", "ADV": "r"}
@@ -197,11 +197,10 @@ def synthetic_root() -> Node:
 class Reader:
     def __init__(self, lang: str = "en", encoder_ckpt: str = DEFAULT_ENCODER_CKPT,
                  parser_seconds: Optional[float] = None, cache_path: Optional[str] = None,
-                 use_parser: bool = True, use_encoder: bool = True):
-        self.lang = lang
+                 use_parser: bool = True, use_encoder: bool = True, surface: bool = False):
+        self.lang, self.surface = lang, surface          # surface: only the spoken words, as in a treebank
         self.encoder_ckpt = self._resolve(encoder_ckpt)
-        # where the learned encoder stands by, a sentence that takes the grammar long is better left to it
-        self.parser_seconds = float(parser_seconds if parser_seconds is not None else 2.0 if use_encoder else 5.0)
+        self.parser_seconds = float(parser_seconds if parser_seconds is not None else 5.0)
         self.use_parser, self.use_encoder = use_parser, use_encoder
         self.cache_path = self._resolve(cache_path) if cache_path else None
         self._parser = None
@@ -364,14 +363,13 @@ class Reader:
             return None
         return ReadResult(sentence=sentence, tree=t, source=SOURCE_PARSER, seconds=time.perf_counter() - t0)
 
-    def read_encoder(self, sentence: str, sentence_index=None, given: Optional[Tree] = None) -> ReadResult:
-        """The learned encoder's reading, with the other ways it sees to read the sentence. ``given``: the grammar's own tree,
-        which is weighed with the encoder's."""
+    def read_encoder(self, sentence: str, sentence_index=None) -> ReadResult:
+        """The learned encoder's reading, with the other ways it sees to read the sentence."""
         t0 = time.perf_counter()
-        key = f"te4{self.lang}{given is not None}{self._names_key()}|{sentence}"
+        key = f"te5{self.surface}{self.lang}{self._names_key()}|{sentence}"
         if key not in self._cache:
             try:
-                got = self._get_encoder().readings(sentence, self.lang, self._names, given=given)
+                got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface)
             except FileNotFoundError:
                 got = []
             self._cache_put(key, {"trees": [[tree_to_dict(r.tree), r.prob] for r in got]})
@@ -393,18 +391,16 @@ class Reader:
         return "|" + ",".join(self._names) if self._names else ""
 
     def read(self, sentence: str, sentence_index=None, known_names=()) -> ReadResult:
-        """The likeliest tree and the other ways to read the sentence (``others``). The grammar proposes a tree; if it placed
-        every word, that tree is weighed with those of the learned encoder, otherwise only theirs count. ``known_names``: words already met as names
+        """The likeliest tree and the other ways to read the sentence (``others``), from the encoder. What the grammar file
+        knows is in the encoder: as what may attach to what, and as a teacher (scripts/train_trees.py). With
+        ``use_encoder=False`` the grammar reads by itself, to teach or to compare. ``known_names``: words already met as names
         (``Memory.names()``, or the rest of the text), which settles a capital at the start of the sentence."""
         if self.use_parser:
             here = set(normalize(sentence, lang=self.lang).split())
             self._names = tuple(sorted((here & {n.lower() for n in known_names}) | self._certain_names(here)))
-        rr = self.read_parser(sentence, sentence_index) if self.use_parser else None
         if self.use_encoder:
-            whole = rr is not None and reading_confidence(rr.tree) == 1.0
-            learned = self.read_encoder(sentence, sentence_index, rr.tree if whole else None)
-            if learned.tree is not None:
-                return learned
+            return self.read_encoder(sentence, sentence_index)
+        rr = self.read_parser(sentence, sentence_index) if self.use_parser else None
         return rr if rr is not None else ReadResult(sentence=sentence, source=SOURCE_NONE)
 
     def read_question(self, question: str) -> ReadResult:

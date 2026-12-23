@@ -13,7 +13,7 @@ def ops():
 
 @pytest.fixture(scope="module")
 def reader():
-    return Reader(use_encoder=False)
+    return Reader()
 
 
 @pytest.mark.parametrize("split, floor", [("dev", 73), ("heldout", 72)])
@@ -32,7 +32,8 @@ def said(reader, ops, text):
 @pytest.mark.parametrize("text, want", [
     ("The coin was stolen.", ["steal O=coin"]),                                 # not: the coin stole
     ("Jack was bitten by the dog.", ["bite O=Jack S=dog"]),
-    ("John ate the fish and drank the milk.", ["eat O=fish S=John", "drink O=milk S=John"]),
+    # who drank is a variable the loop resolves (owner, 2026-12-22)
+    ("John ate the fish and drank the milk.", ["eat O=fish S=John", "drink O=milk S=they"]),
     ("John and Mary found a coin.", ["find O=coin S=John", "find O=coin S=Mary"]),
     ("No dog eats fruit.", ["not eat O=fruit S=dog"]),
     ("John did not eat the fish and the cake.", ["not eat S=John"]),            # does not deny each

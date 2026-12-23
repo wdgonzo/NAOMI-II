@@ -288,8 +288,9 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 
 ## Tree encoder and pronouns (2026-12-22, branch Claude_Redemption)
 
-- **`runs/trees_implied_2026-12-22/best.pt`** - the encoder `naomi.reader.Reader` uses, for all languages; adds implied subjects. Replaces
-  `runs/trees_2026-12-22/best.pt` (in the history up to `f3dacd8`; it does not load any more). Trained with `scripts/train_trees.py`
+- **`runs/trees_2026-12-23/best.pt`** - the encoder `naomi.reader.Reader` uses, for all languages; adds what is
+  implied (subjects, WANT, FEEL, whether) and reads without the parser. Trained 44 + 26 min, the second part with the grammar as teacher (`--teach`)
+  on FairytaleQA training questions (not committed). Earlier ones are in the history (`f3dacd8`, `87d01fd`) and do not load any more. Trained with `scripts/train_trees.py`
   on UD English EWT + GUM and Spanish AnCora (12,500 sentences per file at most), 45 min limit, seed 0. The treebanks are not in the repository.
   Replaces `runs/naomi_encoder/usvs3_best.pt`, which no longer loads.
 - `data/referents/weights.json` - pronoun chooser, `scripts/train_referents.py`.

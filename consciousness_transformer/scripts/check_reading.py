@@ -23,12 +23,12 @@ DATA = ROOT / "data" / "reading"
 CORE = {"SUBJECT": "S", "OBJECT": "O", "INDIRECT_OBJECT": "I", "COMPLEMENT": "C"}
 
 
-def reader():
+def reader(surface=False):
     """Which reader is scored: the whole one, or with NAOMI_READER=parser / encoder one half of it."""
     from naomi.reader import Reader
     which = os.environ.get("NAOMI_READER", "")
     kw = {"encoder_ckpt": os.environ["NAOMI_ENCODER"]} if "NAOMI_ENCODER" in os.environ else {}
-    return Reader(os.environ.get("NAOMI_LANG", "en"), use_parser=which != "encoder", use_encoder=which != "parser", **kw)
+    return Reader(os.environ.get("NAOMI_LANG", "en"), use_parser=which != "encoder", use_encoder=which != "parser", surface=surface, **kw)
 
 
 def show(clause, ops) -> str:
@@ -130,7 +130,7 @@ def _one_treebank(s):
     from naomi import treebank as TB
     from naomi.reader import Reader
     from naomi.tree import walk
-    _RD = _RD or reader()
+    _RD = _RD or reader(surface=True)
     rr = _RD.read(s.text)
     if rr.tree is None:
         return [s.text, None, 0, 0, 0]

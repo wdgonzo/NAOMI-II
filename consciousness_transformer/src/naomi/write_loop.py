@@ -506,8 +506,16 @@ class WriteLoop(nn.Module):
             hit = [(i, at[a]) for i, a in enumerate(new) if a in at]
             w[:, [i for i, _ in hit]] = state["concept.weight"][:, [j for _, j in hit]]
             state["concept.weight"] = w
+            named_old, named = [a for a in old if ":" not in a], [a for a in new if ":" not in a]
+            for k in ("op_in.weight", "scope_in.weight"):         # the named dimensions, also by name; one it never met says nothing
+                if k in state:
+                    v = torch.zeros((state[k].shape[0], len(named)))
+                    for i, a in enumerate(named):
+                        if a in named_old:
+                            v[:, i] = state[k][:, named_old.index(a)]
+                    state[k] = v
             warnings.warn(f"USVS build differs from the checkpoint's; matched {len(hit)} of {len(new)} axes by name", RuntimeWarning, stacklevel=2)
-        m = cls(**{**blob["CONFIG"], "d_axes": len(new)})
+        m = cls(**{**blob["CONFIG"], "d_axes": len(new), "n_ops": sum(":" not in a for a in new)})
         m.load_state_dict(state)
         return m.to(device).eval(), blob
 

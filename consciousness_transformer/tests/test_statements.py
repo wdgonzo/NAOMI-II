@@ -185,6 +185,6 @@ def test_i_you_and_we_take_part(text):
     from naomi.reader import Reader
     from naomi.statements import assertions, clause_of
     ops = Operators(_sense_space())
-    (t,) = assertions(Reader(use_encoder=False).read(text).tree, ops)
+    (t,) = assertions(Reader().read(text).tree, ops)
     (who,) = [n for r, n in clause_of(t.root, ops).args if r == "SUBJECT"]
     assert ops.is_anaphor(who)          # somebody to be worked out, not a name and not an answer

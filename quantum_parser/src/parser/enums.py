@@ -222,6 +222,8 @@ class SubType(Enum):
     SEMICOLON = auto()     # ;
     COLON = auto()         # :
     TERMINAL = auto()      # .  ?  !
+    MARKS_QUESTION = auto()      # ?  and the mark that opens one
+    MARKS_EXCLAMATION = auto()   # !
 
     # Existential "there" (M50 bonus: "there is a problem", "there was n't a
     # bit of trouble") -- distinguishes the expletive-subject word from
@@ -315,6 +317,8 @@ SUBTYPE_TO_SUBCAT = {
     SubType.SEMICOLON: SubCat.PUNCTUATION,
     SubType.COLON: SubCat.PUNCTUATION,
     SubType.TERMINAL: SubCat.PUNCTUATION,
+    SubType.MARKS_QUESTION: SubCat.PUNCTUATION,
+    SubType.MARKS_EXCLAMATION: SubCat.PUNCTUATION,
 
     # Bare-quantifier identity
     SubType.PROMOTABLE_BARE: SubCat.QUANTIFIER,

@@ -31,7 +31,7 @@ warnings.filterwarnings("ignore")
 
 from naomi import treebank as TB  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
-from naomi.trees import (IMPLIED_ID, RELATIONS, TAG_ID, Batch, Numbers, Points, grammar_table, TreeEncoder, TreeNet, numbers, words_of)  # noqa: E402
+from naomi.trees import (FORCES, IMPLIED_ID, RELATIONS, TAG_ID, Batch, Numbers, Points, grammar_table, TreeEncoder, TreeNet, numbers, words_of)  # noqa: E402
 
 REL_ID = {r: i for i, r in enumerate(RELATIONS)}
 _TABLE = TB.load_table()
@@ -50,10 +50,36 @@ def one(job):
     tags = {p: TAG_ID[upos[g[0]]] for p, g in enumerate(groups) if len(g) == 1 and upos[g[0]] in TAG_ID}
     word_at = {g[0]: p for p, g in enumerate(groups) if g}
     unsaid = {word_at[i]: IMPLIED_ID[k] for i, k in TB.implied_subjects(s).items() if i in word_at}
-    return lang, words, {p: (k.head + 1, REL_ID.get(k.label, REL_ID["MODIFICATION"])) for p, k in links.items()}, tags, unsaid
+    return lang, words, {p: (k.head + 1, REL_ID.get(k.label, REL_ID["MODIFICATION"])) for p, k in links.items()}, tags, unsaid, [
+        {word_at[i]: v for i, v in d.items() if i in word_at} for d in TB.how_it_is_said(s)]
 
 
-def load(specs, limit, cache):
+_GRAMMAR = {}
+
+
+def taught(job):
+    """(language, sentence) -> the same as ``one``, with the language's grammar file as the teacher: its tree, if its rules place every
+    word. For kinds of sentence the treebanks have few of (short questions). What the grammar knows goes into the weights this
+    way; nothing asks it again when a sentence is read."""
+    from naomi.encoder import supervision_from_tree
+    from naomi.reader import Reader
+    from naomi.tree import reading_confidence, token_nodes
+    lang, text = job
+    if lang not in _GRAMMAR:
+        _GRAMMAR[lang] = Reader(lang=lang, use_encoder=False, parser_seconds=2.0)
+    rd = _GRAMMAR[lang]
+    tree = rd.read(text).tree
+    words = words_of(text, lang)
+    if tree is None or reading_confidence(tree) < 1.0 or [w.token for w in words] != rd.tokens_of(text)[0]:
+        return None
+    sv = supervision_from_tree(tree, len(words))
+    if not all(s for s, w in zip(sv.sup, words) if w.is_node) or any(r not in REL_ID for r in sv.rel if r):
+        return None
+    tags = {n.token_index: TAG_ID[n.originally or n.pos] for n in token_nodes(tree) if (n.originally or n.pos) in TAG_ID}
+    return lang, words, {i: (h, REL_ID[r]) for i, (h, r) in enumerate(zip(sv.head, sv.rel)) if r}, tags, {}, [{}, {}, {}]
+
+
+def load(specs, limit, cache, teach=()):
     if cache and Path(cache).exists():
         return pickle.load(open(cache, "rb"))
     jobs = []
@@ -65,6 +91,13 @@ def load(specs, limit, cache):
     with Pool(2) as pool:
         rows = [r for r in pool.imap(one, jobs, chunksize=50) if r is not None]
     print(f"{len(rows)} of {len(jobs)} sentences lined up", dict(Counter(r[0] for r in rows)), flush=True)
+    for sp in teach:
+        lang, path = sp.split(":", 1)
+        lines = [(lang, x) for x in Path(path).read_text(encoding="utf-8").splitlines() if x.strip()]
+        with Pool(2) as pool:
+            new = [r for r in pool.imap(taught, lines, chunksize=20) if r is not None]
+        print(f"the grammar placed every word in {len(new)} of {len(lines)} sentences of {Path(path).name}", flush=True)
+        rows += new * 2
     if cache:
         pickle.dump(rows, open(cache, "wb"), protocol=4)
     return rows
@@ -72,7 +105,7 @@ def load(specs, limit, cache):
 
 class Item:
     def __init__(self, row, points, sub_id):
-        self.lang, words, links, tags, unsaid = row
+        self.lang, words, links, tags, unsaid, (force, passive, agent) = row
         self.x = x = numbers(words, points, sub_id)
         first = {int(i): r for r, i in reversed(list(enumerate(x.word)))}
         self.gold = np.array([x.where.get((i, tags.get(i, -1)), first[i]) for i in range(x.n)])     # the reading people chose, if it is open to us
@@ -81,6 +114,8 @@ class Item:
         self.dep = np.array([i for i in sorted(links) if x.node[i] and (links[i][0] == 0 or x.node[links[i][0] - 1])], dtype=np.int64)
         self.head = np.array([links[int(i)][0] for i in self.dep], dtype=np.int64)
         self.unsaid = np.array([unsaid.get(i, -1) for i in range(x.n)], dtype=np.int64)
+        self.how = np.array([[FORCES.index(force[i]) if i in force else -1, int(passive.get(i, -1)), int(agent.get(i, -1))] for i in range(x.n)],
+                            dtype=np.int64)
         self.rel = np.array([links[int(i)][1] if links[int(i)][0] else 0 for i in self.dep], dtype=np.int64)
 
 
@@ -122,7 +157,8 @@ class OtherOrder:
         self.x = Numbers(len(order), np.ones(len(order), dtype=bool), word, x.tag[rows], x.first[rows], x.point[rows], x.name[rows],
                          [x.subs[r] for r in rows], {(int(w), int(t)): k for k, (w, t) in enumerate(zip(word, x.tag[rows]))}, x.hints[np.array(order)])
         old = np.array(order)
-        self.unsaid = it.unsaid[old]
+        self.unsaid, self.how = it.unsaid[old], it.how[old]
+        self.how[:, 0] = -1             # the end marks are gone, and with them what tells a question
         self.gold, self.tag, self.choice = np.array([new[r] for r in it.gold[old]]), it.tag[old], it.choice[old]
         self.dep = np.array([at[int(d)] for d in it.dep])
         self.head = np.array([at[int(h) - 1] + 1 if h else 0 for h in it.head])
@@ -174,14 +210,24 @@ def forward(net, points, n_sub, its, grammar=None, predicted=False):
     ub = torch.tensor([b for b, it in enumerate(its) for i in range(it.x.n) if it.unsaid[i] >= 0], dtype=torch.long)
     ui = torch.tensor([i for it in its for i in range(it.x.n) if it.unsaid[i] >= 0], dtype=torch.long)
     unsaid = (net.implied(H, inp, ub, ui), torch.tensor([int(v) for it in its for v in it.unsaid if v >= 0], dtype=torch.long), ub)
+    how = []
+    for c in range(3):
+        at = [(b, i, int(it.how[i, c])) for b, it in enumerate(its) for i in range(it.x.n) if it.how[i, c] >= 0]
+        hb, hi, want = (torch.tensor(v, dtype=torch.long) for v in (zip(*at) if at else ((), (), ())))
+        how.append((net.said(H, inp, hb, hi)[c], want))
     b = torch.tensor(np.concatenate([np.full(len(it.dep), k) for k, it in enumerate(its)]))
     d, h, r = (torch.from_numpy(np.concatenate([getattr(it, f) for it in its])) for f in ("dep", "head", "rel"))
-    return lp[tb, ti], tg, arc, H, allowed, b, d, h, r, unsaid
+    return lp[tb, ti], tg, arc, H, allowed, b, d, h, r, unsaid, how
 
 
 def loss_of(net, points, n_sub, its):
-    tl, tg, arc, H, allowed, b, d, h, r, (ul, ug, _b) = forward(net, points, n_sub, its)
+    tl, tg, arc, H, allowed, b, d, h, r, (ul, ug, _b), how = forward(net, points, n_sub, its)
     lt = F.nll_loss(tl, tg) if len(tg) else 0.0
+    if len(how[0][1]):
+        lt = lt + F.nll_loss(*how[0])
+    for got, want in how[1:]:
+        if len(want):
+            lt = lt + F.binary_cross_entropy_with_logits(got, want.float())
     return lt + (F.nll_loss(ul, ug) if len(ug) else 0.0) - arc[b, d, h].mean() + F.nll_loss(net.rels(H, allowed, b, d, h), r)
 
 
@@ -195,7 +241,7 @@ def score(net, points, n_sub, items, grammar=None):
     t = defaultdict(lambda: np.zeros(6))
     for ids in batches(items, 1500):
         its = [items[i] for i in ids]
-        tl, tg, arc, H, allowed, b, d, h, r, (ul, ug, ub) = forward(net, points, n_sub, its, grammar, predicted=True)
+        tl, tg, arc, H, allowed, b, d, h, r, (ul, ug, ub), how = forward(net, points, n_sub, its, grammar, predicted=True)
         A = arc.numpy()
         got = torch.zeros(len(its), arc.shape[1], dtype=torch.long)
         for k, it in enumerate(its):
@@ -212,13 +258,21 @@ def score(net, points, n_sub, items, grammar=None):
             m = bb == k
             t[it.lang] += [m.sum(), right[m].sum(), both[m].sum(), 0, 0, bool(m.any() and right[m].all())]
             t[it.lang + "_n"][0] += 1
+        did, want = how[0][0].argmax(-1).numpy(), how[0][1].numpy()
+        for f in range(len(FORCES)):
+            t["force " + (FORCES[f] or "nothing")][:3] += [(want == f).sum(), ((want == f) & (did == f)).sum(), (did == f).sum()]
+        for name, (got_, want_) in zip(("passive", "agent"), how[1:]):
+            y, z = want_.numpy() == 1, (got_ > 0).numpy()
+            t["force " + name][:3] += [y.sum(), (y & z).sum(), z.sum()]
         ug, up = ug.numpy(), ul.argmax(-1).numpy()
         t["unsaid"][:4] += [(ug > 0).sum(), ((ug > 0) & (up > 0)).sum(), ((ug > 0) & (up == ug)).sum(), ((ug == 0) & (up > 0)).sum()]
         ok = (tl.argmax(-1) == tg).numpy()
         t["all"][3:5] += [len(ok), ok.sum()]
     net.train()
     out = {k: {"head": round(v[1] / v[0], 4), "head_and_relation": round(v[2] / v[0], 4), "whole_tree": round(v[5] / t[k + "_n"][0], 4)}
-           for k, v in t.items() if not k.endswith("_n") and k not in ("all", "unsaid")}
+           for k, v in t.items() if not k.endswith("_n") and k not in ("all", "unsaid") and not k.startswith("force ")}
+    out["how_it_is_said"] = {k[6:]: {"found": round(v[1] / max(v[0], 1), 3), "right_when_said": round(v[1] / max(v[2], 1), 3), "n": int(v[0])}
+                             for k, v in t.items() if k.startswith("force ")}
     u = t["unsaid"]
     out["implied_subjects"] = {"found": round(u[1] / max(u[0], 1), 3), "found_and_right_kind": round(u[2] / max(u[0], 1), 3),
                                "right_when_added": round(u[1] / max(u[1] + u[3], 1), 3)}
@@ -230,6 +284,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--train", nargs="*", default=[])
     ap.add_argument("--dev", nargs="*", default=[])
+    ap.add_argument("--teach", nargs="*", default=[], help="LANG:FILE, one sentence a line: trees from the grammar file, where it places every word")
+    ap.add_argument("--init", default="", help="go on from this checkpoint")
     ap.add_argument("--limit", type=int, default=0, help="at most this many sentences per file")
     ap.add_argument("--dev-limit", type=int, default=0)
     ap.add_argument("--out", default="runs/trees")
@@ -250,7 +306,7 @@ def main():
         items = [Item(r, enc.points, enc.sub_id) for r in dev]
         print(json.dumps(score(enc.net, enc.points, len(enc.sub_id), items, a.grammar)))
         return
-    train = load(a.train, a.limit, a.cache and a.cache + ".train")
+    train = load(a.train, a.limit, a.cache and a.cache + ".train", a.teach)
     subs = Counter(s for _l, ws, *_ in train for w in ws for o in w.options for s in o.subtypes)
     sub_id = {s: i for i, s in enumerate(sorted(s for s, n in subs.items() if n >= 20))}
     points = Points(usvs)
@@ -267,6 +323,10 @@ def main():
         off = torch.ones(len(usvs.axes), dtype=torch.bool)
         off[seen] = False
         net.meaning.weight[off] = 0.0
+    if a.init:
+        old = TreeEncoder.load(a.init, usvs)
+        assert set(old.sub_id) == set(sub_id), "another set of subtypes"
+        net.load_state_dict(old.net.state_dict())
     small, big = [p for n, p in net.named_parameters() if n != "meaning.weight"], [net.meaning.weight]
     opt = torch.optim.Adam(small, lr=a.lr, betas=(0.9, 0.95))
     opt2 = torch.optim.Adam(big, lr=a.lr / 2, betas=(0.9, 0.95))

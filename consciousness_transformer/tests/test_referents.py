@@ -10,7 +10,7 @@ from naomi.tree import token_nodes
 
 @pytest.fixture(scope="module")
 def reader():
-    return Reader(use_encoder=False)
+    return Reader()
 
 
 def tell(reader, *texts):

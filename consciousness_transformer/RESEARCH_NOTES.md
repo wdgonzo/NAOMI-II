@@ -5687,3 +5687,24 @@ Owner's design: the encoder says what the form of a sentence says, the loop deci
 **Costs.** Stories: `pronoun_dev` 12 -> 11 of 12, Spanish 6 -> 7 of 8 but with the first wrong answer: "Si alguien pierde un animal, esta triste" now has a somebody-or-something who is sad, and the old step after the encoder takes it for the animal. Grimm questions right 5 -> 4 of 9 (the two that have no answer included). Left as they are: working out who is the loop's part, and patching the old step would hide that.
 
 Next: passives, "and" and "who" clauses from `naomi.statements` into the encoder; honest weights between readings; then memory (all readings, time, a layer for learned rules) and the loop.
+
+
+### Read + USVS: what a sentence's form adds is a meaning, not a label; the encoder reads by itself (2026-12-23) -> branch Claude_Redemption
+Owner's rule, restated: everything is in storage or in the model; no workaround functions, no labels beside USVS.
+
+**USVS.** Named dimensions can now hold content meanings (`data/usvs/ext_axes.json`, `anchors`): SAY, WANT, FEEL and TRUE are new; MAYBE, NOT, BEFORE, AFTER, NOW and THE_SAME got meanings. An anchor is a WordNet meaning; for nouns and verbs everything below it gets the value. No word is listed: "whisper" is on SAY, "command" on SAY and WANT, "perhaps" and Spanish "acaso" on MAYBE 1, "probably" on MAYBE 0.5. The values 1 and 0.5 are set by hand in that file. This changes the decision of 2026-11-15 that content words have no value there (owner agreed 2026-12-22). A few Spanish function words were missing ("si" had no IF, so Spanish rules passed for facts).
+
+**Encoder** (`runs/trees_2026-12-23/best.pt`). An order is read as an unspoken `WANT(I, open(you, door))`, an exclamation as `FEEL(I, ...)`, a yes-or-no question carries the point of "whether" (IF + MAYBE + UNKNOWN). Before, "Open the door!" was stored as a fact that you opened it. Passives leave the encoder with the one who acts as subject; the code for that in `statements.py` is gone. Unseen sentences (GUM + AnCora test), found / right when said: orders .73/.81 (n=95), exclamations .60/.89 (52), yes-or-no .85/.78 (46), passives .89/.90 (731), who acts .93/.93 (164).
+
+**A shortcut removed.** Trees of the grammar parser had a hand-set bonus of 8, tuned on our own typed sentences. On 400 GUM dev sentences the weights of the readings are honest without it (says .615, right .585) and not with it (.625, .552). The parser no longer runs when a sentence is read. Its knowledge is in the encoder: as what may attach to what, and now as a teacher, on 1,426 human-written FairytaleQA training questions in which its rules placed every word. Encoder alone: typed 74 and 73 of 78 (with parser and bonus 75 and 74), 900 UD sentences .839 (.824), 0.02 s a sentence.
+
+**Stories**, loop not retrained: dev 20/20, held out 18/20, fresh 27/30, final 20/24, pronouns 11/12 and 12/16, Spanish 6/8, Grimm 5 of 9 (two of them have no answer). None wrong.
+
+**Audit: what still stands between encoder and loop and is not in storage or model** (`statements.py`, `senses.py`, `referents.py`, `write_loop.py`):
+1. `check`, `derivations`, `_match`, `answer_nodes`: hand-written logic for if, not, all and some. It holds answers back, and `answer_nodes` made the training targets, so the loop learned to copy it. Against "no rule-based answerer" and "no code path for negation, questions".
+2. `view`, `CARRIES`, `is_plain_helper`: drops words, tense among them, before the loop sees them.
+3. `clause_of`, `split_conditional`, `split_and`, `said_of_it`, `MODAL`: code paths for negation, conditionals, "and", "who".
+4. `senses.settle`: picks meanings with hand-set weights; `referents`: a learned model outside the loop. Both decide what the loop should decide.
+5. Confidence, status and other readings are numbers beside the tree, not on MAYBE; time is not kept at all. `_answer` and `answer_from_memory` try other readings in a fixed order.
+6. `ThoughtWeb.support` and `against` combine confidences by formula.
+In the encoder: the kinds of unspoken subject (`IMPLIED`, `ADDED`) are written down as USVS points in Python, not in a data file. Spanish "abre la puerta" can be an order or "he opens"; only the likeliest is given, not both.

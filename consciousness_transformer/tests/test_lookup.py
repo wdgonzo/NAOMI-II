@@ -17,7 +17,7 @@ def usvs():
 
 @pytest.fixture(scope="module")
 def reader():
-    return Reader(use_encoder=False)
+    return Reader()
 
 
 def fill(usvs, g, trees):

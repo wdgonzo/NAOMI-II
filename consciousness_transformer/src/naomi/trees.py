@@ -13,6 +13,11 @@ non-punctuation token is a node of every tree. A word's meaning is never chosen 
 What the form of a sentence implies is added, marked as not spoken and tied to the verb that implies it: "he laughed, and said"
 has a somebody who said, "quiero" an I. It is the same variable a spoken pronoun is (somebody, already known, male). Who that
 is, is not a question of form, so it is not answered here.
+
+The form can also say something about the whole clause, and that is added in the same way, as an unspoken word with a meaning in
+USVS: "open the door" is (I want) you open the door, "what a wonderful thing!" is (I feel) a wonderful thing, "did he come?" is
+he came, (not known whether). No sentence carries a label for its kind. In a passive the one acted on leaves here as the object:
+"the bread was eaten by a dog" has the dog as subject.
 """
 
 from __future__ import annotations
@@ -31,7 +36,6 @@ import torch.nn.functional as F
 from .encoder import AFTER, BEFORE, NEG, TokenInfo, build_tree, decode_heads, tree_score
 from .grammar import REPO, build_grammar_validator, load_grammar
 from .reader import FN_PREFIX, _PUNCT_POS, _sense_space, make_node, normalize, suggests, tagger
-from .tree import copy_tree, walk
 from .types import KIND_NAME, REL_ROOT, REL_UNATTACHED, Node, Tree
 
 RELATIONS = (REL_ROOT, "APPOSITION", "COMPLEMENT", "COORDINATION", "DESCRIPTION", "INDIRECT_OBJECT", "MODIFICATION", "OBJECT", "PREPOSITION",
@@ -40,7 +44,6 @@ TAGS = ("ADJ", "ADP", "ADV", "AUX", "CCONJ", "DET", "INTJ", "NOUN", "NUM", "PART
 TAG_ID = {t: i for i, t in enumerate(TAGS)}
 FACTS = 4 * len(RELATIONS)
 SENSES = 4                      # the meaning of a word before it is settled: the mean of its commonest few
-WORST = -5.0                    # no single link, nor its parts of speech together, count for more than this against such a tree: conventions may differ
 GAPS = (1, 2, 3, 4, 6, 9, 14, 22)
 
 
@@ -48,8 +51,13 @@ GAPS = (1, 2, 3, 4, 6, 9, 14, 22)
 IMPLIED = {"": (), "I": ({"I"},), "WE": ({"I", "PEOPLE"},), "YOU": ({"YOU"},), "ONE": ({"SOMEONE", "KNOWN"}, {"SOMETHING", "KNOWN"}),
            "HE": ({"SOMEONE", "KNOWN", "MALE"},), "SHE": ({"SOMEONE", "KNOWN", "FEMALE"},), "THEY": ({"PEOPLE", "KNOWN"},)}
 IMPLIED_ID = {k: i for i, k in enumerate(IMPLIED)}
-R_SUBJECT, PRONOUN, VERBAL = "SUBJECT", "PRON", ("VERB", "AUX")
+R_SUBJECT, PRONOUN, ADPOSITION, VERBAL = "SUBJECT", "PRON", "ADP", ("VERB", "AUX")
 SURE_ENOUGH = 0.5
+# What the form of a clause can add to it, as points on the named dimensions like the subjects above. WHETHER is the point "whether" has.
+ADDED = {"": (), "WANT": ({"WANT"},), "FEEL": ({"FEEL"},), "WHETHER": ({"IF", "MAYBE", "UNKNOWN"},)}
+FORCES = tuple(ADDED)
+HAS_A_SUBJECT = ("WANT", "FEEL")                # somebody wants or feels it: whoever speaks
+R_OBJECT, R_INDIRECT, R_MODIFIES, R_JOINED = "OBJECT", "INDIRECT_OBJECT", "MODIFICATION", "COORDINATION"
 HINTS = [("person", k) for k in ("1s", "2s", "3s", "1p", "2p", "3p")] + [("gender", k) for k in ("Masc", "Fem", "Neut")] + [
     ("form", k) for k in ("Fin", "Inf", "Part", "Ger")] + [("mood", "Imp")] + [("tag", t) for t in TAGS]
 
@@ -119,12 +127,10 @@ def _order_facts_of(lang: str) -> np.ndarray:
 
 @lru_cache(maxsize=None)
 def language(lang: str) -> dict:
-    """What the language's lexicon file says about the language itself: ``grammar``, the name of its grammar file, and
-    ``grammar_weight``, the log-odds in favour of a tree in which that grammar placed every word (measured on development
-    sentences; a small grammar deserves less)."""
+    """What the language's lexicon file says about the language itself: ``grammar``, the name of its grammar file."""
     with open(REPO / "quantum_parser" / "lexicons" / f"{lang}.json", encoding="utf-8") as f:
         d = json.load(f)
-    return {"grammar": d["grammar"], "grammar_weight": float(d.get("grammar_weight", 0.0))}
+    return {"grammar": d["grammar"]}
 
 
 @lru_cache(maxsize=None)
@@ -135,6 +141,21 @@ def unspoken(lang: str, kind: str) -> Tuple[str, Tuple[str, ...]]:
         same = [s for s in usvs.sense_ids if s.startswith(FN_PREFIX) and set(usvs.sense_signature(s)) == dims]
         found.append(min(same, key=lambda s: s.split(".")[1] != lang))       # the first of this language in its file
     return found[0].split(".")[2], tuple(found)
+
+
+SPEAKER = "I"
+
+
+@lru_cache(maxsize=None)
+def meaning_of(kind: str) -> Tuple[str, Tuple[str, ...]]:
+    """(word to show, meaning) of what is added: the meaning a named dimension was first anchored at (``ext_axes.json``), or the
+    function word that is exactly that point."""
+    usvs, (dims,) = _sense_space(), ADDED[kind]
+    if len(dims) == 1 and usvs.named.get(next(iter(dims))):
+        s = usvs.named[next(iter(dims))][0]
+        return s.split(".")[0], (s,)
+    s = next(s for s in usvs.sense_ids if s.startswith(FN_PREFIX) and set(usvs.sense_signature(s)) == dims)
+    return s.split(".")[2], (s,)
 
 
 # --------------------------------------------------------------------------- numbers for the network
@@ -269,6 +290,7 @@ class TreeNet(nn.Module):
         self.rroot = nn.Parameter(torch.zeros(rel))
         self.rout = nn.Sequential(nn.Linear(3 * rel, rel), nn.ReLU(), nn.Linear(rel, R))
         self.imp = nn.Sequential(nn.Linear(h + len(HINTS), rel), nn.ReLU(), nn.Linear(rel, len(IMPLIED)))
+        self.how = nn.Sequential(nn.Linear(h + len(HINTS), rel), nn.ReLU(), nn.Linear(rel, len(FORCES) + 2))
         # what the grammar file allows, and how much that counts: learned, the same for every language
         self.g_arc = nn.Linear(R + 1, 1, bias=False)
         self.g_rel = nn.Parameter(torch.ones(R))
@@ -305,6 +327,12 @@ class TreeNet(nn.Module):
     def implied(self, H, x, b, at):
         """Log-probability of each kind of unspoken subject (``IMPLIED``), for pairs (sentence, verb)."""
         return F.log_softmax(self.imp(torch.cat([H[b, at], x[0][b, at, -len(HINTS):]], -1)), -1)
+
+    def said(self, H, x, b, at):
+        """For words (sentence, position): log-probability of what the form adds to a clause it heads (``FORCES``); score that it is a passive verb;
+        score that it is a preposition bringing in who does it."""
+        s = self.how(torch.cat([H[b, at], x[0][b, at, -len(HINTS):]], -1))
+        return F.log_softmax(s[:, :len(FORCES)], -1), s[:, -2], s[:, -1]
 
     def rels(self, H, allowed, b, dep, head):
         """Log-probability of each relation, for triples (sentence, dependent, head as in ``arcs``)."""
@@ -350,9 +378,9 @@ class TreeEncoder:
     # ---- sentence -> trees
     @torch.no_grad()
     def readings(self, sentence: str, lang: str = "en", known_names=(), k: int = 6, words: Optional[List[Word]] = None,
-                 grammar: Optional[str] = None, given: Optional[Tree] = None) -> List[Reading]:
-        """The likeliest trees, best first; their probabilities add up to 1. ``given``: a tree the grammar built by itself
-        (every word placed). It is weighed with the others, with the language's ``grammar_weight`` in its favour."""
+                 grammar: Optional[str] = None, surface: bool = False) -> List[Reading]:
+        """The likeliest trees, best first; their probabilities add up to 1. ``surface``: only what is spoken, as it is spoken (to compare
+        with a treebank)."""
         words = words_of(sentence, lang, known_names) if words is None else words
         if not any(w.is_node for w in words):
             return []
@@ -360,16 +388,6 @@ class TreeEncoder:
         bt = Batch([x], self.points, len(self.sub_id), [lang if grammar is None else grammar])
         picks = self._choices(x, self.net.tags(bt.inputs(), bt.lens)[0].numpy(), k)
         found: Dict[tuple, Tuple[float, dict, dict, np.ndarray]] = {}
-        theirs = self._heads_of(given, x) if given is not None else None
-        if theirs is not None:
-            heads, rel, pick, unseen = theirs
-            says = language(lang)["grammar_weight"]
-            H, arc = (allowed := bt.allowed([pick])) is not None and self.net.arcs(bt.inputs([pick]), bt.lens, bt.node, allowed)
-            dep = sorted(heads)
-            r = self.net.rels(H, allowed, torch.zeros(len(dep), dtype=torch.long), torch.tensor(dep), torch.tensor([heads[i] for i in dep]))
-            tag_lp = self.net.tags(bt.inputs(), bt.lens)[0].numpy()
-            found[None] = (says + max(sum(float(tag_lp[i, x.tag[pick[i]]]) for i in dep) + WORST * unseen, WORST)
-                           + sum(max(float(arc[0, i, heads[i]]) + float(r[k, rel[i]]), WORST) for k, i in enumerate(dep)), heads, {}, pick)
         for lp, pick in picks:
             H, arc = (allowed := bt.allowed([pick])) is not None and self.net.arcs(bt.inputs([pick]), bt.lens, bt.node, allowed)
             for heads in self._k_best(arc[0].numpy(), np.flatnonzero(x.node), k):
@@ -378,69 +396,85 @@ class TreeEncoder:
                 best, at = r.max(-1)
                 rels = {i: RELATIONS[int(a)] for i, a in zip(dep, at)}
                 score = lp + sum(float(arc[0, i, heads[i]]) for i in dep) + float(best.sum())
-                if theirs is not None and heads == theirs[0] and all(rels[i] == RELATIONS[theirs[1][i]] for i in dep) and all(x.tag[pick[i]] == x.tag[theirs[2][i]] for i in dep):
-                    found[None] = (max(found[None][0], says + score), *found[None][1:])      # the same tree
-                    continue
                 key = (tuple(pick), tuple(sorted(heads.items())))
                 found[key] = (score, heads, rels, pick)
         top = sorted(found.values(), key=lambda f: -f[0])[:k]
         p = np.exp([f[0] - top[0][0] for f in top])
         out = []
         for q, (_s, heads, rels, pick) in zip(p / p.sum(), top):
-            if not rels:
-                tree = copy_tree(given)
-                self._add_implied(tree, x, pick, bt, lang)
-                out.append(Reading(tree, float(q)))
-                continue
             infos = []
             for i, w in enumerate(words):
                 o = next(o for o in w.options if TAG_ID[o.tag] == x.tag[pick[i]])
                 infos.append(TokenInfo(w.token, o.tag, list(o.subtypes), o.kind, list(o.senses), o.lemma))
             tree = build_tree(sentence, infos, heads, rels)
-            self._add_implied(tree, x, pick, bt, lang)
+            self._finish(tree, x, pick, bt, lang, surface)
             out.append(Reading(tree, float(q)))
         return out
 
-    def _add_implied(self, tree: Tree, x: Numbers, pick, bt: Batch, lang: str) -> None:
-        """Give every verb without a subject the one its form implies, if it implies one."""
-        verbs = []
+    def _finish(self, tree: Tree, x: Numbers, pick, bt: Batch, lang: str, surface: bool) -> None:
+        """What the form of the sentence says beyond its words: unspoken subjects, what each clause does, who acts in a passive."""
+        if surface:
+            return
+        inp = bt.inputs([pick])
+        H, _arc = self.net.arcs(inp, bt.lens, bt.node, bt.allowed([pick]))
+        zero = torch.zeros(x.n, dtype=torch.long)
+        kinds = self.net.implied(H, inp, zero, torch.arange(x.n)).exp().numpy()
+        force, passive, agent = self.net.said(H, inp, zero, torch.arange(x.n))
+        force, passive, agent = force.exp().numpy(), torch.sigmoid(passive).numpy(), torch.sigmoid(agent).numpy()
+        free = [x.n]                                            # the next number for a node that is not a word
+
+        def verb(n: Node) -> bool:
+            return n.token_index is not None and n.token_index < x.n and TAGS[x.tag[pick[n.token_index]]] in VERBAL
 
         def go(n: Node, shared: bool) -> None:
             has = any(c.rel == R_SUBJECT for c in n.children)
             joined = has and n.originally is not None           # "and" with a subject of its own: it holds for all it joins
-            if n.token_index is not None and TAGS[x.tag[pick[n.token_index]]] in VERBAL and not has and not shared:
-                verbs.append(n)
-            for c in n.children:
+            for c in list(n.children):
                 go(c, joined)
-        go(tree.root, False)
-        if not verbs:
-            return
-        inp, at = bt.inputs([pick]), torch.tensor([n.token_index for n in verbs])
-        H, _arc = self.net.arcs(inp, bt.lens, bt.node, bt.allowed([pick]))
-        p = self.net.implied(H, inp, torch.zeros_like(at), at).exp().numpy()
-        k = x.n
-        for n, q in zip(verbs, p):
+            if not verb(n):
+                return
+            q = kinds[n.token_index]
             which = int(q.argmax())
-            if which and q[which] >= SURE_ENOUGH:
+            if not has and not shared and which and q[which] >= SURE_ENOUGH:
                 word, senses = unspoken(lang, list(IMPLIED)[which])
-                n.children.insert(0, Node(R_SUBJECT, f"({word})", k, word, PRONOUN, senses=list(senses), implied=n.token_index, sure=round(float(q[which]), 3)))
-                k += 1
+                n.children.insert(0, Node(R_SUBJECT, f"({word})", free[0], word, PRONOUN, senses=list(senses), implied=n.token_index,
+                                          sure=round(float(q[which]), 3)))
+                free[0] += 1
+            if passive[n.token_index] >= 0.5:
+                taken = any(c.rel == R_OBJECT for c in n.children)
+                for k, c in enumerate(n.children):
+                    if c.rel == R_SUBJECT:
+                        c.rel = R_INDIRECT if taken else R_OBJECT
+                    elif c.token_index < x.n and TAGS[x.tag[pick[c.token_index]]] == ADPOSITION and len(c.children) == 1 and agent[c.token_index] >= 0.5:
+                        (who,), c.children, c.rel = c.children, [], R_MODIFIES
+                        who.rel = R_SUBJECT
+                        who.children.insert(0, c)
+                        n.children[k] = who
 
-    @staticmethod
-    def _heads_of(tree: Tree, x: Numbers):
-        """(heads, relations, chosen parts of speech, how many of these we did not think possible) of a finished tree, or None."""
-        heads, rel, unseen = {}, {}, 0
-        pick = np.array([int(np.flatnonzero(x.word == i)[0]) for i in range(x.n)])
-        for n, _d, parent in walk(tree.root):
-            i = n.token_index
-            if i is None or i >= x.n or n.rel == REL_UNATTACHED or n.rel not in RELATIONS or not x.node[i]:
-                return None
-            heads[i] = 0 if parent is None else parent.token_index + 1
-            rel[i] = RELATIONS.index(n.rel)
-            row = x.where.get((i, TAG_ID.get(n.originally or n.pos, -1)))
-            unseen += row is None
-            pick[i] = pick[i] if row is None else row
-        return (heads, rel, pick, unseen) if len(heads) == int(x.node.sum()) else None
+        def added(n: Node) -> Node:
+            """The clause ``n``, within what its form adds to it."""
+            n.children = [added(c) for c in n.children]
+            if n.token_index is None or n.token_index >= x.n or n.originally is not None:
+                return n
+            q = force[n.token_index]
+            f = FORCES[int(q.argmax())]
+            top = n.rel in (REL_ROOT, R_JOINED)
+            if not f or q.max() < SURE_ENOUGH or not (top or f == "WANT" and n.rel == R_OBJECT):      # below the top only an order can stand: "open it," he said
+                return n
+
+            def node(rel, word, senses, pos):
+                free[0] += 1
+                return Node(rel, f"({word})", free[0] - 1, word, pos, senses=list(senses), implied=n.token_index, sure=round(float(q.max()), 3))
+            word, senses = meaning_of(f)
+            if f not in HAS_A_SUBJECT:
+                n.children.append(node(R_MODIFIES, word, senses, PRONOUN))
+                return n
+            over = node(n.rel, word, senses, VERBAL[0])
+            n.rel = R_OBJECT
+            over.children = [node(R_SUBJECT, *unspoken(lang, SPEAKER), PRONOUN), n]
+            return over
+        go(tree.root, False)
+        tree.root = added(tree.root)
 
     @staticmethod
     def _choices(x: Numbers, lp: np.ndarray, k: int) -> List[Tuple[float, np.ndarray]]:

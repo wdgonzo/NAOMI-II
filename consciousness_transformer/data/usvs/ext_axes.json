@@ -1,14 +1,152 @@
 {
  "schema": "usvs-ext-1",
  "extends": "e0daef638b640dd5",
- "note": "Extension axes appended after the base 607 (post-fingerprint, additive; same guarantee as the pure-interjection senses). All values non-negative. Filled only by closed-class lexicon entries (quantum_parser/lexicons/<lang>.json); content words have no value on them. Owner decision 2026-11-15.",
+ "note": "Extension axes appended after the base (additive). Values are non-negative. A closed-class word gets its place from its lexicon entry (quantum_parser/lexicons/<lang>.json). An axis with 'anchors' (owner, 2026-12-22) also holds content meanings: each anchor is a WordNet meaning and its value, and for nouns and verbs everything below it in WordNet (whisper is a kind of talking) gets the same. So every word of every language that has such a meaning lies there; no word is listed. Before 2026-12-22 content words had no value on any of these axes.",
  "axes": [
-  {"name": "KNOWN", "meaning": "0 = not marked as identifiable / 1 = the hearer can identify the referent (the, this, he, it, my)"},
-  {"name": "UNKNOWN", "meaning": "0 = not asked / 1 = the speaker lacks this and asks for it (who, what, where, when, why, how)"},
-  {"name": "GOAL", "meaning": "1 = the end of a movement or purpose (to, into)"},
-  {"name": "SOURCE", "meaning": "1 = the start of a movement (from, out, off)"},
-  {"name": "AND", "meaning": "1 = plain conjunction, adding one thing to another (and, but)"},
-  {"name": "MALE", "meaning": "natural gender of a person: male (he, him, his)"},
-  {"name": "FEMALE", "meaning": "natural gender of a person: female (she, her)"}
+  {
+   "name": "KNOWN",
+   "meaning": "0 = not marked as identifiable / 1 = the hearer can identify the referent (the, this, he, it, my)"
+  },
+  {
+   "name": "UNKNOWN",
+   "meaning": "0 = not asked / 1 = the speaker lacks this and asks for it (who, what, where, when, why, how)"
+  },
+  {
+   "name": "GOAL",
+   "meaning": "1 = the end of a movement or purpose (to, into)"
+  },
+  {
+   "name": "SOURCE",
+   "meaning": "1 = the start of a movement (from, out, off)"
+  },
+  {
+   "name": "AND",
+   "meaning": "1 = plain conjunction, adding one thing to another (and, but)"
+  },
+  {
+   "name": "MALE",
+   "meaning": "natural gender of a person: male (he, him, his)"
+  },
+  {
+   "name": "FEMALE",
+   "meaning": "natural gender of a person: female (she, her)"
+  },
+  {
+   "name": "SAY",
+   "meaning": "1 = putting something into words",
+   "anchors": {
+    "express.v.02": 1,
+    "communicate.v.02": 1,
+    "communicate.v.01": 1,
+    "utter.v.02": 1
+   }
+  },
+  {
+   "name": "WANT",
+   "meaning": "1 = wanting something to be so",
+   "anchors": {
+    "desire.v.01": 1,
+    "request.v.01": 1
+   }
+  },
+  {
+   "name": "FEEL",
+   "meaning": "1 = feeling something",
+   "anchors": {
+    "feel.v.01": 1,
+    "express_emotion.v.01": 1,
+    "love.v.01": 1,
+    "like.v.02": 1,
+    "dislike.v.01": 1,
+    "fear.v.01": 1,
+    "fear.v.02": 1,
+    "enjoy.v.01": 1,
+    "feeling.n.01": 1
+   }
+  },
+  {
+   "name": "TRUE",
+   "meaning": "1 = said to be so for certain",
+   "anchors": {
+    "true.a.01": 1,
+    "real.a.01": 1,
+    "certain.a.03": 1,
+    "truly.r.01": 1,
+    "actually.r.01": 1,
+    "in_truth.r.01": 1,
+    "surely.r.01": 1,
+    "decidedly.r.01": 1,
+    "assuredly.r.01": 1
+   }
+  },
+  {
+   "name": "MAYBE",
+   "meaning": "how open it is whether something is so: 0 = settled, 1 = as likely as not (may, perhaps), 0.5 = halfway to settled (probably)",
+   "anchors": {
+    "possibly.r.01": 1,
+    "possible.a.01": 1,
+    "potential.a.01": 1,
+    "doubtful.s.01": 1,
+    "probably.r.01": 0.5,
+    "credibly.r.01": 0.5,
+    "apparently.r.01": 0.5,
+    "probable.a.01": 0.5,
+    "likely.a.01": 0.5,
+    "improbable.a.01": 0.5,
+    "unlikely.a.02": 0.5
+   }
+  },
+  {
+   "name": "NOT",
+   "meaning": "1 = it is not so",
+   "anchors": {
+    "improbable.a.01": 1,
+    "unlikely.a.02": 1,
+    "false.a.01": 1,
+    "impossible.a.01": 1
+   }
+  },
+  {
+   "name": "BEFORE",
+   "meaning": "1 = earlier than the time or thing it is measured from",
+   "anchors": {
+    "previously.r.01": 1,
+    "earlier.r.01": 1,
+    "already.r.01": 1,
+    "yesterday.r.01": 1,
+    "yesterday.r.02": 1,
+    "once.r.03": 1
+   }
+  },
+  {
+   "name": "AFTER",
+   "meaning": "1 = later than the time or thing it is measured from",
+   "anchors": {
+    "then.r.01": 1,
+    "subsequently.r.01": 1,
+    "soon.r.01": 1,
+    "by_and_by.r.01": 1,
+    "tomorrow.r.01": 1
+   }
+  },
+  {
+   "name": "NOW",
+   "meaning": "1 = at the time spoken of",
+   "anchors": {
+    "now.r.01": 1,
+    "now.r.04": 1,
+    "nowadays.r.01": 1,
+    "today.r.02": 1,
+    "actually.r.03": 1,
+    "still.r.01": 1
+   }
+  },
+  {
+   "name": "THE_SAME",
+   "meaning": "1 = no other than, unchanged",
+   "anchors": {
+    "still.r.01": 1
+   }
+  }
  ]
 }

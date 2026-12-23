@@ -22,7 +22,6 @@
  "LINKING": "verb that takes a state as complement (not listed here: read from WordNet verb frames when data/en_lexicon.json.gz is built)"
 },
 "grammar": "english",
-"grammar_weight": 8,
 "wordnet": "eng",
 "writing": {"written_together": {"cannot": ["can", "not"]}, "_doc": "How this language is written: endings split off a word, words that begin with an apostrophe and are one word, abbreviations whose full stop does not end a sentence.", "endings": ["n't", "'s", "'re", "'ve", "'ll", "'d", "'m"], "begin_with_apostrophe": ["'em", "'tis", "'twas", "'til", "'cause", "'bout", "'round"], "abbreviations": ["mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "etc", "no", "prof", "capt", "gen", "col"]},
 "entries": {
@@ -359,8 +358,8 @@
 ";": {"subtype": ["SEMICOLON"]},
 ":": {"subtype": ["COLON"]},
 ".": {"subtype": ["TERMINAL"]},
-"?": {"subtype": ["TERMINAL"]},
-"!": {"subtype": ["TERMINAL"]},
+"?": {"subtype": ["TERMINAL", "MARKS_QUESTION"]},
+"!": {"subtype": ["TERMINAL", "MARKS_EXCLAMATION"]},
 "``": {"subtype": ["QUOTE_OPEN"]},
 "''": {"subtype": ["QUOTE_CLOSE"]},
 "both": {"subtype": ["PROMOTABLE_BARE"], "readings": [{"pos": ["DET", "PRON"], "dims": {"TWO": 1.0, "ALL": 0.5}, "j": true, "j_dims": ["ALL"]}]},

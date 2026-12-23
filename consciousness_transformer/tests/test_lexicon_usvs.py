@@ -44,7 +44,8 @@ def test_usvs2_schema_and_block_a_axes(ext, base):
 
 def test_ext_axes_are_data_and_operator_values_nonnegative(ext):
     defs = json.loads((_USVS_DIR / "ext_axes.json").read_text())
-    assert [a["name"] for a in defs["axes"]] == _EXT and all(a["meaning"] for a in defs["axes"])
+    names = [a["name"] for a in defs["axes"]]
+    assert names[:len(_EXT)] == _EXT and all(a.get("anchors") for a in defs["axes"][len(_EXT):]) and all(a["meaning"] for a in defs["axes"])
     # Open-class scales (Block C) allow signed negative values, while closed-class operator dims are >= 0.
     assert (ext.sense_axis_val < 0).any()
     for lang in ("en", "es"):
@@ -58,6 +59,18 @@ def test_content_words_byte_identical_across_load_modes(ext, base):
         assert ext.senses_of(w) == base.senses_of(w)
         for sid in base.senses_of(w)[:4]:
             assert base.sense_dense(sid).tobytes() == ext.sense_dense(sid).tobytes()
+
+
+@pytest.mark.parametrize("word, pos, lang, dims", [
+    ("whisper", "VERB", "en", {"SAY": 1.0}), ("perhaps", "ADV", "en", {"MAYBE": 1.0}), ("probably", "ADV", "en", {"MAYBE": 0.5}),
+    ("then", "ADV", "en", {"AFTER": 1.0}), ("dog", "NOUN", "en", {}), ("run", "VERB", "en", {}),
+])
+def test_a_meaning_lies_on_the_named_axis_it_is_a_kind_of(ext, word, pos, lang, dims):
+    """Nobody listed these words: they get their place from where their meaning is in the graph (ext_axes.json, anchors)."""
+    sid = ext.senses_of_surface(word, pos, lang)[0][0]
+    if word == "whisper":
+        assert not any("whisper" in a.get("anchors", {}) for a in json.loads((_USVS_DIR / "ext_axes.json").read_text())["axes"])
+    assert {k: round(v, 3) for k, v in ext.sense_signature(sid).items() if ":" not in k} == dims
 
 
 def test_extended_usvs_cannot_overwrite_the_artifact(ext, tmp_path):
@@ -131,7 +144,7 @@ _GOLD = json.loads((Path(__file__).parent / "data" / "pos_tagging_before.json").
 
 
 # Marks added since the old tagging was recorded, and "her", now read as a determiner first (2026-12-22).
-_NEW_MARKS = {"STANDS_ALONE", "FILLS_COMPLEMENT", "ASKS_WHICH", "LINKING", "TAKES_TWO", "NO_OBJECT"}
+_NEW_MARKS = {"STANDS_ALONE", "FILLS_COMPLEMENT", "ASKS_WHICH", "LINKING", "TAKES_TWO", "NO_OBJECT", "MARKS_QUESTION", "MARKS_EXCLAMATION"}
 
 
 def test_lexicon_tagging_equals_old_tagging_for_every_table_word():

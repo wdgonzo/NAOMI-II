@@ -14,7 +14,7 @@ def usvs():
 
 @pytest.fixture(scope="module")
 def reader():
-    return Reader(use_encoder=False)
+    return Reader()
 
 
 def web_of(usvs, reader, *texts):

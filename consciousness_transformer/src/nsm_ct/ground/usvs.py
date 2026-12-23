@@ -271,6 +271,7 @@ class USVS:
         """Ensure closed-class axes & `fn.<lang>.<word>.<k>` lexicon senses are loaded cleanly."""
         if self.extended:
             return self
+        self.named = {a["name"]: tuple(a.get("anchors", ())) for a in ext_axes}
         new_names = [a["name"] for a in ext_axes if a["name"] not in self._axis_index]
         for lex in (load_lexicon(lang) for lang in langs):
             for entry in lex.get("entries", {}).values():
@@ -290,6 +291,8 @@ class USVS:
                 self.core_coords = np.zeros((0, len(self.axes)), dtype=np.float32)
             self._axis_index = {a: i for i, a in enumerate(self.axes)}
             self._kind_axes = None
+
+        self._place_on({a["name"]: a["anchors"] for a in ext_axes if a.get("anchors")})
 
         idxs: List[int] = []
         vals: List[float] = []
@@ -327,7 +330,38 @@ class USVS:
         self.extended = True
         return self
 
+    def _place_on(self, anchors: Dict[str, Dict[str, float]]) -> None:
+        """Give the meanings named in ``ext_axes.json``, and every kind of them, their value on a named axis. Which meanings are
+        kinds of an anchor is read off USVS itself (``is_a``), so each value goes back to one line of that file and the graph."""
+        extra: Dict[int, Dict[int, float]] = {}
+        for name, at in anchors.items():
+            j = self._axis_index[name]
+            for sense, value in at.items():
+                top = self._axis_index.get(f"anc:{sense}")
+                rows = {self._sense_index[sense]} if sense in self._sense_index else set()
+                if top is not None:
+                    where = np.flatnonzero(self.sense_axis_idx == top)
+                    rows |= {int(i) for i in np.searchsorted(self.sense_indptr, where, side="right") - 1 if self.is_a(self.sense_ids[int(i)], sense)}
+                for i in rows:
+                    extra.setdefault(i, {})[j] = max(float(value), extra.get(i, {}).get(j, 0.0))
+        if not extra:
+            return
+        idx, val, ptr, last = [], [], np.array(self.sense_indptr, dtype=np.int64), 0
+        for i in sorted(extra):
+            lo, hi = int(self.sense_indptr[i]), int(self.sense_indptr[i + 1])
+            idx.append(self.sense_axis_idx[last:hi])
+            val.append(self.sense_axis_val[last:hi])
+            fresh = {j: v for j, v in extra[i].items() if j not in set(self.sense_axis_idx[lo:hi].tolist())}
+            idx.append(np.array(sorted(fresh), dtype=np.int32))
+            val.append(np.array([fresh[j] for j in sorted(fresh)], dtype=np.float32))
+            ptr[i + 1:] += len(fresh)
+            last = hi
+        self.sense_axis_idx = np.concatenate([*idx, self.sense_axis_idx[last:]])
+        self.sense_axis_val = np.concatenate([*val, self.sense_axis_val[last:]])
+        self.sense_indptr = ptr
+
     def __post_init__(self) -> None:
+        self.named: Dict[str, tuple] = {}       # named axis -> the meanings it was anchored at, the plainest first
         self._kind_axes: Optional[np.ndarray] = None
         if self.n_base_axes < 0:
             self.n_base_axes = len(self.axes)
