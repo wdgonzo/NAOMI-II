@@ -62,10 +62,11 @@ def test_answers_are_pointers_and_stopping_adds_up(made):
     assert m.part_q.weight.grad.abs().sum() > 0 and m.tone.weight.grad.abs().sum() > 0        # the thoughts are taught by the answer
 
 
-def test_saved_and_loaded_it_answers_the_same(made, tmp_path):
+@pytest.mark.parametrize("kw", [{}, {"thoughts": 3, "carry": False}])
+def test_saved_and_loaded_it_answers_the_same(made, tmp_path, kw):
     mk, items = made
     u = _sense_space()
-    m = L.Loop(len(u.axes), L.function_axes(u), width=32, heads=4).eval()
+    m = L.Loop(len(u.axes), L.function_axes(u), width=32, heads=4, **kw).eval()
     m.save(tmp_path / "m.pt", u)
     m2, _ = L.Loop.load(tmp_path / "m.pt", u)
     b = L.Batch([g for _p, g in items], mk.graph.points)

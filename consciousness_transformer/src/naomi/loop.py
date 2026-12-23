@@ -226,15 +226,18 @@ class Out:
     how: torch.Tensor           # [T, B, answers] log-probability
     what: torch.Tensor          # [T, B, N] log-probability over the words
     stop: torch.Tensor          # [T, B] probability of stopping at each step (sums to 1)
-    parts: torch.Tensor         # [T, B, PARTS, N+T] what each thought points at
-    tone: torch.Tensor          # [T, B, function-word dimensions] each thought's own values
+    parts: torch.Tensor         # [T, B, thoughts, PARTS, N+T] what each thought points at
+    tone: torch.Tensor          # [T, B, thoughts, function-word dimensions] each thought's own values
 
 
 class Loop(nn.Module):
-    def __init__(self, n_axes: int, own: Sequence[int], width: int = 160, heads: int = 8, layers: int = 2, drop: float = 0.1):
-        """``own``: the axes that function words lie on, all of them alike; a thought can have values there."""
+    def __init__(self, n_axes: int, own: Sequence[int], width: int = 160, heads: int = 8, layers: int = 2, drop: float = 0.1,
+                 thoughts: int = 1, carry: bool = True):
+        """``own``: the axes that function words lie on, all of them alike; a thought can have values there. ``thoughts``: how many
+        are written in one step. ``carry``: whether what a node took in lasts to the next step. Without it only what was written
+        lasts, so all reasoning stands in the graph."""
         super().__init__()
-        self.config = dict(width=width, heads=heads, layers=layers, drop=drop)
+        self.config = dict(width=width, heads=heads, layers=layers, drop=drop, thoughts=thoughts, carry=carry)
         self.register_buffer("own", torch.tensor(list(own)))
         self.point = nn.EmbeddingBag(n_axes, width, mode="sum")
         nn.init.normal_(self.point.weight, std=0.05)
@@ -244,10 +247,10 @@ class Loop(nn.Module):
         self.again = nn.Linear(width, width)
         self.layers = nn.ModuleList(Look(width, heads, len(LINKS) + 2 * PARTS, drop) for _ in range(layers))
         self.norm = nn.LayerNorm(width)
-        self.part_q, self.part_k = nn.Linear(width, PARTS * width), nn.Linear(width, width)
+        self.part_q, self.part_k = nn.Linear(width, thoughts * PARTS * width), nn.Linear(width, width)
         self.part_v = nn.ModuleList(nn.Linear(width, width) for _ in range(PARTS))
         self.nothing = nn.Parameter(torch.zeros(PARTS))
-        self.tone = nn.Linear(width, len(self.own))
+        self.tone = nn.Linear(width, thoughts * len(self.own))
         self.how_q, self.how_k = nn.Linear(width, width), nn.Linear(width, width)
         self.what_q, self.what_k = nn.Linear(width, width), nn.Linear(width, width)
         self.stop = nn.Linear(width, 1)
@@ -256,19 +259,20 @@ class Loop(nn.Module):
     def forward(self, b: Batch, steps: int, answers: int, write: bool = True) -> Out:
         B, N = b.rel.shape
         dev = b.rel.device
-        T = N + steps
+        K = self.config["thoughts"]
+        T = N + steps * K
         each = self.point(b.axis, b.start, per_sample_weights=b.value)[b.meanings]          # [B, N, meanings, W]
         frame = self.rel(b.rel) + self.name(b.name) + self.asked(b.asked)
         first = frame + (each * b.share[..., None]).sum(2)
-        x0 = torch.cat([first, self.thought.expand(B, steps, -1)], 1)
+        x0 = torch.cat([first, self.thought.expand(B, steps * K, -1)], 1)
         x0 = torch.cat([self.thinker.expand(B, 1, -1), x0[:, 1:]], 1)
         links = torch.zeros(B, len(LINKS) + 2 * PARTS, T, T, device=dev)
         links[:, :len(LINKS), :N, :N] = b.links
-        here = torch.cat([b.here, torch.zeros(B, steps, dtype=torch.bool, device=dev)], 1)
+        here = torch.cat([b.here, torch.zeros(B, steps * K, dtype=torch.bool, device=dev)], 1)
         x, going, outs = x0, torch.ones(B, device=dev), []
         words = b.here & (b.rel > 0)
         for t in range(steps):
-            y = x + self.again(x0)
+            y = x + self.again(x0) if self.config["carry"] else x0
             for layer in self.layers:
                 y = layer(y, links, here)
             x = y
@@ -282,23 +286,23 @@ class Loop(nn.Module):
             what = F.log_softmax(what.masked_fill(~words, -1e9), -1)
             stop = torch.sigmoid(self.stop(me)[:, 0]) if t + 1 < steps else torch.ones(B, device=dev)
             # the thought
-            q = self.part_q(me).view(B, PARTS, -1)
+            q = self.part_q(me).view(B, K * PARTS, -1)
             s = torch.einsum("bpw,bnw->bpn", q, self.part_k(z)) / z.shape[-1] ** 0.5
             s = s.masked_fill(~here[:, None, :], -1e9)
-            s = torch.cat([s[:, :, 1:], self.nothing[None, :, None].expand(B, -1, 1)], -1).softmax(-1)
-            at = torch.cat([torch.zeros(B, PARTS, 1, device=dev), s[:, :, :-1]], -1)        # [B, PARTS, T]; the thinker is no part of a thought
-            tone = torch.sigmoid(self.tone(me) - 2.0)
+            s = torch.cat([s[:, :, 1:], self.nothing.repeat(K)[None, :, None].expand(B, -1, 1)], -1).softmax(-1)
+            at = torch.cat([torch.zeros(B, K * PARTS, 1, device=dev), s[:, :, :-1]], -1).view(B, K, PARTS, T)       # the thinker is no part of a thought
+            tone = torch.sigmoid(self.tone(me) - 2.0).view(B, K, -1)
             outs.append((how, what, going * stop, at, tone))
             going = going * (1 - stop)
             if write and t + 1 < steps:
-                i = N + t
-                v = self.thought + tone @ self.point.weight[self.own] + sum(f(at[:, p, None] @ x0)[:, 0] for p, f in enumerate(self.part_v))
-                x0 = torch.cat([x0[:, :i], v[:, None], x0[:, i + 1:]], 1)
-                x = torch.cat([x[:, :i], v[:, None], x[:, i + 1:]], 1)
+                i, j = N + t * K, N + (t + 1) * K
+                v = self.thought + tone @ self.point.weight[self.own] + sum(f(at[:, :, p] @ x0) for p, f in enumerate(self.part_v))
+                x0 = torch.cat([x0[:, :i], v, x0[:, j:]], 1)
+                x = torch.cat([x[:, :i], v, x[:, j:]], 1)
                 links, here = links.clone(), here.clone()
-                here[:, i] = True
-                links[:, len(LINKS):len(LINKS) + PARTS, i] = at
-                links[:, len(LINKS) + PARTS:, :, i] = at
+                here[:, i:j] = True
+                links[:, len(LINKS):len(LINKS) + PARTS, i:j] = at.transpose(1, 2)
+                links[:, len(LINKS) + PARTS:, :, i:j] = at.permute(0, 2, 3, 1)
         return Out(*(torch.stack(c) for c in zip(*outs)))
 
     def loss(self, o: Out, b: Batch, thrift: float = 0.01, usual_stop: float = 0.25) -> Tuple[torch.Tensor, torch.Tensor]:
@@ -341,8 +345,10 @@ class Loop(nn.Module):
         st = {**m.state_dict(), **{k: v.float() for k, v in ck["state"].items()}, "point.weight": w}
         old = {a: i for i, a in enumerate(ck["own"])}
         for i, j in enumerate(m.own.tolist()):
-            if usvs.axes[j] in old:
-                st["tone.weight"][i], st["tone.bias"][i] = (x[old[usvs.axes[j]]].float() for x in ck["tone"])
+            for k in range(m.config["thoughts"]):
+                if usvs.axes[j] in old:
+                    to, at = k * len(m.own) + i, k * len(old) + old[usvs.axes[j]]
+                    st["tone.weight"][to], st["tone.bias"][to] = (x[at].float() for x in ck["tone"])
         m.load_state_dict(st)
         return m.eval(), ck["meta"]
 

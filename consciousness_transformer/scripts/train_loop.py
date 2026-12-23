@@ -121,6 +121,8 @@ def main():
     ap.add_argument("--no-writes", action="store_true", help="control: looks as often, writes nothing")
     ap.add_argument("--one-step", action="store_true", help="control: looks once")
     ap.add_argument("--no-story", action="store_true", help="control: sees only the question")
+    ap.add_argument("--thoughts", type=int, default=1, help="written per step")
+    ap.add_argument("--written-only", action="store_true", help="only what is written lasts to the next step")
     ap.add_argument("--helpers", type=int, default=2)
     ap.add_argument("--warm", type=int, default=20000)
     ap.add_argument("--keep-pool", action="store_true", help="no new puzzles while training")
@@ -154,7 +156,7 @@ def main():
     pool = [g for part in helpers.map(fresh, [x for x, _i in zip(jobs(USUAL, 10 ** 5), range(max(1, a.pool // chunk)))]) for g in part]
     more, coming, oldest, met = jobs(USUAL, 5 * 10 ** 5), [], 0, len(pool)
     print(f"{len(pool)} puzzles, {sum(len(g.words) for g in pool) / len(pool):.0f} words each, {len(points.idx)} points; {time.time() - t0:.0f}s", flush=True)
-    m = Loop(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers).to(a.device)
+    m = Loop(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only).to(a.device)
     if a.init:
         m.load_state_dict(Loop.load(a.init, usvs)[0].state_dict())
     print("parameters without unused axes:", sum(p.numel() for n, p in m.named_parameters() if n != "point.weight") + len(np.unique(np.concatenate(points.idx))) * a.width, flush=True)
