@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import pickle
 import random
 import sys
 import time
@@ -109,6 +110,7 @@ def panels(mk, n):
 
 
 def main():
+    global MAKER
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="runs/loop")
     ap.add_argument("--minutes", type=float, default=60)
@@ -124,6 +126,7 @@ def main():
     ap.add_argument("--thoughts", type=int, default=1, help="written per step")
     ap.add_argument("--written-only", action="store_true", help="only what is written lasts to the next step")
     ap.add_argument("--helpers", type=int, default=2)
+    ap.add_argument("--data", default="", help="a file of puzzles shared by several runs: made if it is not there, then used")
     ap.add_argument("--warm", type=int, default=20000)
     ap.add_argument("--keep-pool", action="store_true", help="no new puzzles while training")
     ap.add_argument("--clip", type=float, default=1.0)
@@ -135,26 +138,39 @@ def main():
     a = ap.parse_args()
     torch.manual_seed(a.seed)
     usvs = _sense_space()
-    mk = Maker(usvs)
-    answers, points = len(mk.graph.answers), mk.graph.points
+    mk = Maker(usvs) if not (a.data and Path(a.data).exists()) else None
+    answers = len(answers_of("en"))
+    points = mk.graph.points if mk else None
     t0 = time.time()
-    test = panels(mk, a.test_size)
-    mk.many(a.warm, 999, **USUAL)                   # every frame read once, every point known, before the helpers are copied
-    if a.no_story:
-        test = {k: [(p, mk.graph_of(p, [])) for p, _g in v] for k, v in test.items()}
-    mk.read.closed, mk.known = True, len(points.idx)
-    global MAKER
-    MAKER = mk
-    helpers = Pool(a.helpers)                       # before the GPU is touched
-    chunk = 500
+    helpers, more, oldest = None, None, 0
+    if a.data and Path(a.data).exists():
+        test, easy, pool, points = pickle.load(open(a.data, "rb"))
+        met = len(pool)
+        a.keep_pool = True
+    else:
+        test = panels(mk, a.test_size)
+        mk.many(a.warm, 999, **USUAL)                   # every frame read once, every point known, before the helpers are copied
+        if a.no_story:
+            test = {k: [(p, mk.graph_of(p, [])) for p, _g in v] for k, v in test.items()}
+        mk.read.closed, mk.known = True, len(points.idx)
+        MAKER = mk
+        helpers = Pool(a.helpers)                       # before the GPU is touched
+        chunk = 500
 
-    def jobs(kw, seed):
-        while True:
-            seed += 1
-            yield chunk, 10 ** 6 * (a.seed + 1) + seed, kw, a.no_story
-    easy = [g for part in helpers.map(fresh, [x for x, _i in zip(jobs(EASY, 0), range(max(1, a.pool // 5 // chunk)))]) for g in part]
-    pool = [g for part in helpers.map(fresh, [x for x, _i in zip(jobs(USUAL, 10 ** 5), range(max(1, a.pool // chunk)))]) for g in part]
-    more, coming, oldest, met = jobs(USUAL, 5 * 10 ** 5), [], 0, len(pool)
+        def jobs(kw, seed):
+            while True:
+                seed += 1
+                yield chunk, 10 ** 6 * (a.seed + 1) + seed, kw, a.no_story
+        easy = [g for part in helpers.map(fresh, [x for x, _i in zip(jobs(EASY, 0), range(max(1, a.pool // 5 // chunk)))]) for g in part]
+        pool = [g for part in helpers.map(fresh, [x for x, _i in zip(jobs(USUAL, 10 ** 5), range(max(1, a.pool // chunk)))]) for g in part]
+        more, met = jobs(USUAL, 5 * 10 ** 5), len(pool)
+        if a.data:
+            points.usvs, points._pairs, points._there = None, None, None
+            pickle.dump((test, easy, pool, points), open(a.data, "wb"), protocol=5)
+            helpers.terminate()
+            print(f"{len(pool)} puzzles made in {time.time() - t0:.0f}s", flush=True)
+            return
+    coming = []
     print(f"{len(pool)} puzzles, {sum(len(g.words) for g in pool) / len(pool):.0f} words each, {len(points.idx)} points; {time.time() - t0:.0f}s", flush=True)
     m = Loop(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only).to(a.device)
     if a.init:
@@ -217,7 +233,8 @@ def main():
     if s["usual"]["right"] >= best - 0.01:
         m.save(out / "best.pt", usvs, {"args": vars(a), "score": s, "step": step})
     print("end", json.dumps(s), flush=True)
-    helpers.terminate()
+    if helpers:
+        helpers.terminate()
     (out / "score.json").write_text(json.dumps(s, indent=1))
 
 
