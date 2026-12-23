@@ -29,7 +29,9 @@ def test_every_word_is_in_every_tree(enc, lang, text):
     assert [r.prob for r in got] == sorted((r.prob for r in got), reverse=True)
     for r in got:
         nodes = [n for n in token_nodes(r.tree) if n.implied is None]
-        assert sorted(n.token_index for n in nodes) == [i for i, w in enumerate(words) if w.is_node]
+        helpers = [h for n in nodes for h in n.helpers]         # "had" of "had been": it is in what the verb's form says
+        at = {n.token_index for n in nodes}
+        assert len(at) == len(nodes) and sorted(helpers) == sorted(w.token for i, w in enumerate(words) if w.is_node and i not in at)
         assert all(n.rel != REL_UNATTACHED for n in nodes) and sum(n.rel == REL_ROOT for n in nodes) == 1
         assert all(n.sense is None for n in nodes)          # meanings stay open
 

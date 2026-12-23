@@ -423,6 +423,25 @@ def forms(lang: str) -> Dict[str, list]:
 
 
 _endings: Dict[str, dict] = {}
+_says: Dict[str, dict] = {}
+
+
+def form_says(word: str, tag: str, lang: str = "en") -> Dict[str, float]:
+    """What the form of a word says beside its meaning, as weights: "walked" {"Past": 0.7} (else it is a participle), "kings"
+    {"Plur": 1.0}. Counted, like ``suggests``, from which it takes the file."""
+    if lang not in _says:
+        try:
+            with gzip.open(os.path.join(_LEXICONS_DIR, f"{lang}_endings.json.gz"), "rb") as f:
+                _says[lang] = json.load(f).get("says", {})
+        except (OSError, ValueError):
+            _says[lang] = {}
+    known, out = _says[lang].get(tag, {}), {}
+    for key in [word[-m:] for m in range(1, 5) if len(word) > m + 1] + ["^" + word]:
+        e = known.get(key)
+        if e is not None:
+            w = e["n"] / (e["n"] + (2.0 if key[0] == "^" else 10.0))
+            out = {v: w * e.get(v, 0.0) + (1 - w) * out.get(v, 0.0) for v in {*out, *e} - {"n"}}
+    return out
 
 
 def suggests(text_lower: str, lang: str = "en") -> Dict[str, Dict[str, float]]:
@@ -442,8 +461,8 @@ def suggests(text_lower: str, lang: str = "en") -> Dict[str, Dict[str, float]]:
         if e is None:
             continue
         w = e["n"] / (e["n"] + (2.0 if key[0] == "^" else 10.0))
-        kinds = {"tag", "person", "gender", "form", "mood", "degree"} - ({"tag"} if key[0] == "^" else set())     # a known word's classes: see forms()
-        for k in kinds - ({"degree"} - set(e)):            # an ending no adjective was seen with says nothing about degree
+        kinds = {"tag", "person", "gender", "form", "mood", "degree", "case"} - ({"tag"} if key[0] == "^" else set())     # a known word's classes: see forms()
+        for k in kinds - ({"degree", "case"} - set(e)):            # an ending no adjective was seen with says nothing about degree, nor about case
             new, old = e.get(k, {}), out.get(k, {})
             out[k] = {v: w * new.get(v, 0.0) + (1 - w) * old.get(v, 0.0) for v in {*new, *old}}
     return {k: v for k, v in out.items() if v}
@@ -471,6 +490,25 @@ def closed_class(lang: str):
     if lang not in _closed:
         _closed[lang] = _load_closed_class(lang)
     return _closed[lang]
+
+
+_by_meaning: Dict[str, Dict[str, List[Tag]]] = {}
+
+
+def tags_by_meaning(word: str, lang: str) -> List[Tag]:
+    """The parts of speech that the language file has a meaning of the word for: "la" is the article, and also her or it."""
+    if lang not in _by_meaning:
+        with open(os.path.join(_LEXICONS_DIR, f"{lang}.json"), encoding="utf-8") as f:
+            entries = json.load(f)
+        _by_meaning[lang] = {}
+        stack = [entries]
+        while stack:
+            for w, e in stack.pop().items():
+                if isinstance(e, dict) and isinstance(e.get("readings"), list):
+                    _by_meaning[lang][w] = [Tag[p] for r in e["readings"] for p in r.get("pos", ())]
+                elif isinstance(e, dict):
+                    stack.append(e)
+    return _by_meaning[lang].get(word, [])
 
 
 def tag_by_files(sentence: str, lang: str, known_names=()) -> List[Word]:
@@ -505,6 +543,7 @@ def readings_of(word: Word, lang: str = "en") -> List[Tuple[Tag, List[SubType]]]
             tags += get_possible_tags(word)
         else:
             tags += closed_class(lang)[1].get(low, []) + [t for t, _s in (es_lexicon_entry(low) if lang == "es" else None) or ()] + [Tag.PROPN] * bool(word.maybe_name)
+            tags += tags_by_meaning(low, lang)
         counted = counted_tags(low, lang)
         tags += [t for t in counted if t != Tag.PROPN or word.maybe_name]
         known = counted or (low in WORD_TAG_DICT or lexicon_entry(low) if lang == "en" else

@@ -7,7 +7,7 @@ small; change it only with the director's sign-off.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 # Memory layers (working names, not law): one graph, every clause tagged with one.
 LAYERS = ("current", "short_term", "long_term", "fact")
@@ -77,6 +77,8 @@ class Node:
     originally: Optional[str] = None  # original POS before phrase-coordination promotion (e.g. "CCONJ")
     implied: Optional[int] = None     # not spoken: the word whose form implies it ("quiero" -> I); then token_index lies past the sentence
     sure: float = 1.0                 # how likely it is that this is implied
+    form: Dict[str, float] = field(default_factory=dict)   # what its form says beside its meaning, on USVS dimensions ("walked": BEFORE), as weights
+    helpers: List[str] = field(default_factory=list)      # helper verbs whose meaning went into ``form`` ("did", "can")
     instance: Optional[str] = None    # which particular one (two people's dogs share a concept, not an instance)
 
 

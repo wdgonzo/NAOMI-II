@@ -1,5 +1,5 @@
 {
- "_doc": "What the form of a sentence says without a word for it, as points on the named USVS dimensions. The encoder learned to tell which of these a verb or clause implies; the order is that of its outputs. subjects: the unspoken subject a verb implies (several points: it is left open which). clauses: what the form of a clause adds: an order WANTs, an exclamation FEELs, a yes/no question asks whether.",
+ "_doc": "What the form of a sentence says without a word for it, as points on the named USVS dimensions. The encoder learned to tell which of these a verb or clause implies; the order is that of its outputs. subjects: the unspoken subject a verb implies. words: where the language file has an entry of its own for it, a soft point counted from text (quantum_parser/scripts/build_soft_points.py): Spanish \"llegó\" says somebody or something, more often somebody. forms: what the form of a word says beside its meaning; how much of it a given word says is counted (lexicons/<lang>_endings.json.gz). clauses: what the form of a clause adds: an order WANTs, an exclamation FEELs, a yes/no question asks whether.",
  "subjects": [
   [
    "",
@@ -35,10 +35,6 @@
    [
     [
      "SOMEONE",
-     "KNOWN"
-    ],
-    [
-     "SOMETHING",
      "KNOWN"
     ]
    ]
@@ -104,5 +100,10 @@
     ]
    ]
   ]
- ]
+ ],
+ "forms": {"Past": {"BEFORE": 1.0}, "Imp": {"BEFORE": 1.0}, "Pres": {"NOW": 0.5}, "Fut": {"AFTER": 1.0}, "Plur": {"MUCH_MANY": 0.5}},
+ "words": {
+  "ONE": "(one)",
+  "THEY": "(many)"
+ }
 }

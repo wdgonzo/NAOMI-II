@@ -255,11 +255,28 @@ def kinds_and_rules(d: Draw, n: int):
     now, chain = holds.get((a, js[0])), 1
     for j, i in zip(js, js[1:n + 1]):
         r = rng.choice(["ifnotj"] * 9 + ["ifj"] if now is False else ["ifj"] * 9 + ["ifjnot"] * 4 + ["ifnotj"])     # mostly one that applies: the chain goes on
-        out.append(tell(r, j=j, i=i))
+        if r == "ifj" and not can and "ifand" in d.w.frames and rng.random() < 0.25:            # both must hold, or either
+            m, both = d.one(d.w.states), rng.random() < 0.7
+            has = rng.choice(["isj", "isj", "notj", ""])
+            out.append(tell("ifand" if both else "ifor", j=j, m=m, i=i))
+            if has:
+                out.append(tell(has, A=a, j=m))
+                holds[(a, m)] = has == "isj"
+            if both:
+                now = True if now and has == "isj" else None
+            else:                           # either is enough, whatever is so of the other
+                now = True if now or has == "isj" else None
+        else:
+            out.append(tell(r, j=j, i=i))
         now = None if now is None else (True if r == "ifj" else False if r == "ifjnot" else None) if now else (True if r == "ifnotj" else None)
         if now is not None:
             holds[(a, i)] = now
             chain += 1
+    also = []
+    if not can and "ifhe" in d.w.frames and rng.random() < 0.3:     # what is so of one makes it so of another
+        c, i, j = d.who(), d.one(d.w.states), rng.choice(js[:n + 1])
+        out.append(tell("ifhe", A=a, j=j, B=c, i=i))
+        also = [(tell("q_j", A=c, j=i), YES if holds.get((a, j)) else MAYBE, js.index(j) + 2)] * 2 + [(tell("q_j", A=c, j=j), MAYBE, 1)]
     fake = []
     pool = d.w.abilities if can else d.w.states
     if rng.random() < 0.7 and len(pool) >= 2 * (n + 2):            # a chain just as long that begins with what nobody is said to be
@@ -270,7 +287,7 @@ def kinds_and_rules(d: Draw, n: int):
     rng.shuffle(out)
     qs = [(tell("q_j", A=a, j=j), YES if holds.get((a, j)) else NO if (a, j) in holds else MAYBE, i + 1) for i, j in enumerate(js)]
     qs = qs[:-1] + qs[max(0, chain - 1):chain] * 2 + [(tell("q_j", A=b, j=js[-1]), YES if holds[(b, js[-1])] else NO, 1)]
-    qs += [(tell("q_j", A=a, j=j), MAYBE, max(1, i)) for i, j in enumerate(fake)]
+    qs += [(tell("q_j", A=a, j=j), MAYBE, max(1, i)) for i, j in enumerate(fake)] + also
     if how == "back":
         qs += [(tell("q_a", A=a, k=k), NO, 2)] * 2
     elif how != "plain":
@@ -344,6 +361,35 @@ def acts(d: Draw, n: int):
     return out, qs
 
 
+def whom(d: Draw, n: int):
+    """Who did it to whom: it is not the same the other way round."""
+    if "to" not in d.w.frames:
+        return None
+    rng, out, qs = d.rng, [], []
+    ps = [d.who() for _ in range(4)]
+    for _ in range(min(n, 3)):
+        v, u, w = d.one(d.w.acts, lambda x: x[0])
+        a, b, c = rng.sample(ps, 3)
+        f = {"v": v, "u": u, "w": w}
+        did = (lambda x, y: say(d, rng.choice(["q_to", "q_topas"]), A=x, B=y, **f))
+        how = rng.choice(["to", "topas", "to", "topas", "notto", "nottopas", "mayto"])
+        out.append(say(d, how, A=a, B=b, **f))
+        is_so = YES if how in ("to", "topas") else MAYBE if how == "mayto" else NO
+        qs += [(did(a, b), is_so, 1), (did(c, b), MAYBE, 1)]
+        back = rng.choice(["", "", "to", "topas", "notto", "nottopas"])
+        if back and is_so != MAYBE:
+            out.append(say(d, back, A=b, B=a, **f))
+        so_back = MAYBE if not back or is_so == MAYBE else YES if back in ("to", "topas") else NO
+        qs += [(did(b, a), so_back, 1)] * 2
+        if is_so == YES:
+            qs += [(say(d, "q_whoto", v=v, B=b), a, 1), (say(d, "q_whomto", u=u, A=a), b, 1), (say(d, "q_whowas", w=w, A=a), b, 1)]
+        if so_back == YES:
+            qs += [(say(d, "q_whoto", v=v, B=a), b, 1)]
+        elif is_so != MAYBE:
+            qs += [(say(d, "q_whoto", v=v, B=a), UNKNOWN, 1)]
+    return out, qs
+
+
 def deeds(d: Draw, n: int):
     """Who does what, and what follows from doing it: a chain of up to ``n`` rules, beside others that lead nowhere."""
     if not d.w.deeds:
@@ -370,6 +416,12 @@ def deeds(d: Draw, n: int):
             now = True if now else None
             if now:
                 state[j] = i + 1
+        elif r == "ifdo" and "ifdoand" in d.w.frames and rng.random() < 0.2 and len(d.w.deeds) > 2 * len(vs):
+            q, z, has = d.one(d.w.deeds, lambda x: x[0]), d.one(d.w.things), rng.random() < 0.6
+            out.append(say(d, "ifdoand", s=f["s"], x=f["x"], r=q[0], z=z, o=f["o"], y=f["y"]))
+            if has:
+                out.append(say(d, "alsodoes", A=a, r=q[0], z=z))
+            now = True if now and has else None
         else:
             out.append(say(d, r, **f))
             now = None if now is None else (r != "ifdonot" if now else None) if r != "ifnotdo" else (None if now else True)
@@ -409,11 +461,15 @@ def answer(a) -> Tuple[int, Tuple[str, ...]]:
     return how, tuple(sorted(w.word if isinstance(w, Who) else w for w in what))
 
 
-WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds}
+WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds, "whom": whom}
 
 
-def pronouns(story: List[Said], rng: random.Random) -> List[Said]:
-    """Say "she" for whoever the sentence before was about, where nobody else in it could be meant."""
+LEANS = re.compile(r"\b(it|him|her)\b", re.I)          # stands for something in the sentence before
+
+
+def pronouns(story: List[Said], rng: random.Random, things: Sequence[str] = ()) -> List[Said]:
+    """Say "she" for whoever the sentence before was about, "it" for the thing in it and "him" for the other one, where nothing else in
+    it could be meant."""
     out = []
     for i, s in enumerate(story):
         a = dict(s.fill).get("A")
@@ -422,6 +478,18 @@ def pronouns(story: List[Said], rng: random.Random) -> List[Said]:
             others = [w for w in before.values() if isinstance(w, Who) and w != a and (w.gender in ("", a.gender))]
             if before.get("A") == a and story[i - 1].frame.startswith("{A}") and not others:
                 s = Said(s.frame, tuple((k, Who(a.gender) if k == "A" else v) for k, v in s.fill))
+        if i and things:
+            before, frame = story[i - 1], s.frame
+            had, now = dict(before.fill), dict(story[i].fill)
+            x, b = now.get("x"), now.get("B")
+            if (x in things and had.get("x") == x and re.search(r"\bthe (\w+ )?\{x\}", before.frame, re.I) and "{p}" not in before.frame and "the {x}" in frame.lower()
+                    and not [w for w in had.values() if w != x and (w in things or isinstance(w, Who) and not w.gender and not w.name)]
+                    and rng.random() < 0.5):
+                frame = frame.replace("the {x}", "it").replace("The {x}", "It")
+            if isinstance(b, Who) and b.gender and not frame.startswith("{B}") and "{B}" in frame and b in had.values() and rng.random() < 0.5:
+                if not [w for w in had.values() if isinstance(w, Who) and w != b and w.gender in ("", b.gender)] and dict(s.fill).get("A") != b:
+                    frame = frame.replace("{B}", {"he": "him", "she": "her"}[b.gender], 1)
+            s = Said(frame, s.fill)
         out.append(s)
     return out
 
@@ -458,11 +526,11 @@ def make(rng: random.Random, words: Words, size: Tuple[int, int] = (1, 4), world
         if untold and rng.random() < untold:
             asks = any(q.frame in f for k, f in words.frames.items() if k.startswith(("q_who", "q_what", "q_where", "q_first")))
             got, how, what, steps = got[1:], UNKNOWN if asks else MAYBE, (), 0
-        parts, story = [pronouns(s, rng) for _w, s, _q in got], []
+        parts, story = [pronouns(s, rng, words.things if words.dress else ()) for _w, s, _q in got], []
         while any(parts):                   # the worlds told in turns, each in its own order
             i = rng.choice([i for i, p in enumerate(parts) if p])
             n = 1
-            while n < len(parts[i]) and any(isinstance(v, Who) and v.word in ("he", "she") for v in dict(parts[i][n].fill).values()):
+            while n < len(parts[i]) and (LEANS.search(parts[i][n].frame) or any(isinstance(v, Who) and v.word in ("he", "she") for v in dict(parts[i][n].fill).values())):
                 n += 1                      # a pronoun stays with the sentence it leans on
             story += parts[i][:n]
             del parts[i][:n]
@@ -533,7 +601,7 @@ class ReadPuzzles:
             new = swap.get(n.token)
             if new is not None:
                 m = make_node(n.rel, new, n.token_index, n.pos, None, list(n.subtypes), self.lang, strict_pos=True)
-                n.token, n.lemma, n.senses, n.kind = m.token, m.lemma, m.senses, m.kind
+                n.token, n.lemma, n.senses, n.kind, n.form = m.token, m.lemma, m.senses, m.kind, {**m.form, **{d: v for d, v in n.form.items() if n.helpers and d not in m.form}}
         return tree, t.sure
 
 

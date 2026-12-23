@@ -21,3 +21,9 @@ def test_language_files_decide():
     assert writing("en")["endings"] and not writing("es")["endings"]
     assert _tokenize_words("¿Dónde está?", lang="es") == ["¿", "dónde", "está", "?"]
     assert len(_split_raw_sentences("La Sra. Gómez duerme. Juan come.", "es")) == 2
+
+
+@pytest.mark.parametrize("text,words", [("Fue al jardín del rey.", "Fue a el jardín de el rey ."), ("Quiere comprarlo.", "Quiere comprar lo ."), ("Está comiéndoselo.", "Está comiendo se lo ."), ("Los pícaros da la perla a Carla.", None)])
+def test_spanish_words_that_are_written_as_one(text, words):
+    got = " ".join(_tokenize_words(text, keep_case=True, lang="es"))
+    assert got == words if words else "perla" in got.split() and "Carla" in got.split() and "da" in got.split()

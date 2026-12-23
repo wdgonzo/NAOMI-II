@@ -66,6 +66,24 @@ class Maker:
         return out
 
 
+def told(path, graph, each, seed=0):
+    """Questions about real stories (scripts/stories.py --read): ({panel: [(what kind, graph)]} from the stories kept apart, [graph] to train on)."""
+    from types import SimpleNamespace
+    from stories import Stories
+    got = pickle.load(open(path, "rb"))
+    test, train = {}, []
+    for part, stories in got.items():
+        s, rng = Stories(stories, graph, YES, UNKNOWN), random.Random(seed + 7)
+        for kind in ("people", "hidden"):
+            for st in s.stories:
+                for g, _q, w in s.people(rng, st) if kind == "people" else s.hidden(rng, st, each if part == "train" else 2):
+                    if part == "train":
+                        train.append(g)
+                    else:
+                        test.setdefault(kind if part == "dev" else f"{kind} {part}", []).append((SimpleNamespace(kind=kind, how=g.how, what=tuple(w) if g.what is not None else ()), g))
+    return test, train
+
+
 MAKER = None
 
 
@@ -133,6 +151,9 @@ def main():
     ap.add_argument("--data", default="", help="a file of puzzles shared by several runs: made if it is not there, then used")
     ap.add_argument("--warm", type=int, default=20000)
     ap.add_argument("--keep-pool", action="store_true", help="no new puzzles while training")
+    ap.add_argument("--stories", default="", help="real stories, read (scripts/stories.py --read): questions about them are mixed in")
+    ap.add_argument("--each", type=int, default=6, help="statements of a story part with something hidden")
+    ap.add_argument("--share", type=float, default=0.4, help="how much of what it trains on is about real stories")
     ap.add_argument("--clip", type=float, default=1.0)
     ap.add_argument("--thrift", type=float, default=0.01)
     ap.add_argument("--init", default="")
@@ -148,14 +169,16 @@ def main():
     t0 = time.time()
     helpers, more, oldest = None, None, 0
     if a.data and Path(a.data).exists():
-        test, easy, pool, points = pickle.load(open(a.data, "rb"))
+        test, easy, pool, tales, points = pickle.load(open(a.data, "rb"))
         met = len(pool)
         a.keep_pool = True
     else:
         test = panels(mk, a.test_size)
+        mine, tales = told(a.stories, mk.graph, a.each) if a.stories else ({}, [])
         mk.many(a.warm, 999, **USUAL)                   # every frame read once, every point known, before the helpers are copied
         if a.no_story:
             test = {k: [(p, mk.graph_of(p, [])) for p, _g in v] for k, v in test.items()}
+        test.update(mine)
         mk.read.closed, mk.known = True, len(points.idx)
         MAKER = mk
         helpers = Pool(a.helpers)                       # before the GPU is touched
@@ -170,11 +193,12 @@ def main():
         more, met = jobs(USUAL, 5 * 10 ** 5), len(pool)
         if a.data:
             points.usvs, points._pairs, points._there = None, None, None
-            pickle.dump((test, easy, pool, points), open(a.data, "wb"), protocol=5)
+            pickle.dump((test, easy, pool, tales, points), open(a.data, "wb"), protocol=5)
             helpers.terminate()
             print(f"{len(pool)} puzzles made in {time.time() - t0:.0f}s", flush=True)
             return
     coming = []
+    print(f"{len(tales)} questions about real stories, {len(points.compared)} words", flush=True)
     print(f"{len(pool)} puzzles, {sum(len(g.words) for g in pool) / len(pool):.0f} words each, {len(points.idx)} points; {time.time() - t0:.0f}s", flush=True)
     m = Loop(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only).to(a.device)
     if a.init:
@@ -195,6 +219,9 @@ def main():
     while not done:
         used = (time.time() - t0) / 60 / a.minutes
         src = easy if used < 0.08 else pool
+        if tales and src is pool:
+            n = int(min(len(pool), 20000) * a.share / (1 - a.share))
+            src = rng.sample(pool, min(len(pool), 20000)) + (rng.sample(tales, n) if n <= len(tales) else tales)
         for ids in batches(src, rng, a.batch):
             used = (time.time() - t0) / 60 / a.minutes
             if used >= 1:

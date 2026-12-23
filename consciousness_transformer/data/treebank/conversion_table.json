@@ -50,7 +50,7 @@
   "phrase_head_swap": [
    {
     "name": "adposition_heads_noun",
-    "marker_rel": "case",
+    "marker_rel": "case", "not_if": ["obj"],
     "pseudo_rel": "case_obj",
     "bring_up_rels": [
      "cc"
@@ -63,6 +63,7 @@
    {
     "name": "subordinator_heads_clause",
     "marker_rel": "mark",
+    "not_upos": ["PART"],
     "pseudo_rel": "in_mark",
     "bring_up_rels": [
      "cc"
@@ -178,6 +179,7 @@
    "label": "INDIRECT_OBJECT",
    "name": "R05_iobj_INDIRECT_OBJECT"
   },
+  {"ud": ["obl:arg"], "dep_upos": ["PRON"], "label": "INDIRECT_OBJECT", "name": "R05b_obl_arg_INDIRECT_OBJECT", "_note": "\"le di un libro\": what English treebanks call iobj"},
   {
    "ud": "ccomp",
    "dep_upos": [
@@ -289,10 +291,7 @@
     "nmod:tmod",
     "nmod:npmod"
    ],
-   "dep_upos": [
-    "ADP",
-    "PART"
-   ],
+   "dep_upos": ["ADP", "PART", "SCONJ"],
    "label": "MODIFICATION",
    "name": "R19_obl_obl_tmod_AP_MODIFICATION"
   },
@@ -338,6 +337,8 @@
    "label": "MODIFICATION",
    "name": "R23_cop_MODIFICATION"
   },
+  {"ud": "mark", "label": "MODIFICATION", "name": "R23b_mark_MODIFICATION", "_note": "\"to\" before a verb: it marks the form, and is no part of what is said"},
+  {"ud": "case", "label": "MODIFICATION", "name": "R23c_case_MODIFICATION", "_note": "\"vio al lobo\": the preposition only marks which one is acted on"},
   {
    "ud": "cc",
    "label": "COORDINATION",

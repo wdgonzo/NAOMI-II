@@ -35,7 +35,7 @@ import torch.nn.functional as F
 
 from .encoder import AFTER, BEFORE, NEG, TokenInfo, build_tree, decode_heads, tree_score
 from .grammar import REPO, build_grammar_validator, load_grammar
-from .reader import CT_DIR, FN_PREFIX, _PUNCT_POS, _sense_space, make_node, normalize, suggests, tagger
+from .reader import CT_DIR, FN_PREFIX, _PUNCT_POS, _sense_space, form_of, make_node, normalize, suggests, tagger
 from .types import KIND_NAME, REL_ROOT, REL_UNATTACHED, Node, Tree
 
 RELATIONS = (REL_ROOT, "APPOSITION", "COMPLEMENT", "COORDINATION", "DESCRIPTION", "INDIRECT_OBJECT", "MODIFICATION", "OBJECT", "PREPOSITION",
@@ -47,13 +47,13 @@ SENSES = 4                      # the meaning of a word before it is settled: th
 GAPS = (1, 2, 3, 4, 6, 9, 14, 22)
 
 
-def _unspoken() -> Tuple[dict, dict]:
+def _unspoken() -> Tuple[dict, dict, dict]:
     """What a verb and what a clause can imply, as points on the named USVS dimensions: ``data/usvs/unspoken.json``."""
     d = json.loads((CT_DIR / "data" / "usvs" / "unspoken.json").read_text(encoding="utf-8"))
-    return tuple({k: tuple(set(p) for p in points) for k, points in d[part]} for part in ("subjects", "clauses"))
+    return (*({k: tuple(set(p) for p in points) for k, points in d[part]} for part in ("subjects", "clauses")), d["words"])
 
 
-IMPLIED, ADDED = _unspoken()
+IMPLIED, ADDED, UNSPOKEN_WORD = _unspoken()
 IMPLIED_ID = {k: i for i, k in enumerate(IMPLIED)}
 R_SUBJECT, PRONOUN, ADPOSITION, VERBAL = "SUBJECT", "PRON", "ADP", ("VERB", "AUX")
 SURE_ENOUGH = 0.5
@@ -62,7 +62,7 @@ FORCES = tuple(ADDED)
 HAS_A_SUBJECT = ("WANT", "FEEL")                # somebody wants or feels it: whoever speaks
 R_OBJECT, R_INDIRECT, R_MODIFIES, R_JOINED = "OBJECT", "INDIRECT_OBJECT", "MODIFICATION", "COORDINATION"
 HINTS = [("person", k) for k in ("1s", "2s", "3s", "1p", "2p", "3p")] + [("gender", k) for k in ("Masc", "Fem", "Neut")] + [
-    ("form", k) for k in ("Fin", "Inf", "Part", "Ger")] + [("mood", "Imp")] + [("tag", t) for t in TAGS]
+    ("form", k) for k in ("Fin", "Inf", "Part", "Ger")] + [("mood", "Imp")] + [("tag", t) for t in TAGS] + [("case", k) for k in ("Nom", "Acc", "Dat")]
 
 
 @dataclass
@@ -146,12 +146,19 @@ def degree_of(lang: str, word: str, lemma: str) -> Tuple[str, float]:
 
 @lru_cache(maxsize=None)
 def unspoken(lang: str, kind: str) -> Tuple[str, Tuple[str, ...]]:
-    """(word to show, meanings) of an implied somebody: this language's own words for exactly those points, or another's."""
-    usvs, found = _sense_space(), []
-    for dims in IMPLIED[kind]:
-        same = [s for s in usvs.sense_ids if s.startswith(FN_PREFIX) and set(usvs.sense_signature(s)) == dims]
-        found.append(min(same, key=lambda s: s.split(".")[1] != lang))       # the first of this language in its file
-    return found[0].split(".")[2], tuple(found)
+    """(word to show, meaning) of an implied somebody: one point, the language's own. ``unspoken.json`` names the language file's
+    entry for it, or else it is the word of the language that lies nearest to the points given there."""
+    usvs = _sense_space()
+    name = UNSPOKEN_WORD.get(kind)
+    if name:
+        return name.strip("()"), (f"{FN_PREFIX}{lang}.{name}.1",)
+    (dims,) = IMPLIED[kind]
+
+    def near(s: str) -> float:
+        sig = usvs.sense_signature(s)
+        return sum(sig.get(d, 0.0) for d in dims) / (len(dims) * sum(v * v for v in sig.values())) ** 0.5
+    best = max((s for s in usvs.sense_ids if s.startswith(f"{FN_PREFIX}{lang}.") and "(" not in s), key=near)
+    return best.split(".")[2], (best,)
 
 
 SPEAKER = "I"
@@ -371,7 +378,7 @@ class TreeEncoder:
     def save(self, path) -> None:
         used = np.flatnonzero(self.net.meaning.weight.detach().abs().sum(1).numpy() > 0)
         st = {k: v.half() if v.is_floating_point() else v for k, v in self.net.state_dict().items() if k != "meaning.weight"}
-        torch.save({"state": st, "axes": [self.points.usvs.axes[i] for i in used], "meaning": self.net.meaning.weight.detach()[used].half(),
+        torch.save({"state": st, "hints": len(HINTS), "axes": [self.points.usvs.axes[i] for i in used], "meaning": self.net.meaning.weight.detach()[used].half(),
                     "subtypes": self.sub_id, "config": self.meta.get("config", {}), "meta": self.meta}, path)
 
     @classmethod
@@ -383,7 +390,16 @@ class TreeEncoder:
         for a, row in zip(ck["axes"], ck["meaning"].float()):
             if a in at:
                 w[at[a]] = row
-        net.load_state_dict({**{k: v.float() if v.is_floating_point() else v for k, v in ck["state"].items()}, "meaning.weight": w})
+        state = {**{k: v.float() if v.is_floating_point() else v for k, v in ck["state"].items()}, "meaning.weight": w}
+        more = len(HINTS) - ck.get("hints", len(HINTS) - 3)
+        if more:                                        # word forms tell more than when it was trained: nothing learned of that yet
+            end = 2 * len(TAGS) + FACTS + len(HINTS) - more
+            for k in ("tag_in.weight", "inp.weight"):
+                v = state[k]
+                state[k] = torch.cat([v[:, :end], v.new_zeros(len(v), more), v[:, end:]], 1)
+            for k in ("imp.0.weight", "how.0.weight"):
+                state[k] = torch.cat([state[k], state[k].new_zeros(len(state[k]), more)], 1)
+        net.load_state_dict(state)
         return cls(net, ck["subtypes"], usvs, ck["meta"])
 
     # ---- sentence -> trees
@@ -437,11 +453,22 @@ class TreeEncoder:
         def verb(n: Node) -> bool:
             return n.token_index is not None and n.token_index < x.n and TAGS[x.tag[pick[n.token_index]]] in VERBAL
 
+        def is_said_by_form(n: Node, c: Node) -> bool:
+            """A helper verb: what it says ("did", "will", "can") is what other languages say in the form of the verb itself."""
+            return c.pos == VERBAL[1] and c.rel == R_MODIFIES and not c.children and verb(n) and all(s.startswith(FN_PREFIX) for s in c.senses) and bool(c.senses)
+
         def go(n: Node, shared: bool) -> None:
+            if n.kind != KIND_NAME:
+                n.form = form_of(n.token.lower(), n.pos, n.senses, lang)
             has = any(c.rel == R_SUBJECT for c in n.children)
             joined = has and n.originally is not None           # "and" with a subject of its own: it holds for all it joins
             for c in list(n.children):
                 go(c, joined)
+            for c in [c for c in n.children if is_said_by_form(n, c)]:
+                n.children.remove(c)
+                n.helpers.append(c.token)
+                for dim, v in _sense_space().sense_signature(c.senses[0]).items():
+                    n.form[dim] = max(n.form.get(dim, 0.0), v)
             if n.token_index is not None and n.token_index < x.n and TAGS[x.tag[pick[n.token_index]]] in GRADED:
                 word, sure = degree_of(lang, n.token.lower(), n.lemma)
                 if word:

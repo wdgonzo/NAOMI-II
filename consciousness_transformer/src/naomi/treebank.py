@@ -94,6 +94,86 @@ def read_conllu(path) -> List[Sent]:
         return parse_conllu(f)
 
 
+def ways(sents: Sequence[Sent]) -> dict:
+    """What the language does by these sentences: leaves subjects unsaid, opens a question with a mark of its own."""
+    has, not_, opens = 0, 0, 0
+    for s in sents:
+        subj = {t.head for t in s.toks if base(t.deprel) in ("nsubj", "csubj", "expl")}
+        for t in s.toks:
+            if t.upos == "VERB" and "Person=" in t.feats and "VerbForm=Fin" in t.feats and "Mood=Imp" not in t.feats and t.deprel in ("root", "ccomp", "advcl"):
+                has, not_ = has + (t.id in subj), not_ + (t.id not in subj)
+        opens += any(t.form == "¿" for t in s.toks)
+    return {"unsaid": not_ > 0.15 * (has + not_), "opens": opens > 0}
+
+
+_LOOSE = ("conj", "cc", "parataxis", "advcl", "punct", "mark", "discourse", "vocative", "dislocated", "list", "orphan", "reparandum")
+_MAY_GO = ("obl", "advmod", "nmod", "acl", "appos", "amod", "nummod")
+
+
+def shorter(sent: Sent, how: dict, rng) -> Optional[Sent]:
+    """One clause of the sentence as a sentence of its own, with fewer of its parts. Treebanks have few short sentences, and what is
+    said in five words is all clitics, implied subjects and questions. The annotation stays what people made it."""
+    kids: Dict[int, list] = {}
+    for t in sent.toks:
+        kids.setdefault(t.head, []).append(t)
+    tops = [t for t in sent.toks if t.upos == "VERB" and "VerbForm=Fin" in t.feats and "Mood=Imp" not in t.feats and "Mood=Sub" not in t.feats
+            and t.deprel not in ("acl:relcl", "acl") and base(t.deprel) in ("root", "ccomp", "conj", "advcl", "parataxis")]
+    if not tops:
+        return None
+    top, keep = rng.choice(tops), []
+
+    def take(t, depth):
+        keep.append(t.id)
+        for k in kids.get(t.id, ()):
+            r = base(k.deprel)
+            if depth == 0 and r in _LOOSE or k.upos == "PUNCT":
+                continue
+            if depth and r in ("conj", "cc", "parataxis") and rng.random() < 0.8:
+                continue
+            if r in _MAY_GO and "Polarity=Neg" not in k.feats and k.deprel != "obl:arg" and rng.random() < 0.6:
+                continue
+            if depth == 0 and r == "nsubj" and how["unsaid"] and rng.random() < 0.5:
+                continue
+            take(k, depth + 1)
+    take(top, 0)
+    # a joined word is kept whole or not at all; a conjunction is not left without what it joins
+    keep = set(keep)
+    for t in sent.toks:
+        if t.id in keep and base(t.deprel) == "cc" and not any(base(k.deprel) == "conj" and k.id in keep for k in [*kids.get(t.head, ()), t] + [x for x in sent.toks if x.id == t.head]):
+            keep.discard(t.id)
+    for a, b, _f in sent.mwts:
+        part = [i for i in range(a, b + 1) if i in keep]
+        if part and len(part) < b + 1 - a:
+            return None
+    toks = [t for t in sent.toks if t.id in keep]
+    if not 2 <= len(toks) <= 14 or any(t.head not in keep for t in toks if t is not top):
+        return None
+    ask = how["opens"] and rng.random() < 0.15 and not any("PronType=Int" in t.feats for t in toks)
+    new = {t.id: i + 1 + ask for i, t in enumerate(toks)}
+
+    def links(d: str) -> str:
+        got = [f"{new[int(x.split(':', 1)[0])]}:{x.split(':', 1)[1]}" for x in d.split("|") if x.split(":", 1)[0].isdigit() and int(x.split(":", 1)[0]) in new]
+        return "|".join(got) or "_"
+    out = [Tok(new[t.id], t.form, t.lemma, t.upos, t.feats, 0 if t is top else new[t.head], "root" if t is top else t.deprel, links(t.deps)) for t in toks]
+    first = out[0]
+    if not first.form[:1].isupper():
+        first.form = first.form[:1].upper() + first.form[1:]
+    if ask:
+        out.insert(0, Tok(1, "¿", "¿", "PUNCT", "_", new[top.id], "punct"))
+    out.append(Tok(len(out) + 1, "?" if ask else ".", "?" if ask else ".", "PUNCT", "_", new[top.id], "punct"))
+    mwts = [(new[a], new[b], f if new[a] > 1 + ask else f[:1].upper() + f[1:]) for a, b, f in sent.mwts if a in new]
+    joined, words, i = {a: (b, f) for a, b, f in mwts}, [], 0
+    while i < len(out):
+        if out[i].id in joined:
+            b, f = joined[out[i].id]
+            words.append(f)
+            i += b - out[i].id + 1
+        else:
+            words.append(out[i].form)
+            i += 1
+    return Sent(sent.sent_id + "-short", " ".join(words), out, mwts)
+
+
 def tag_of(t: "Tok", table: dict) -> str:
     """The word's part of speech in the project's terms."""
     return next((r["tag"] for r in table["tags"] if t.upos == r["upos"] and t.deprel == r["ud"]), t.upos)
@@ -195,8 +275,8 @@ def _phrase_head_swap(nodes, root, cfg):
         n0 = nodes.get(i)
         if n0 is None or n0 is root:
             continue
-        ms = sorted([k for k in n0.kids if base(k.ud) == mrel], key=lambda x: x.id)
-        if not ms:
+        ms = sorted([k for k in n0.kids if base(k.ud) == mrel and k.upos not in cfg.get("not_upos", ())], key=lambda x: x.id)
+        if not ms or cfg.get("not_if") and base(n0.ud) in cfg["not_if"]:
             continue
         for m in ms:
             _detach(m)
@@ -338,7 +418,7 @@ def implied_subjects(sent: Sent) -> Dict[int, str]:
     def feats(t):
         return dict(kv.split("=", 1) for kv in t.feats.split("|") if "=" in kv)
 
-    out = {}
+    out, by = {}, {t.id: t for t in sent.toks}
     for t in sent.toks:
         cop = next((k for k in kids.get(t.id, ()) if base(k.deprel) == "cop"), None)
         if t.upos not in ("VERB", "AUX") and cop is None or base(t.deprel) in ("aux", "cop"):
@@ -348,6 +428,12 @@ def implied_subjects(sent: Sent) -> Dict[int, str]:
         if any(base(k.deprel) in ("nsubj", "csubj", "expl") and k.deprel not in ("expl:pv", "expl:pass", "expl:impers") for k in kids.get(t.id, ())):
             continue
         said = [s for s in sent.toks for d in s.deps.split("|") if d.startswith(f"{t.id}:nsubj")]
+        if not said and base(t.deprel) == "xcomp" and t.head in by:         # "wants to buy": whoever is acted on, else whoever wants
+            up = kids.get(t.head, ())
+            said = next(([k] for r in ("iobj", "obj", "nsubj") for k in up if base(k.deprel) == r), [])
+            if not said and out.get(t.head):
+                out[at] = out[t.head]
+                continue
         finite = [feats(x) for x in (t, cop, *(k for k in kids.get(t.id, ()) if base(k.deprel) == "aux")) if x is not None]
         verb = next((f for f in finite if "Person" in f or f.get("Mood") == "Imp"), {})
         if said:
@@ -414,8 +500,9 @@ def _norm(s: str) -> str:
     return "".join(s.lower().translate(_Q).split())
 
 
-def ud_units(sent: Sent) -> List[Tuple[str, List[int]]]:
-    """[(surface, [word ids])]: a multi-word token whose word forms do not concatenate to its surface stays one unit."""
+def ud_units(sent: Sent, apart: bool = False) -> List[Tuple[str, List[int]]]:
+    """[(surface, [word ids])]: a multi-word token whose word forms do not concatenate to its surface stays one unit, or with ``apart``
+    is given by its words, as a reader has it that splits them."""
     mw = {a: (b, f) for a, b, f in sent.mwts}
     out, i, toks = [], 0, sent.toks
     while i < len(toks):
@@ -423,7 +510,7 @@ def ud_units(sent: Sent) -> List[Tuple[str, List[int]]]:
         if t.id in mw:
             b, f = mw[t.id]
             part = [x for x in toks if t.id <= x.id <= b]
-            if _norm("".join(x.form for x in part)) == _norm(f):
+            if apart or _norm("".join(x.form for x in part)) == _norm(f):
                 out += [(x.form, [x.id]) for x in part]
             else:
                 out.append((f, [x.id for x in part]))
@@ -439,10 +526,13 @@ ALIGN_FAIL, ALIGN_OK, ALIGN_MASKED = "stream", "ok", "ok_masked"
 
 def align(sent: Sent, ptoks: Sequence[str]):
     """-> (groups, status); groups[p] = treebank word ids that project token p consists of (empty = masked)."""
-    units = ud_units(sent)
-    us = "".join(_norm(s) for s, _ in units)
     ps = "".join(_norm(t) for t in ptoks)
-    if us != ps:
+    for apart in (False, True):
+        units = ud_units(sent, apart)
+        us = "".join(_norm(s) for s, _ in units)
+        if us == ps:
+            break
+    else:
         return None, ALIGN_FAIL
     cu, cp = [], []
     for k, (s, _) in enumerate(units):

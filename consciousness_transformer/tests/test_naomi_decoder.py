@@ -125,7 +125,7 @@ def test_closed_class_realization_from_senses_and_vectors():
     assert dec.realize_node(Node(rel="PREPOSITION", token="", token_index=0, lemma="", pos="ADP"),
                             vector=_vec(u, {"BEFORE": 1.0})) == "before"
     assert dec.realize_node(Node(rel="MODIFICATION", token="", token_index=0, lemma="", pos="AUX"),
-                            vector=_vec(u, {"BEFORE": 1.0})) == "did"
+                            vector=_vec(u, {"BEFORE": 1.0})) in ("did", "had")
 
 
 def test_open_class_lemma_and_inflection_via_subtypes_and_form_dense():

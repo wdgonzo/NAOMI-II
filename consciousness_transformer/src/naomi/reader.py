@@ -30,7 +30,7 @@ from .types import (KIND_NAME, KIND_WORD, REL_ROOT, REL_UNATTACHED, SOURCE_NONE,
 CT_DIR = Path(__file__).resolve().parents[2]  # .../consciousness_transformer
 
 PARSER_MAX_HYPOTHESES = 4000
-DEFAULT_ENCODER_CKPT = "runs/trees_2026-12-23/best.pt"
+DEFAULT_ENCODER_CKPT = "runs/trees_2026-12-23b/best.pt"
 SOURCE_ENCODER = "encoder"
 # tagger categories (the pipeline's own UPOS names) -> WordNet part-of-speech letters (lexicon access)
 _WN_POS = {"NOUN": "n", "VERB": "v", "ADJ": "a", "ADV": "r"}
@@ -85,11 +85,20 @@ def _wordnet_of(lang: str) -> str:
 
 
 # --------------------------------------------------------------------------- wordnet
+@lru_cache(maxsize=None)
+def _bases(lang: str) -> dict:
+    """The base form of words that the counts have none or only another one for (Spanish "fue": of ser, but also of ir)."""
+    with open(CT_DIR.parent / _PARSER_DIR / _LEXICON_DIR / f"{lang}.json", encoding="utf-8") as f:
+        return json.load(f).get("base_forms", {})
+
+
 @lru_cache(maxsize=50000)
 def _wn_lemmas(token: str, pos: Optional[str], lang: str = "en") -> Tuple[str, ...]:
     if _wordnet_of(lang) != "eng":
         tagger(lang)
         from src.parser.pos_tagger import forms
+        if pos in _bases(lang).get(token, {}):
+            return (_bases(lang)[token][pos],)
         found = [lem for t, lem, _n in forms(lang).get(token, ()) if pos in (None, _WN_POS.get(t), "v" if t == "AUX" else None)]
         return tuple(dict.fromkeys(found)) or (token,)
     try:
@@ -171,6 +180,28 @@ def sense_candidates(token: str, lemma: str, wn_pos: Optional[str], pos: Optiona
     return merged
 
 
+@lru_cache(maxsize=None)
+def _form_points() -> dict:
+    return json.loads((CT_DIR / "data" / "usvs" / "unspoken.json").read_text(encoding="utf-8"))["forms"]
+
+
+@lru_cache(maxsize=100000)
+def _form_of(token: str, pos: str, lang: str) -> Tuple[Tuple[str, float], ...]:
+    tagger(lang)
+    from src.parser.pos_tagger import form_says
+    out: Dict[str, float] = {}
+    for value, share in form_says(token, pos, lang).items():
+        for dim, v in _form_points().get(value, {}).items():
+            out[dim] = out.get(dim, 0.0) + share * v
+    return tuple(sorted((d, round(v, 2)) for d, v in out.items() if v >= 0.05))
+
+
+def form_of(token: str, pos: str, senses: List[str], lang: str) -> Dict[str, float]:
+    """What the form of an open-class word says beside its meaning, as a soft point on USVS dimensions: "walked" lies on BEFORE,
+    "kings" on MUCH_MANY. A word of the language file has all of that on its own point already."""
+    return {} if any(s.startswith(FN_PREFIX) for s in senses) else dict(_form_of(token, pos, lang))
+
+
 def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optional[str] = None,
               subtypes: Optional[List[str]] = None, lang: str = "en", strict_pos: bool = False) -> Node:
     token = (token or "").lower()
@@ -185,9 +216,9 @@ def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optiona
         surf = [lm for lm in lemmas if lm == token]
         lemmas = tuple(non_surf + surf)
     lemma = lemmas[0]
-    return Node(rel=rel, token=token, token_index=idx, lemma=lemma, pos=pos, kind=KIND_WORD,
-                senses=sense_candidates(token, lemma, _WN_POS.get(pos), pos, lang, lemmas[1:], strict_pos=strict_pos),
-                label=label, subtypes=subs)
+    senses = sense_candidates(token, lemma, _WN_POS.get(pos), pos, lang, lemmas[1:], strict_pos=strict_pos)
+    return Node(rel=rel, token=token, token_index=idx, lemma=lemma, pos=pos, kind=KIND_WORD, senses=senses,
+                label=label, subtypes=subs, form=form_of(token, pos, senses, lang))
 
 
 def synthetic_root() -> Node:

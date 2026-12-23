@@ -38,6 +38,7 @@ class Points:
     def __init__(self, usvs):
         self.usvs, self.at = usvs, {None: 0}
         self.idx, self.val = [np.zeros(0, dtype=np.int64)], [np.zeros(0, dtype=np.float32)]
+        self.compared = {0: 0}                      # row -> its place in ``pairs``, for the rows that whole words have
         self._pairs: Optional[Tuple[np.ndarray, np.ndarray]] = None
         self._there: Optional[tuple] = None         # the same on the device in use
         n = len(usvs.sense_ids)
@@ -65,6 +66,18 @@ class Points:
             self._new(key, np.array(axes, dtype=np.int64), np.array([total[a] for a in axes], dtype=np.float32))
         return self.at[key]
 
+    def also(self, row: int, dims: Dict[str, float]) -> int:
+        """The point of a meaning in a form that says something more ("walked": walk, and before now)."""
+        key = (row, tuple(sorted(dims.items())))
+        if key not in self.at:
+            total = {int(a): float(v) for a, v in zip(self.idx[row], self.val[row])}
+            for d, v in dims.items():
+                a = self.usvs._axis_index[d]
+                total[a] = total.get(a, 0.0) + v
+            axes = sorted(total)
+            self._new(key, np.array(axes, dtype=np.int64), np.array([total[a] for a in axes], dtype=np.float32))
+        return self.at[key]
+
     def lexicon(self, name: str, dims: Dict[str, float]) -> int:
         key = ("lexicon", name, tuple(sorted(dims.items())))
         if key not in self.at:
@@ -72,25 +85,33 @@ class Points:
             self._new(key, np.array([a for a, _ in axes], dtype=np.int64), np.array([v for _, v in axes], dtype=np.float32))
         return self.at[key]
 
+    def compare(self, row: int) -> int:
+        self.compared.setdefault(row, len(self.compared))
+        return row
+
     def _new(self, key, idx, val) -> None:
         self.at[key] = len(self.idx)
         self.idx.append(np.asarray(idx, dtype=np.int64))
         self.val.append(np.asarray(val, dtype=np.float32))
 
     def pairs(self) -> Tuple[np.ndarray, np.ndarray]:
-        """(closeness [R, R], share of the column's point that lies within the row's [R, R]) for all rows known by now."""
-        n, old = len(self.idx), 0 if self._pairs is None else len(self._pairs[0])
+        """(closeness [R, R], share of the column's point that lies within the row's [R, R]) for all words known by now."""
+        n, old = len(self.compared), 0 if self._pairs is None else len(self._pairs[0])
         if old < n:
             from scipy import sparse
-            ptr = np.concatenate([[0], np.cumsum([len(i) for i in self.idx])])
-            m = sparse.csr_matrix((np.concatenate(self.val), np.concatenate(self.idx), ptr), shape=(n, len(self.weight)))
+            rows = list(self.compared)
+            ptr = np.concatenate([[0], np.cumsum([len(self.idx[r]) for r in rows])])
+            m = sparse.csr_matrix((np.concatenate([self.val[r] for r in rows]), np.concatenate([self.idx[r] for r in rows]), ptr), shape=(n, len(self.weight)))
             w = m @ sparse.diags(self.weight)
             size = np.sqrt(np.asarray(w.multiply(w).sum(1)).ravel()) + 1e-9
-            close = np.asarray((w @ w.T).todense(), dtype=np.float32) / np.outer(size, size)
+            close = np.asarray((w @ w.T).todense(), dtype=np.float32)
+            close /= size[:, None].astype(np.float32)
+            close /= size[None, :].astype(np.float32)
             pos = w.maximum(0)
             on = (m > 0).astype(np.float32)
-            within = np.asarray((on @ pos.T).todense(), dtype=np.float32) / (np.asarray(pos.sum(1)).ravel()[None, :] + 1e-9)
-            self._pairs = close.astype(np.float32), within.astype(np.float32)
+            within = np.asarray((on @ pos.T).todense(), dtype=np.float32)
+            within /= (np.asarray(pos.sum(1)).ravel()[None, :] + 1e-9).astype(np.float32)
+            self._pairs = close.astype(np.float16), within.astype(np.float16)         # half the room: there are as many words as in the stories
         return self._pairs
 
 
@@ -123,21 +144,24 @@ class Grapher:
 
     def __init__(self, usvs, answers: Sequence[Tuple[str, Dict[str, float]]]):
         self.points = Points(usvs)
-        self.answers = [(w, self.points.lexicon(w, d)) for w, d in answers]
+        self.answers = [(w, self.points.compare(self.points.lexicon(w, d))) for w, d in answers]
         self._open: Dict[tuple, tuple] = {}
 
     def meaning(self, n: Node) -> Tuple[tuple, tuple, int]:
+        if n.kind != KIND_NAME and not n.senses and n.form:         # a word nobody knows, in a form that says something
+            r = self.points.compare(self.points.also(0, n.form))
+            return (r, *(0,) * (MEANINGS - 1)), (1.0, *(0.0,) * (MEANINGS - 1)), r
         if n.kind == KIND_NAME or not n.senses:
             return (0,) * MEANINGS, (0.0,) * MEANINGS, 0
-        key = (n.lemma, tuple(n.senses))
+        key = (n.lemma, tuple(n.senses), tuple(sorted(n.form.items())))
         if key not in self._open:
             from .memory import usual
             ps = sorted(zip(usual(n.lemma, key[1]), key[1]), key=lambda x: -x[0])[:MEANINGS]
-            ps = [(p, self.points.row(s)) for p, s in ps]
+            ps = [(p, self.points.also(self.points.row(s), n.form) if n.form else self.points.row(s)) for p, s in ps]
             total = sum(p for p, _r in ps)
             rows, share = [r for _p, r in ps], [p / total for p, _r in ps]
             pad = MEANINGS - len(rows)
-            self._open[key] = (*rows, *(0,) * pad), (*share, *(0.0,) * pad), self.points.mix(rows, share)
+            self._open[key] = (*rows, *(0,) * pad), (*share, *(0.0,) * pad), self.points.compare(self.points.mix(rows, share))
         return self._open[key]
 
     def __call__(self, story: Sequence[Tree], question: Tree) -> Graph:
@@ -174,17 +198,18 @@ class Batch:
         self.start = to(np.concatenate([[0], np.cumsum([len(points.idx[r]) for r in used])[:-1]]).astype(np.int64))
         self.meanings, self.share = to(inv.reshape(meanings.shape)), to(pad("share", 0.0, np.float32))
         self.rel, self.name, self.asked = to(pad("rel")), to(pad("name")), to(pad("asked"))
-        mixed, parent, stmt, ident = to(pad("mixed")), to(pad("parent", -1)), to(pad("stmt", -1)), to(pad("ident", -1))
+        place = np.vectorize(points.compared.__getitem__, otypes=[np.int64])
+        mixed, parent, stmt, ident = to(place(pad("mixed"))), to(pad("parent", -1)), to(pad("stmt", -1)), to(pad("ident", -1))
         up = parent[:, :, None] == torch.arange(N, device=device)
         some = (stmt[:, :, None] >= 0) & (stmt[:, None, :] >= 0)
         same = (lambda x: (x[:, :, None] == x[:, None, :]) & (x[:, :, None] >= 0))
         close, within = points.pairs_on(device)
         real = (mixed[:, :, None] > 0) & (mixed[:, None, :] > 0)
         pick = (mixed[:, :, None], mixed[:, None, :])
-        inside = within[pick] * real
+        near, inside = close[pick].float() * real, within[pick].float() * real
         self.links = torch.stack([x.float() for x in (
             up, up.transpose(1, 2), same(parent), same(stmt), same(ident), (stmt[:, :, None] > stmt[:, None, :]) & some,
-            (stmt[:, :, None] < stmt[:, None, :]) & some, close[pick] * real, inside, inside.transpose(1, 2))], 1)
+            (stmt[:, :, None] < stmt[:, None, :]) & some, near, inside, inside.transpose(1, 2))], 1)
         self.here = to(here)
         self.how = torch.tensor([g.how for g in gs], device=device)
         what = np.zeros((B, N), dtype=bool)

@@ -75,11 +75,13 @@ def taught(job):
     sv = supervision_from_tree(tree, len(words))
     if not all(s for s, w in zip(sv.sup, words) if w.is_node) or any(r not in REL_ID for r in sv.rel if r):
         return None
+    if any(n.pos == "PART" and any(c.pos in ("VERB", "AUX") for c in n.children) for n in token_nodes(tree)):
+        return None                     # "to buy": the treebanks hang the mark on the verb, the grammar file the verb on the mark
     tags = {n.token_index: TAG_ID[n.originally or n.pos] for n in token_nodes(tree) if (n.originally or n.pos) in TAG_ID}
     return lang, words, {i: (h, REL_ID[r]) for i, (h, r) in enumerate(zip(sv.head, sv.rel)) if r}, tags, {}, [{}, {}, {}]
 
 
-def load(specs, limit, cache, teach=()):
+def load(specs, limit, cache, teach=(), short=0):
     if cache and Path(cache).exists():
         return pickle.load(open(cache, "rb"))
     jobs = []
@@ -87,7 +89,18 @@ def load(specs, limit, cache, teach=()):
         lang, path = sp.split(":", 1)
         got = [(lang, s) for s in TB.read_conllu(path) if 2 <= len(s.toks) <= 60]
         random.Random(0).shuffle(got)
-        jobs += got[:limit] if limit else got
+        got = got[:limit] if limit else got
+        jobs += got
+        if short:                       # and clauses of them as sentences of their own
+            how, rng, new = TB.ways([s for _l, s in got]), random.Random(1), []
+            for _ in range(20 * short):
+                s = TB.shorter(rng.choice(got)[1], how, rng)
+                if s is not None:
+                    new.append((lang, s))
+                    if len(new) == short:
+                        break
+            print(f"{Path(path).name}: {how}, {len(new)} short ones, as", *(s.text for _l, s in new[:6]), sep="\n    ", flush=True)
+            jobs += new
     with Pool(2) as pool:
         rows = [r for r in pool.imap(one, jobs, chunksize=50) if r is not None]
     print(f"{len(rows)} of {len(jobs)} sentences lined up", dict(Counter(r[0] for r in rows)), flush=True)
@@ -286,6 +299,7 @@ def main():
     ap.add_argument("--dev", nargs="*", default=[])
     ap.add_argument("--teach", nargs="*", default=[], help="LANG:FILE, one sentence a line: trees from the grammar file, where it places every word")
     ap.add_argument("--init", default="", help="go on from this checkpoint")
+    ap.add_argument("--short", type=int, default=0, help="so many clauses of each file as short sentences of their own")
     ap.add_argument("--limit", type=int, default=0, help="at most this many sentences per file")
     ap.add_argument("--dev-limit", type=int, default=0)
     ap.add_argument("--out", default="runs/trees")
@@ -306,7 +320,7 @@ def main():
         items = [Item(r, enc.points, enc.sub_id) for r in dev]
         print(json.dumps(score(enc.net, enc.points, len(enc.sub_id), items, a.grammar)))
         return
-    train = load(a.train, a.limit, a.cache and a.cache + ".train", a.teach)
+    train = load(a.train, a.limit, a.cache and a.cache + ".train", a.teach, a.short)
     subs = Counter(s for _l, ws, *_ in train for w in ws for o in w.options for s in o.subtypes)
     sub_id = {s: i for i, s in enumerate(sorted(s for s, n in subs.items() if n >= 20))}
     points = Points(usvs)

@@ -3,6 +3,7 @@ split off, abbreviations) is read from the ``writing`` part of ``quantum_parser/
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 from functools import lru_cache
@@ -21,7 +22,39 @@ def writing(lang: str = "en") -> dict:
     with open(_LEXICONS / f"{lang}.json", encoding="utf-8") as f:
         w = json.load(f).get("writing", {})
     return {**{k: frozenset(w.get(k, ())) for k in ("endings", "begin_with_apostrophe", "abbreviations")},
-            "written_together": w.get("written_together", {})}
+            "written_together": w.get("written_together", {}), "joined": w.get("joined")}
+
+
+@lru_cache(maxsize=None)
+def _verbs(lang: str) -> frozenset:
+    """Every form a verb has been met in, and its base form (counted: lexicons/<lang>_forms.json.gz)."""
+    path = _LEXICONS / f"{lang}_forms.json.gz"
+    if not path.exists():
+        return frozenset()
+    with gzip.open(path, "rb") as f:
+        words = json.load(f)["words"]
+    return frozenset(x for w, got in words.items() for tag, base, _n in got if tag in ("VERB", "AUX") for x in (w, base))
+
+
+@lru_cache(maxsize=100000)
+def _apart(word: str, lang: str) -> tuple:
+    """The words that are written as this one, as the language file has it: "cannot", "al", or a verb with the pronouns that lean on it
+    ("comprándolo" is comprando + lo)."""
+    how = writing(lang)
+    if word in how["written_together"]:
+        return tuple(how["written_together"][word])
+    j = how["joined"]
+    if j:
+        verb, tail = word, []
+        while len(tail) < 2:
+            end = next((e for e in j["words"] if verb.endswith(e) and e not in tail and len(verb) > len(e) + 1), None)
+            if end is None:
+                break
+            verb, tail = verb[:-len(end)], [end, *tail]
+            plain = verb.translate(str.maketrans(j["plain"]))
+            if plain.endswith(tuple(j["after"])) and plain in _verbs(lang):
+                return (plain, *tail)
+    return (word,)
 
 
 def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
@@ -88,10 +121,11 @@ def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang: str = "en"
             if end is None:
                 break
             word, tail = word[:-len(end)], [word[-len(end):]] + tail
-        parts, at = [], 0
-        for part in how["written_together"].get(word.lower(), (word,)):         # "cannot" is two words
-            parts.append(word[at:at + len(part)])
-            at += len(part)
+        parts = _apart(word.lower(), lang)
+        if len(parts) == 1:
+            parts = [word]
+        elif word[:1].isupper():
+            parts = [parts[0][:1].upper() + parts[0][1:], *parts[1:]]
         out += [*parts, *tail] + (["'"] if closes else [])
     return out
 
