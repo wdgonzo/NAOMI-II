@@ -15,6 +15,7 @@ import random
 import re
 import sys
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -25,8 +26,9 @@ YES, NO, MAYBE, UNKNOWN = range(4)          # places in the "answers" of the lan
 # An answer is (how, what): how it stands with it, and the words that are right if one is asked for. "Sonia probably repaired the
 # rabbit. Who did?" -> (maybe, Sonia).
 SHOWN = ("yes", "no", "maybe", "not known")
-STAND_IN = {"name": ("Anna", "Peter", "Clara", "David"), "noun": ("queen", "wolf", "monk", "horse"), "x": ("lamp",), "p": ("garden",), "k": ("dog",),
-            "j": ("hungry",), "i": ("angry",)}
+@lru_cache(maxsize=None)
+def data(lang: str = "en") -> dict:
+    return json.loads((ROOT / "data" / "puzzles" / f"{lang}.json").read_text(encoding="utf-8"))
 
 
 @dataclass(frozen=True)
@@ -56,19 +58,20 @@ class Puzzle:
     steps: int
 
 
-def plural(w: str) -> str:
-    odd = {"wolf": "wolves", "mouse": "mice", "trout": "trout", "salmon": "salmon", "fish": "fish", "butterfly": "butterflies", "person": "people", "fox": "foxes"}
-    return odd.get(w, w + "s")
+def plural(w: str, lang: str = "en") -> str:
+    return data(lang)["spelling"]["plurals"].get(w, w + "s")
 
 
 class Words:
     """``part``: "train", or "new" for the quarter of the words that training never shows."""
 
     def __init__(self, part: str = "train", lang: str = "en"):
-        d = json.loads((ROOT / "data" / "puzzles" / f"{lang}.json").read_text(encoding="utf-8"))
+        d = data(lang)
         self.frames = d["frames"]
 
         def cut(xs):
+            if lang != "en":            # the other languages are for testing only
+                return xs
             new = xs[3::4]
             return [x for x in xs if x not in new] if part == "train" else new
         self.names = cut(d["names"])
@@ -365,15 +368,20 @@ def make(rng: random.Random, words: Words, size: Tuple[int, int] = (1, 4), world
 
 
 # --------------------------------------------------------------------------- reading them
-def text_of(s: Said) -> str:
+def text_of(s: Said, lang: str = "en") -> str:
+    sp = data(lang)["spelling"]
+
     def put(m):
         slot, _, form = m[1].partition(":")
         v = s.get(slot)
         if isinstance(v, Who):
-            return v.word if v.name or v.word in ("he", "she") else "the " + v.word
-        return plural(v) if form == "s" else ("an " if v[0] in "aeiou" else "a ") + v if form == "a" else v
+            v, form = sp.get(v.word, v.word), "" if v.name or v.word in ("he", "she") else "the"
+        return plural(v, lang) if form == "s" else f"{sp[form][v in sp['fem']]} {v}" if form else v
     t = re.sub(r"\{([\w:]+)\}", put, s.frame)
-    return t[0].upper() + t[1:]
+    for x, y in sp["join"]:
+        t = t.replace(x, y)
+    i = 1 if t[0] == "¿" else 0
+    return t[:i] + t[i].upper() + t[i + 1:]
 
 
 class ReadPuzzles:
@@ -386,6 +394,8 @@ class ReadPuzzles:
 
     def shape(self, s: Said) -> Tuple[Said, Dict[str, str]]:
         fill, swap, k = {}, {}, 0
+        d = data(self.lang)
+        stand, fem = d["stand_in"], d["spelling"]["fem"]
         for slot, v in s.fill:
             if "{" + slot not in s.frame:
                 continue
@@ -393,15 +403,15 @@ class ReadPuzzles:
                 if v.word in ("he", "she"):
                     fill[slot] = v
                     continue
-                c = STAND_IN["name" if v.name else "noun"][k]
+                c = stand["name" if v.name else "noun_f" if v.word in fem else "noun"][k]
                 k += 1
                 fill[slot] = Who(c, v.name)
                 swap[c.lower()] = v.word
-            elif slot in STAND_IN:
-                c = STAND_IN[slot][0]
+            elif slot in stand:
+                c = stand[slot + "_f" if v in fem else slot][0]
                 many = "{" + slot + ":s}" in s.frame
                 fill[slot] = c
-                swap[plural(c) if many else c] = plural(v) if many else v
+                swap[plural(c, self.lang) if many else c] = plural(v, self.lang) if many else v
             else:
                 fill[slot] = v          # verbs and comparisons are read as they are: their forms differ too much to exchange
         return Said(s.frame, tuple(sorted(fill.items()))), swap
@@ -412,7 +422,7 @@ class ReadPuzzles:
         shape, swap = self.shape(s)
         t = self.trees.get(shape)
         if t is None:
-            t = self.trees[shape] = self.rd.read(text_of(shape))
+            t = self.trees[shape] = self.rd.read(text_of(shape, self.lang))
         tree = copy_tree(t.tree)
         for n, _d, _p in walk(tree.root):
             new = swap.get(n.token)
@@ -426,12 +436,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--show", type=int, default=3)
     ap.add_argument("--trees", action="store_true")
+    ap.add_argument("--lang", default="en")
     a = ap.parse_args()
-    rng, words, read = random.Random(1), Words(), ReadPuzzles() if a.trees else None
+    rng, words, read = random.Random(1), Words(lang=a.lang), ReadPuzzles(a.lang) if a.trees else None
     for _ in range(a.show):
         p = make(rng, words)
-        print(f"[{p.kind}, {p.steps}] " + " ".join(text_of(s) for s in p.story))
-        print("   ", text_of(p.question), "->", SHOWN[p.how], *p.what)
+        print(f"[{p.kind}, {p.steps}] " + " ".join(text_of(s, a.lang) for s in p.story))
+        print("   ", text_of(p.question, a.lang), "->", SHOWN[p.how], *p.what)
         if a.trees:
             from naomi.tree import compact
             for s in [*p.story, p.question]:

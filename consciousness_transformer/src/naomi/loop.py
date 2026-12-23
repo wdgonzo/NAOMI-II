@@ -23,7 +23,7 @@ from .tree import walk
 from .types import KIND_NAME, Node, Tree
 
 MEANINGS = 4                    # possible meanings of a word that are kept in view, the commonest
-LINKS = ("head", "dependent", "sibling", "same_statement", "same_name", "earlier", "later", "close", "within", "around")
+LINKS = ("head", "dependent", "sibling", "same_statement", "same_word", "earlier", "later", "close", "within", "around")
 PARTS = 5                       # a thought: a head and up to four parts
 RELATIONS = ("ROOT", "SUBJECT", "OBJECT", "INDIRECT_OBJECT", "COMPLEMENT", "MODIFICATION", "DESCRIPTION", "SPECIFICATION", "PREPOSITION",
              "SUBORDINATION", "COORDINATION", "APPOSITION", "UNATTACHED")
@@ -103,7 +103,7 @@ class Graph:
     asked: np.ndarray           # [N] 1 for the words of the question
     parent: np.ndarray
     stmt: np.ndarray            # [N] which statement, -1 for none
-    ident: np.ndarray           # [N] the same number for the same name, -1 for none
+    ident: np.ndarray           # [N] the same number for the same word, -1 for none
     words: List[str]
     how: int = -1               # the right answer, while training
     what: Optional[np.ndarray] = None
@@ -135,14 +135,14 @@ class Grapher:
         rows = [((0,) * MEANINGS, (0.0,) * MEANINGS, 0, 0, 0, 0, -1, -1, -1, "")]
         for w, r in self.answers:
             rows.append(((r, 0, 0, 0)[:MEANINGS], (1.0, 0.0, 0.0, 0.0)[:MEANINGS], r, 0, 0, 0, -1, -1, -1, w))
-        names: Dict[str, int] = {}
+        names: Dict[tuple, int] = {}
         for s, t in enumerate([*story, question]):
             pos: Dict[int, int] = {}
             for n, _d, p in walk(t.root):
                 pos[id(n)] = len(rows)
                 m, share, mixed = self.meaning(n)
                 rows.append((m, share, mixed, REL_ID.get(n.rel, 0), int(n.kind == KIND_NAME), int(t is question), pos[id(p)] if p is not None else -1, s,
-                             names.setdefault(n.lemma, len(names)) if n.kind == KIND_NAME else -1, n.lemma))
+                             names.setdefault((n.lemma, n.kind == KIND_NAME), len(names)), n.lemma))
         c = list(zip(*rows))
         return Graph(np.array(c[0]), np.array(c[1], dtype=np.float32), *(np.array(x) for x in c[2:9]), list(c[9]))
 
@@ -180,7 +180,7 @@ class Batch:
         self.links = to(np.stack([up, up.transpose(0, 2, 1), (parent[:, :, None] == parent[:, None, :]) & (parent[:, :, None] >= 0),
                                   (stmt[:, :, None] == stmt[:, None, :]) & some, (ident[:, :, None] == ident[:, None, :]) & (ident[:, :, None] >= 0),
                                   (stmt[:, :, None] > stmt[:, None, :]) & some, (stmt[:, :, None] < stmt[:, None, :]) & some,
-                                  close[pick] * real, inside, inside.transpose(0, 2, 1)], -1).astype(np.float32))
+                                  close[pick] * real, inside, inside.transpose(0, 2, 1)], 1).astype(np.float32))
         self.here = to(self.here)
         self.how = torch.tensor([g.how for g in gs], device=device)
         what = np.zeros((B, N), dtype=bool)
@@ -191,24 +191,30 @@ class Batch:
 
 
 class Look(nn.Module):
-    """Every node looks at every node: vector math and the graph's links in one score."""
+    """Every node looks at every node, in two ways at once: by vector math (whose point fits what I am after, with the links as a
+    hint) and along the graph (what every kind of link brings me, which also tells that a link is missing)."""
 
-    def __init__(self, width: int, heads: int, n_links: int, drop: float):
+    def __init__(self, width: int, heads: int, n_links: int, drop: float, along: int = 24):
         super().__init__()
         self.h, self.q, self.k, self.v = heads, nn.Linear(width, width), nn.Linear(width, width), nn.Linear(width, width)
         self.link = nn.Linear(n_links, heads, bias=False)
         self.out = nn.Linear(width, width)
+        self.give, self.get = nn.Linear(width, n_links * along), nn.Linear(n_links * (along + 1), width)
         self.n1, self.n2 = nn.LayerNorm(width), nn.LayerNorm(width)
         self.ff = nn.Sequential(nn.Linear(width, 2 * width), nn.GELU(), nn.Linear(2 * width, width))
         self.drop = nn.Dropout(drop)
 
     def forward(self, x, links, here):
+        """``links`` [B, kinds, N, N]"""
         B, N, W = x.shape
         y = self.n1(x)
         q, k, v = (f(y).view(B, N, self.h, -1).transpose(1, 2) for f in (self.q, self.k, self.v))
-        s = q @ k.transpose(-1, -2) / (W // self.h) ** 0.5 + self.link(links).permute(0, 3, 1, 2)
+        s = q @ k.transpose(-1, -2) / (W // self.h) ** 0.5 + self.link(links.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)
         a = s.masked_fill(~here[:, None, None, :], -1e9).softmax(-1)
-        x = x + self.drop(self.out((a @ v).transpose(1, 2).reshape(B, N, W)))
+        L = links.shape[1]
+        n = links.sum(-1, keepdim=True)
+        m = torch.cat([links @ self.give(y).view(B, N, L, -1).transpose(1, 2), n], -1) / (n + 1)
+        x = x + self.drop(self.out((a @ v).transpose(1, 2).reshape(B, N, W)) + self.get(m.transpose(1, 2).reshape(B, N, -1)))
         return x + self.drop(self.ff(self.n2(x)))
 
 
@@ -253,8 +259,8 @@ class Loop(nn.Module):
         first = frame + (each * b.share[..., None]).sum(2)
         x0 = torch.cat([first, self.thought.expand(B, steps, -1)], 1)
         x0 = torch.cat([self.thinker.expand(B, 1, -1), x0[:, 1:]], 1)
-        links = torch.zeros(B, T, T, len(LINKS) + 2 * PARTS, device=dev)
-        links[:, :N, :N, :len(LINKS)] = b.links
+        links = torch.zeros(B, len(LINKS) + 2 * PARTS, T, T, device=dev)
+        links[:, :len(LINKS), :N, :N] = b.links
         here = torch.cat([b.here, torch.zeros(B, steps, dtype=torch.bool, device=dev)], 1)
         x, going, outs = x0, torch.ones(B, device=dev), []
         words = b.here & (b.rel > 0)
@@ -288,8 +294,8 @@ class Loop(nn.Module):
                 x = torch.cat([x[:, :i], v[:, None], x[:, i + 1:]], 1)
                 links, here = links.clone(), here.clone()
                 here[:, i] = True
-                links[:, i, :, len(LINKS):len(LINKS) + PARTS] = at.transpose(1, 2)
-                links[:, :, i, len(LINKS) + PARTS:] = at.transpose(1, 2)
+                links[:, len(LINKS):len(LINKS) + PARTS, i] = at
+                links[:, len(LINKS) + PARTS:, :, i] = at
         return Out(*(torch.stack(c) for c in zip(*outs)))
 
     def loss(self, o: Out, b: Batch, thrift: float = 0.01, usual_stop: float = 0.25) -> Tuple[torch.Tensor, torch.Tensor]:

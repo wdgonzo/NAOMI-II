@@ -34,7 +34,7 @@ EASY, USUAL, LONG = dict(size=(1, 1), worlds=(1, 1)), dict(size=(1, 3), worlds=(
 
 class Maker:
     def __init__(self, usvs, lang="en"):
-        self.read, self.graph, self.words = ReadPuzzles(lang), Grapher(usvs, answers_of(lang)), {p: Words(p) for p in ("train", "new")}
+        self.read, self.graph, self.words = ReadPuzzles(lang), Grapher(usvs, answers_of(lang)), {p: Words(p, lang) for p in ("train", "new")}
 
     def graph_of(self, p: Puzzle, story=None):
         g = self.graph([self.read(s)[0] for s in (p.story if story is None else story)], self.read(p.question)[0])
