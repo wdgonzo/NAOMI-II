@@ -135,7 +135,7 @@ class Stories:
         g.how, g.what = (self.yes, want) if want.any() else (self.unknown, None)
         return g
 
-    def people(self, rng: random.Random, story, elsewhere: float = 0.15):
+    def people(self, rng: random.Random, story, elsewhere: float = 0.3):
         """Every question people asked; some of them asked of a part of the story that does not have the answer."""
         _name, sections, qs = story
         for q, where, words in qs:
@@ -147,7 +147,7 @@ class Stories:
                 trees = rng.choice(others)
             yield self.make(trees, q, words), q, words
 
-    def hidden(self, rng: random.Random, story, each: int = 3, gone: float = 0.12):
+    def hidden(self, rng: random.Random, story, each: int = 3, gone: float = 0.3):
         """From every section, statements with one participant taken out."""
         _name, sections, _qs = story
         for trees in sections.values():
