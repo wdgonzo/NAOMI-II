@@ -165,6 +165,7 @@ def main():
         off[np.unique(np.concatenate(points.idx))] = False
         off[m.own.cpu()] = False
         m.point.weight[off.to(a.device)] = 0.0
+    half = a.device != "cpu" and torch.cuda.is_bf16_supported(including_emulation=False)       # not on a T4
     opt = torch.optim.AdamW(m.parameters(), lr=a.lr, weight_decay=0.01, betas=(0.9, 0.95))
     out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
     out.mkdir(parents=True, exist_ok=True)
@@ -196,7 +197,7 @@ def main():
             taken.clear()
             m.train()
             b = Batch([src[i] for i in ids], points, a.device)
-            with torch.autocast(a.device, dtype=torch.bfloat16, enabled=a.device != "cpu"):
+            with torch.autocast(a.device, dtype=torch.bfloat16, enabled=half):
                 o = m(b, steps, answers, write)
             loss, _each = m.loss(o, b, a.thrift)
             opt.zero_grad()

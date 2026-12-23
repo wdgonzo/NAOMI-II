@@ -2,7 +2,7 @@
 # What the GPU machine runs now. Edit, push, rerun the notebook's one cell. Runs in one round share the GPU.
 cd "$(dirname "$0")/.."; export PYTHONPATH=.:src:scripts OMP_NUM_THREADS=1 PYTHONWARNINGS=ignore
 ROUND=r1; mkdir -p /content/out/$ROUND
-run() { name=$1; shift; python -u scripts/train_loop.py --out /content/out/$ROUND/$name --batch 256 --pool 60000 --helpers 3 "$@" > /content/out/$ROUND/$name.log 2>/content/out/$ROUND/$name.err & }
+run() { name=$1; shift; python -u scripts/train_loop.py --out /content/out/$ROUND/$name --batch 128 --pool 40000 --helpers $(( $(nproc) > 8 ? 3 : 1 )) "$@" > /content/out/$ROUND/$name.log 2>/content/out/$ROUND/$name.err & }
 nproc; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 run base --minutes 10 --lr 1.5e-3
 run no_writes --minutes 10 --lr 1.5e-3 --no-writes
