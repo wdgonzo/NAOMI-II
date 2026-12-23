@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from naomi.encoder import NaomiEncoder  # noqa: E402
-from naomi.mind import split_sentences  # noqa: E402
+from nsm_ct.corpus_text import iter_sentences as split_sentences  # noqa: E402
 from naomi.reader import KIND_NAME, Reader, _sense_space, normalize  # noqa: E402
 from naomi.tree import walk  # noqa: E402
 

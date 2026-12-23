@@ -1,9 +1,6 @@
-"""Score the reader on the typed-English set, and (``--treebank``) against human-annotated UD sentences.
+"""Agreement of the reader's trees with human-annotated sentences (Universal Dependencies).
 
-  python scripts/check_reading.py dev [-v]        clause structure, per group
-  python scripts/check_reading.py heldout
-  python scripts/check_reading.py --stories dev   reading + thought loop, end to end
-  python scripts/check_reading.py --treebank 300  head and relation agreement with converted UD dev sentences
+  python scripts/check_reading.py 300 [--skip 400]
 """
 from __future__ import annotations
 
@@ -20,7 +17,6 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts"), str(ROOT)]
 warnings.filterwarnings("ignore")
 
 DATA = ROOT / "data" / "reading"
-CORE = {"SUBJECT": "S", "OBJECT": "O", "INDIRECT_OBJECT": "I", "COMPLEMENT": "C"}
 
 
 def reader(surface=False):
@@ -29,80 +25,6 @@ def reader(surface=False):
     which = os.environ.get("NAOMI_READER", "")
     kw = {"encoder_ckpt": os.environ["NAOMI_ENCODER"]} if "NAOMI_ENCODER" in os.environ else {}
     return Reader(os.environ.get("NAOMI_LANG", "en"), use_parser=which != "encoder", use_encoder=which != "parser", surface=surface, **kw)
-
-
-def show(clause, ops) -> str:
-    def word(n):
-        if n.kind == "name":
-            return n.lemma.capitalize()
-        return ("?" if ops.is_hole(n) else "") + n.lemma
-    args = sorted(f"{CORE[r]}={word(n)}" for r, n in clause.args if r in CORE)
-    return ("not " if clause.negated else "") + " ".join([clause.head.lemma] + args)
-
-
-def describe(tree, ops) -> str:
-    from naomi.statements import clause_of, split_conditional
-    parts = split_conditional(tree, ops)
-    if parts is None:
-        return show(clause_of(tree.root, ops), ops)
-    return "if " + " & ".join(sorted(show(c, ops) for c in parts[0])) + " -> " + show(parts[1], ops)
-
-
-def norm(want: str) -> str:
-    def one(c):
-        c = c.strip()
-        neg = c.startswith("not ")
-        head, *args = (c[4:] if neg else c).split()
-        return ("not " if neg else "") + " ".join([head] + sorted(args))
-    if want.startswith("if "):
-        a, b = want[3:].split("->")
-        return "if " + " & ".join(sorted(one(c) for c in a.split("&"))) + " -> " + one(b)
-    return one(want)
-
-
-def structure(split: str, verbose: bool) -> None:
-    from naomi.reader import Reader, _sense_space
-    from naomi.statements import Operators
-    from naomi.tree import compact
-    ops, rd = Operators(_sense_space()), reader()
-    good, total = defaultdict(int), defaultdict(int)
-    for line in (DATA / f"{split}.tsv").read_text().splitlines():
-        group, text, want = line.split("\t")
-        rr = rd.read(text)
-        got = describe(rr.tree, ops) if rr.tree is not None else "(no tree)"
-        total[group] += 1
-        good[group] += got == norm(want)
-        if verbose and got != norm(want):
-            print(f"  {text}\n     want {norm(want)}\n     got  {got}\n     tree {compact(rr.tree) if rr.tree else None}")
-    print(split, {g: f"{good[g]}/{n}" for g, n in total.items()}, f"TOTAL {sum(good.values())}/{sum(total.values())}", flush=True)
-
-
-def stories(split: str, verbose: bool, ckpt: str, retries: int) -> None:
-    import train_write_loop as T
-    from naomi.memory import Memory
-    from naomi.reader import Reader
-    from naomi.write_loop import Featurizer, SenseTable, WriteLoop, answer_from_memory
-    usvs = T._sense_space()
-    fz = Featurizer(SenseTable(usvs, "real", 7), T.RELATIONS)
-    model, _ = WriteLoop.load(ckpt, usvs, "cpu")
-    rd = reader()
-    right = wrong = silent = 0
-    items = json.loads((DATA / f"stories_{split}.json").read_text())
-    for it in items:
-        mem = Memory(usvs, lang=rd.lang)
-        for s in it["story"]:
-            rr = rd.read(s, known_names=mem.names())
-            if rr.tree is not None:
-                mem.store(rr, provenance={"source_id": s})
-        q = rd.read(it["question"], known_names=mem.names())
-        a = answer_from_memory(model, mem, q.tree, fz, retries=retries, others=q.others) if q.tree is not None else None
-        got = a.text if a else None
-        right += got == it["answer"]
-        wrong += got is not None and got != it["answer"]
-        silent += got is None and it["answer"] is not None
-        if verbose and got != it["answer"]:
-            print(f"  {' '.join(it['story'])} | {it['question']} want {it['answer']} got {got}", f"({a.score:.2f})" if got else "")
-    print(f"stories {split}: right {right}/{len(items)}, wrong {wrong}, no answer though there is one {silent}", flush=True)
 
 
 def treebank(n: int, out: str, skip: int = 0) -> None:
@@ -154,18 +76,8 @@ def _one_treebank(s):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("split", nargs="?", default="dev")
-    ap.add_argument("--stories", action="store_true")
-    ap.add_argument("--treebank", type=int, default=0)
+    ap.add_argument("sentences", type=int, nargs="?", default=300)
     ap.add_argument("--skip", type=int, default=0, help="leave out the first sentences (0-399 were used while changing the grammar)")
-    ap.add_argument("--retries", type=int, default=0)
     ap.add_argument("--out", default="")
-    ap.add_argument("--ckpt", default=str(ROOT / "runs" / "write_loop_typed_2026-12-22" / "best.pt"))
-    ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
-    if a.treebank:
-        treebank(a.treebank, a.out, a.skip)
-    elif a.stories:
-        stories(a.split, a.v, a.ckpt, a.retries)
-    else:
-        structure(a.split, a.v)
+    treebank(a.sentences, a.out, a.skip)

@@ -6,9 +6,7 @@ import pytest
 import torch
 
 from naomi import trees as T
-from naomi.memory import Memory
 from naomi.reader import CT_DIR, DEFAULT_ENCODER_CKPT, Reader, _sense_space
-from naomi.statements import Operators, gist
 from naomi.tree import token_nodes
 from naomi.types import REL_ROOT, REL_UNATTACHED
 
@@ -43,11 +41,11 @@ def test_every_word_is_in_every_tree(enc, lang, text):
     ("es", "Comieron una manzana.", "comieron", {"PEOPLE", "KNOWN"}),
 ])
 def test_an_implied_subject_is_the_variable_a_pronoun_is(enc, lang, text, verb, dims):
-    ops, tree = Operators(_sense_space()), enc.readings(text, lang)[0].tree
+    u, tree = _sense_space(), enc.readings(text, lang)[0].tree
     at = next(n for n in token_nodes(tree) if n.token == verb)
     (who,) = [c for c in at.children if c.rel == "SUBJECT"]
     assert who.implied == at.token_index and who.token_index >= len(T.words_of(text, lang)) and 0.5 <= who.sure <= 1
-    assert all(ops.has(who, d) for d in dims) and who.kind == "word"        # a kind of somebody, never a name: who it is, is not said here
+    assert all(u.sense_signature(who.senses[0]).get(d) for d in dims) and who.kind == "word"        # a kind of somebody, never a name: who it is, is not said here
 
 
 @pytest.mark.parametrize("lang, text, dim", [
@@ -57,7 +55,7 @@ def test_what_the_form_adds_is_a_meaning_not_a_label(enc, lang, text, dim):
     u, root = _sense_space(), enc.readings(text, lang)[0].tree.root
     assert root.implied is not None and u.sense_signature(root.senses[0]).get(dim)
     who, what = root.children
-    assert Operators(u).has(who, "I") and what.rel == "OBJECT" and what.implied is None
+    assert u.sense_signature(who.senses[0]).get("I") and what.rel == "OBJECT" and what.implied is None
 
 
 def test_an_open_question_carries_the_point_of_whether(enc):
@@ -113,47 +111,3 @@ def test_the_language_comes_in_through_its_files(enc):
 def test_an_unlisted_spelling_changes_nothing(enc):
     a, b = ([(n.token_index, n.rel) for n in token_nodes(enc.readings(f"{name} saw the dog.")[0].tree)] for name in ("Zorblat", "Quixnar"))
     assert a == b
-
-
-def test_memory_keeps_the_other_reading():
-    rd, mem = Reader(), Memory(_sense_space())
-    rr = rd.read("I saw the man with the telescope.")
-    assert rr.others and 0 < rr.sure < 1
-    nid = mem.store(rr)
-    assert mem.trust_of(nid).confidence > 0.95       # both say that I saw the man
-    ops = Operators(_sense_space())
-    assert gist(rr.tree, ops) == gist(rr.others[0][0], ops)
-
-
-def test_a_reading_with_another_gist_is_kept_and_used_only_when_asked_for():
-    rd, mem = Reader(), Memory(_sense_space())
-    rr = rd.read("The dog slept.")
-    other = rd.read("The dog ate a fish.")
-    rr.sure, rr.others = 0.7, [(other.tree, 0.3)]
-    nid = mem.store(rr)
-    assert mem.trust_of(nid).confidence == pytest.approx(0.7)
-    ((n, k, ratio),) = mem.other_readings([nid])
-    assert n == nid and ratio == pytest.approx(3 / 7)
-    assert mem.read_as(nid)[0].root.token == "slept"
-    with mem.reading(nid, k):
-        tree, sure, _links = mem.read_as(nid)
-        assert tree.root.token == "ate" and sure == pytest.approx(3 / 7)
-    assert mem.read_as(nid)[0].root.token == "slept"
-
-
-@pytest.mark.xfail(reason="the loop has not been trained on what the encoder gives since 2026-12-23", strict=False)
-def test_a_spanish_question_is_answered_from_spanish_sentences():
-    """The loop was trained on English only: what it works on are points of meaning, not words."""
-    train = pytest.importorskip("train_write_loop")
-    from naomi.write_loop import Featurizer, SenseTable, WriteLoop, answer_from_memory
-    ckpt = CT_DIR / "runs" / "write_loop_typed_2026-12-22" / "best.pt"
-    if not ckpt.exists():
-        pytest.skip("no trained loop")
-    usvs, rd = _sense_space(), Reader(lang="es")
-    model, _ = WriteLoop.load(str(ckpt), usvs, "cpu")
-    fz = Featurizer(SenseTable(usvs, "real", 7), train.RELATIONS)
-    mem = Memory(usvs, lang="es")
-    for s in ("Juan comió una manzana.", "Pedro vio un perro."):
-        mem.store(rd.read(s))
-    for q, want in (("¿Qué comió Juan?", "manzana"), ("¿Quién vio un perro?", "pedro"), ("¿Qué vio Juan?", None)):
-        assert answer_from_memory(model, mem, rd.read(q).tree, fz).text == want

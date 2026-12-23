@@ -77,6 +77,7 @@ def test_saved_and_loaded_it_answers_the_same(made, tmp_path, kw):
 def test_worlds_are_right():
     from puzzles import MAYBE, NO, UNKNOWN, YES, Words, make, text_of
     rng, w = random.Random(0), Words()
+    w.dress = None                              # said plainly, so that the frames can be compared
     seen = set()
     for _ in range(1500):
         p = make(rng, w)
@@ -89,7 +90,7 @@ def test_worlds_are_right():
             v, x = p.question.get("v"), p.question.get("x")
             told = [s for s in p.story if dict(s.fill).get("v") == v and dict(s.fill).get("x") == x]
             assert len(told) == 1 and (p.how == YES) == (told[0].frame in w.frames["act"] + w.frames["pas"])
-    assert {k for k, _h in seen} == {"things", "rules", "order", "acts"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
+    assert {k for k, _h in seen} == {"things", "rules", "order", "acts", "deeds"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
 
 
 def test_new_words_are_new():

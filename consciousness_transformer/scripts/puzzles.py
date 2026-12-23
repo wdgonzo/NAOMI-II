@@ -78,6 +78,7 @@ class Words:
         self.beings = [Who(w, gender=g) for g, ws in d["people"].items() for w in cut(ws)] + [Who(w) for w in cut(d["animals"])]
         self.things, self.places, self.states = cut(d["things"]), cut(d["places"]), cut(d["states"])
         self.kinds, self.acts, self.doings, self.compare = cut(d["kinds"]), cut(d["acts"]), cut(d["doings"]), cut(d["compare"])
+        self.deeds = cut(d.get("deeds", []))
         self.abilities, self.dress = cut(d.get("abilities", [])), d.get("dress")
         self.things_can_act = [Who(w) for w in self.things]
 
@@ -334,13 +335,64 @@ def acts(d: Draw, n: int):
     return out, qs
 
 
+def deeds(d: Draw, n: int):
+    """Who does what, and what follows from doing it: a chain of up to ``n`` rules, beside others that lead nowhere."""
+    if not d.w.deeds:
+        return None
+    rng = d.rng
+    a, b = d.who(), d.who()
+    vs = [d.one(d.w.deeds, lambda x: x[0]) for _ in range(min(n, len(d.w.deeds) - 3) + 2)]
+    xs = [d.one(d.w.things) for _ in vs]
+    out, does, state = [], {}, {}               # does: (who, i) -> True / False, where it follows
+    told = xs[0]
+    if rng.random() < 0.25:                     # carries a dog; whoever carries an animal ...
+        told, xs[0] = d.one(d.w.kinds, lambda x: x[0])
+    first = rng.random() < 0.8
+    out.append(say(d, "does" if first else "notdoes", A=a, s=vs[0][0], u=vs[0][1], x=told if first else xs[0]))
+    now, depth = first, {0: 0}
+    if told == xs[0] or not first:
+        does[(a, 0)] = now
+    for i in range(len(vs) - 2):
+        f = dict(s=vs[i][0], u=vs[i][1], x=xs[i], o=vs[i + 1][1], t=vs[i + 1][0], y=xs[i + 1])
+        r = rng.choice(["ifdo"] * 5 + ["ifdonot", "ifnotdo", "state"])
+        if r == "state":                        # does it, so is so, so does that
+            j = d.one(d.w.states)
+            out += [say(d, "ifdois", s=f["s"], x=f["x"], j=j), say(d, "ifisdo", j=j, o=f["o"], y=f["y"])]
+            now = True if now else None
+            if now:
+                state[j] = i + 1
+        else:
+            out.append(say(d, r, **f))
+            now = None if now is None else (r != "ifdonot" if now else None) if r != "ifnotdo" else (None if now else True)
+        if now is None:
+            break
+        does[(a, i + 1)], depth[i + 1] = now, i + 1
+    k = len(vs) - 1                             # the other one does something of its own, and maybe the last thing
+    out.append(say(d, "does", A=b, s=vs[k][0], u=vs[k][1], x=xs[k]))
+    does[(b, k)] = True
+    rng.shuffle(out)
+    qs = []
+    for i, (s, u) in enumerate(vs):
+        held = does.get((a, i))
+        qs.append((say(d, "q_does", A=a, u=u, x=xs[i]), YES if held else NO if held is False else YES if i == 0 and first else MAYBE, depth.get(i, 1)))
+        if held:
+            qs += [(say(d, "q_whatdoes", A=a, u=u), xs[i], depth[i]), (say(d, "q_whodoes", s=s, x=xs[i]), a, depth[i])]
+        elif (a, i) not in does and i:
+            qs.append((say(d, "q_whatdoes", A=a, u=u), UNKNOWN, 1))
+    if told != xs[0] and first:
+        qs.append((say(d, "q_whatdoes", A=a, u=vs[0][1]), told, 0))
+    qs += [(say(d, "q_does", A=b, u=vs[0][1], x=xs[0]), MAYBE, 1), (say(d, "q_whodoes", s=vs[k][0], x=xs[k]), b, 1), (say(d, "q_whatdoes", A=b, u=vs[k][1]), xs[k], 1)]
+    qs += [(say(d, "q_j", A=a, j=j), YES, i) for j, i in state.items()]
+    return out, qs
+
+
 def answer(a) -> Tuple[int, Tuple[str, ...]]:
     """What the worlds say, as (how, what)."""
     how, what = (YES, (a,)) if not isinstance(a, (int, tuple)) else (a, ()) if isinstance(a, int) else (a[0], a[1:])
     return how, tuple(sorted(w.word if isinstance(w, Who) else w for w in what))
 
 
-WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts}
+WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds}
 
 
 def pronouns(story: List[Said], rng: random.Random) -> List[Said]:

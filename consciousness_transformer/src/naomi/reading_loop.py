@@ -9,10 +9,14 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from .encoder import ReadingBundle, USVSGraph, USVSNode, USVSReading
-from .memory import _norm_vec
 from .score import axis_weights
 from .tree import walk
 from .types import REL_ROOT, Answer, Node, Tree
+
+
+def _norm_vec(v: Optional[np.ndarray]) -> Optional[np.ndarray]:
+    n = float(np.linalg.norm(v)) if v is not None else 0.0
+    return (v / n).astype(np.float32) if n > 1e-12 else None
 
 
 def _sparse_to_dense(coords: Tuple[Tuple[int, float], ...], sw: Optional[np.ndarray], dim: Optional[int] = None) -> np.ndarray:

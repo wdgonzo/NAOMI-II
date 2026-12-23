@@ -1,4 +1,4 @@
-"""Tell it something, ask it something: encoder -> graph -> loop. Nothing else decides.
+"""Tell it something, ask it something: encoder -> memory -> loop. Nothing else decides.
 
   python -m naomi.ask runs/loop_X/best.pt "Anna gave the lamp to Peter. Peter went home." "Who has the lamp?"
 """
@@ -11,8 +11,9 @@ from typing import List, Tuple
 import torch
 
 from .loop import RELATIONS, Batch, Grapher, Loop, answers_of
+from .memory import Memory
 from .reader import Reader, _sense_space
-from .types import Tree
+from .types import LAYERS
 
 
 @dataclass
@@ -29,15 +30,19 @@ class Naomi:
         self.usvs, self.lang = _sense_space(), lang
         self.loop, self.meta = Loop.load(model, self.usvs)
         self.reader, self.graph = Reader(lang=lang), Grapher(self.usvs, answers_of(lang))
-        self.told: List[Tree] = []
+        self.memory = Memory()
 
-    def tell(self, text: str) -> None:
+    def tell(self, text: str, layer: str = LAYERS[0]) -> None:
         from nsm_ct.corpus_text import _split_raw_sentences
-        self.told += [self.reader.read(s).tree for s in _split_raw_sentences(text, self.lang)]
+        for s in _split_raw_sentences(text, self.lang):
+            r = self.reader.read(s, known_names=self.memory.names())
+            if r.tree is not None:
+                self.memory.add(r.tree, layer, s, r.others, r.sure)
 
     @torch.no_grad()
     def ask(self, question: str) -> Said:
-        g = self.graph(self.told, self.reader.read(question).tree)
+        q = self.reader.read(question, known_names=self.memory.names()).tree
+        g = self.graph(self.memory.reach(q), q)
         b, a = Batch([g], self.graph.points), self.meta["args"]
         o = self.loop(b, 1 if a["one_step"] else a["steps"], len(self.graph.answers), not a["no_writes"])
         how, p, what, stop = self.loop.answers(o)
