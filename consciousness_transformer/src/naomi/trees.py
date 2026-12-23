@@ -35,7 +35,7 @@ import torch.nn.functional as F
 
 from .encoder import AFTER, BEFORE, NEG, TokenInfo, build_tree, decode_heads, tree_score
 from .grammar import REPO, build_grammar_validator, load_grammar
-from .reader import FN_PREFIX, _PUNCT_POS, _sense_space, make_node, normalize, suggests, tagger
+from .reader import CT_DIR, FN_PREFIX, _PUNCT_POS, _sense_space, make_node, normalize, suggests, tagger
 from .types import KIND_NAME, REL_ROOT, REL_UNATTACHED, Node, Tree
 
 RELATIONS = (REL_ROOT, "APPOSITION", "COMPLEMENT", "COORDINATION", "DESCRIPTION", "INDIRECT_OBJECT", "MODIFICATION", "OBJECT", "PREPOSITION",
@@ -47,15 +47,17 @@ SENSES = 4                      # the meaning of a word before it is settled: th
 GAPS = (1, 2, 3, 4, 6, 9, 14, 22)
 
 
-# What a verb can imply, as points on the named USVS dimensions; "" is nothing. ONE leaves open whether it is a person or a thing.
-IMPLIED = {"": (), "I": ({"I"},), "WE": ({"I", "PEOPLE"},), "YOU": ({"YOU"},), "ONE": ({"SOMEONE", "KNOWN"}, {"SOMETHING", "KNOWN"}),
-           "HE": ({"SOMEONE", "KNOWN", "MALE"},), "SHE": ({"SOMEONE", "KNOWN", "FEMALE"},), "THEY": ({"PEOPLE", "KNOWN"},)}
+def _unspoken() -> Tuple[dict, dict]:
+    """What a verb and what a clause can imply, as points on the named USVS dimensions: ``data/usvs/unspoken.json``."""
+    d = json.loads((CT_DIR / "data" / "usvs" / "unspoken.json").read_text(encoding="utf-8"))
+    return tuple({k: tuple(set(p) for p in points) for k, points in d[part]} for part in ("subjects", "clauses"))
+
+
+IMPLIED, ADDED = _unspoken()
 IMPLIED_ID = {k: i for i, k in enumerate(IMPLIED)}
 R_SUBJECT, PRONOUN, ADPOSITION, VERBAL = "SUBJECT", "PRON", "ADP", ("VERB", "AUX")
 SURE_ENOUGH = 0.5
 GRADED, R_SPECIFIES = ("ADJ", "ADV"), "SPECIFICATION"
-# What the form of a clause can add to it, as points on the named dimensions like the subjects above. WHETHER is the point "whether" has.
-ADDED = {"": (), "WANT": ({"WANT"},), "FEEL": ({"FEEL"},), "WHETHER": ({"IF", "MAYBE", "UNKNOWN"},)}
 FORCES = tuple(ADDED)
 HAS_A_SUBJECT = ("WANT", "FEEL")                # somebody wants or feels it: whoever speaks
 R_OBJECT, R_INDIRECT, R_MODIFIES, R_JOINED = "OBJECT", "INDIRECT_OBJECT", "MODIFICATION", "COORDINATION"

@@ -21,8 +21,7 @@ ALLOWED = {
     # scorer reason kinds / side tags (internal vocabulary of naomi.score)
     "node_dropped", "node_extra", "meaning_shift", "relation_changed", "head_changed", "name_mismatch",
     "subtree_moved", "ungrounded_word", "opposite_meaning", "direct", "satellite_head", "operator_folded_differs", "reference", "candidate",
-    # naomi.statements / naomi.write_loop: trace fields and status tags
-    "verified", "hypothesis", "retracted", "instance", "originally",
+    "originally", "instance",
     # memory sense-choice rule names (internal)
     "no_candidates", "reuse_lemma_sense", "same_synset_in_layer", "hypernym_hyponym_neighbour",
     "first_candidate",
@@ -82,8 +81,10 @@ ALLOWED = {
     # relation names of the Universal Dependencies scheme (naomi.treebank)
     'aux', 'cop', 'nsubj', 'csubj', 'expl', 'conj', 'punct', 'parataxis', 'case', 's_type', 'intj',
     'implied', 'person', 'gender', 'form', 'mood',
-    # naomi.referents and the links memory keeps: feature names, record keys, a rule name
-    'given', 'refers', 'sure', 'record', 'at', 'said', 'instead', 'referents', 'words', 'total', 'distance', 'same_sentence', 'subject', 'same_place', 'pronoun', 'fits_count', 'person', 'many', 'times', 'same_event', 'inside', 'chain_agrees', 'chain_disagrees', 'solid', 'just_before', 'fresh', 'none_thing', 'none_thing_subject', 'none_thing_alone', 'none_many', 'none_crowd', 'none_thing_crowd', 'thing_',
+    # naomi.loop / naomi.ask / naomi.memory: names of links, array and checkpoint keys, options of a run
+    'args', 'no_writes', 'one_step', 'meanings', 'share', 'asked', 'mixed', 'own', 'thoughts', 'carry', 'around', 'close', 'dependent',
+    'earlier', 'later', 'same_statement', 'same_word', 'sibling', 'tone', 'point', 'answers', 'lexicon', 'others', 'degree', 'sure', 'within',
+    'subjects', 'clauses', 'words',
 }
 _WORDISH = re.compile(r"^[a-z][a-z_]+$")
 
