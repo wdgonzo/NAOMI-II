@@ -273,26 +273,18 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 - `runs/mind_loop_v3/v3b_s0_best.pt` (evaluated; silent, test 0.000), `v3_s0_best.pt` (pure, collapsed). Logs, curves, eval/extras/diag json, tables, threshold-grid files.
 - NOT committed: `*_last.pt`, smoke, eval_rows, read_cache, working val_choice.json.
 
-## WRITE loop, 2026-12-22
-
-- **`runs/write_loop_2026-12-22/`** - test panels as JSON: `main`, `no_writes`, `random_usvs`, `random_operators` (seed 0), `main_s1`,
-  `no_writes_s1` (seed 1), `ev_*` (same models with 8-step chains; `r5` = up to 5 redraws), `cpu_small_*` (width 96).
-- **`main_seed0.pt`** (27MB) - `WriteLoop.load(path, usvs)`. Trained on the USVS build that spaCy produced on Colab; axes are matched by name
-  and 527 of 17,334 will not match a build without spaCy. A warning says so.
-
-## WRITE loop, typed English (2026-12-22, branch Claude_Redemption)
-
-- **`runs/write_loop_typed_2026-12-22/best.pt`** (26 MB) - use this one. `main_seed0` trained on for 2,600 + 1,300 steps on CPU
-  (`scripts/train_write_loop.py --start-from ... --typed 0.6`). Matches the USVS in `data/usvs`. Load: `WriteLoop.load(path, usvs, "cpu")`.
-- `eval.json`, `progress.json`, `train.log` (second round), `first_round_*` - test panels and logs.
-
-## Tree encoder and pronouns (2026-12-22, branch Claude_Redemption)
+## Tree encoder (2026-12-22, branch Claude_Redemption)
 
 - **`runs/trees_2026-12-23/best.pt`** - the encoder `naomi.reader.Reader` uses, for all languages; adds what is
   implied (subjects, WANT, FEEL, whether) and reads without the parser. Trained 44 + 26 min, the second part with the grammar as teacher (`--teach`)
   on FairytaleQA training questions (not committed). Earlier ones are in the history (`f3dacd8`, `87d01fd`) and do not load any more. Trained with `scripts/train_trees.py`
   on UD English EWT + GUM and Spanish AnCora (12,500 sentences per file at most), 45 min limit, seed 0. The treebanks are not in the repository.
   Replaces `runs/naomi_encoder/usvs3_best.pt`, which no longer loads.
-- `data/referents/weights.json` - pronoun chooser, `scripts/train_referents.py`.
 - `quantum_parser/lexicons/{en,es}_endings.json.gz` - what word endings usually mean, `quantum_parser/scripts/build_endings.py`, same sources as:
 - `quantum_parser/lexicons/{en,es}_forms.json.gz` - word class counts from UD EWT (CC BY-SA 4.0) and AnCora (CC BY 4.0), `quantum_parser/scripts/build_forms.py`.
+
+## Loop (2026-12-23, branch Claude_Redemption)
+
+- **`runs/loop_2026-12-23/best.pt`** (3.7 MB) - the reasoning. `Naomi("runs/loop_2026-12-23/best.pt")` in `naomi.ask`, or `Loop.load(path, usvs)`.
+  `colab/loop_runs.sh` round 6 (42 min) on top of round 5 (25 min), T4, seed 0. `score.json`, `one_step_score.json` (control), `check.txt`, `swaps.txt`, `train.log`.
+- The old loops' checkpoints are in the history up to `79a7f77`.

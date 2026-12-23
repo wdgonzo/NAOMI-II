@@ -1,0 +1,14 @@
+words and stories as in training   {"right": 0.933, "steps": 6.1, "acts": 1.0, "deeds": 0.93, "maybe": 0.93, "maybe+word": 1.0, "no": 0.94, "not known": 0.91, "order": 0.92, "rules": 0.86, "things": 0.96, "yes": 0.95, "yes+word": 0.93}
+words it never met                 {"right": 0.922, "steps": 5.5, "acts": 1.0, "deeds": 0.65, "maybe": 0.82, "maybe+word": 1.0, "no": 1.0, "not known": 1.0, "order": 0.94, "rules": 1.0, "things": 1.0, "yes": 1.0, "yes+word": 0.89}
+longer stories and chains          {"right": 0.889, "steps": 7.4, "acts": 1.0, "deeds": 1.0, "maybe": 0.61, "maybe+word": 1.0, "no": 0.88, "not known": 1.0, "order": 0.81, "rules": 0.8, "things": 0.89, "yes": 0.96, "yes+word": 1.0}
+the same, twice the steps          {"right": 0.978, "steps": 10.0, "acts": 1.0, "deeds": 1.0, "maybe": 1.0, "maybe+word": 1.0, "no": 0.94, "not known": 1.0, "order": 1.0, "rules": 1.0, "things": 0.93, "yes": 0.96, "yes+word": 1.0}
+no thoughts written                0.511
+one step only                      0.489
+Spanish (trained on English)       {"right": 0.7, "steps": 6.2, "acts": 1.0, "maybe": 1.0, "maybe+word": 1.0, "no": 0.52, "not known": 1.0, "order": 0.45, "rules": 0.87, "things": 0.76, "yes": 0.71, "yes+word": 0.5}
+story exchanged: says maybe/unknown 0.967
+story taken away: maybe/unknown    1.0
+scrambled MAYBE                    {"right": -0.011, "yes": 0.05, "no": 0.0, "maybe": -0.08, "order": 0.0, "rules": 0.0}
+scrambled ALL                      {"right": -0.011, "yes": -0.06, "no": 0.0, "maybe": 0.0, "order": 0.0, "rules": -0.05}
+scrambled NOT                      {"right": 0.0, "yes": -0.06, "no": 0.0, "maybe": 0.03, "order": 0.0, "rules": -0.05}
+scrambled BEFORE                   {"right": 0.0, "yes": 0.0, "no": 0.0, "maybe": 0.0, "order": 0.0, "rules": 0.0}
+scrambled MORE                     {"right": 0.0, "yes": 0.0, "no": 0.0, "maybe": 0.0, "order": 0.0, "rules": 0.0}

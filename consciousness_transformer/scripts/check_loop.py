@@ -30,6 +30,7 @@ def main():
     ap.add_argument("model")
     ap.add_argument("--size", type=int, default=400)
     ap.add_argument("--steps", type=int, default=0)
+    ap.add_argument("--only", nargs="*", default=[], help="scramble only these dimensions")
     a = ap.parse_args()
     u = _sense_space()
     m, meta = Loop.load(a.model, u)
@@ -64,6 +65,8 @@ def main():
     hurt, w = {}, m.point.weight.data
     gen = torch.Generator().manual_seed(0)
     for name, i in has.items():
+        if a.only and name not in a.only:
+            continue
         keep = w[i].clone()
         w[i] = keep[torch.randperm(len(keep), generator=gen)]
         x = score(m, test, pts, steps, n)

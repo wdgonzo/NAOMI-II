@@ -1,0 +1,93 @@
+{
+ "usual": {
+  "right": 0.89,
+  "steps": 1.0,
+  "acts": 1.0,
+  "deeds": 0.92,
+  "maybe": 0.79,
+  "maybe+word": 1.0,
+  "no": 0.93,
+  "not known": 1.0,
+  "order": 0.73,
+  "rules": 0.85,
+  "things": 0.93,
+  "yes": 0.88,
+  "yes+word": 0.93
+ },
+ "new words": {
+  "right": 0.843,
+  "steps": 1.0,
+  "acts": 0.96,
+  "deeds": 0.62,
+  "maybe": 0.78,
+  "maybe+word": 1.0,
+  "no": 0.9,
+  "not known": 1.0,
+  "order": 0.79,
+  "rules": 0.96,
+  "things": 0.92,
+  "yes": 0.87,
+  "yes+word": 0.76
+ },
+ "long": {
+  "right": 0.857,
+  "steps": 1.0,
+  "acts": 1.0,
+  "deeds": 0.83,
+  "maybe": 0.76,
+  "maybe+word": 1.0,
+  "no": 0.8,
+  "not known": 1.0,
+  "order": 0.66,
+  "rules": 0.86,
+  "things": 0.96,
+  "yes": 0.86,
+  "yes+word": 0.96
+ },
+ "chain 2": {
+  "right": 0.823,
+  "steps": 1.0,
+  "deeds": 0.85,
+  "maybe": 0.62,
+  "no": 0.93,
+  "not known": 1.0,
+  "order": 0.77,
+  "rules": 0.85,
+  "yes": 0.89,
+  "yes+word": 0.96
+ },
+ "chain 4": {
+  "right": 0.847,
+  "steps": 1.0,
+  "deeds": 0.88,
+  "maybe": 0.79,
+  "no": 0.84,
+  "order": 0.83,
+  "rules": 0.83,
+  "yes": 0.84,
+  "yes+word": 0.98
+ },
+ "chain 6": {
+  "right": 0.837,
+  "steps": 1.0,
+  "deeds": 0.88,
+  "maybe": 0.73,
+  "no": 0.92,
+  "not known": 1.0,
+  "order": 0.76,
+  "rules": 0.87,
+  "yes": 0.78,
+  "yes+word": 1.0
+ },
+ "chain 8": {
+  "right": 0.78,
+  "steps": 1.0,
+  "deeds": 0.88,
+  "maybe": 0.62,
+  "no": 0.96,
+  "order": 0.72,
+  "rules": 0.74,
+  "yes": 0.76,
+  "yes+word": 1.0
+ }
+}

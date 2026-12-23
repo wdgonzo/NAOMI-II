@@ -5708,3 +5708,31 @@ Owner's rule, restated: everything is in storage or in the model; no workaround 
 5. Confidence, status and other readings are numbers beside the tree, not on MAYBE; time is not kept at all. `_answer` and `answer_from_memory` try other readings in a fixed order.
 6. `ThoughtWeb.support` and `against` combine confidences by formula.
 In the encoder: the kinds of unspoken subject (`IMPLIED`, `ADDED`) are written down as USVS points in Python, not in a data file. Spanish "abre la puerta" can be an order or "he opens"; only the likeliest is given, not both.
+
+### The new loop: thinks in written thoughts, by what the dimensions mean (2026-12-23, branch Claude_Redemption)
+
+`src/naomi/{loop,memory,ask}.py`, `scripts/{puzzles,train_loop,check_loop,check_swaps,check_typed}.py`, `runs/loop_2026-12-23`. Taught by right answers only, on five kinds of made-up world mixed in one story. T4, six rounds, 2 h 50 min, 3.5 compute units. The kept model: 1.7M parameters in use, round 6, going on from round 5.
+
+**What had to change to make it learn.** (1) Vector math with the links as a hint stalled at .45 after 50,000 puzzles; with a second path along each kind of link .57 after 17,000. (2) Node states that last from step to step made thoughts decoration (.833 with, .820 without). Now only what is written lasts: .933 with, .511 without. (3) A control with one look scored .94 on the first puzzles and .91 on chains of 8: ends of a chain were told of once. Rival chains of the same length brought it to .74-.78. Always run that control on new puzzles.
+
+**Final, strict loop against one look** (300 puzzles a row; the control saw about ten times as many puzzles in the same time):
+
+| | strict | one look |
+|---|---|---|
+| as in training | .963 | .890 |
+| words it never met | .923 | .843 |
+| longer stories | .893 | .857 |
+| chain 2 / 4 | .980 / .943 | .823 / .847 |
+| chain 6 / 8 (longer than trained) | .897 / .863 | .837 / .780 |
+
+More steps than it was trained with help on order chains (60 puzzles each): 8 long .62, .78, .90 with 4, 8, 16 steps; on rule chains they do not (.78, .90, .88). Story taken away or exchanged: says maybe or not known in 100% and 97% (n = 90). Spanish, trained on English: .70 (n = 90); weakest there "no" and order.
+
+**Dimensions.** Exchanging BEFORE and AFTER turns "who came first" from 1.00 to .00; NOT and MAYBE, ALL and SOME: `runs/loop_2026-12-23/swaps.txt`. Scrambling one alone does little (NOT .00, MAYBE -.01): the loop tells function words apart also by where they stand. So: it uses their meaning, but not only that.
+
+**Sentences typed by hand** (`check_typed.py`, 130 questions of the old story sets): 57 after round 2, 76 after 5, 83 after 6, 30 of the rest wrong while saying yes or no. One look: 78 right, 47 wrong. The old loop with hand-written logic had 114 right and none wrong; its problems had been made in the image of these stories, and part of its answers came from the rules now removed. What fails in the sets that may be looked at: "it" for a thing, two conditions in one rule, a passive beside its denial, "then". None of these is in the puzzles. `stories_final` has been scored on several models now and is no longer fresh.
+
+**Meanings added.** "than", "less", Spanish "más, menos, es, está, era, cada, todos, algún, ningún, alguien" had none. "Taller" is read as "tall" and "more": which ending adds what is counted (`*_endings.json.gz`) and named in the language file (`degree`). Encoder on human trees: English .862/.843 as before, Spanish .877/.848 (.878/.850 before).
+
+**Removed:** `statements, senses, referents, write_loop, lookup, mind, controlled_prose` and what stood on them (16,000 lines); the lists of what a form implies are now `data/usvs/unspoken.json`. Still in the package and not used by the three parts: `thought_loop, reading_loop, semantic_goal_loop`, the word-sense experiments, and `decoder, orderer` (language out).
+
+**Open:** the encoder's other readings are stored but the loop does not get them; rules it works out are not kept; certainty of what was read is not on MAYBE yet; thoughts can be printed (`naomi.ask`) but are not yet readable to a person.
