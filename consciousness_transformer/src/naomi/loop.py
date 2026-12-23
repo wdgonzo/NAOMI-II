@@ -104,14 +104,15 @@ class Points:
             m = sparse.csr_matrix((np.concatenate([self.val[r] for r in rows]), np.concatenate([self.idx[r] for r in rows]), ptr), shape=(n, len(self.weight)))
             w = m @ sparse.diags(self.weight)
             size = np.sqrt(np.asarray(w.multiply(w).sum(1)).ravel()) + 1e-9
-            close = np.asarray((w @ w.T).todense(), dtype=np.float32)
-            close /= size[:, None].astype(np.float32)
-            close /= size[None, :].astype(np.float32)
-            pos = w.maximum(0)
-            on = (m > 0).astype(np.float32)
-            within = np.asarray((on @ pos.T).todense(), dtype=np.float32)
-            within /= (np.asarray(pos.sum(1)).ravel()[None, :] + 1e-9).astype(np.float32)
-            self._pairs = close.astype(np.float16), within.astype(np.float16)         # half the room: there are as many words as in the stories
+            pos = w.maximum(0).tocsr()
+            on, whole = (m > 0).astype(np.float32).tocsr(), (np.asarray(pos.sum(1)).ravel() + 1e-9).astype(np.float32)
+            size, w, wt, pt = size.astype(np.float32), w.tocsr(), w.T.tocsr(), pos.T.tocsr()
+            close, within = np.empty((n, n), dtype=np.float16), np.empty((n, n), dtype=np.float16)       # half the room: there are as many words as in the stories
+            for lo in range(0, n, 1000):
+                hi = min(n, lo + 1000)
+                close[lo:hi] = (w[lo:hi] @ wt).toarray() / size[lo:hi, None] / size[None, :]
+                within[lo:hi] = (on[lo:hi] @ pt).toarray() / whole[None, :]
+            self._pairs = close, within
         return self._pairs
 
 
