@@ -6,7 +6,7 @@ ROUND=r7; DATA=/content/mixed_v7.pkl; O=/content/out/$ROUND; mkdir -p $O
 [ -d /content/FairytaleQAData ] || git clone -q --depth 1 https://github.com/uci-soe/FairytaleQAData /content/FairytaleQAData
 [ -f /content/stories.pkl ] || python -u scripts/stories.py --read /content/FairytaleQAData --helpers $(nproc) --out /content/stories.pkl 2>/dev/null
 [ -f $DATA ] || python -u scripts/train_loop.py --data $DATA --pool 40000 --warm 15000 --stories /content/stories.pkl --each 8 --helpers $(nproc) 2>/dev/null
-run() { name=$1; shift; python -u scripts/train_loop.py --data $DATA --out $O/$name --batch 48 --share 0.5 --minutes 100 --lr 8e-4 "$@" > $O/$name.log 2>$O/$name.err & }
+run() { name=$1; shift; python -u scripts/train_loop.py --data $DATA --out $O/$name --batch 48 --share 0.5 --minutes 90 --lr 8e-4 "$@" > $O/$name.log 2>$O/$name.err & }
 run written --written-only --thoughts 4 --steps 8 --init runs/loop_2026-12-23/best.pt
 sleep 150        # one at a time into memory
 run one_step --one-step
