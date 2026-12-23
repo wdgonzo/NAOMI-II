@@ -1,0 +1,16 @@
+[
+["Anna gave the lamp to Peter. Then Peter went to the garden.", [["Who has the lamp?","yes","peter"],["Does Anna have the lamp?","no",""],["Where is Peter?","yes","garden"],["Where is the lamp?","yes","garden"]]],
+["My brother bought a car last week. He sold it to his neighbor yesterday.", [["Who has the car?","yes","neighbor"],["Did my brother sell the car?","yes",""],["Did the neighbor sell the car?","maybe",""]]],
+["Every bird can sing. Tweety is a bird. If someone sings, the cat wakes up.", [["Is Tweety a bird?","yes",""],["Can Tweety sing?","yes",""]]],
+["The old wizard was angry. If the wizard is angry, the village is afraid.", [["Is the village afraid?","yes",""],["Is the wizard angry?","yes",""],["Is the wizard happy?","maybe",""]]],
+["Maria is older than Tom. Tom is older than Lucy.", [["Is Maria older than Lucy?","yes",""],["Is Lucy older than Tom?","no",""],["Is Lucy older than Maria?","no",""]]],
+["The train arrived before the bus. The bus arrived before the taxi.", [["Did the taxi arrive before the train?","no",""],["What arrived first?","yes","train"],["Did the train arrive before the taxi?","yes",""]]],
+["Sam said that Julia broke the window.", [["Did Julia break the window?","maybe",""],["Did Sam break the window?","maybe",""],["Who broke the window?","maybe","julia"]]],
+["Nobody ate the soup. The boy ate the bread.", [["Did the boy eat the soup?","no",""],["Did the boy eat the bread?","yes",""],["Who ate the bread?","yes","boy"]]],
+["The princess found a golden key in the forest. She lost the key in the river.", [["Does the princess have the key?","no",""],["Who found the key?","yes","princess"],["What did the princess find?","yes","key"]]],
+["Oliver did not take the money. Perhaps Emma took the money.", [["Did Oliver take the money?","no",""],["Did Emma take the money?","maybe",""],["Who took the money?","maybe","emma"]]],
+["No fish can walk. Nemo is a fish.", [["Can Nemo walk?","no",""],["Is Nemo a fish?","yes",""]]],
+["The farmer has three cows. The farmer went to the market.", [["Where is the farmer?","yes","market"],["Who has three cows?","yes","farmer"],["Is the farmer at home?","no",""],["What is the name of the farmer?","not known",""]]],
+["John is not rich. Mary is rich.", [["Is John rich?","no",""],["Who is rich?","yes","mary"],["Is Mary rich?","yes",""]]],
+["The soldier was killed by the dragon. The dragon was not killed by the soldier.", [["Who killed the soldier?","yes","dragon"],["Did the soldier kill the dragon?","no",""],["Did the dragon kill the soldier?","yes",""]]]
+]

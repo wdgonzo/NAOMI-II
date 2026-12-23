@@ -18,6 +18,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 from .tree import walk
 from .types import KIND_NAME, Node, Tree
@@ -273,8 +274,8 @@ class Loop(nn.Module):
         words = b.here & (b.rel > 0)
         for t in range(steps):
             y = x + self.again(x0) if self.config["carry"] else x0
-            for layer in self.layers:
-                y = layer(y, links, here)
+            for layer in self.layers:       # while training, worked out again on the way back instead of kept: a third of the memory
+                y = checkpoint(layer, y, links, here, use_reentrant=False) if self.training else layer(y, links, here)
             x = y
             z = self.norm(x)
             me = z[:, 0]

@@ -78,6 +78,7 @@ class Words:
         self.beings = [Who(w, gender=g) for g, ws in d["people"].items() for w in cut(ws)] + [Who(w) for w in cut(d["animals"])]
         self.things, self.places, self.states = cut(d["things"]), cut(d["places"]), cut(d["states"])
         self.kinds, self.acts, self.doings, self.compare = cut(d["kinds"]), cut(d["acts"]), cut(d["doings"]), cut(d["compare"])
+        self.abilities, self.dress = cut(d.get("abilities", [])), d.get("dress")
         self.things_can_act = [Who(w) for w in self.things]
 
 
@@ -108,7 +109,23 @@ class Draw:
 
 
 def say(draw: Draw, key: str, /, **fill) -> Said:
-    return Said(draw.frame(key), tuple(fill.items()))
+    return Said(dressed(draw, key, draw.frame(key)), tuple(fill.items()))
+
+
+def dressed(draw: Draw, key: str, frame: str) -> str:
+    """The same said a little differently: when, how, and what the thing is like. Nothing that changes an answer."""
+    how, rng = draw.w.dress, draw.rng
+    if not how or key.startswith("q_"):
+        return frame
+    for slot, likes in how["nouns"].items():
+        if "the {%s}" % slot in frame and rng.random() < 0.12:
+            frame = frame.replace("the {%s}" % slot, "the %s {%s}" % (rng.choice(likes), slot), 1)
+    if key in how["keys"] and rng.random() < 0.3:
+        if rng.random() < 0.5 and frame[0] == "{":
+            frame = rng.choice(how["before"]) + frame
+        else:
+            frame = frame[:-1] + rng.choice(how["after"]) + frame[-1]
+    return frame
 
 
 # --------------------------------------------------------------------------- the worlds
@@ -208,22 +225,28 @@ def kinds_and_rules(d: Draw, n: int):
     """What holds of which kind, and what follows from what. A chain of up to ``n`` rules."""
     from nltk.corpus import wordnet as wn
     rng = d.rng
+
+    def tell(key, **f):
+        if can and key + "_can" in d.w.frames:
+            return say(d, key + "_can", **{{"j": "g", "i": "h"}.get(x, x): v for x, v in f.items()})
+        return say(d, key, **f)
     k, above = d.one(d.w.kinds, lambda x: x[0])
     a, b = d.who() if rng.random() < 0.3 else Who(d.one(d.w.names), True), Who(d.one(d.w.names), True)
-    js = [d.one(d.w.states) for _ in range(n + 2)]
+    can = len(d.w.abilities) >= n + 2 and rng.random() < 0.35           # what one can do, or what one is like
+    js = [d.one(d.w.abilities if can else d.w.states) for _ in range(n + 2)]
     out, holds = [], {}         # (who, state) -> True / False, where it follows
     how = rng.choice(["every", "every", "no", "some", "above", "below", "plain", "back"])
     told = k
     if how == "plain":
-        out.append(say(d, "isj", A=a, j=js[0]))
+        out.append(tell("isj", A=a, j=js[0]))
         holds[(a, js[0])] = True
     elif how == "back":         # every dog is hungry; A is not hungry: A is not a dog
-        out += [say(d, "every", k=k, j=js[0]), say(d, "notj", A=a, j=js[0])]
+        out += [tell("every", k=k, j=js[0]), tell("notj", A=a, j=js[0])]
         holds[(a, js[0])] = False
     else:
         rule_of = above if how == "above" else k
         told = above if how == "below" else k           # told only that it is an animal: nothing follows about dogs
-        out += [say(d, "no" if how == "no" else "some" if how == "some" else "every", k=rule_of, j=js[0]), say(d, "isa", A=a, k=told)]
+        out += [tell("no" if how == "no" else "some" if how == "some" else "every", k=rule_of, j=js[0]), tell("isa", A=a, k=told)]
         if how in ("every", "above"):
             holds[(a, js[0])] = True
         elif how == "no":
@@ -231,24 +254,24 @@ def kinds_and_rules(d: Draw, n: int):
     now, chain = holds.get((a, js[0])), 1
     for j, i in zip(js, js[1:n + 1]):
         r = rng.choice(["ifj", "ifj", "ifj", "ifnotj", "ifjnot"])
-        out.append(say(d, r, j=j, i=i))
+        out.append(tell(r, j=j, i=i))
         now = None if now is None else (True if r == "ifj" else False if r == "ifjnot" else None) if now else (True if r == "ifnotj" else None)
         if now is not None:
             holds[(a, i)] = now
             chain += 1
-    out.append(say(d, rng.choice(["isj", "notj"]), A=b, j=js[-1]))
-    holds[(b, js[-1])] = out[-1].frame in d.w.frames["isj"]
+    out.append(tell(rng.choice(["isj", "notj"]), A=b, j=js[-1]))
+    holds[(b, js[-1])] = "not" not in out[-1].frame
     rng.shuffle(out)
-    qs = [(say(d, "q_j", A=a, j=j), YES if holds.get((a, j)) else NO if (a, j) in holds else MAYBE, i + 1) for i, j in enumerate(js)]
-    qs = qs[:-1] + qs[max(0, chain - 1):chain] * 2 + [(say(d, "q_j", A=b, j=js[-1]), YES if holds[(b, js[-1])] else NO, 1)]
+    qs = [(tell("q_j", A=a, j=j), YES if holds.get((a, j)) else NO if (a, j) in holds else MAYBE, i + 1) for i, j in enumerate(js)]
+    qs = qs[:-1] + qs[max(0, chain - 1):chain] * 2 + [(tell("q_j", A=b, j=js[-1]), YES if holds[(b, js[-1])] else NO, 1)]
     if how == "back":
-        qs += [(say(d, "q_a", A=a, k=k), NO, 2)] * 2
+        qs += [(tell("q_a", A=a, k=k), NO, 2)] * 2
     elif how != "plain":
-        qs.append((say(d, "q_a", A=a, k=above), YES, 1))
+        qs.append((tell("q_a", A=a, k=above), YES, 1))
     for j in js[:n + 1]:
         sure = [w for (w, s), v in holds.items() if s == j and v]
         if len(sure) == 1:
-            qs.append((say(d, "q_whoj", j=j), sure[0], js.index(j) + 1))
+            qs.append((tell("q_whoj", j=j), sure[0], js.index(j) + 1))
     return out, qs
 
 

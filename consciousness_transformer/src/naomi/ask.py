@@ -1,0 +1,73 @@
+"""Tell it something, ask it something: encoder -> graph -> loop. Nothing else decides.
+
+  python -m naomi.ask runs/loop_X/best.pt "Anna gave the lamp to Peter. Peter went home." "Who has the lamp?"
+"""
+from __future__ import annotations
+
+import sys
+from dataclasses import dataclass
+from typing import List, Tuple
+
+import torch
+
+from .loop import RELATIONS, Batch, Grapher, Loop, answers_of
+from .reader import Reader, _sense_space
+from .types import Tree
+
+
+@dataclass
+class Said:
+    how: str                    # the lexicon's word for how it stands: yes, no, maybe, not known
+    what: str                   # the word it points at, if it is sure enough that one is asked for
+    sure: float
+    steps: int
+    thoughts: List[str]         # what it wrote on the way, in words
+
+
+class Naomi:
+    def __init__(self, model: str, lang: str = "en"):
+        self.usvs, self.lang = _sense_space(), lang
+        self.loop, self.meta = Loop.load(model, self.usvs)
+        self.reader, self.graph = Reader(lang=lang), Grapher(self.usvs, answers_of(lang))
+        self.told: List[Tree] = []
+
+    def tell(self, text: str) -> None:
+        from nsm_ct.corpus_text import _split_raw_sentences
+        self.told += [self.reader.read(s).tree for s in _split_raw_sentences(text, self.lang)]
+
+    @torch.no_grad()
+    def ask(self, question: str) -> Said:
+        g = self.graph(self.told, self.reader.read(question).tree)
+        b, a = Batch([g], self.graph.points), self.meta["args"]
+        o = self.loop(b, 1 if a["one_step"] else a["steps"], len(self.graph.answers), not a["no_writes"])
+        how, p, what, stop = self.loop.answers(o)
+        last = int(stop[0])
+        return Said(self.graph.answers[int(how[0])][0], g.words[int(what[0].argmax())], round(float(p[0]), 2), last + 1, self.thoughts(g, o, last))
+
+    def thoughts(self, g, o, last: int) -> List[str]:
+        """Each written thought: what its parts point at most, and its own values on the function-word dimensions."""
+        names = [self.usvs.axes[i] for i in self.loop.own.tolist()]
+        k, n, out = o.parts.shape[2], len(g.words), []
+
+        def word(i: int) -> str:
+            return g.words[i] if i < n else f"#{i - n + 1}"
+        for t in range(last):
+            for j in range(k):
+                at = o.parts[t, 0, j]                   # [PARTS, N + thoughts]
+                parts = [f"{word(int(r.argmax()))}" for r in at if float(r.max()) > 0.3]
+                tone = [names[int(i)] for i in o.tone[t, 0, j].topk(3).indices if float(o.tone[t, 0, j][i]) > 0.5]
+                out.append(f"#{t * k + j + 1}: " + " ".join(parts) + (f"  [{' '.join(tone)}]" if tone else ""))
+        return out
+
+
+def main() -> None:
+    n = Naomi(sys.argv[1])
+    n.tell(sys.argv[2])
+    for q in sys.argv[3:]:
+        a = n.ask(q)
+        print(q, "->", a.how, a.what, a.sure, f"({a.steps} steps)")
+        print("   " + "\n   ".join(a.thoughts))
+
+
+if __name__ == "__main__":
+    main()
