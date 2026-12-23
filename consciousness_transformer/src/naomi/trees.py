@@ -53,6 +53,7 @@ IMPLIED = {"": (), "I": ({"I"},), "WE": ({"I", "PEOPLE"},), "YOU": ({"YOU"},), "
 IMPLIED_ID = {k: i for i, k in enumerate(IMPLIED)}
 R_SUBJECT, PRONOUN, ADPOSITION, VERBAL = "SUBJECT", "PRON", "ADP", ("VERB", "AUX")
 SURE_ENOUGH = 0.5
+GRADED, R_SPECIFIES = ("ADJ", "ADV"), "SPECIFICATION"
 # What the form of a clause can add to it, as points on the named dimensions like the subjects above. WHETHER is the point "whether" has.
 ADDED = {"": (), "WANT": ({"WANT"},), "FEEL": ({"FEEL"},), "WHETHER": ({"IF", "MAYBE", "UNKNOWN"},)}
 FORCES = tuple(ADDED)
@@ -130,7 +131,15 @@ def language(lang: str) -> dict:
     """What the language's lexicon file says about the language itself: ``grammar``, the name of its grammar file."""
     with open(REPO / "quantum_parser" / "lexicons" / f"{lang}.json", encoding="utf-8") as f:
         d = json.load(f)
-    return {"grammar": d["grammar"]}
+    return {"grammar": d["grammar"], "degree": {k: v for k, v in d.get("degree", {}).items() if k != "_doc"}}
+
+
+@lru_cache(maxsize=None)
+def degree_of(lang: str, word: str, lemma: str) -> Tuple[str, float]:
+    """(the word whose meaning this form of an adjective or adverb adds, how sure): "taller" is "tall" and "more"."""
+    means, likely = language(lang)["degree"], suggests(word, lang).get("degree", {})
+    best = max(means, key=lambda k: likely.get(k, 0.0), default="")
+    return (means[best], likely[best]) if best and lemma != word and likely.get(best, 0.0) >= SURE_ENOUGH else ("", 0.0)
 
 
 @lru_cache(maxsize=None)
@@ -431,6 +440,11 @@ class TreeEncoder:
             joined = has and n.originally is not None           # "and" with a subject of its own: it holds for all it joins
             for c in list(n.children):
                 go(c, joined)
+            if n.token_index is not None and n.token_index < x.n and TAGS[x.tag[pick[n.token_index]]] in GRADED:
+                word, sure = degree_of(lang, n.token.lower(), n.lemma)
+                if word:
+                    n.children.append(Node(R_SPECIFIES, f"({word})", free[0], word, "ADV", senses=[f"{FN_PREFIX}{lang}.{word}.1"], implied=n.token_index, sure=round(sure, 3)))
+                    free[0] += 1
             if not verb(n):
                 return
             q = kinds[n.token_index]

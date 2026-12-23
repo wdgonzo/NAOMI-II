@@ -4,8 +4,8 @@
   python quantum_parser/scripts/build_endings.py es es_ancora-ud-train.conllu  ->  quantum_parser/lexicons/es_endings.json.gz
 
 "-a" is usually feminine, "-o" on a Spanish verb usually "I": tendencies with weights, never rules. Each ending (1 to 4
-letters, and "^word" for a whole word) has the share of its words that are of each class, person and number, gender and verb
-form. Endings are counted over different words, so that "is" does not decide what "-s" means. Only counts are kept.
+letters, and "^word" for a whole word) has the share of its words that are of each class, person and number, gender, verb
+form and degree (taller, tallest). Endings are counted over different words, so that "is" does not decide what "-s" means. Only counts are kept.
 Sources: UD_English-EWT (CC BY-SA 4.0), UD_Spanish-AnCora (CC BY 4.0).
 """
 import gzip
@@ -34,6 +34,8 @@ def main(lang, paths):
                     w["person"][f["Person"][0] + f.get("Number", "-")[0].lower()] += 1
                 if f.get("Mood") == "Imp":
                     w["mood"]["Imp"] += 1
+            if c[3] in ("ADJ", "ADV"):
+                w["degree"][f.get("Degree", "Pos")] += 1
             if "Gender" in f:
                 w["gender"][f["Gender"].split(",")[0]] += 1
     ends, out = defaultdict(lambda: defaultdict(Counter)), {}
@@ -43,6 +45,8 @@ def main(lang, paths):
         if n >= MIN_TOKENS:
             out["^" + w] = {k: {v: round(x / n, 3) for v, x in c.items() if x >= 0.03 * n} for k, c in kinds.items() if k != "tag"}
             out["^" + w] = {"n": n, **{k: v for k, v in out["^" + w].items() if v}}
+            if out["^" + w].get("degree", {}).get("Pos", 0) >= 0.5 and w[-2:] not in ("er", "or", "st"):      # nothing to say: most words
+                out["^" + w].pop("degree")
             if len(out["^" + w]) == 1:
                 del out["^" + w]
         for m in range(1, 5):
@@ -54,7 +58,8 @@ def main(lang, paths):
     for e, kinds in ends.items():
         n = how_many[e]
         if n >= MIN_WORDS:
-            out[e] = {"n": n, **{k: {v: round(x / n, 3) for v, x in c.items() if x >= 0.03 * n} for k, c in kinds.items()}}
+            of = {k: sum(c.values()) if k == "degree" else n for k, c in kinds.items()}       # taller, not teacher: of the words that have degrees
+            out[e] = {"n": n, **{k: {v: round(x / of[k], 3) for v, x in c.items() if x >= 0.03 * of[k]} for k, c in kinds.items() if k != "degree" or set(c) != {"Pos"}}}
     path = Path(__file__).resolve().parents[1] / "lexicons" / f"{lang}_endings.json.gz"
     with open(path, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as f:
         f.write(json.dumps({"endings": dict(sorted(out.items()))}, ensure_ascii=False, separators=(",", ":")).encode())

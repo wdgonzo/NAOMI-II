@@ -442,8 +442,8 @@ def suggests(text_lower: str, lang: str = "en") -> Dict[str, Dict[str, float]]:
         if e is None:
             continue
         w = e["n"] / (e["n"] + (2.0 if key[0] == "^" else 10.0))
-        kinds = {"tag", "person", "gender", "form", "mood"} - ({"tag"} if key[0] == "^" else set())     # a known word's classes: see forms()
-        for k in kinds:
+        kinds = {"tag", "person", "gender", "form", "mood", "degree"} - ({"tag"} if key[0] == "^" else set())     # a known word's classes: see forms()
+        for k in kinds - ({"degree"} - set(e)):            # an ending no adjective was seen with says nothing about degree
             new, old = e.get(k, {}), out.get(k, {})
             out[k] = {v: w * new.get(v, 0.0) + (1 - w) * old.get(v, 0.0) for v in {*new, *old}}
     return {k: v for k, v in out.items() if v}

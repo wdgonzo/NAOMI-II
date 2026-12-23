@@ -334,8 +334,10 @@ def pronouns(story: List[Said], rng: random.Random) -> List[Said]:
     return out
 
 
-def make(rng: random.Random, words: Words, size: Tuple[int, int] = (1, 4), worlds: Tuple[int, int] = (1, 3), only: str = "") -> Puzzle:
-    """One story of several worlds and a question about one of them."""
+def make(rng: random.Random, words: Words, size: Tuple[int, int] = (1, 4), worlds: Tuple[int, int] = (1, 3), only: str = "", deep: float = 0.0,
+         untold: float = 0.0) -> Puzzle:
+    """One story of several worlds and a question about one of them. ``deep``: how often one of the questions that need the longest
+    chain is asked; ``untold``: how often what it is about was never told."""
     while True:
         try:
             d = Draw(words, rng)
@@ -356,6 +358,12 @@ def make(rng: random.Random, words: Words, size: Tuple[int, int] = (1, 4), world
         qs = [(q, *answer(a), n) for q, a, n in qs]
         want = rng.choice(sorted({(q[1], bool(q[2])) for q in qs}))          # every kind of answer about as often
         q, how, what, steps = rng.choice([x for x in qs if (x[1], bool(x[2])) == want])
+        if deep and rng.random() < deep:
+            most = max(x[3] for x in qs)
+            q, how, what, steps = rng.choice([x for x in qs if x[3] >= max(2, most - 1)] or qs)
+        if untold and rng.random() < untold:
+            asks = any(q.frame in f for k, f in words.frames.items() if k.startswith(("q_who", "q_what", "q_where", "q_first")))
+            got, how, what, steps = got[1:], UNKNOWN if asks else MAYBE, (), 0
         parts, story = [pronouns(s, rng) for _w, s, _q in got], []
         while any(parts):                   # the worlds told in turns, each in its own order
             i = rng.choice([i for i, p in enumerate(parts) if p])

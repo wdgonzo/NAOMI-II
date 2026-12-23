@@ -30,7 +30,10 @@ from naomi.loop import Batch, Grapher, Loop, answers_of, function_axes  # noqa: 
 from naomi.reader import _sense_space  # noqa: E402
 from puzzles import MAYBE, NO, SHOWN, UNKNOWN, YES, Puzzle, ReadPuzzles, Words, make, text_of  # noqa: E402
 
-EASY, USUAL, LONG = dict(size=(1, 1), worlds=(1, 1)), dict(size=(1, 3), worlds=(1, 3)), dict(size=(5, 7), worlds=(2, 4))
+EASY = dict(size=(1, 1), worlds=(1, 1))
+USUAL = dict(size=(1, 4), worlds=(1, 3), deep=0.4, untold=0.06)
+LONG = dict(size=(5, 7), worlds=(2, 4), deep=0.5)
+DEEP = [dict(size=(n, n), worlds=(1, 2), only=w, deep=1.0) for n in (2, 4, 6, 8) for w in ("order", "rules")]          # chains of a set length; 6 and 8 longer than any in training
 
 
 class Maker:
@@ -106,7 +109,8 @@ def batches(items, rng, size):
 
 
 def panels(mk, n):
-    return {"usual": mk.many(n, 101, **USUAL), "new words": mk.many(n, 102, "new", **USUAL), "long": mk.many(n, 103, **LONG)}
+    return {"usual": mk.many(n, 101, **USUAL), "new words": mk.many(n, 102, "new", **USUAL), "long": mk.many(n, 103, **LONG),
+            **{f"chain {k['size'][0]}": [x for j, w in enumerate(DEEP) if w["size"] == k["size"] for x in mk.many(n // 2, 110 + j, **w)] for k in DEEP[::2]}}
 
 
 def main():
