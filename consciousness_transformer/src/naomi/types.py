@@ -75,6 +75,8 @@ class Node:
     subtypes: List[str] = field(default_factory=list)  # the tagger's own subtype names (diagnostic only)
     children: List["Node"] = field(default_factory=list)
     originally: Optional[str] = None  # original POS before phrase-coordination promotion (e.g. "CCONJ")
+    implied: Optional[int] = None     # not spoken: the word whose form implies it ("quiero" -> I); then token_index lies past the sentence
+    sure: float = 1.0                 # how likely it is that this is implied
     instance: Optional[str] = None    # which particular one (two people's dogs share a concept, not an instance)
 
 

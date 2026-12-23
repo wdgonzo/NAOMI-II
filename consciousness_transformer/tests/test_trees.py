@@ -30,10 +30,36 @@ def test_every_word_is_in_every_tree(enc, lang, text):
     assert got and sum(r.prob for r in got) == pytest.approx(1.0)
     assert [r.prob for r in got] == sorted((r.prob for r in got), reverse=True)
     for r in got:
-        nodes = token_nodes(r.tree)
+        nodes = [n for n in token_nodes(r.tree) if n.implied is None]
         assert sorted(n.token_index for n in nodes) == [i for i, w in enumerate(words) if w.is_node]
         assert all(n.rel != REL_UNATTACHED for n in nodes) and sum(n.rel == REL_ROOT for n in nodes) == 1
         assert all(n.sense is None for n in nodes)          # meanings stay open
+
+
+@pytest.mark.parametrize("lang, text, verb, dims", [
+    ("en", "The man laughed, and said a word.", "said", {"KNOWN"}),
+    ("en", "Open the door.", "open", {"YOU"}),
+    ("es", "Quiero una manzana.", "quiero", {"I"}),
+    ("es", "Comieron una manzana.", "comieron", {"PEOPLE", "KNOWN"}),
+])
+def test_an_implied_subject_is_the_variable_a_pronoun_is(enc, lang, text, verb, dims):
+    ops, tree = Operators(_sense_space()), enc.readings(text, lang)[0].tree
+    at = next(n for n in token_nodes(tree) if n.token == verb)
+    (who,) = [c for c in at.children if c.rel == "SUBJECT"]
+    assert who.implied == at.token_index and who.token_index >= len(T.words_of(text, lang)) and 0.5 <= who.sure <= 1
+    assert all(ops.has(who, d) for d in dims) and who.kind == "word"        # a kind of somebody, never a name: who it is, is not said here
+
+
+def test_nothing_is_added_where_somebody_is_named(enc):
+    for text in ("The man said a word.", "She laughed."):
+        assert all(n.implied is None for n in token_nodes(enc.readings(text)[0].tree))
+
+
+def test_endings_are_weights_not_rules():
+    from naomi.reader import suggests
+    assert suggests("canturreaba", "es")["person"]["3s"] > 0.1
+    assert suggests("mesita", "es")["gender"]["Fem"] > suggests("mesita", "es")["gender"].get("Masc", 0)
+    assert len(suggests("mesita", "es")["tag"]) > 1          # several classes stay possible
 
 
 def test_two_ways_to_read_a_sentence(enc):

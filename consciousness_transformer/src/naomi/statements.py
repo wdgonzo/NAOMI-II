@@ -37,7 +37,8 @@ AX_WHEN, AX_BE, AX_MINE, AX_NEAR, AX_BECAUSE = "WHEN", "BE_SOMEONE_SOMETHING", "
 MODAL = ("CAN", "MAYBE", "IF")      # on a verb's own helper: said to be possible, not said to be so
 # A helper word with none of these says when something is, or that a thing is already known. The loop has not been trained
 # on such words, so its view leaves them out; memory keeps the sentence as it was read.
-CARRIES = (AX_SOMEONE, AX_SOMETHING, AX_SOME, AX_ALL, AX_UNKNOWN, AX_IF, AX_AND, AX_NOT, AX_MINE, "CAN", "MAYBE")
+CARRIES = (AX_SOMEONE, AX_SOMETHING, AX_SOME, AX_ALL, AX_UNKNOWN, AX_IF, AX_AND, AX_NOT, AX_MINE, "CAN", "MAYBE", "I", "YOU", "PEOPLE")
+TAKES_PART = (AX_SOMEONE, AX_SOMETHING, "I", "YOU", "PEOPLE")       # a word marked so is somebody or something in the event
 
 R_SUBJECT, R_OBJECT, R_INDIRECT, R_COORD = "SUBJECT", "OBJECT", "INDIRECT_OBJECT", "COORDINATION"
 R_COMPLEMENT = "COMPLEMENT"
@@ -111,8 +112,8 @@ class Operators:
                 and any(self.has(c, AX_SOME, AX_ALL) and not self.has(c, AX_SOMEONE, AX_SOMETHING) for c in n.children))
 
     def is_anaphor(self, n: Node) -> bool:
-        """Look this up: refers to someone or something already mentioned."""
-        return self.has(n, AX_KNOWN) and self.has(n, AX_SOMEONE, AX_SOMETHING)
+        """Look this up: someone or something already mentioned, or whoever is speaking or spoken to."""
+        return self.has(n, AX_KNOWN) and self.has(n, AX_SOMEONE, AX_SOMETHING, "PEOPLE") or self.has(n, "I", "YOU") and not self.has(n, AX_MINE)
 
     def is_hole(self, n: Node) -> bool:
         """The question wants this."""
@@ -214,7 +215,7 @@ def clause_of(root: Node, ops: Operators) -> Clause:
     content ("in the garden", "a fish or a cake") that content is kept in ``extra``, so nothing said is lost unnoticed."""
     args, extra, negated, modal = [], [], False, set()
     for c in root.children:
-        if not is_operator(c) or ops.has(c, AX_SOMEONE, AX_SOMETHING) or ops.is_hole(c):
+        if not is_operator(c) or ops.has(c, *TAKES_PART) or ops.is_hole(c):
             args.append((c.rel, c))
             negated = negated or any(not k.children and ops.has(k, AX_NOT) for k in c.children)     # "no dog"
         elif c.children:

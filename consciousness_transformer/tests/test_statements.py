@@ -177,3 +177,14 @@ def test_a_clause_about_somebody_is_a_statement_of_its_own(text, more):
         (root,) = got
         words = [n.token for n, _d, _p in walk(root)]
         assert root.token == more[0] and set(more) <= set(words)
+
+
+@pytest.mark.parametrize("text", ["I will sing a song.", "You opened the door.", "We saw a wolf."])
+def test_i_you_and_we_take_part(text):
+    """They were dropped as helper words, so half of all dialogue was about nobody."""
+    from naomi.reader import Reader
+    from naomi.statements import assertions, clause_of
+    ops = Operators(_sense_space())
+    (t,) = assertions(Reader(use_encoder=False).read(text).tree, ops)
+    (who,) = [n for r, n in clause_of(t.root, ops).args if r == "SUBJECT"]
+    assert ops.is_anaphor(who)          # somebody to be worked out, not a name and not an answer

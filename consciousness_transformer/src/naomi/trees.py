@@ -9,6 +9,10 @@ Two steps, both learned: (1) a probability for each part of speech the word can 
 them, a head and a relation for every word. ``readings`` combines them: the likeliest trees over the likeliest choices, so that
 "I saw the man with the telescope" and "they saw her duck" come out as several trees. No word is dropped or invented: every
 non-punctuation token is a node of every tree. A word's meaning is never chosen here (see ``naomi.senses``).
+
+What the form of a sentence implies is added, marked as not spoken and tied to the verb that implies it: "he laughed, and said"
+has a somebody who said, "quiero" an I. It is the same variable a spoken pronoun is (somebody, already known, male). Who that
+is, is not a question of form, so it is not answered here.
 """
 
 from __future__ import annotations
@@ -26,9 +30,9 @@ import torch.nn.functional as F
 
 from .encoder import AFTER, BEFORE, NEG, TokenInfo, build_tree, decode_heads, tree_score
 from .grammar import REPO, build_grammar_validator, load_grammar
-from .reader import _PUNCT_POS, make_node, normalize, tagger
-from .tree import walk
-from .types import KIND_NAME, REL_ROOT, REL_UNATTACHED, Tree
+from .reader import FN_PREFIX, _PUNCT_POS, _sense_space, make_node, normalize, suggests, tagger
+from .tree import copy_tree, walk
+from .types import KIND_NAME, REL_ROOT, REL_UNATTACHED, Node, Tree
 
 RELATIONS = (REL_ROOT, "APPOSITION", "COMPLEMENT", "COORDINATION", "DESCRIPTION", "INDIRECT_OBJECT", "MODIFICATION", "OBJECT", "PREPOSITION",
              "SPECIFICATION", "SUBJECT", "SUBORDINATION")
@@ -38,6 +42,16 @@ FACTS = 4 * len(RELATIONS)
 SENSES = 4                      # the meaning of a word before it is settled: the mean of its commonest few
 WORST = -5.0                    # no single link, nor its parts of speech together, count for more than this against such a tree: conventions may differ
 GAPS = (1, 2, 3, 4, 6, 9, 14, 22)
+
+
+# What a verb can imply, as points on the named USVS dimensions; "" is nothing. ONE leaves open whether it is a person or a thing.
+IMPLIED = {"": (), "I": ({"I"},), "WE": ({"I", "PEOPLE"},), "YOU": ({"YOU"},), "ONE": ({"SOMEONE", "KNOWN"}, {"SOMETHING", "KNOWN"}),
+           "HE": ({"SOMEONE", "KNOWN", "MALE"},), "SHE": ({"SOMEONE", "KNOWN", "FEMALE"},), "THEY": ({"PEOPLE", "KNOWN"},)}
+IMPLIED_ID = {k: i for i, k in enumerate(IMPLIED)}
+R_SUBJECT, PRONOUN, VERBAL = "SUBJECT", "PRON", ("VERB", "AUX")
+SURE_ENOUGH = 0.5
+HINTS = [("person", k) for k in ("1s", "2s", "3s", "1p", "2p", "3p")] + [("gender", k) for k in ("Masc", "Fem", "Neut")] + [
+    ("form", k) for k in ("Fin", "Inf", "Part", "Ger")] + [("mood", "Imp")] + [("tag", t) for t in TAGS]
 
 
 @dataclass
@@ -54,6 +68,7 @@ class Option:
 class Word:
     token: str
     options: List[Option]       # the tagger's own choice first
+    hints: Optional[np.ndarray] = None      # what its ending makes likely (``HINTS``), as weights
 
     @property
     def is_node(self) -> bool:
@@ -72,7 +87,8 @@ def words_of(sentence: str, lang: str = "en", known_names=()) -> List[Word]:
                 continue
             n = make_node(REL_UNATTACHED, w.text, i, t.name, None, names, lang, strict_pos=True)
             opts.append(Option(t.name, names, n.lemma, n.senses, n.kind))
-        out.append(Word(w.text.lower(), opts))
+        said = suggests(w.text, lang) if opts[0].tag != _PUNCT_POS and opts[0].kind != KIND_NAME else {}
+        out.append(Word(w.text.lower(), opts, np.array([said.get(k, {}).get(v, 0.0) for k, v in HINTS], dtype=np.float32)))
     return out
 
 
@@ -111,6 +127,16 @@ def language(lang: str) -> dict:
     return {"grammar": d["grammar"], "grammar_weight": float(d.get("grammar_weight", 0.0))}
 
 
+@lru_cache(maxsize=None)
+def unspoken(lang: str, kind: str) -> Tuple[str, Tuple[str, ...]]:
+    """(word to show, meanings) of an implied somebody: this language's own words for exactly those points, or another's."""
+    usvs, found = _sense_space(), []
+    for dims in IMPLIED[kind]:
+        same = [s for s in usvs.sense_ids if s.startswith(FN_PREFIX) and set(usvs.sense_signature(s)) == dims]
+        found.append(min(same, key=lambda s: s.split(".")[1] != lang))       # the first of this language in its file
+    return found[0].split(".")[2], tuple(found)
+
+
 # --------------------------------------------------------------------------- numbers for the network
 class Points:
     """USVS points of (meanings, subtypes), kept sparse: row 0 is no meaning."""
@@ -144,6 +170,7 @@ class Numbers:
     name: np.ndarray            # [O]
     subs: List[List[int]]       # per option
     where: Dict[Tuple[int, int], int] = field(default_factory=dict)       # (word, tag) -> option row
+    hints: Optional[np.ndarray] = None                                    # [word, HINTS]
 
 
 def numbers(words: Sequence[Word], points: Points, sub_id: Dict[str, int]) -> Numbers:
@@ -152,7 +179,8 @@ def numbers(words: Sequence[Word], points: Points, sub_id: Dict[str, int]) -> Nu
                    np.array([TAG_ID[o.tag] for _i, _k, o in rows]), np.array([k == 0 for _i, k, _o in rows], dtype=np.float32),
                    np.array([points.add(o) for _i, _k, o in rows]), np.array([o.kind == KIND_NAME for _i, _k, o in rows], dtype=np.float32),
                    [[sub_id[s] for s in o.subtypes if s in sub_id] for _i, _k, o in rows],
-                   {(i, TAG_ID[o.tag]): r for r, (i, _k, o) in enumerate(rows)})
+                   {(i, TAG_ID[o.tag]): r for r, (i, _k, o) in enumerate(rows)},
+                   np.stack([w.hints if w.hints is not None else np.zeros(len(HINTS), dtype=np.float32) for w in words]))
 
 
 class Batch:
@@ -171,19 +199,20 @@ class Batch:
 
     def inputs(self, pick: Optional[Sequence[np.ndarray]] = None):
         """-> tags [B,T,2*tags + order facts], subtypes [B,T,S], name [B,T,1], and the sparse meaning (word slot, axis, value)."""
-        tags = np.zeros((self.B, self.T, 2 * len(TAGS) + FACTS), dtype=np.float32)
+        tags = np.zeros((self.B, self.T, 2 * len(TAGS) + FACTS + len(HINTS)), dtype=np.float32)
         subs = np.zeros((self.B, self.T, self.n_sub), dtype=np.float32)
         name = np.zeros((self.B, self.T, 1), dtype=np.float32)
         ax, val, off = [], [], np.zeros(self.B * self.T, dtype=np.int64)
         for b, x in enumerate(self.items):
             rows = range(len(x.word)) if pick is None else pick[b]
+            tags[b, :x.n, -len(HINTS):] = x.hints
             many = np.bincount(x.word, minlength=x.n) if pick is None else np.ones(x.n)
             for r in rows:
                 i, slot = x.word[r], b * self.T + x.word[r]
                 tags[b, i, x.tag[r]] = 1.0
                 if pick is None:
                     tags[b, i, len(TAGS) + x.tag[r]] = x.first[r]
-                tags[b, i, 2 * len(TAGS):] += self.facts[b][x.tag[r]] / many[i]
+                tags[b, i, 2 * len(TAGS):2 * len(TAGS) + FACTS] += self.facts[b][x.tag[r]] / many[i]
                 subs[b, i, x.subs[r]] = 1.0
                 name[b, i, 0] = max(name[b, i, 0], x.name[r])
                 p = x.point[r]
@@ -223,10 +252,10 @@ class TreeNet(nn.Module):
         R = len(RELATIONS)
         self.meaning = nn.EmbeddingBag(n_axes, meaning, mode="sum", include_last_offset=False)
         nn.init.normal_(self.meaning.weight, std=0.1)
-        self.tag_in = nn.Linear(2 * len(TAGS) + FACTS + n_sub + 1 + meaning, 128)
+        self.tag_in = nn.Linear(2 * len(TAGS) + FACTS + len(HINTS) + n_sub + 1 + meaning, 128)
         self.tag_lstm = nn.LSTM(128, tag_hidden, 1, batch_first=True, bidirectional=True)
         self.tag_out = nn.Linear(2 * tag_hidden + 128, len(TAGS))
-        self.inp = nn.Linear(2 * len(TAGS) + FACTS + n_sub + 1 + meaning, 192)
+        self.inp = nn.Linear(2 * len(TAGS) + FACTS + len(HINTS) + n_sub + 1 + meaning, 192)
         self.lstm = nn.LSTM(192, hidden, 2, batch_first=True, bidirectional=True, dropout=drop)
         self.drop = nn.Dropout(drop)
         h = 2 * hidden
@@ -239,6 +268,7 @@ class TreeNet(nn.Module):
         self.rdep, self.rhead = nn.Linear(h, rel), nn.Linear(h, rel)
         self.rroot = nn.Parameter(torch.zeros(rel))
         self.rout = nn.Sequential(nn.Linear(3 * rel, rel), nn.ReLU(), nn.Linear(rel, R))
+        self.imp = nn.Sequential(nn.Linear(h + len(HINTS), rel), nn.ReLU(), nn.Linear(rel, len(IMPLIED)))
         # what the grammar file allows, and how much that counts: learned, the same for every language
         self.g_arc = nn.Linear(R + 1, 1, bias=False)
         self.g_rel = nn.Parameter(torch.ones(R))
@@ -271,6 +301,10 @@ class TreeNet(nn.Module):
         s = torch.cat([s[:, :, :1], s[:, :, 1:] + self.gap(gap_ids(T))[..., 0] + self.g_arc(torch.cat([allowed, some], -1))[..., 0]], 2)
         ok = torch.cat([torch.ones_like(node[:, :, None]), node[:, None, :] & ~torch.eye(T, dtype=torch.bool)], 2)
         return H, F.log_softmax(s.masked_fill(~ok, NEG), -1)
+
+    def implied(self, H, x, b, at):
+        """Log-probability of each kind of unspoken subject (``IMPLIED``), for pairs (sentence, verb)."""
+        return F.log_softmax(self.imp(torch.cat([H[b, at], x[0][b, at, -len(HINTS):]], -1)), -1)
 
     def rels(self, H, allowed, b, dep, head):
         """Log-probability of each relation, for triples (sentence, dependent, head as in ``arcs``)."""
@@ -354,14 +388,43 @@ class TreeEncoder:
         out = []
         for q, (_s, heads, rels, pick) in zip(p / p.sum(), top):
             if not rels:
-                out.append(Reading(given, float(q)))
+                tree = copy_tree(given)
+                self._add_implied(tree, x, pick, bt, lang)
+                out.append(Reading(tree, float(q)))
                 continue
             infos = []
             for i, w in enumerate(words):
                 o = next(o for o in w.options if TAG_ID[o.tag] == x.tag[pick[i]])
                 infos.append(TokenInfo(w.token, o.tag, list(o.subtypes), o.kind, list(o.senses), o.lemma))
-            out.append(Reading(build_tree(sentence, infos, heads, rels), float(q)))
+            tree = build_tree(sentence, infos, heads, rels)
+            self._add_implied(tree, x, pick, bt, lang)
+            out.append(Reading(tree, float(q)))
         return out
+
+    def _add_implied(self, tree: Tree, x: Numbers, pick, bt: Batch, lang: str) -> None:
+        """Give every verb without a subject the one its form implies, if it implies one."""
+        verbs = []
+
+        def go(n: Node, shared: bool) -> None:
+            has = any(c.rel == R_SUBJECT for c in n.children)
+            joined = has and n.originally is not None           # "and" with a subject of its own: it holds for all it joins
+            if n.token_index is not None and TAGS[x.tag[pick[n.token_index]]] in VERBAL and not has and not shared:
+                verbs.append(n)
+            for c in n.children:
+                go(c, joined)
+        go(tree.root, False)
+        if not verbs:
+            return
+        inp, at = bt.inputs([pick]), torch.tensor([n.token_index for n in verbs])
+        H, _arc = self.net.arcs(inp, bt.lens, bt.node, bt.allowed([pick]))
+        p = self.net.implied(H, inp, torch.zeros_like(at), at).exp().numpy()
+        k = x.n
+        for n, q in zip(verbs, p):
+            which = int(q.argmax())
+            if which and q[which] >= SURE_ENOUGH:
+                word, senses = unspoken(lang, list(IMPLIED)[which])
+                n.children.insert(0, Node(R_SUBJECT, f"({word})", k, word, PRONOUN, senses=list(senses), implied=n.token_index, sure=round(float(q[which]), 3)))
+                k += 1
 
     @staticmethod
     def _heads_of(tree: Tree, x: Numbers):

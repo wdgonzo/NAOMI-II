@@ -100,7 +100,7 @@ def test_parser_failure_falls_back_to_encoder():
     rr = r.read(s)
     assert rr.source == SOURCE_ENCODER and rr.tree.source == SOURCE_ENCODER
     toks, pos = r.tag(normalize(s))
-    nodes = T.token_nodes(rr.tree)
+    nodes = [n for n in T.token_nodes(rr.tree) if n.implied is None]
     assert len(nodes) == sum(p != "PUNCT" for p in pos)   # still every token a node
     assert all(n.rel != REL_UNATTACHED for n in nodes)    # single-root stage-A tree attaches all tokens
     assert sum(1 for n in nodes if n.rel == REL_ROOT) == 1

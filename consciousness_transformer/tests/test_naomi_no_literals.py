@@ -78,6 +78,10 @@ ALLOWED = {
     # naomi.trees and the readings memory keeps: keys of the language files, of the conversion table and of the checkpoint;
     # language codes
     'readings', 'eng', 'es', 'wordnet', 'grammar', 'grammar_weight', 'as_marker', 'tag', 'becomes', 'head_ud', 'axes',
+    # implied subjects: node fields, keys of the endings files
+    # relation names of the Universal Dependencies scheme (naomi.treebank)
+    'aux', 'cop', 'nsubj', 'csubj', 'expl', 'conj',
+    'implied', 'person', 'gender', 'form', 'mood',
     # naomi.referents and the links memory keeps: feature names, record keys, a rule name
     'given', 'refers', 'sure', 'record', 'at', 'said', 'instead', 'referents', 'words', 'total', 'distance', 'same_sentence', 'subject', 'same_place', 'pronoun', 'fits_count', 'person', 'many', 'times', 'same_event', 'inside', 'chain_agrees', 'chain_disagrees', 'solid', 'just_before', 'fresh', 'none_thing', 'none_thing_subject', 'none_thing_alone', 'none_many', 'none_crowd', 'none_thing_crowd', 'thing_',
 }

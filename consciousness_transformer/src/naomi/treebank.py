@@ -53,6 +53,7 @@ class Tok:
     feats: str
     head: int
     deprel: str
+    deps: str = "_"         # the enhanced links: also who is meant where nobody is named
 
 
 @dataclass
@@ -83,7 +84,7 @@ def parse_conllu(lines) -> List[Sent]:
                 a, b = c[0].split("-")
                 mwts.append((int(a), int(b), c[1]))
                 continue
-            toks.append(Tok(int(c[0]), c[1], c[2], c[3], c[5], int(c[6]), c[7]))
+            toks.append(Tok(int(c[0]), c[1], c[2], c[3], c[5], int(c[6]), c[7], c[8]))
     return out
 
 
@@ -321,6 +322,45 @@ def convert(sent: Sent, table: dict) -> Conv:
         ok = ok and x == 0
     return Conv(heads, {i: nodes[i].label for i in ids}, {i: nodes[i].orig for i in ids},
                 {i: nodes[i].upos for i in ids}, {i: "+".join(nodes[i].ops + [nodes[i].rule]) for i in ids}, ok)
+
+
+# ----------------------------------------------------------------------------- what is implied
+def implied_subjects(sent: Sent) -> Dict[int, str]:
+    """word id -> which subject its form implies though none is spoken (a class of ``naomi.trees.IMPLIED``), for every verb;
+    "" where there is one, or none is implied. The people who made the treebank said so: by a link to a subject named with
+    another verb ("he laughed and said": said -> he), or by the person and number of the verb ("quiero" -> I). Who it is, is
+    not kept: only what kind of somebody."""
+    kids: Dict[int, list] = {}
+    for t in sent.toks:
+        kids.setdefault(t.head, []).append(t)
+
+    def feats(t):
+        return dict(kv.split("=", 1) for kv in t.feats.split("|") if "=" in kv)
+
+    out = {}
+    for t in sent.toks:
+        cop = next((k for k in kids.get(t.id, ()) if base(k.deprel) == "cop"), None)
+        if t.upos not in ("VERB", "AUX") and cop is None or base(t.deprel) in ("aux", "cop"):
+            continue
+        at = cop.id if cop else t.id            # in the project's trees the copula heads its clause
+        out[at] = ""
+        if any(base(k.deprel) in ("nsubj", "csubj", "expl") and k.deprel not in ("expl:pv", "expl:pass", "expl:impers") for k in kids.get(t.id, ())):
+            continue
+        said = [s for s in sent.toks for d in s.deps.split("|") if d.startswith(f"{t.id}:nsubj")]
+        finite = [feats(x) for x in (t, cop, *(k for k in kids.get(t.id, ()) if base(k.deprel) == "aux")) if x is not None]
+        verb = next((f for f in finite if "Person" in f or f.get("Mood") == "Imp"), {})
+        if said:
+            s, f = said[0], feats(said[0])
+            many = f.get("Number") == "Plur" or any(base(k.deprel) == "conj" for k in kids.get(s.id, ()))
+            who = f.get("Person", "3")[0] if s.upos == "PRON" else "3"
+            out[at] = {"1": "WE" if many else "I", "2": "YOU"}.get(who) or ("THEY" if many else {"Masc": "HE", "Fem": "SHE"}.get(
+                f.get("Gender"), "ONE") if s.upos == "PRON" and f.get("PronType") == "Prs" else "ONE")
+        elif verb.get("Mood") == "Imp":
+            out[at] = "YOU"
+        elif "Person" in verb and any(f.get("VerbForm") == "Fin" for f in finite):
+            many = verb.get("Number") == "Plur"
+            out[at] = {"1": "WE" if many else "I", "2": "YOU"}.get(verb["Person"][0]) or ("THEY" if many else "ONE")
+    return out
 
 
 # ----------------------------------------------------------------------------- alignment to the project's tokens

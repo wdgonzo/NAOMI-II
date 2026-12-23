@@ -5671,3 +5671,19 @@ Same treebank family as the training data, so easier for the encoder than for th
 **Still failing.** *Questions about real story text:* 3 of 7 answerable ones on Grimm passages (`scripts/probes/real_story.py`, tuned on), none wrong; the trees are mostly there, the loop has only been trained on short clean statements and stays silent. By my own hand check the main who-did-what is right in about 31 of 40 unseen Grimm sentences (one judge). "does not work", "John's dog" next to "Mary's dog", "given a ring by the king", "his daughter" for "a daughter ... her". "Clara cooked soup." is read as a noun phrase (one held-out story lost, 20 -> 19). The Spanish tagger still has suffix rules in Python; the English and Spanish taggers are two functions, other languages use one that needs only files.
 
 Next: train the WRITE loop on trees of real text, with their extra parts.
+
+
+### Read: implied subjects as variables, word endings as weights (2026-12-22, evening) -> branch Claude_Redemption
+Owner's design: the encoder says what the form of a sentence says, the loop decides what it is about. A pronoun, spoken or implied, is one variable (`SOMEONE + KNOWN + MALE`); the encoder never says who it is.
+
+**Encoder** (`runs/trees_implied_2026-12-22/best.pt`, 45 min on 2 CPU cores). A verb whose subject is not spoken gets the somebody its form implies ("he laughed, and said", "Open the door", "quiero"), marked `implied`, tied to that verb, with its probability. Learned from people's own marks: shared subjects in the enhanced links of EWT and GUM, person and number of Spanish verbs. Unseen test sentences (GUM + AnCora): 84% of implied subjects found, 80% with the right kind, 89% of those added are right. Trees: English .844, Spanish .850 (were .849, .836).
+
+**Endings.** `quantum_parser/lexicons/<lang>_endings.json.gz`: what 1-4 letter endings usually mean, counted over different words, longest first with back-off. The encoder gets them as weights; an unknown word gets the classes its ending makes possible. The Spanish suffix rules in Python are gone (closes that point above).
+
+**Found on the way:** "I", "you", "we" and "they" were dropped from statements as helper words. They now stay, as variables to be worked out.
+
+**Coverage**, 150 Grimm sentences: statements without a subject 48% -> 35% (encoder) -> 17% (I/you/we kept). Many of the rest have none to give ("Oh, for heaven's sake!", "she was crushed", already read as done to her). Simple statements like those the loop was trained on: 19% -> 39%. The same sentences were looked at while fixing the second point.
+
+**Costs.** Stories: `pronoun_dev` 12 -> 11 of 12, Spanish 6 -> 7 of 8 but with the first wrong answer: "Si alguien pierde un animal, esta triste" now has a somebody-or-something who is sad, and the old step after the encoder takes it for the animal. Grimm questions right 5 -> 4 of 9 (the two that have no answer included). Left as they are: working out who is the loop's part, and patching the old step would hide that.
+
+Next: passives, "and" and "who" clauses from `naomi.statements` into the encoder; honest weights between readings; then memory (all readings, time, a layer for learned rules) and the loop.

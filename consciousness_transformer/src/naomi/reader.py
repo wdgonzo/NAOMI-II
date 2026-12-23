@@ -30,7 +30,7 @@ from .types import (KIND_NAME, KIND_WORD, REL_ROOT, REL_UNATTACHED, SOURCE_NONE,
 CT_DIR = Path(__file__).resolve().parents[2]  # .../consciousness_transformer
 
 PARSER_MAX_HYPOTHESES = 4000
-DEFAULT_ENCODER_CKPT = "runs/trees_2026-12-22/best.pt"
+DEFAULT_ENCODER_CKPT = "runs/trees_implied_2026-12-22/best.pt"
 SOURCE_ENCODER = "encoder"
 # tagger categories (the pipeline's own UPOS names) -> WordNet part-of-speech letters (lexicon access)
 _WN_POS = {"NOUN": "n", "VERB": "v", "ADJ": "a", "ADV": "r"}
@@ -59,6 +59,13 @@ def normalize(text: str, keep_case: bool = False, lang: str = "en") -> str:
     which the tagger needs to tell names from words."""
     from nsm_ct.corpus_text import _tokenize_words
     return " ".join(_tokenize_words(text, keep_case, lang))
+
+
+def suggests(word: str, lang: str = "en"):
+    """What the spelling of a word makes likely (``quantum_parser``: counted endings), as weights."""
+    tagger(lang)
+    from src.parser.pos_tagger import suggests as by_ending
+    return by_ending(word.lower(), lang)
 
 
 def tagger(lang: str = "en"):

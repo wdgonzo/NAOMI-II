@@ -422,6 +422,38 @@ def forms(lang: str) -> Dict[str, list]:
     return _forms[lang]
 
 
+_endings: Dict[str, dict] = {}
+
+
+def suggests(text_lower: str, lang: str = "en") -> Dict[str, Dict[str, float]]:
+    """What a spelling makes likely, as weights: {"tag": {"VERB": 0.6, ...}, "person": {"1s": 0.7}, "gender": {"Fem": 0.9}, ...}.
+    Counted (scripts/build_endings.py -> lexicons/<lang>_endings.json.gz), the longest ending counting most, a shorter one
+    filling in where few words were seen. A tendency, never a rule: context decides."""
+    if lang not in _endings:
+        try:
+            with gzip.open(os.path.join(_LEXICONS_DIR, f"{lang}_endings.json.gz"), "rb") as f:
+                _endings[lang] = json.load(f)["endings"]
+        except (OSError, ValueError):
+            _endings[lang] = {}
+    out: Dict[str, Dict[str, float]] = {}
+    keys = [text_lower[-m:] for m in range(1, 5) if len(text_lower) > m + 1] + ["^" + text_lower]
+    for key in keys:
+        e = _endings[lang].get(key)
+        if e is None:
+            continue
+        w = e["n"] / (e["n"] + (2.0 if key[0] == "^" else 10.0))
+        kinds = {"tag", "person", "gender", "form", "mood"} - ({"tag"} if key[0] == "^" else set())     # a known word's classes: see forms()
+        for k in kinds:
+            new, old = e.get(k, {}), out.get(k, {})
+            out[k] = {v: w * new.get(v, 0.0) + (1 - w) * old.get(v, 0.0) for v in {*new, *old}}
+    return {k: v for k, v in out.items() if v}
+
+
+def guessed_tags(text_lower: str, lang: str = "en") -> List[Tag]:
+    """Classes an unknown word may have by its ending, likeliest first; those with less than a tenth of the weight are left out."""
+    return [Tag[t] for t, w in sorted(suggests(text_lower, lang).get("tag", {}).items(), key=lambda x: -x[1]) if w >= 0.1]
+
+
 def counted_tags(text_lower: str, lang: str = "en") -> List[Tag]:
     """Parts of speech this spelling was seen with at least 3 times and in 3 of 100 cases, most frequent first."""
     seen = forms(lang).get(text_lower, ())
@@ -457,7 +489,8 @@ def tag_by_files(sentence: str, lang: str, known_names=()) -> List[Word]:
         elif low in known_names or (capital and not opens and low not in tags):
             tag = Tag.PROPN
         else:
-            tag = tags.get(low) or (counted[0] if counted else Tag.NUM if looks_like_number(low) else Tag.PROPN if capital else Tag.NOUN)
+            tag = tags.get(low) or (counted[0] if counted else Tag.NUM if looks_like_number(low) else Tag.PROPN if capital else
+                                    next((t for t in guessed_tags(low, lang) if t != Tag.PROPN), Tag.NOUN))
         words.append(Word(token, tag, list(subs.get(low, []))))
         words[-1].maybe_name = capital and opens and tag not in (Tag.PROPN, Tag.PUNCT)
     return words
@@ -472,7 +505,12 @@ def readings_of(word: Word, lang: str = "en") -> List[Tuple[Tag, List[SubType]]]
             tags += get_possible_tags(word)
         else:
             tags += closed_class(lang)[1].get(low, []) + [t for t, _s in (es_lexicon_entry(low) if lang == "es" else None) or ()] + [Tag.PROPN] * bool(word.maybe_name)
-        tags += [t for t in counted_tags(low, lang) if t != Tag.PROPN or word.maybe_name]
+        counted = counted_tags(low, lang)
+        tags += [t for t in counted if t != Tag.PROPN or word.maybe_name]
+        known = counted or (low in WORD_TAG_DICT or lexicon_entry(low) if lang == "en" else
+                            low in closed_class(lang)[0] or (lang == "es" and es_lexicon_entry(low)))
+        if not known and low.isalpha():         # an unknown word: whatever its ending makes possible
+            tags += guessed_tags(low, lang)
     if lang == "en":
         return [(t, list(word.subtypes) if t == word.pos else retagged_subtypes(word, t)) for t in dict.fromkeys(tags)]
     if lang != "es":
@@ -664,25 +702,15 @@ def simple_tag_spanish(text: str) -> Tag:
     if entry:
         return entry[0][0]
 
-    # Spanish heuristics (unchanged fallback if the lexicon is absent/misses)
-    # Ends in -mente → adverb (Spanish)
-    if text_lower.endswith("mente"):
-        return Tag.ADV
+    # Unknown: what its ending usually is
+    guess = [t for t in guessed_tags(text_lower, "es") if t != Tag.PROPN]
+    return guess[0] if guess else Tag.NOUN
 
-    # Ends in -ar, -er, -ir → verb infinitive
-    if text_lower.endswith(("ar", "er", "ir")):
-        return Tag.VERB
 
-    # Ends in -ando, -iendo → gerund (participle)
-    if text_lower.endswith(("ando", "iendo")):
-        return Tag.VERB
-
-    # Ends in -ado, -ido → past participle
-    if text_lower.endswith(("ado", "ido")):
-        return Tag.VERB
-
-    # Default: noun
-    return Tag.NOUN
+def _usually_participle(text_lower: str, lang: str = "es") -> bool:
+    said = suggests(text_lower, lang)
+    f = said.get("form", {})
+    return f.get("Part", 0.0) + f.get("Ger", 0.0) > max(0.5 * sum(f.values()), 0.2)
 
 
 def tag_spanish_sentence(sentence: str, known_names=()) -> List[Word]:
@@ -719,15 +747,8 @@ def tag_spanish_sentence(sentence: str, known_names=()) -> List[Word]:
                 if st not in subtypes:
                     subtypes.append(st)
 
-            # -ando/-iendo suffix → PARTICIPLE (gerund)
-            if token_lower.endswith(("ando", "iendo")) and tag == Tag.VERB:
-                if SubType.PARTICIPLE not in subtypes:
-                    subtypes.append(SubType.PARTICIPLE)
-
-            # -ado/-ido suffix → PARTICIPLE (past participle)
-            if token_lower.endswith(("ado", "ido")) and tag == Tag.VERB:
-                if SubType.PARTICIPLE not in subtypes:
-                    subtypes.append(SubType.PARTICIPLE)
+            if tag == Tag.VERB and _usually_participle(token_lower) and SubType.PARTICIPLE not in subtypes:
+                subtypes.append(SubType.PARTICIPLE)
 
             words.append(Word(token, tag, subtypes))
             words[-1].maybe_name = bool(opens and tag != Tag.PROPN)
@@ -758,9 +779,8 @@ def tag_spanish_words(text_list: List[str]) -> List[Word]:
             if st not in subtypes:
                 subtypes.append(st)
 
-        if text_lower.endswith(("ando", "iendo", "ado", "ido")) and tag == Tag.VERB:
-            if SubType.PARTICIPLE not in subtypes:
-                subtypes.append(SubType.PARTICIPLE)
+        if tag == Tag.VERB and _usually_participle(text_lower) and SubType.PARTICIPLE not in subtypes:
+            subtypes.append(SubType.PARTICIPLE)
 
         words.append(Word(text, tag, subtypes))
 

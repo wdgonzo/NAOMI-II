@@ -31,7 +31,7 @@ warnings.filterwarnings("ignore")
 
 from naomi import treebank as TB  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
-from naomi.trees import (RELATIONS, TAG_ID, Batch, Numbers, Points, grammar_table, TreeEncoder, TreeNet, numbers, words_of)  # noqa: E402
+from naomi.trees import (IMPLIED_ID, RELATIONS, TAG_ID, Batch, Numbers, Points, grammar_table, TreeEncoder, TreeNet, numbers, words_of)  # noqa: E402
 
 REL_ID = {r: i for i, r in enumerate(RELATIONS)}
 _TABLE = TB.load_table()
@@ -48,7 +48,9 @@ def one(job):
     links = TB.project_links(conv, groups, [w.is_node for w in words])
     upos = {t.id: TB.tag_of(t, _TABLE) for t in s.toks}
     tags = {p: TAG_ID[upos[g[0]]] for p, g in enumerate(groups) if len(g) == 1 and upos[g[0]] in TAG_ID}
-    return lang, words, {p: (k.head + 1, REL_ID.get(k.label, REL_ID["MODIFICATION"])) for p, k in links.items()}, tags
+    word_at = {g[0]: p for p, g in enumerate(groups) if g}
+    unsaid = {word_at[i]: IMPLIED_ID[k] for i, k in TB.implied_subjects(s).items() if i in word_at}
+    return lang, words, {p: (k.head + 1, REL_ID.get(k.label, REL_ID["MODIFICATION"])) for p, k in links.items()}, tags, unsaid
 
 
 def load(specs, limit, cache):
@@ -70,7 +72,7 @@ def load(specs, limit, cache):
 
 class Item:
     def __init__(self, row, points, sub_id):
-        self.lang, words, links, tags = row
+        self.lang, words, links, tags, unsaid = row
         self.x = x = numbers(words, points, sub_id)
         first = {int(i): r for r, i in reversed(list(enumerate(x.word)))}
         self.gold = np.array([x.where.get((i, tags.get(i, -1)), first[i]) for i in range(x.n)])     # the reading people chose, if it is open to us
@@ -78,6 +80,7 @@ class Item:
         self.choice = np.array([(x.word == i).sum() > 1 for i in range(x.n)]) & (self.tag >= 0)
         self.dep = np.array([i for i in sorted(links) if x.node[i] and (links[i][0] == 0 or x.node[links[i][0] - 1])], dtype=np.int64)
         self.head = np.array([links[int(i)][0] for i in self.dep], dtype=np.int64)
+        self.unsaid = np.array([unsaid.get(i, -1) for i in range(x.n)], dtype=np.int64)
         self.rel = np.array([links[int(i)][1] if links[int(i)][0] else 0 for i in self.dep], dtype=np.int64)
 
 
@@ -117,8 +120,9 @@ class OtherOrder:
         rows = np.array(rows)
         word = np.array([at[int(x.word[r])] for r in rows])
         self.x = Numbers(len(order), np.ones(len(order), dtype=bool), word, x.tag[rows], x.first[rows], x.point[rows], x.name[rows],
-                         [x.subs[r] for r in rows], {(int(w), int(t)): k for k, (w, t) in enumerate(zip(word, x.tag[rows]))})
+                         [x.subs[r] for r in rows], {(int(w), int(t)): k for k, (w, t) in enumerate(zip(word, x.tag[rows]))}, x.hints[np.array(order)])
         old = np.array(order)
+        self.unsaid = it.unsaid[old]
         self.gold, self.tag, self.choice = np.array([new[r] for r in it.gold[old]]), it.tag[old], it.choice[old]
         self.dep = np.array([at[int(d)] for d in it.dep])
         self.head = np.array([at[int(h) - 1] + 1 if h else 0 for h in it.head])
@@ -165,17 +169,20 @@ def forward(net, points, n_sub, its, grammar=None, predicted=False):
         pick = [np.array([it.x.where.get((i, int(a[b, i])), it.gold[i]) for i in range(it.x.n)]) for b, it in enumerate(its)]
     else:
         pick = [it.gold for it in its]
-    allowed = bt.allowed(pick)
-    H, arc = net.arcs(bt.inputs(pick), bt.lens, bt.node, allowed)
+    allowed, inp = bt.allowed(pick), bt.inputs(pick)
+    H, arc = net.arcs(inp, bt.lens, bt.node, allowed)
+    ub = torch.tensor([b for b, it in enumerate(its) for i in range(it.x.n) if it.unsaid[i] >= 0], dtype=torch.long)
+    ui = torch.tensor([i for it in its for i in range(it.x.n) if it.unsaid[i] >= 0], dtype=torch.long)
+    unsaid = (net.implied(H, inp, ub, ui), torch.tensor([int(v) for it in its for v in it.unsaid if v >= 0], dtype=torch.long), ub)
     b = torch.tensor(np.concatenate([np.full(len(it.dep), k) for k, it in enumerate(its)]))
     d, h, r = (torch.from_numpy(np.concatenate([getattr(it, f) for it in its])) for f in ("dep", "head", "rel"))
-    return lp[tb, ti], tg, arc, H, allowed, b, d, h, r
+    return lp[tb, ti], tg, arc, H, allowed, b, d, h, r, unsaid
 
 
 def loss_of(net, points, n_sub, its):
-    tl, tg, arc, H, allowed, b, d, h, r = forward(net, points, n_sub, its)
+    tl, tg, arc, H, allowed, b, d, h, r, (ul, ug, _b) = forward(net, points, n_sub, its)
     lt = F.nll_loss(tl, tg) if len(tg) else 0.0
-    return lt - arc[b, d, h].mean() + F.nll_loss(net.rels(H, allowed, b, d, h), r)
+    return lt + (F.nll_loss(ul, ug) if len(ug) else 0.0) - arc[b, d, h].mean() + F.nll_loss(net.rels(H, allowed, b, d, h), r)
 
 
 @torch.no_grad()
@@ -188,7 +195,7 @@ def score(net, points, n_sub, items, grammar=None):
     t = defaultdict(lambda: np.zeros(6))
     for ids in batches(items, 1500):
         its = [items[i] for i in ids]
-        tl, tg, arc, H, allowed, b, d, h, r = forward(net, points, n_sub, its, grammar, predicted=True)
+        tl, tg, arc, H, allowed, b, d, h, r, (ul, ug, ub) = forward(net, points, n_sub, its, grammar, predicted=True)
         A = arc.numpy()
         got = torch.zeros(len(its), arc.shape[1], dtype=torch.long)
         for k, it in enumerate(its):
@@ -205,11 +212,16 @@ def score(net, points, n_sub, items, grammar=None):
             m = bb == k
             t[it.lang] += [m.sum(), right[m].sum(), both[m].sum(), 0, 0, bool(m.any() and right[m].all())]
             t[it.lang + "_n"][0] += 1
+        ug, up = ug.numpy(), ul.argmax(-1).numpy()
+        t["unsaid"][:4] += [(ug > 0).sum(), ((ug > 0) & (up > 0)).sum(), ((ug > 0) & (up == ug)).sum(), ((ug == 0) & (up > 0)).sum()]
         ok = (tl.argmax(-1) == tg).numpy()
         t["all"][3:5] += [len(ok), ok.sum()]
     net.train()
     out = {k: {"head": round(v[1] / v[0], 4), "head_and_relation": round(v[2] / v[0], 4), "whole_tree": round(v[5] / t[k + "_n"][0], 4)}
-           for k, v in t.items() if not k.endswith("_n") and k != "all"}
+           for k, v in t.items() if not k.endswith("_n") and k not in ("all", "unsaid")}
+    u = t["unsaid"]
+    out["implied_subjects"] = {"found": round(u[1] / max(u[0], 1), 3), "found_and_right_kind": round(u[2] / max(u[0], 1), 3),
+                               "right_when_added": round(u[1] / max(u[1] + u[3], 1), 3)}
     out["tag_of_open_words"] = round(t["all"][4] / max(t["all"][3], 1), 4)
     return out
 
@@ -239,7 +251,7 @@ def main():
         print(json.dumps(score(enc.net, enc.points, len(enc.sub_id), items, a.grammar)))
         return
     train = load(a.train, a.limit, a.cache and a.cache + ".train")
-    subs = Counter(s for _l, ws, _k, _t in train for w in ws for o in w.options for s in o.subtypes)
+    subs = Counter(s for _l, ws, *_ in train for w in ws for o in w.options for s in o.subtypes)
     sub_id = {s: i for i, s in enumerate(sorted(s for s, n in subs.items() if n >= 20))}
     points = Points(usvs)
     t0 = time.time()
@@ -283,7 +295,7 @@ def main():
                 stop = True
                 break
         s = score(net, points, len(sub_id), D)
-        m = float(np.mean([v["head_and_relation"] for v in s.values() if isinstance(v, dict)]))
+        m = float(np.mean([v["head_and_relation"] for v in s.values() if isinstance(v, dict) and "head_and_relation" in v]))
         print(f"epoch {ep} {(time.time() - t0) / 60:.1f} min loss {tot / (k + 1):.3f} {json.dumps(s)}", flush=True)
         if m > best:
             best = m
