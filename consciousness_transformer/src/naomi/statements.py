@@ -11,6 +11,7 @@ See dev/design/THOUGHT_LOOP_DESIGN.md sections 3-5.
 from __future__ import annotations
 
 import copy
+from functools import cached_property
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
@@ -39,7 +40,10 @@ MODAL = ("CAN", "MAYBE", "IF")      # on a verb's own helper: said to be possibl
 CARRIES = (AX_SOMEONE, AX_SOMETHING, AX_SOME, AX_ALL, AX_UNKNOWN, AX_IF, AX_AND, AX_NOT, AX_MINE, "CAN", "MAYBE")
 
 R_SUBJECT, R_OBJECT, R_INDIRECT, R_COORD = "SUBJECT", "OBJECT", "INDIRECT_OBJECT", "COORDINATION"
+R_COMPLEMENT = "COMPLEMENT"
 MARK_PAST_PARTICIPLE = "PAST_PARTICIPLE"
+R_SUBORDINATE, MARK_LINKER = "SUBORDINATION", "FRONT_LINKER"
+PRONOUN, VERBAL = "PRON", ("VERB", "AUX")
 PERSON = "person.n.01"
 
 Identity = Tuple[str, ...]
@@ -90,6 +94,12 @@ class Operators:
     def is_a(self, sense: Optional[str], category: Optional[str]) -> bool:
         """Read off USVS: does ``sense`` lie on the axis of ``category``?"""
         return bool(sense and category) and self.usvs.is_a(sense, category)
+
+    @cached_property
+    def having(self) -> Optional[str]:
+        """The function-word meaning that is possession and nothing else."""
+        ids = sorted(s for s in self.usvs.sense_ids if s.startswith(FN_PREFIX))
+        return next((s for s in ids if set(self.usvs.sense_signature(s)) == {AX_MINE}), None)
 
     def is_variable(self, n: Node) -> bool:
         """Fill this in: a person or thing marked as some or all."""
@@ -285,7 +295,10 @@ def view(tree: Tree, ops: Operators) -> Tree:
                     kids[k] = _with(c, c.children, R_INDIRECT if R_OBJECT in rels else R_OBJECT)
                 elif is_operator(c) and len(c.children) == 1 and ops.has(c, AX_NEAR) and ops.has(c, AX_BECAUSE):
                     kids[k] = _with(c.children[0], c.children[0].children, R_SUBJECT)
-        return _with(n, [c for c in kids if not ops.is_plain_helper(c)])
+        out = _with(n, [c for c in kids if not ops.is_plain_helper(c)])
+        if ops.having and n.pos in VERBAL and is_operator(n) and ops.has(n, AX_MINE) and not ops.has(n, AX_BE):       # "had" and "has" are the point of "have"
+            out.senses, out.sense = [ops.having], ops.having
+        return out
 
     return Tree(tree.sentence, go(tree.root), tree.source, tree.diagnostics)
 
@@ -293,7 +306,41 @@ def view(tree: Tree, ops: Operators) -> Tree:
 def assertions(tree: Tree, ops: Operators) -> List[Tree]:
     """Everything a stored sentence states, one statement each, as the loop reads it."""
     v = view(tree, ops)
-    return [Tree(v.sentence, r, v.source, v.diagnostics) for r in split_and(v.root, ops)]
+    return [Tree(v.sentence, r, v.source, v.diagnostics) for r in split_and(v.root, ops) + said_of_it(v, ops)]
+
+
+def said_of_it(tree: Tree, ops: Operators) -> List[Node]:
+    """What a sentence says beside its main point, in a clause about somebody it mentions: "there was a fisherman who lived in
+    a hut" also says that a fisherman lived in a hut. Only where the sentence itself is stated of a particular one: not under
+    "if" or "not", not of everybody, somebody or nobody ("someone who sleeps", "no man who")."""
+    if split_conditional(tree, ops) is not None or clause_of(tree.root, ops).negated:
+        return []
+    out = []
+
+    def go(n: Node, head: Optional[Node]) -> None:
+        if n.rel == R_SUBORDINATE and head is not None and n.pos in VERBAL and head.pos not in VERBAL and not (
+                ops.is_variable(head) or ops.is_anaphor(head) or any(ops.has(c, AX_NOT, AX_UNKNOWN, AX_ALL) for c in head.children)):
+            for i, c in enumerate(n.children):
+                if c.pos == PRONOUN and MARK_LINKER in c.subtypes and not c.children and c.rel in (R_SUBJECT, R_OBJECT):
+                    whom = _with(head, [k for k in head.children if k is not n], c.rel)
+                    out.extend(split_and(_with(n, n.children[:i] + [whom] + n.children[i + 1:], tree.root.rel), ops))
+                    break
+        for c in n.children:
+            go(c, n)
+    go(tree.root, None)
+    return out
+
+
+def gist(tree: Tree, ops: Operators) -> frozenset:
+    """Who did what to whom, and whether it is denied, as token positions. Two readings of a sentence with the same gist differ
+    only in where they hang something beside it."""
+    out = []
+    for t in assertions(tree, ops):
+        parts = split_conditional(t, ops)
+        for k, c in enumerate([clause_of(t.root, ops)] if parts is None else [*parts[0], parts[1]]):
+            out.append((parts is not None and k < len(parts[0]), c.head.token_index, c.negated,
+                        frozenset((r, n.token_index) for r, n in c.args if r in (R_SUBJECT, R_OBJECT, R_INDIRECT, R_COMPLEMENT))))
+    return frozenset(out)
 
 
 _Bind = Dict[Identity, Tuple[Identity, Node]]
@@ -308,9 +355,11 @@ def _slot(n: Node, sid: int, ops: Operators) -> Optional[Identity]:
 
 
 def concept_key(n: Node, ops: Operators) -> str:
-    """What a head or concept is, without its tense: "is", "was" and "'s" are one."""
+    """What a head or concept is, without its tense: "is", "was" and "'s" are one, and so are "have" and "had"."""
     if is_operator(n) and ops.has(n, AX_BE):
         return AX_BE
+    if is_operator(n) and ops.has(n, AX_MINE) and n.pos in VERBAL:
+        return AX_MINE
     return sense_of(n) or n.lemma
 
 

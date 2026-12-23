@@ -1,7 +1,16 @@
 {
- "_doc": "UD -> project relation conversion table (DATA), version 3. Translates another annotation scheme's relation names and structural conventions into the project's tree format; it holds NO words of any language. Rules are matched top to bottom, first match wins. Fields: name = traceability name carried by every converted link; ud = full or base (before ':') deprel, or an internal pseudo-relation made by an operation; dep_upos / head_upos = UPOS lists; dep_feat = 'Key=Val' in the dependent's FEATS. 'ops' are named structural operations applied in 'op_order'. v3 changes vs the feasibility v2: leading conjunction cannot coordinate later conjuncts (coord_lift.first_conjunct_precedes_cc); a leftover conjunction is COORDINATION; relative pronouns get the parser's label (see rules rel_pron_*). Relative-pronoun rules: the project's parser (gold v7) labels subject relative pronouns SUBJECT (who 1060/1511, which 472/759) and object ones OBJECT, so the pronoun is labelled by its role in the relative clause.",
+ "_doc": "UD -> project relation conversion table (DATA), version 4. Translates another annotation scheme's relation names and structural conventions into the project's tree format; it holds NO words of any language. Rules are matched top to bottom, first match wins. Fields: name = traceability name carried by every converted link; ud = full or base (before ':') deprel, or an internal pseudo-relation made by an operation; dep_upos / head_upos = UPOS lists; dep_feat = 'Key=Val' in the dependent's FEATS. 'ops' are named structural operations applied in 'op_order'. v3 changes vs the feasibility v2: leading conjunction cannot coordinate later conjuncts (coord_lift.first_conjunct_precedes_cc); a leftover conjunction is COORDINATION; relative pronouns get the parser's label (see rules rel_pron_*). Relative-pronoun rules: the project's parser (gold v7) labels subject relative pronouns SUBJECT (who 1060/1511, which 472/759) and object ones OBJECT, so the pronoun is labelled by its role in the relative clause.",
+ "tags": [
+  {
+   "ud": "nmod:poss",
+   "upos": "PRON",
+   "tag": "DET",
+   "note": "possessives (her, their) are determiners in the project's lexicon files"
+  }
+ ],
  "op_order": [
   "drop_punct",
+  "as_marker",
   "copula_swap",
   "phrase_head_swap",
   "coord_lift"
@@ -72,6 +81,18 @@
    "note": "the first coordinator (cc) takes the place of the first conjunct in the tree; first conjunct and all conj dependents become its children. Without cc the later conjuncts hang under the first (asyndeton). A coordinator before the first conjunct is never chosen; it stays a child of that conjunct.",
    "preconj_rel": "cc:preconj",
    "coordinator_must_follow_first_conjunct": true
+  },
+  "as_marker": {
+   "ud": "advmod",
+   "dep_feat": [
+    "PronType=Int",
+    "PronType=Rel"
+   ],
+   "head_ud": [
+    "advcl"
+   ],
+   "becomes": "mark",
+   "note": "\"when someone drinks\": an adverb that opens an adverbial clause heads it, like a subordinator"
   }
  },
  "rules": [
@@ -213,7 +234,8 @@
     "compound",
     "flat",
     "flat:name",
-    "flat:foreign"
+    "flat:foreign",
+    "nmod:desc"
    ],
    "label": "DESCRIPTION",
    "name": "R13_compound_flat_DESCRIPTION"
@@ -287,8 +309,9 @@
     "NUM",
     "PRON"
    ],
-   "label": "OBJECT",
-   "name": "R20_obl_obl_tmod_NPNP_OBJECT"
+   "label": "SPECIFICATION",
+   "name": "R20_obl_bare_NPNP_SPECIFICATION",
+   "_note": "\"yesterday\", \"last night\": says when or how much, is not what the verb acts on (was OBJECT up to version 3, after the parser of that time)"
   },
   {
    "ud": [
@@ -387,6 +410,16 @@
    ],
    "label": "COMPLEMENT",
    "name": "R34_pred_AVDN_COMPLEMENT"
+  },
+  {
+   "ud": "pred",
+   "dep_upos": [
+    "ADV"
+   ],
+   "dep_feat": "PronType=Int",
+   "label": "COMPLEMENT",
+   "name": "R35a_pred_A_Int_COMPLEMENT",
+   "_note": "\"how is John\": asks for the complement"
   },
   {
    "ud": "pred",

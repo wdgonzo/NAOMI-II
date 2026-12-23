@@ -724,11 +724,6 @@ class NaomiEncoder:
     def encode(self, sentence: str) -> Tree:
         return self.decode_infos(sentence, self._infos(sentence))[0].tree
 
-    def perception_readings(self, sentence: str):
-        """All branches licensed by the controlled English perception grammar."""
-        from .perception_readings import perception_readings
-        return perception_readings(sentence, self.builder.usvs)
-
     def propose(self, sentence: str, k: int = 4) -> List[Proposal]:
         return self.propose_infos(sentence, self._infos(sentence), k)
 

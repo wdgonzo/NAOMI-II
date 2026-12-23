@@ -20,7 +20,8 @@ _SENT_END_CHARS = ".!?"
 def writing(lang: str = "en") -> dict:
     with open(_LEXICONS / f"{lang}.json", encoding="utf-8") as f:
         w = json.load(f).get("writing", {})
-    return {k: frozenset(w.get(k, ())) for k in ("endings", "begin_with_apostrophe", "abbreviations")}
+    return {**{k: frozenset(w.get(k, ())) for k in ("endings", "begin_with_apostrophe", "abbreviations")},
+            "written_together": w.get("written_together", {})}
 
 
 def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
@@ -87,7 +88,11 @@ def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang: str = "en"
             if end is None:
                 break
             word, tail = word[:-len(end)], [word[-len(end):]] + tail
-        out += [word, *tail] + (["'"] if closes else [])
+        parts, at = [], 0
+        for part in how["written_together"].get(word.lower(), (word,)):         # "cannot" is two words
+            parts.append(word[at:at + len(part)])
+            at += len(part)
+        out += [*parts, *tail] + (["'"] if closes else [])
     return out
 
 

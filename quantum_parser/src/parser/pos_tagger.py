@@ -215,7 +215,7 @@ def is_bare_name_token(text_lower: str) -> bool:
         return False
     if w in WORD_TAG_DICT or w in AMBIGUOUS_WORDS:
         return False
-    if lexicon_entry(w):
+    if lexicon_entry(w) or any(t != Tag.PROPN for t in counted_tags(w)[:1]):
         return False
     return True
 
@@ -406,6 +406,83 @@ def _set_tag(w: Word, tag: Tag) -> None:
         w.subtypes = subtypes_for(w.text, tag)
 
 
+# ---- every reading of a word, for any language ----------------------------------------------------
+_forms: Dict[str, dict] = {}
+
+
+def forms(lang: str) -> Dict[str, list]:
+    """word -> [[tag, base form, count], ...], most frequent first, counted from annotated text
+    (scripts/build_forms.py -> lexicons/<lang>_forms.json.gz); empty for a language that has no such file."""
+    if lang not in _forms:
+        try:
+            with gzip.open(os.path.join(_LEXICONS_DIR, f"{lang}_forms.json.gz"), "rb") as f:
+                _forms[lang] = json.load(f)["words"]
+        except (OSError, ValueError):
+            _forms[lang] = {}
+    return _forms[lang]
+
+
+def counted_tags(text_lower: str, lang: str = "en") -> List[Tag]:
+    """Parts of speech this spelling was seen with at least 3 times and in 3 of 100 cases, most frequent first."""
+    seen = forms(lang).get(text_lower, ())
+    total, by_tag = sum(n for _t, _lemma, n in seen), {}
+    for t, _lemma, n in seen:
+        by_tag[t] = by_tag.get(t, 0) + n
+    return [Tag[t] for t, n in sorted(by_tag.items(), key=lambda x: -x[1]) if n >= 3 and n >= 0.03 * total]
+
+
+_closed: Dict[str, tuple] = {}
+
+
+def closed_class(lang: str):
+    """(tags, ambiguous tags, subtypes) of ``lexicons/<lang>.json``."""
+    if lang not in _closed:
+        _closed[lang] = _load_closed_class(lang)
+    return _closed[lang]
+
+
+def tag_by_files(sentence: str, lang: str, known_names=()) -> List[Word]:
+    """Tag a sentence of a language that has nothing but its files: the closed-class lexicon, then counted forms; a capital
+    inside the sentence is a name, and what is not known at all is a noun."""
+    tags, _amb, subs = closed_class(lang)
+    words, start = [], True
+    for token in sentence.split():
+        low = token.lower()
+        counted = counted_tags(low, lang)
+        letters = any(ch.isalnum() for ch in token)
+        capital, opens = token[:1].isupper(), start
+        start = start and not letters
+        if not letters:
+            tag = Tag.PUNCT
+        elif low in known_names or (capital and not opens and low not in tags):
+            tag = Tag.PROPN
+        else:
+            tag = tags.get(low) or (counted[0] if counted else Tag.NUM if looks_like_number(low) else Tag.PROPN if capital else Tag.NOUN)
+        words.append(Word(token, tag, list(subs.get(low, []))))
+        words[-1].maybe_name = capital and opens and tag not in (Tag.PROPN, Tag.PUNCT)
+    return words
+
+
+def readings_of(word: Word, lang: str = "en") -> List[Tuple[Tag, List[SubType]]]:
+    """Every part of speech this word may have here, each with the subtypes it has in that reading; the tagger's own choice
+    comes first. Nothing is decided: that is for the grammar or the encoder."""
+    low, tags = word.text.lower(), [word.pos]
+    if word.pos != Tag.PUNCT and not (word.pos == Tag.PROPN and word.text[:1].isupper() and not word.maybe_name):
+        if lang == "en":
+            tags += get_possible_tags(word)
+        else:
+            tags += closed_class(lang)[1].get(low, []) + [t for t, _s in (es_lexicon_entry(low) if lang == "es" else None) or ()] + [Tag.PROPN] * bool(word.maybe_name)
+        tags += [t for t in counted_tags(low, lang) if t != Tag.PROPN or word.maybe_name]
+    if lang == "en":
+        return [(t, list(word.subtypes) if t == word.pos else retagged_subtypes(word, t)) for t in dict.fromkeys(tags)]
+    if lang != "es":
+        return [(t, list(word.subtypes)) for t in dict.fromkeys(tags)]
+    old = es_lexicon_subtypes(low, word.pos)
+    kept = [st for st in word.subtypes if st not in old]
+    return [(t, list(word.subtypes) if t == word.pos else kept + [st for st in es_lexicon_subtypes(low, t) if st not in kept])
+            for t in dict.fromkeys(tags)]
+
+
 def subtypes_for(token: str, tag: Tag) -> List[SubType]:
     """Closed-class subtypes of the word plus the open-class ones of this part of speech."""
     low = token.lower()
@@ -467,6 +544,11 @@ def simple_tag(text: str) -> Tag:
     # Bare digit sequence/date -> NUM, never an open-class fallback.
     if looks_like_number(text_lower):
         return Tag.NUM
+
+    # Not in the lexicon, but counted in annotated text ("than", "yeah")
+    counted = counted_tags(text_lower)
+    if counted:
+        return counted[0]
 
     # Uncovered alphabetic token -> assume proper name (PROPN).
     if text_lower.isalpha():
@@ -575,6 +657,9 @@ def simple_tag_spanish(text: str) -> Tag:
     # sense-count-ordered default (see build_parser_lexicon.py --lang spa's
     # docstring for why this is a weaker MFS proxy than English's frequency
     # order).
+    counted = counted_tags(text_lower, "es")
+    if counted:
+        return counted[0]
     entry = es_lexicon_entry(text_lower)
     if entry:
         return entry[0][0]
@@ -614,9 +699,14 @@ def tag_spanish_sentence(sentence: str, known_names=()) -> List[Word]:
     tokens = sentence.split()
 
     words = []
+    start = True                # the first word has a capital whatever it is
     for token in tokens:
         if token.strip():  # Skip empty tokens
-            tag = Tag.PROPN if token.lower() in known_names else simple_tag_spanish(token)
+            low = token.lower()
+            opens = start and token[:1].isupper()
+            start = start and not token[:1].isalpha()
+            covered = low in SPANISH_WORD_TAG_DICT or low in forms("es") or es_lexicon_entry(low)
+            tag = Tag.PROPN if low in known_names else simple_tag_spanish(low if opens and covered else token)
 
             # Look up subtypes from Spanish dictionary
             subtypes = SPANISH_WORD_SUBTYPES.get(token.lower(), []).copy()
@@ -640,6 +730,7 @@ def tag_spanish_sentence(sentence: str, known_names=()) -> List[Word]:
                     subtypes.append(SubType.PARTICIPLE)
 
             words.append(Word(token, tag, subtypes))
+            words[-1].maybe_name = bool(opens and tag != Tag.PROPN)
 
     return words
 

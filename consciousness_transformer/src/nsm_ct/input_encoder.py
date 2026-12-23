@@ -155,7 +155,10 @@ def _install_spanish_prep_relation() -> None:
     global _spanish_prep_relation_installed
     if _spanish_prep_relation_installed:
         return
-    from . import clause as _clause
+    try:
+        from . import clause as _clause
+    except ImportError:         # archived with the old clause pipeline; the grammar itself does not need it
+        return
     _clause._PREP_RELATION.update(_SPANISH_PREP_RELATION)
     _spanish_prep_relation_installed = True
 

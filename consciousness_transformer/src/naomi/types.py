@@ -94,6 +94,8 @@ class ReadResult:
     tree: Optional[Tree] = None
     source: str = SOURCE_NONE       # "parser" | "encoder_v6_legacy" | "none"
     seconds: float = 0.0
+    sure: float = 1.0               # how sure the reader is of ``tree`` among the ways it saw to read the sentence
+    others: List[tuple] = field(default_factory=list)   # those other ways: (Tree, probability), likeliest first
 
 
 @dataclass

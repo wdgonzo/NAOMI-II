@@ -23,14 +23,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from .tree import ROOT_TOKEN, attach_graph, tree_from_dict, tree_to_dict
+from .tree import ROOT_TOKEN, attach_graph, reading_confidence, tree_from_dict, tree_to_dict
 from .types import (KIND_NAME, KIND_WORD, REL_ROOT, REL_UNATTACHED, SOURCE_NONE,
                     SOURCE_PARSER, Node, ReadResult, Tree)
 
 CT_DIR = Path(__file__).resolve().parents[2]  # .../consciousness_transformer
 
 PARSER_MAX_HYPOTHESES = 4000
-DEFAULT_ENCODER_CKPT = "runs/naomi_encoder/usvs3_best.pt"
+DEFAULT_ENCODER_CKPT = "runs/trees_2026-12-22/best.pt"
 SOURCE_ENCODER = "encoder"
 # tagger categories (the pipeline's own UPOS names) -> WordNet part-of-speech letters (lexicon access)
 _WN_POS = {"NOUN": "n", "VERB": "v", "ADJ": "a", "ADV": "r"}
@@ -61,9 +61,30 @@ def normalize(text: str, keep_case: bool = False, lang: str = "en") -> str:
     return " ".join(_tokenize_words(text, keep_case, lang))
 
 
+def tagger(lang: str = "en"):
+    """(tag a sentence, every reading of a tagged word) for the language."""
+    if str(CT_DIR.parent / _PARSER_DIR) not in sys.path:
+        sys.path.insert(0, str(CT_DIR.parent / _PARSER_DIR))
+    from src.parser import pos_tagger as T
+    own = {"en": T.tag_sentence, "es": T.tag_spanish_sentence}
+    return own.get(lang) or (lambda text, names=(): T.tag_by_files(text, lang, names)), T.readings_of
+
+
+@lru_cache(maxsize=None)
+def _wordnet_of(lang: str) -> str:
+    """Which wordnet has this language's words (its meanings are the same points: they are the same synsets)."""
+    with open(CT_DIR.parent / _PARSER_DIR / _LEXICON_DIR / f"{lang}.json", encoding="utf-8") as f:
+        return json.load(f).get("wordnet", "eng")
+
+
 # --------------------------------------------------------------------------- wordnet
 @lru_cache(maxsize=50000)
-def _wn_lemmas(token: str, pos: Optional[str]) -> Tuple[str, ...]:
+def _wn_lemmas(token: str, pos: Optional[str], lang: str = "en") -> Tuple[str, ...]:
+    if _wordnet_of(lang) != "eng":
+        tagger(lang)
+        from src.parser.pos_tagger import forms
+        found = [lem for t, lem, _n in forms(lang).get(token, ()) if pos in (None, _WN_POS.get(t), "v" if t == "AUX" else None)]
+        return tuple(dict.fromkeys(found)) or (token,)
     try:
         from nltk.corpus import wordnet as wn
         out: List[str] = []
@@ -84,18 +105,18 @@ def _wn_lemma(token: str, pos: Optional[str]) -> str:
 
 
 @lru_cache(maxsize=50000)
-def _wn_senses(lemma: str, pos: Optional[str], strict_pos: bool = False) -> Tuple[str, ...]:
+def _wn_senses(lemma: str, pos: Optional[str], strict_pos: bool = False, lang: str = "en") -> Tuple[str, ...]:
     try:
         from nltk.corpus import wordnet as wn
-        ss = []
+        ss, w = [], _wordnet_of(lang)
         if pos:
-            ss = list(wn.synsets(lemma, pos=pos))
+            ss = list(wn.synsets(lemma, pos=pos, lang=w))
             if pos == "a":
-                ss += list(wn.synsets(lemma, pos="s"))
+                ss += list(wn.synsets(lemma, pos="s", lang=w))
         # Every meaning of this part of speech; those of others only if it has none (and never with ``strict_pos``).
         # Nothing is cut off here: which one it is, is decided where the statement is used (naomi.senses).
         if not ss and not (strict_pos and pos):
-            ss = wn.synsets(lemma)
+            ss = wn.synsets(lemma, lang=w)
         return tuple(s.name() for s in ss)
     except Exception:
         return ()
@@ -132,8 +153,8 @@ def sense_candidates(token: str, lemma: str, wn_pos: Optional[str], pos: Optiona
         if lm and lm not in lemmas:
             lemmas.append(lm)
     if len(lemmas) <= 1:
-        return list(_wn_senses(lemma, wn_pos, strict_pos=strict_pos))
-    per_lemma = [list(_wn_senses(lm, wn_pos, strict_pos=strict_pos)) for lm in lemmas]
+        return list(_wn_senses(lemma, wn_pos, strict_pos, lang))
+    per_lemma = [list(_wn_senses(lm, wn_pos, strict_pos, lang)) for lm in lemmas]
     merged: List[str] = []
     max_len = max((len(xs) for xs in per_lemma), default=0)
     for idx in range(max_len):
@@ -151,7 +172,7 @@ def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optiona
         return Node(rel=rel, token=token, token_index=idx, lemma=token, pos=pos, kind=KIND_NAME,
                     label=label, subtypes=subs)
     lemma_pos = _WN_POS.get(pos) or ("v" if pos == "AUX" else None)
-    lemmas = _wn_lemmas(token, lemma_pos) if lemma_pos else (token,)
+    lemmas = _wn_lemmas(token, lemma_pos, lang) if lemma_pos else (token,)
     if len(lemmas) > 1 and any(st in _INFLECTED_SUBS for st in subs):
         non_surf = [lm for lm in lemmas if lm != token]
         surf = [lm for lm in lemmas if lm == token]
@@ -168,11 +189,12 @@ def synthetic_root() -> Node:
 
 class Reader:
     def __init__(self, lang: str = "en", encoder_ckpt: str = DEFAULT_ENCODER_CKPT,
-                 parser_seconds: float = 5.0, cache_path: Optional[str] = None,
+                 parser_seconds: Optional[float] = None, cache_path: Optional[str] = None,
                  use_parser: bool = True, use_encoder: bool = True):
         self.lang = lang
         self.encoder_ckpt = self._resolve(encoder_ckpt)
-        self.parser_seconds = float(parser_seconds)
+        # where the learned encoder stands by, a sentence that takes the grammar long is better left to it
+        self.parser_seconds = float(parser_seconds if parser_seconds is not None else 2.0 if use_encoder else 5.0)
         self.use_parser, self.use_encoder = use_parser, use_encoder
         self.cache_path = self._resolve(cache_path) if cache_path else None
         self._parser = None
@@ -226,13 +248,12 @@ class Reader:
         return self._parser
 
     def _get_encoder(self):
+        """The learned encoder (naomi.trees): one for all languages."""
         if self._enc is None:
-            from .encoder import NaomiEncoder, checkpoint_is_compatible
-            usvs = _sense_space()
-            if self.encoder_ckpt.exists() and checkpoint_is_compatible(str(self.encoder_ckpt), usvs):
-                self._enc = NaomiEncoder.load(str(self.encoder_ckpt), usvs=usvs)
-                return self._enc
-            raise FileNotFoundError(f"no compatible encoder checkpoint found at {self.encoder_ckpt}")
+            from .trees import TreeEncoder
+            if not self.encoder_ckpt.exists():
+                raise FileNotFoundError(f"no encoder checkpoint at {self.encoder_ckpt}")
+            self._enc = TreeEncoder.load(str(self.encoder_ckpt), usvs=_sense_space())
         return self._enc
 
     def tag_full(self, norm: str) -> Tuple[List[str], List[str], List[List[str]]]:
@@ -336,31 +357,22 @@ class Reader:
             return None
         return ReadResult(sentence=sentence, tree=t, source=SOURCE_PARSER, seconds=time.perf_counter() - t0)
 
-    def read_encoder(self, sentence: str, sentence_index=None) -> ReadResult:
-        """Stage-A learned encoder reading (single-root Tree with all non-PUNCT tokens)."""
-        def build():
-            enc = self._get_encoder()
-            norm = normalize(sentence, lang=self.lang)
-            tokens, pos, subs = self.tag_full(norm)
-            from .encoder import TokenInfo
-            infos = []
-            for i, t in enumerate(tokens):
-                if pos[i] == _PUNCT_POS:
-                    infos.append(TokenInfo(t, pos[i], list(subs[i]), KIND_WORD, [], t))
-                else:
-                    n = make_node(REL_UNATTACHED, t, i, pos[i], None, subs[i], self.lang)
-                    infos.append(TokenInfo(t, pos[i], list(subs[i]), n.kind, list(n.senses), n.lemma))
-            if not any(inf.is_node for inf in infos):
-                return None
-            return enc.decode_infos(sentence, infos)[0].tree
+    def read_encoder(self, sentence: str, sentence_index=None, given: Optional[Tree] = None) -> ReadResult:
+        """The learned encoder's reading, with the other ways it sees to read the sentence. ``given``: the grammar's own tree,
+        which is weighed with the encoder's."""
         t0 = time.perf_counter()
-        try:
-            t = self._cached_tree("te2", sentence, build)
-        except Exception:
-            t = None
-        if t is None:
-            return ReadResult(sentence=sentence, source=SOURCE_NONE, seconds=time.perf_counter() - t0)
-        return ReadResult(sentence=sentence, tree=t, source=SOURCE_ENCODER, seconds=time.perf_counter() - t0)
+        key = f"te4{self.lang}{given is not None}{self._names_key()}|{sentence}"
+        if key not in self._cache:
+            try:
+                got = self._get_encoder().readings(sentence, self.lang, self._names, given=given)
+            except FileNotFoundError:
+                got = []
+            self._cache_put(key, {"trees": [[tree_to_dict(r.tree), r.prob] for r in got]})
+        trees = [(tree_from_dict(t), p) for t, p in self._cache[key]["trees"]]
+        spent = time.perf_counter() - t0
+        if not trees:
+            return ReadResult(sentence=sentence, source=SOURCE_NONE, seconds=spent)
+        return ReadResult(sentence=sentence, tree=trees[0][0], source=trees[0][0].source, seconds=spent, sure=trees[0][1], others=trees[1:])
 
     def _certain_names(self, words) -> set:
         if not self._uses_case:
@@ -374,25 +386,20 @@ class Reader:
         return "|" + ",".join(self._names) if self._names else ""
 
     def read(self, sentence: str, sentence_index=None, known_names=()) -> ReadResult:
-        """Parser tree; the stage-A encoder's tree if the parser fails. ``known_names``: words already met as names
+        """The likeliest tree and the other ways to read the sentence (``others``). The grammar proposes a tree; if it placed
+        every word, that tree is weighed with those of the learned encoder, otherwise only theirs count. ``known_names``: words already met as names
         (``Memory.names()``, or the rest of the text), which settles a capital at the start of the sentence."""
         if self.use_parser:
             here = set(normalize(sentence, lang=self.lang).split())
             self._names = tuple(sorted((here & {n.lower() for n in known_names}) | self._certain_names(here)))
-        if self.use_parser:
-            rr = self.read_parser(sentence, sentence_index)
-            if rr is not None:
-                return rr
+        rr = self.read_parser(sentence, sentence_index) if self.use_parser else None
         if self.use_encoder:
-            rr = self.read_encoder(sentence, sentence_index)
-            if rr.tree is not None:
-                return rr
-        return ReadResult(sentence=sentence, source=SOURCE_NONE)
+            whole = rr is not None and reading_confidence(rr.tree) == 1.0
+            learned = self.read_encoder(sentence, sentence_index, rr.tree if whole else None)
+            if learned.tree is not None:
+                return learned
+        return rr if rr is not None else ReadResult(sentence=sentence, source=SOURCE_NONE)
 
     def read_question(self, question: str) -> ReadResult:
         """Alias of :meth:`read`: questions get no special treatment here."""
         return self.read(question)
-
-    def read_readings(self, sentence: str, **kwargs):
-        """Emit an unranked ReadingBundle of valid USVS reading trees via NaomiEncoder."""
-        return self._get_encoder().propose_readings(sentence, **kwargs)

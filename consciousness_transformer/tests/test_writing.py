@@ -10,6 +10,7 @@ from nsm_ct.corpus_text import _split_raw_sentences, _tokenize_words, writing
     ("They'd say 'no' again.", "they 'd say ' no ' again ."),
     ("'Tis John's.", "'tis john 's ."),
     ("john 's dog does n't bark .", "john 's dog does n't bark ."),       # already split: unchanged
+    ("Cannot he?", "can not he ?"),
     ("She wouldn't've gone", "she would n't 've gone"),
 ])
 def test_words(text, words):

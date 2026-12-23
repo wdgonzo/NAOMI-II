@@ -6,9 +6,8 @@ import re
 from pathlib import Path
 
 PKG = Path(__file__).resolve().parents[1] / "src" / "naomi"
-# Known to break the rule, not excused: it matches English sentences by length and word position (its words are in a data
-# file, the patterns are not). Open question for the owner, see RESEARCH_NOTES 2026-12-22. Do not add files here.
-SKIP_FILES: set[str] = {"perception_readings.py"}
+# Nothing is excused. Do not add files here.
+SKIP_FILES: set[str] = set()
 ALLOWED = {
     # internal structure tags / dict keys / dataclass field names
     "word", "name", "parser", "none", "fail", "nodes", "edges", "roots", "tree", "sentence", "source",
@@ -76,6 +75,9 @@ ALLOWED = {
     'selected', 'semantic_goal', 'slot_', 'source_ids', 'source_kind', 'source_node', 'source_order', 'sources', 'sparse', 'stmt',
     'sum', 'tags', 'target', 'target_kind', 'target_node', 'teach', 'thought_loop', 'trace', 'types', 'unknown_weights',
     'unresolved_type', 'unusable', 'version', 'weights', 'width', 'with_axes',
+    # naomi.trees and the readings memory keeps: keys of the language files, of the conversion table and of the checkpoint;
+    # language codes
+    'readings', 'eng', 'es', 'wordnet', 'grammar', 'grammar_weight', 'as_marker', 'tag', 'becomes', 'head_ud', 'axes',
     # naomi.referents and the links memory keeps: feature names, record keys, a rule name
     'given', 'refers', 'sure', 'record', 'at', 'said', 'instead', 'referents', 'words', 'total', 'distance', 'same_sentence', 'subject', 'same_place', 'pronoun', 'fits_count', 'person', 'many', 'times', 'same_event', 'inside', 'chain_agrees', 'chain_disagrees', 'solid', 'just_before', 'fresh', 'none_thing', 'none_thing_subject', 'none_thing_alone', 'none_many', 'none_crowd', 'none_thing_crowd', 'thing_',
 }

@@ -285,3 +285,11 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 - **`runs/write_loop_typed_2026-12-22/best.pt`** (26 MB) - use this one. `main_seed0` trained on for 2,600 + 1,300 steps on CPU
   (`scripts/train_write_loop.py --start-from ... --typed 0.6`). Matches the USVS in `data/usvs`. Load: `WriteLoop.load(path, usvs, "cpu")`.
 - `eval.json`, `progress.json`, `train.log` (second round), `first_round_*` - test panels and logs.
+
+## Tree encoder and pronouns (2026-12-22, branch Claude_Redemption)
+
+- **`runs/trees_2026-12-22/best.pt`** (8.6 MB) - the encoder `naomi.reader.Reader` uses, for all languages. Trained with `scripts/train_trees.py`
+  on UD English EWT + GUM and Spanish AnCora (12,500 sentences per file at most), 40 min limit, seed 0. The treebanks are not in the repository.
+  Replaces `runs/naomi_encoder/usvs3_best.pt`, which no longer loads.
+- `data/referents/weights.json` - pronoun chooser, `scripts/train_referents.py`.
+- `quantum_parser/lexicons/{en,es}_forms.json.gz` - word class counts from UD EWT (CC BY-SA 4.0) and AnCora (CC BY 4.0), `quantum_parser/scripts/build_forms.py`.

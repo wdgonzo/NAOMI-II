@@ -4,7 +4,10 @@
 "extends_usvs": "e0daef638b640dd5",
 "doc": "Closed-class lexicon: serves the parser (tag/ambiguous/subtype) and USVS (readings.dims). dims weights in [0,1] over named USVS axes; j=true marks a judgment call (j_dims = which weights). Entries without readings are open-class words the parser table lists: they keep their WordNet placement.",
 "structural_classes": {},
-"writing": {"_doc": "How this language is written; see en.json.", "endings": [], "begin_with_apostrophe": [], "abbreviations": ["sr", "sra", "srta", "dr", "dra", "ud", "uds", "etc", "prof", "gral", "núm"]},
+"grammar": "spanish",
+"grammar_weight": 0,
+"wordnet": "spa",
+"writing": {"written_together": {}, "_doc": "How this language is written; see en.json.", "endings": [], "begin_with_apostrophe": [], "abbreviations": ["sr", "sra", "srta", "dr", "dra", "ud", "uds", "etc", "prof", "gral", "núm"]},
 "entries": {
 "el": {"tag": "DET", "subtype": ["MASCULINE", "SINGULAR"], "readings": [{"pos": ["DET"], "dims": {"KNOWN": 1.0}, "note": "grammatical gender/number deliberately not encoded"}]},
 "la": {"tag": "DET", "subtype": ["FEMININE", "SINGULAR"], "readings": [{"pos": ["DET"], "dims": {"KNOWN": 1.0}, "note": "grammatical gender/number deliberately not encoded"}]},

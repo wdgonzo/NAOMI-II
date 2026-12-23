@@ -1,0 +1,414 @@
+"""One encoder for every language: a sentence -> the trees it can have, each with a probability.
+
+The network knows no language. For each word it is given only what the language's own files say: the parts of speech the word
+can have (``lexicons/<lang>.json`` and counted forms), its structural subtypes, the USVS points of its possible meanings; and
+for each pair of words, which relations the language's grammar (``grammars/<lang>.json``) allows between them in that order.
+Spellings never reach it. Another language is another pair of files, with the same weights.
+
+Two steps, both learned: (1) a probability for each part of speech the word can have, seen in context; (2) for a choice of
+them, a head and a relation for every word. ``readings`` combines them: the likeliest trees over the likeliest choices, so that
+"I saw the man with the telescope" and "they saw her duck" come out as several trees. No word is dropped or invented: every
+non-punctuation token is a node of every tree. A word's meaning is never chosen here (see ``naomi.senses``).
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from .encoder import AFTER, BEFORE, NEG, TokenInfo, build_tree, decode_heads, tree_score
+from .grammar import REPO, build_grammar_validator, load_grammar
+from .reader import _PUNCT_POS, make_node, normalize, tagger
+from .tree import walk
+from .types import KIND_NAME, REL_ROOT, REL_UNATTACHED, Tree
+
+RELATIONS = (REL_ROOT, "APPOSITION", "COMPLEMENT", "COORDINATION", "DESCRIPTION", "INDIRECT_OBJECT", "MODIFICATION", "OBJECT", "PREPOSITION",
+             "SPECIFICATION", "SUBJECT", "SUBORDINATION")
+TAGS = ("ADJ", "ADP", "ADV", "AUX", "CCONJ", "DET", "INTJ", "NOUN", "NUM", "PART", "PRON", "PROPN", "PUNCT", "SCONJ", "SYM", "VERB", "X")
+TAG_ID = {t: i for i, t in enumerate(TAGS)}
+FACTS = 4 * len(RELATIONS)
+SENSES = 4                      # the meaning of a word before it is settled: the mean of its commonest few
+WORST = -5.0                    # no single link, nor its parts of speech together, count for more than this against such a tree: conventions may differ
+GAPS = (1, 2, 3, 4, 6, 9, 14, 22)
+
+
+@dataclass
+class Option:
+    """One word read as one part of speech."""
+    tag: str
+    subtypes: List[str]
+    lemma: str
+    senses: List[str]
+    kind: str
+
+
+@dataclass
+class Word:
+    token: str
+    options: List[Option]       # the tagger's own choice first
+
+    @property
+    def is_node(self) -> bool:
+        return self.options[0].tag != _PUNCT_POS
+
+
+def words_of(sentence: str, lang: str = "en", known_names=()) -> List[Word]:
+    tag, readings_of = tagger(lang)
+    out = []
+    for i, w in enumerate(tag(normalize(sentence, keep_case=True, lang=lang), tuple(known_names))):
+        opts = []
+        for t, subs in readings_of(w, lang):
+            names = [s.name for s in subs]
+            if t.name == _PUNCT_POS:
+                opts.append(Option(t.name, names, w.text, [], KIND_NAME))
+                continue
+            n = make_node(REL_UNATTACHED, w.text, i, t.name, None, names, lang, strict_pos=True)
+            opts.append(Option(t.name, names, n.lemma, n.senses, n.kind))
+        out.append(Word(w.text.lower(), opts))
+    return out
+
+
+@lru_cache(maxsize=None)
+def grammar_table(lang: str) -> np.ndarray:
+    """[head tag, dependent tag, side, relation]: 1 where the grammar file of the language allows it, 0.5 where it does so for
+    some subtypes only, 0 where it has no such rule."""
+    v = build_grammar_validator(load_grammar(REPO / "quantum_parser" / "grammars" / f"{language(lang)['grammar']}.json"))
+    g = np.zeros((len(TAGS), len(TAGS), 2, len(RELATIONS)), dtype=np.float32)
+    side, rel = {BEFORE: 0, AFTER: 1}, {r: i for i, r in enumerate(RELATIONS)}
+    for edges, value in ((v.subtyped_edges, 0.5), (v.allowed_edges, 1.0)):
+        for h, d, s, r in edges:
+            if h in TAG_ID and d in TAG_ID and r in rel:
+                g[TAG_ID[h], TAG_ID[d], side[s], rel[r]] = value
+    return g
+
+
+def order_facts(g: np.ndarray) -> np.ndarray:
+    """[tag, facts]: on which side, and as what, the grammar lets a word of this class take others and be taken. This is how a
+    word "knows" the word order of its language."""
+    return np.concatenate([g.max(1).reshape(len(g), -1), g.max(0).reshape(len(g), -1)], 1)
+
+
+@lru_cache(maxsize=None)
+def _order_facts_of(lang: str) -> np.ndarray:
+    return order_facts(grammar_table(lang))
+
+
+@lru_cache(maxsize=None)
+def language(lang: str) -> dict:
+    """What the language's lexicon file says about the language itself: ``grammar``, the name of its grammar file, and
+    ``grammar_weight``, the log-odds in favour of a tree in which that grammar placed every word (measured on development
+    sentences; a small grammar deserves less)."""
+    with open(REPO / "quantum_parser" / "lexicons" / f"{lang}.json", encoding="utf-8") as f:
+        d = json.load(f)
+    return {"grammar": d["grammar"], "grammar_weight": float(d.get("grammar_weight", 0.0))}
+
+
+# --------------------------------------------------------------------------- numbers for the network
+class Points:
+    """USVS points of (meanings, subtypes), kept sparse: row 0 is no meaning."""
+
+    def __init__(self, usvs):
+        self.usvs, self.row, self.idx, self.val = usvs, {}, [np.zeros(0, dtype=np.int64)], [np.zeros(0, dtype=np.float32)]
+
+    def add(self, o: Option) -> int:
+        if not o.senses or o.kind == KIND_NAME:
+            return 0
+        key = (tuple(o.senses[:SENSES]), tuple(sorted(o.subtypes)))
+        if key not in self.row:
+            vs = [v for v in (self.usvs.form_dense(s, key[1]) for s in key[0]) if v is not None]
+            m = np.mean(vs, axis=0) if vs else np.zeros(1, dtype=np.float32)
+            at = np.flatnonzero(m)
+            self.row[key] = len(self.idx)
+            self.idx.append(at.astype(np.int64))
+            self.val.append(m[at].astype(np.float32))
+        return self.row[key]
+
+
+@dataclass
+class Numbers:
+    """A sentence as arrays; ``o`` runs over (word, option)."""
+    n: int
+    node: np.ndarray
+    word: np.ndarray            # [O] which word
+    tag: np.ndarray             # [O]
+    first: np.ndarray           # [O] 1 for the tagger's own choice
+    point: np.ndarray           # [O]
+    name: np.ndarray            # [O]
+    subs: List[List[int]]       # per option
+    where: Dict[Tuple[int, int], int] = field(default_factory=dict)       # (word, tag) -> option row
+
+
+def numbers(words: Sequence[Word], points: Points, sub_id: Dict[str, int]) -> Numbers:
+    rows = [(i, k, o) for i, w in enumerate(words) for k, o in enumerate(w.options)]
+    return Numbers(len(words), np.array([w.is_node for w in words]), np.array([i for i, _k, _o in rows]),
+                   np.array([TAG_ID[o.tag] for _i, _k, o in rows]), np.array([k == 0 for _i, k, _o in rows], dtype=np.float32),
+                   np.array([points.add(o) for _i, _k, o in rows]), np.array([o.kind == KIND_NAME for _i, _k, o in rows], dtype=np.float32),
+                   [[sub_id[s] for s in o.subtypes if s in sub_id] for _i, _k, o in rows],
+                   {(i, TAG_ID[o.tag]): r for r, (i, _k, o) in enumerate(rows)})
+
+
+class Batch:
+    """``pick``: per sentence the option row chosen for each word, or None for all of them at once. ``langs``: per sentence the
+    language whose grammar file counts, or a grammar table (training makes up word orders, see scripts/train_trees.py)."""
+
+    def __init__(self, items: Sequence[Numbers], points: Points, n_sub: int, langs: Sequence):
+        self.B, self.T = len(items), max(x.n for x in items)
+        self.items, self.points, self.n_sub = items, points, n_sub
+        self.tables = [grammar_table(g) if isinstance(g, str) else g for g in langs]
+        self.facts = [_order_facts_of(g) if isinstance(g, str) else order_facts(g) for g in langs]
+        self.lens = torch.tensor([x.n for x in items])
+        self.node = torch.zeros(self.B, self.T, dtype=torch.bool)
+        for b, x in enumerate(items):
+            self.node[b, :x.n] = torch.from_numpy(x.node)
+
+    def inputs(self, pick: Optional[Sequence[np.ndarray]] = None):
+        """-> tags [B,T,2*tags + order facts], subtypes [B,T,S], name [B,T,1], and the sparse meaning (word slot, axis, value)."""
+        tags = np.zeros((self.B, self.T, 2 * len(TAGS) + FACTS), dtype=np.float32)
+        subs = np.zeros((self.B, self.T, self.n_sub), dtype=np.float32)
+        name = np.zeros((self.B, self.T, 1), dtype=np.float32)
+        ax, val, off = [], [], np.zeros(self.B * self.T, dtype=np.int64)
+        for b, x in enumerate(self.items):
+            rows = range(len(x.word)) if pick is None else pick[b]
+            many = np.bincount(x.word, minlength=x.n) if pick is None else np.ones(x.n)
+            for r in rows:
+                i, slot = x.word[r], b * self.T + x.word[r]
+                tags[b, i, x.tag[r]] = 1.0
+                if pick is None:
+                    tags[b, i, len(TAGS) + x.tag[r]] = x.first[r]
+                tags[b, i, 2 * len(TAGS):] += self.facts[b][x.tag[r]] / many[i]
+                subs[b, i, x.subs[r]] = 1.0
+                name[b, i, 0] = max(name[b, i, 0], x.name[r])
+                p = x.point[r]
+                if p:
+                    ax.append(self.points.idx[p])
+                    val.append(self.points.val[p] / np.float32(many[i]))
+                    off[slot] += len(self.points.idx[p])
+        starts = np.concatenate([[0], np.cumsum(off)[:-1]])
+        cat = (lambda xs, t: torch.from_numpy(np.concatenate(xs)) if xs else torch.zeros(0, dtype=t))
+        return (torch.from_numpy(tags), torch.from_numpy(subs), torch.from_numpy(name), cat(ax, torch.long),
+                torch.from_numpy(starts), cat(val, torch.float32))
+
+    def allowed(self, pick: Sequence[np.ndarray]) -> torch.Tensor:
+        """[B, T dependent, T head, relations] as the grammar of each sentence's language has it."""
+        t = np.full((self.B, self.T), TAG_ID[_PUNCT_POS])
+        for b, x in enumerate(self.items):
+            t[b, :x.n] = x.tag[pick[b]]
+        dep, head = t[:, :, None], t[:, None, :]
+        side = (np.arange(self.T)[:, None] > np.arange(self.T)[None, :]).astype(np.int64)[None]
+        out = np.empty((self.B, self.T, self.T, len(RELATIONS)), dtype=np.float32)
+        for b, g in enumerate(self.tables):
+            out[b] = g[head[b], dep[b], side[0]]
+        return torch.from_numpy(out)
+
+
+def gap_ids(T: int) -> torch.Tensor:
+    d = np.arange(T)[None, :] - np.arange(T)[:, None]
+    k = np.searchsorted(GAPS, np.abs(d), side="right")
+    return torch.from_numpy(np.where(d < 0, k, k + len(GAPS) + 1))
+
+
+# --------------------------------------------------------------------------- the network
+class TreeNet(nn.Module):
+    def __init__(self, n_sub: int, n_axes: int, meaning: int = 96, hidden: int = 160, tag_hidden: int = 96, arc: int = 128, rel: int = 64,
+                 drop: float = 0.3):
+        super().__init__()
+        R = len(RELATIONS)
+        self.meaning = nn.EmbeddingBag(n_axes, meaning, mode="sum", include_last_offset=False)
+        nn.init.normal_(self.meaning.weight, std=0.1)
+        self.tag_in = nn.Linear(2 * len(TAGS) + FACTS + n_sub + 1 + meaning, 128)
+        self.tag_lstm = nn.LSTM(128, tag_hidden, 1, batch_first=True, bidirectional=True)
+        self.tag_out = nn.Linear(2 * tag_hidden + 128, len(TAGS))
+        self.inp = nn.Linear(2 * len(TAGS) + FACTS + n_sub + 1 + meaning, 192)
+        self.lstm = nn.LSTM(192, hidden, 2, batch_first=True, bidirectional=True, dropout=drop)
+        self.drop = nn.Dropout(drop)
+        h = 2 * hidden
+        self.dep, self.head = nn.Linear(h, arc), nn.Linear(h, arc)
+        self.root = nn.Parameter(torch.zeros(arc))
+        self.U = nn.Parameter(torch.zeros(arc, arc))
+        nn.init.xavier_uniform_(self.U)
+        self.head_bias = nn.Linear(arc, 1)
+        self.gap = nn.Embedding(2 * (len(GAPS) + 1), 1)
+        self.rdep, self.rhead = nn.Linear(h, rel), nn.Linear(h, rel)
+        self.rroot = nn.Parameter(torch.zeros(rel))
+        self.rout = nn.Sequential(nn.Linear(3 * rel, rel), nn.ReLU(), nn.Linear(rel, R))
+        # what the grammar file allows, and how much that counts: learned, the same for every language
+        self.g_arc = nn.Linear(R + 1, 1, bias=False)
+        self.g_rel = nn.Parameter(torch.ones(R))
+        nn.init.zeros_(self.g_arc.weight)
+
+    def _read(self, x, layer, lstm, lens):
+        tags, subs, name, ax, off, val = x
+        B, T = tags.shape[:2]
+        m = self.meaning(ax, off, per_sample_weights=val).view(B, T, -1)
+        h = self.drop(F.relu(layer(torch.cat([tags, subs, name, m], -1))))
+        p = nn.utils.rnn.pack_padded_sequence(h, lens, batch_first=True, enforce_sorted=False)
+        return h, nn.utils.rnn.pad_packed_sequence(lstm(p)[0], batch_first=True, total_length=T)[0]
+
+    def tags(self, x, lens):
+        """Log-probability over the parts of speech each word can have."""
+        h, o = self._read(x, self.tag_in, self.tag_lstm, lens)
+        can = x[0][..., :len(TAGS)] > 0
+        s = self.tag_out(self.drop(torch.cat([h, o], -1)))
+        return F.log_softmax(s.masked_fill(~can & can.any(-1, keepdim=True), NEG), -1)
+
+    def arcs(self, x, lens, node, allowed):
+        """-> states, log-probabilities [B, T dependent, 1+T head]; head 0 is the top of the sentence."""
+        H = self.drop(self._read(x, self.inp, self.lstm, lens)[1])
+        T = H.shape[1]
+        d = self.drop(F.relu(self.dep(H)))
+        h = self.drop(F.relu(self.head(H)))
+        h = torch.cat([self.root.expand(len(h), 1, -1), h], 1)
+        s = torch.einsum("bid,de,bje->bij", d, self.U, h) + self.head_bias(h).transpose(1, 2)
+        some = allowed.amax(-1, keepdim=True)
+        s = torch.cat([s[:, :, :1], s[:, :, 1:] + self.gap(gap_ids(T))[..., 0] + self.g_arc(torch.cat([allowed, some], -1))[..., 0]], 2)
+        ok = torch.cat([torch.ones_like(node[:, :, None]), node[:, None, :] & ~torch.eye(T, dtype=torch.bool)], 2)
+        return H, F.log_softmax(s.masked_fill(~ok, NEG), -1)
+
+    def rels(self, H, allowed, b, dep, head):
+        """Log-probability of each relation, for triples (sentence, dependent, head as in ``arcs``)."""
+        d = F.relu(self.rdep(H))[b, dep]
+        h = torch.cat([self.rroot.expand(len(H), 1, -1), F.relu(self.rhead(H))], 1)[b, head]
+        s = self.rout(torch.cat([d, h, d * h], -1))
+        g = allowed[b, dep, (head - 1).clamp(min=0)] * (head > 0)[:, None]
+        s = s + self.g_rel * g
+        top = torch.zeros_like(s, dtype=torch.bool)
+        top[:, 0] = True
+        return F.log_softmax(s.masked_fill(top != (head == 0)[:, None], NEG), -1)
+
+
+@dataclass
+class Reading:
+    tree: Tree
+    prob: float                 # share of the readings looked at
+
+
+class TreeEncoder:
+    def __init__(self, net: TreeNet, sub_id: Dict[str, int], usvs, meta: Optional[dict] = None):
+        self.net, self.sub_id, self.points, self.meta = net.eval(), sub_id, Points(usvs), meta or {}
+
+    # ---- files: axes are saved by name, so a rebuilt USVS keeps what was learned on the axes it still has
+    def save(self, path) -> None:
+        used = np.flatnonzero(self.net.meaning.weight.detach().abs().sum(1).numpy() > 0)
+        st = {k: v.half() if v.is_floating_point() else v for k, v in self.net.state_dict().items() if k != "meaning.weight"}
+        torch.save({"state": st, "axes": [self.points.usvs.axes[i] for i in used], "meaning": self.net.meaning.weight.detach()[used].half(),
+                    "subtypes": self.sub_id, "config": self.meta.get("config", {}), "meta": self.meta}, path)
+
+    @classmethod
+    def load(cls, path, usvs) -> "TreeEncoder":
+        ck = torch.load(path, map_location="cpu", weights_only=False)
+        net = TreeNet(len(ck["subtypes"]), len(usvs.axes), **ck["config"])
+        at = {a: i for i, a in enumerate(usvs.axes)}
+        w = torch.zeros_like(net.meaning.weight)
+        for a, row in zip(ck["axes"], ck["meaning"].float()):
+            if a in at:
+                w[at[a]] = row
+        net.load_state_dict({**{k: v.float() if v.is_floating_point() else v for k, v in ck["state"].items()}, "meaning.weight": w})
+        return cls(net, ck["subtypes"], usvs, ck["meta"])
+
+    # ---- sentence -> trees
+    @torch.no_grad()
+    def readings(self, sentence: str, lang: str = "en", known_names=(), k: int = 6, words: Optional[List[Word]] = None,
+                 grammar: Optional[str] = None, given: Optional[Tree] = None) -> List[Reading]:
+        """The likeliest trees, best first; their probabilities add up to 1. ``given``: a tree the grammar built by itself
+        (every word placed). It is weighed with the others, with the language's ``grammar_weight`` in its favour."""
+        words = words_of(sentence, lang, known_names) if words is None else words
+        if not any(w.is_node for w in words):
+            return []
+        x = numbers(words, self.points, self.sub_id)
+        bt = Batch([x], self.points, len(self.sub_id), [lang if grammar is None else grammar])
+        picks = self._choices(x, self.net.tags(bt.inputs(), bt.lens)[0].numpy(), k)
+        found: Dict[tuple, Tuple[float, dict, dict, np.ndarray]] = {}
+        theirs = self._heads_of(given, x) if given is not None else None
+        if theirs is not None:
+            heads, rel, pick, unseen = theirs
+            says = language(lang)["grammar_weight"]
+            H, arc = (allowed := bt.allowed([pick])) is not None and self.net.arcs(bt.inputs([pick]), bt.lens, bt.node, allowed)
+            dep = sorted(heads)
+            r = self.net.rels(H, allowed, torch.zeros(len(dep), dtype=torch.long), torch.tensor(dep), torch.tensor([heads[i] for i in dep]))
+            tag_lp = self.net.tags(bt.inputs(), bt.lens)[0].numpy()
+            found[None] = (says + max(sum(float(tag_lp[i, x.tag[pick[i]]]) for i in dep) + WORST * unseen, WORST)
+                           + sum(max(float(arc[0, i, heads[i]]) + float(r[k, rel[i]]), WORST) for k, i in enumerate(dep)), heads, {}, pick)
+        for lp, pick in picks:
+            H, arc = (allowed := bt.allowed([pick])) is not None and self.net.arcs(bt.inputs([pick]), bt.lens, bt.node, allowed)
+            for heads in self._k_best(arc[0].numpy(), np.flatnonzero(x.node), k):
+                dep = sorted(heads)
+                r = self.net.rels(H, allowed, torch.zeros(len(dep), dtype=torch.long), torch.tensor(dep), torch.tensor([heads[i] for i in dep]))
+                best, at = r.max(-1)
+                rels = {i: RELATIONS[int(a)] for i, a in zip(dep, at)}
+                score = lp + sum(float(arc[0, i, heads[i]]) for i in dep) + float(best.sum())
+                if theirs is not None and heads == theirs[0] and all(rels[i] == RELATIONS[theirs[1][i]] for i in dep) and all(x.tag[pick[i]] == x.tag[theirs[2][i]] for i in dep):
+                    found[None] = (max(found[None][0], says + score), *found[None][1:])      # the same tree
+                    continue
+                key = (tuple(pick), tuple(sorted(heads.items())))
+                found[key] = (score, heads, rels, pick)
+        top = sorted(found.values(), key=lambda f: -f[0])[:k]
+        p = np.exp([f[0] - top[0][0] for f in top])
+        out = []
+        for q, (_s, heads, rels, pick) in zip(p / p.sum(), top):
+            if not rels:
+                out.append(Reading(given, float(q)))
+                continue
+            infos = []
+            for i, w in enumerate(words):
+                o = next(o for o in w.options if TAG_ID[o.tag] == x.tag[pick[i]])
+                infos.append(TokenInfo(w.token, o.tag, list(o.subtypes), o.kind, list(o.senses), o.lemma))
+            out.append(Reading(build_tree(sentence, infos, heads, rels), float(q)))
+        return out
+
+    @staticmethod
+    def _heads_of(tree: Tree, x: Numbers):
+        """(heads, relations, chosen parts of speech, how many of these we did not think possible) of a finished tree, or None."""
+        heads, rel, unseen = {}, {}, 0
+        pick = np.array([int(np.flatnonzero(x.word == i)[0]) for i in range(x.n)])
+        for n, _d, parent in walk(tree.root):
+            i = n.token_index
+            if i is None or i >= x.n or n.rel == REL_UNATTACHED or n.rel not in RELATIONS or not x.node[i]:
+                return None
+            heads[i] = 0 if parent is None else parent.token_index + 1
+            rel[i] = RELATIONS.index(n.rel)
+            row = x.where.get((i, TAG_ID.get(n.originally or n.pos, -1)))
+            unseen += row is None
+            pick[i] = pick[i] if row is None else row
+        return (heads, rel, pick, unseen) if len(heads) == int(x.node.sum()) else None
+
+    @staticmethod
+    def _choices(x: Numbers, lp: np.ndarray, k: int) -> List[Tuple[float, np.ndarray]]:
+        """The likeliest assignments of parts of speech: the best one, and it with one or two words read differently."""
+        opts = [sorted(((float(lp[i, x.tag[r]]), r) for r in np.flatnonzero(x.word == i)), reverse=True) for i in range(x.n)]
+        beam = [(0.0, [])]
+        for o in opts:
+            beam = sorted(((s + q, rows + [r]) for s, rows in beam for q, r in o), key=lambda b: -b[0])[:k]
+        return [(s, np.array(rows)) for s, rows in beam if s > beam[0][0] - 3.0]
+
+    @staticmethod
+    def _k_best(arc: np.ndarray, nodes: np.ndarray, k: int) -> List[Dict[int, int]]:
+        """The best tree, and the best trees in which one word has another head."""
+        slot = np.concatenate([[0], nodes + 1])
+        W = np.full((len(slot), len(slot)), NEG)
+        W[:, 1:] = arc[np.ix_(nodes, slot)].T
+
+        def solve(M):
+            h = decode_heads(M)
+            return tree_score(M, h), h
+        best = solve(W)
+        out, seen = [best], {tuple(best[1])}
+        swaps = sorted(((W[h, d] - W[best[1][d], d], d, h) for d in range(1, len(slot)) for h in range(len(slot))
+                        if h != best[1][d] and h != d and W[h, d] > W[best[1][d], d] - 4.0), reverse=True)[:2 * k]
+        for _g, d, h in swaps:
+            M = W.copy()
+            M[:, d] = NEG
+            M[h, d] = W[h, d]
+            s, t = solve(M)
+            if s > best[0] - 6.0 and tuple(t) not in seen:
+                seen.add(tuple(t))
+                out.append((s, t))
+        out.sort(key=lambda f: -f[0])
+        return [{int(nodes[d - 1]): int(slot[h]) for d, h in enumerate(t) if d} for _s, t in out[:k]]

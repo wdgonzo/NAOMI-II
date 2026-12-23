@@ -1,0 +1,298 @@
+"""Train the tree encoder (naomi.trees) on trees made by people: Universal Dependencies, converted to the project's relations.
+
+  python scripts/train_trees.py --train en:EWT_TRAIN.conllu en:GUM_TRAIN.conllu es:ANCORA_TRAIN.conllu \
+                                --dev en:GUM_DEV.conllu es:ANCORA_DEV.conllu --out runs/trees_2026-12-22 --minutes 60
+  python scripts/train_trees.py --score runs/trees_2026-12-22/best.pt --dev es:TEST.conllu [--grammar en]
+
+One network for all languages; it is never told which language a sentence is in. The language comes in through its files:
+``lexicons/<lang>.json`` + counted forms (what a word can be), USVS (what it can mean), ``grammars/<lang>.json`` (what may attach
+to what). The sentences themselves are licensed and stay out of the repository.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pickle
+import random
+import sys
+import time
+import warnings
+from collections import Counter
+from multiprocessing import Pool
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src")]
+warnings.filterwarnings("ignore")
+
+from naomi import treebank as TB  # noqa: E402
+from naomi.reader import _sense_space  # noqa: E402
+from naomi.trees import (RELATIONS, TAG_ID, Batch, Numbers, Points, grammar_table, TreeEncoder, TreeNet, numbers, words_of)  # noqa: E402
+
+REL_ID = {r: i for i, r in enumerate(RELATIONS)}
+_TABLE = TB.load_table()
+
+
+def one(job):
+    """(language, treebank sentence) -> (language, words, {word: (head, relation)}, {word: part of speech}) or None."""
+    lang, s = job
+    words = words_of(s.text, lang)
+    groups, _status = TB.align(s, [w.token for w in words])
+    conv = TB.convert(s, _TABLE)
+    if groups is None or not conv.well_formed:
+        return None
+    links = TB.project_links(conv, groups, [w.is_node for w in words])
+    upos = {t.id: TB.tag_of(t, _TABLE) for t in s.toks}
+    tags = {p: TAG_ID[upos[g[0]]] for p, g in enumerate(groups) if len(g) == 1 and upos[g[0]] in TAG_ID}
+    return lang, words, {p: (k.head + 1, REL_ID.get(k.label, REL_ID["MODIFICATION"])) for p, k in links.items()}, tags
+
+
+def load(specs, limit, cache):
+    if cache and Path(cache).exists():
+        return pickle.load(open(cache, "rb"))
+    jobs = []
+    for sp in specs:
+        lang, path = sp.split(":", 1)
+        got = [(lang, s) for s in TB.read_conllu(path) if 2 <= len(s.toks) <= 60]
+        random.Random(0).shuffle(got)
+        jobs += got[:limit] if limit else got
+    with Pool(2) as pool:
+        rows = [r for r in pool.imap(one, jobs, chunksize=50) if r is not None]
+    print(f"{len(rows)} of {len(jobs)} sentences lined up", dict(Counter(r[0] for r in rows)), flush=True)
+    if cache:
+        pickle.dump(rows, open(cache, "wb"), protocol=4)
+    return rows
+
+
+class Item:
+    def __init__(self, row, points, sub_id):
+        self.lang, words, links, tags = row
+        self.x = x = numbers(words, points, sub_id)
+        first = {int(i): r for r, i in reversed(list(enumerate(x.word)))}
+        self.gold = np.array([x.where.get((i, tags.get(i, -1)), first[i]) for i in range(x.n)])     # the reading people chose, if it is open to us
+        self.tag = np.array([tags[i] if (i, tags.get(i, -1)) in x.where else -1 for i in range(x.n)])
+        self.choice = np.array([(x.word == i).sum() > 1 for i in range(x.n)]) & (self.tag >= 0)
+        self.dep = np.array([i for i in sorted(links) if x.node[i] and (links[i][0] == 0 or x.node[links[i][0] - 1])], dtype=np.int64)
+        self.head = np.array([links[int(i)][0] for i in self.dep], dtype=np.int64)
+        self.rel = np.array([links[int(i)][1] if links[int(i)][0] else 0 for i in self.dep], dtype=np.int64)
+
+
+FIXED = {REL_ID[r] for r in ("ROOT", "COORDINATION", "APPOSITION")}
+
+
+class OtherOrder:
+    """The same sentence in a language that does not exist: some kinds of dependents stand on the other side of their head, and
+    the grammar table says so. With only a few real languages to learn from, a network remembers their word orders and ignores
+    the grammar file (measured: Spanish read with the English file came out the same). Here only the table can tell."""
+
+    def __init__(self, it, rng):
+        x = it.x
+        rel_p = [rng.random() < 0.5 for _ in RELATIONS]
+        flip = np.array([[r not in FIXED and (rel_p[r] if rng.random() < 0.7 else rng.random() < 0.5) for r in range(len(RELATIONS))]
+                         for _ in TAG_ID])
+        g = grammar_table(it.lang).copy()
+        g = np.where(flip[None, :, None, :], g[:, :, ::-1, :], g)
+        kids, tag = {}, x.tag[it.gold]
+        for d, h, r in zip(it.dep, it.head, it.rel):
+            kids.setdefault(int(h) - 1, []).append((int(d), bool(d > h - 1) != bool(flip[tag[d], r])))
+        order = []
+
+        def put(i):
+            near = sorted(kids.get(i, ()), key=lambda c: abs(c[0] - i))
+            for d, after in reversed(near):
+                if not after:
+                    put(d)
+            order.append(i)
+            for d, after in near:
+                if after:
+                    put(d)
+        put(kids[-1][0][0])
+        self.lang, at = g, {old: new for new, old in enumerate(order)}
+        rows = [r for old in order for r in np.flatnonzero(x.word == old)]
+        new = {r: k for k, r in enumerate(rows)}
+        rows = np.array(rows)
+        word = np.array([at[int(x.word[r])] for r in rows])
+        self.x = Numbers(len(order), np.ones(len(order), dtype=bool), word, x.tag[rows], x.first[rows], x.point[rows], x.name[rows],
+                         [x.subs[r] for r in rows], {(int(w), int(t)): k for k, (w, t) in enumerate(zip(word, x.tag[rows]))})
+        old = np.array(order)
+        self.gold, self.tag, self.choice = np.array([new[r] for r in it.gold[old]]), it.tag[old], it.choice[old]
+        self.dep = np.array([at[int(d)] for d in it.dep])
+        self.head = np.array([at[int(h) - 1] + 1 if h else 0 for h in it.head])
+        self.rel = it.rel
+
+
+def whole(it):
+    """Every word has a head, and all of them hang together."""
+    head = dict(zip(it.dep.tolist(), it.head.tolist()))
+    if len(head) != it.x.node.sum() or list(head.values()).count(0) != 1:
+        return False
+    for i in head:
+        seen = set()
+        while i not in seen and head[i]:
+            seen.add(i)
+            i = head[i] - 1
+        if head[i]:
+            return False
+    return True
+
+
+def batches(items, size, rng=None):
+    ids = sorted(range(len(items)), key=lambda i: (items[i].x.n, i if rng is None else rng.random()))
+    out, cur = [], []
+    for i in ids:
+        if cur and (len(cur) + 1) * items[i].x.n > size:
+            out.append(cur)
+            cur = []
+        cur.append(i)
+    out.append(cur)
+    if rng:
+        rng.shuffle(out)
+    return out
+
+
+def forward(net, points, n_sub, its, grammar=None, predicted=False):
+    bt = Batch([it.x for it in its], points, n_sub, [it.lang if grammar is None else grammar for it in its])
+    lp = net.tags(bt.inputs(), bt.lens)
+    tb = torch.tensor([b for b, it in enumerate(its) for i in range(it.x.n) if it.choice[i]], dtype=torch.long)
+    ti = torch.tensor([i for it in its for i in range(it.x.n) if it.choice[i]], dtype=torch.long)
+    tg = torch.tensor([int(it.tag[i]) for it in its for i in range(it.x.n) if it.choice[i]], dtype=torch.long)
+    if predicted:
+        a = lp.argmax(-1).numpy()
+        pick = [np.array([it.x.where.get((i, int(a[b, i])), it.gold[i]) for i in range(it.x.n)]) for b, it in enumerate(its)]
+    else:
+        pick = [it.gold for it in its]
+    allowed = bt.allowed(pick)
+    H, arc = net.arcs(bt.inputs(pick), bt.lens, bt.node, allowed)
+    b = torch.tensor(np.concatenate([np.full(len(it.dep), k) for k, it in enumerate(its)]))
+    d, h, r = (torch.from_numpy(np.concatenate([getattr(it, f) for it in its])) for f in ("dep", "head", "rel"))
+    return lp[tb, ti], tg, arc, H, allowed, b, d, h, r
+
+
+def loss_of(net, points, n_sub, its):
+    tl, tg, arc, H, allowed, b, d, h, r = forward(net, points, n_sub, its)
+    lt = F.nll_loss(tl, tg) if len(tg) else 0.0
+    return lt - arc[b, d, h].mean() + F.nll_loss(net.rels(H, allowed, b, d, h), r)
+
+
+@torch.no_grad()
+def score(net, points, n_sub, items, grammar=None):
+    """Share of words with the right head, and with the right head and relation, from raw text; the tagger's parts of speech
+    are our own (predicted). Whole-tree search changes these numbers by little and is left to ``TreeEncoder``."""
+    from collections import defaultdict
+    from naomi.encoder import NEG, decode_heads
+    net.eval()
+    t = defaultdict(lambda: np.zeros(6))
+    for ids in batches(items, 1500):
+        its = [items[i] for i in ids]
+        tl, tg, arc, H, allowed, b, d, h, r = forward(net, points, n_sub, its, grammar, predicted=True)
+        A = arc.numpy()
+        got = torch.zeros(len(its), arc.shape[1], dtype=torch.long)
+        for k, it in enumerate(its):
+            nodes = np.flatnonzero(it.x.node)
+            slot = np.concatenate([[0], nodes + 1])
+            W = np.full((len(slot), len(slot)), NEG)
+            W[:, 1:] = A[k][np.ix_(nodes, slot)].T
+            got[k, nodes] = torch.from_numpy(slot[decode_heads(W)[1:]].astype(np.int64))
+        gh = got[b, d]
+        rr = net.rels(H, allowed, b, d, gh).argmax(-1)
+        bb = b.numpy()
+        right, both = (gh == h).numpy(), ((gh == h) & (rr == r)).numpy()
+        for k, it in enumerate(its):
+            m = bb == k
+            t[it.lang] += [m.sum(), right[m].sum(), both[m].sum(), 0, 0, bool(m.any() and right[m].all())]
+            t[it.lang + "_n"][0] += 1
+        ok = (tl.argmax(-1) == tg).numpy()
+        t["all"][3:5] += [len(ok), ok.sum()]
+    net.train()
+    out = {k: {"head": round(v[1] / v[0], 4), "head_and_relation": round(v[2] / v[0], 4), "whole_tree": round(v[5] / t[k + "_n"][0], 4)}
+           for k, v in t.items() if not k.endswith("_n") and k != "all"}
+    out["tag_of_open_words"] = round(t["all"][4] / max(t["all"][3], 1), 4)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--train", nargs="*", default=[])
+    ap.add_argument("--dev", nargs="*", default=[])
+    ap.add_argument("--limit", type=int, default=0, help="at most this many sentences per file")
+    ap.add_argument("--dev-limit", type=int, default=0)
+    ap.add_argument("--out", default="runs/trees")
+    ap.add_argument("--cache", default="")
+    ap.add_argument("--minutes", type=float, default=60)
+    ap.add_argument("--epochs", type=int, default=12)
+    ap.add_argument("--batch", type=int, default=1200)
+    ap.add_argument("--lr", type=float, default=2e-3)
+    ap.add_argument("--other-orders", type=float, default=0.5, help="share of the sentences put into a made-up word order each time")
+    ap.add_argument("--score", default="")
+    ap.add_argument("--grammar", default=None, help="score with the grammar file of another language")
+    a = ap.parse_args()
+    torch.manual_seed(0)
+    usvs = _sense_space()
+    dev = load(a.dev, a.dev_limit, a.cache and a.cache + ".dev")
+    if a.score:
+        enc = TreeEncoder.load(a.score, usvs)
+        items = [Item(r, enc.points, enc.sub_id) for r in dev]
+        print(json.dumps(score(enc.net, enc.points, len(enc.sub_id), items, a.grammar)))
+        return
+    train = load(a.train, a.limit, a.cache and a.cache + ".train")
+    subs = Counter(s for _l, ws, _k, _t in train for w in ws for o in w.options for s in o.subtypes)
+    sub_id = {s: i for i, s in enumerate(sorted(s for s, n in subs.items() if n >= 20))}
+    points = Points(usvs)
+    t0 = time.time()
+    T, D = [Item(r, points, sub_id) for r in train], [Item(r, points, sub_id) for r in dev]
+    T = [it for it in T if len(it.dep)]
+    del train, dev
+    can = [whole(it) for it in T]
+    print(f"{sum(can)} of {len(T)} sentences can be reordered", flush=True)
+    config = {}
+    net = TreeNet(len(sub_id), len(usvs.axes), **config)
+    with torch.no_grad():                       # an axis never met in training has no say
+        seen = np.unique(np.concatenate(points.idx))
+        off = torch.ones(len(usvs.axes), dtype=torch.bool)
+        off[seen] = False
+        net.meaning.weight[off] = 0.0
+    small, big = [p for n, p in net.named_parameters() if n != "meaning.weight"], [net.meaning.weight]
+    opt = torch.optim.Adam(small, lr=a.lr, betas=(0.9, 0.95))
+    opt2 = torch.optim.Adam(big, lr=a.lr / 2, betas=(0.9, 0.95))
+    out = ROOT / a.out if not Path(a.out).is_absolute() else Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    print(f"{len(T)} training sentences, {sum(len(i.dep) for i in T)} words; {len(points.idx)} points, {len(seen)} axes in use; "
+          f"parameters {sum(p.numel() for p in small) + len(seen) * net.meaning.weight.shape[1]}; ready in {time.time() - t0:.0f}s", flush=True)
+    rng, best, t0, step = random.Random(0), 0.0, time.time(), 0
+    net.train()
+    for ep in range(1, a.epochs + 1):
+        bl, tot, stop = batches(T, a.batch, rng), 0.0, False
+        for k, ids in enumerate(bl):
+            step += 1
+            left = max(1 - max((ep - 1 + k / len(bl)) / a.epochs, (time.time() - t0) / 60 / a.minutes), 0.0)
+            for o, base in ((opt, a.lr), (opt2, a.lr / 2)):
+                o.param_groups[0]["lr"] = base * min(1.0, step / 200) * max(left, 0.02)
+            loss = loss_of(net, points, len(sub_id), [OtherOrder(T[i], rng) if can[i] and rng.random() < a.other_orders else T[i] for i in ids])
+            opt.zero_grad()
+            opt2.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(small, 5.0)
+            opt.step()
+            opt2.step()
+            tot += float(loss.detach())
+            if left <= 0:
+                stop = True
+                break
+        s = score(net, points, len(sub_id), D)
+        m = float(np.mean([v["head_and_relation"] for v in s.values() if isinstance(v, dict)]))
+        print(f"epoch {ep} {(time.time() - t0) / 60:.1f} min loss {tot / (k + 1):.3f} {json.dumps(s)}", flush=True)
+        if m > best:
+            best = m
+            enc = TreeEncoder(net, sub_id, usvs, {"config": config, "dev": s, "args": vars(a), "epoch": ep})
+            enc.save(out / "best.pt")
+            net.train()
+        if stop:
+            break
+
+
+if __name__ == "__main__":
+    main()

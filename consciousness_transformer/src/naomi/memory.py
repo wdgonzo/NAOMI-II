@@ -14,6 +14,7 @@ from __future__ import annotations
 import gzip
 import json
 import os
+from contextlib import contextmanager
 from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,8 +27,8 @@ from .score import axis_weights
 from .lookup import LinkIndex
 from .referents import WINDOW, Discourse, fill, node_at
 from .tree import compact, copy_tree, reading_confidence, tree_from_dict, tree_to_dict, walk
-from .statements import STATUS_HYPOTHESIS, STATUS_RETRACTED, STATUS_STATED, STATUS_VERIFIED, Operators
-from .types import KIND_NAME, LAYERS, REL_ROOT, Node, Tree
+from .statements import STATUS_HYPOTHESIS, STATUS_RETRACTED, STATUS_STATED, STATUS_VERIFIED, Operators, gist
+from .types import KIND_NAME, LAYERS, REL_ROOT, Node, ReadResult, Tree
 
 LAYER_CURRENT, LAYER_SHORT, LAYER_LONG, LAYER_FACT = LAYERS
 LAYER_RANK: Dict[str, int] = {name: i for i, name in enumerate(LAYERS)}
@@ -151,6 +152,9 @@ class _LayerState:
                     del self.senses[f.sense]
 
 
+WORTH_KEEPING = 0.05        # a reading less likely than this is not kept
+
+
 class Memory:
     """Layered USVS tree-web memory. Reads and writes belong exclusively to ``Mind``."""
 
@@ -171,6 +175,7 @@ class Memory:
         self._stacked: Optional[tuple] = None                                    # all handles in one array, for similar()
         self._index: Optional[LinkIndex] = None
         self._discourses: Dict[str, Discourse] = {}
+        self._otherwise: Dict[int, int] = {}                                     # records taken in another reading just now
         self._referred_by: Dict[int, Set[int]] = defaultdict(set)                # record -> records whose pronouns mean somebody in it
         self.trust_fact_ingest: bool = bool(trust_fact_ingest)
         self._ops: Optional[Operators] = None
@@ -441,15 +446,24 @@ class Memory:
         self._stacked = None
 
     # -- store / layer primitives (pull, decouple, promote, demote, clear) ---
-    def store(self, tree: Tree, layer: str = LAYER_CURRENT, provenance: Optional[dict] = None) -> int:
+    def store(self, tree, layer: str = LAYER_CURRENT, provenance: Optional[dict] = None) -> int:
+        """Keep a statement. Given what the reader returned (``ReadResult``), the other ways to read the sentence are kept with
+        it (``readings``), and it is believed as far as the readings agree on who did what to whom."""
         self._require_writable_layer(layer)
-        tree, rules = self.ground(tree, layer)
+        ways = [(tree.tree, tree.sure), *tree.others] if isinstance(tree, ReadResult) else []
+        tree, rules = self.ground(ways[0][0] if ways else tree, layer)
         nid = self._next_id
         self._next_id += 1
         prov = dict(provenance or {})
         sure = reading_confidence(tree)
         if sure < 1.0:                  # words the reader could not place: what was understood may not be what was said
             prov["confidence"] = prov.get("confidence", 1.0) * sure
+        if len(ways) > 1:
+            said = [gist(t, self.ops) for t, _p in ways]
+            agree = [min(1.0, sum(p for g, (_t, p) in zip(said, ways) if g == mine)) for mine in said]
+            prov["confidence"] = prov.get("confidence", 1.0) * agree[0]
+            prov["readings"] = [[a / max(agree[0], 1e-6), tree_to_dict(self.ground(t, layer)[0])]
+                                for k, ((t, _p), g, a) in enumerate(zip(ways, said, agree)) if k and g not in said[:k] and a >= WORTH_KEEPING]
         prov["sense_rules"] = rules
         if not prov.get("premises"):                    # what was read, not what was thought
             links = self.discourse(prov.get("text", "")).read(tree, nid)
@@ -468,7 +482,26 @@ class Memory:
         """A record with everybody in place of the pronouns that stand for them, how sure that is, and the links used.
         The record itself keeps the words that were said; a link whose sentence was withdrawn is not used."""
         rec = self._recs[nid]
+        k = self._otherwise.get(nid)
+        if k is not None:
+            ratio, tree = rec.provenance["readings"][k]
+            tree, sure, links = self.fill(tree_from_dict(tree), {int(k): v for k, v in rec.provenance.get("refers", {}).items()}, nid)
+            return tree, sure * ratio, links
         return self.fill(rec.tree, {int(k): v for k, v in rec.provenance.get("refers", {}).items()}, nid)
+
+    def other_readings(self, nids: Sequence[int]) -> List[Tuple[int, int, float]]:
+        """(record, which reading, how much less likely than the one in use), likeliest first."""
+        return sorted(((n, k, r[0]) for n in nids if n in self._recs for k, r in enumerate(self._recs[n].provenance.get("readings", ())) ),
+                      key=lambda x: -x[2])
+
+    @contextmanager
+    def reading(self, nid: int, k: int):
+        """Inside this block the record is taken in its other reading."""
+        self._otherwise[nid] = k
+        try:
+            yield
+        finally:
+            del self._otherwise[nid]
 
     def fill(self, tree: Tree, links: Dict[int, dict], nid: Optional[int] = None) -> Tuple[Tree, float, Dict[int, dict]]:
         nodes, used, sure = {}, {}, 1.0
@@ -783,8 +816,8 @@ class Memory:
         os.replace(part, path)          # an interrupted save never leaves half a memory behind
 
     @classmethod
-    def load(cls, path, usvs=None, trust_fact_ingest: bool = False) -> "Memory":
-        mem = cls(usvs, trust_fact_ingest)
+    def load(cls, path, usvs=None, trust_fact_ingest: bool = False, lang: str = "en") -> "Memory":
+        mem = cls(usvs, trust_fact_ingest, lang)
         with gzip.open(path, "rt", encoding="utf-8") as f:
             for line in f:
                 d = json.loads(line)

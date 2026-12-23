@@ -5638,3 +5638,36 @@ Times at 5 steps were taken while the test suite was running, so they are too hi
 Real prose: on 150 Grimm sentences of 3-20 words, every word finds a place in 59, as before (58). The rules help typed sentences, not yet stories.
 
 **Questions for the owner.** (1) *Meaning lives in USVS* does not hold for categories: a horse holds 3% of what "animal" means (cow, snake, sheep, mouse too), a poppy 80% of "flower". The check and the lookup therefore still use WordNet's category links. (2) One sense per word for the whole memory: the first use decides. Harmless in a story, wrong for a large fact base. (3) `perception_readings.py` matches English sentences by length and word position in Python, against the no-patterns rule; the encoder imports it. (4) The learned encoder that should take over where the parser fails cannot load: its checkpoint is for an older USVS. (5) The view drops tense: "John ate" and "John will eat" are the same to the loop.
+
+
+### Read + Resolve: one encoder for every language, meanings and pronouns left open until something decides (2026-12-22) -> branch Claude_Redemption
+**USVS-4.** Every synset with anything below it has its own axis (17,334 -> 32,572 axes), so what kind of thing something is can be read off its point; 0 of 95,882 noun/verb senses differ from WordNet. Correction: membership was in USVS before, but 73% of noun categories had no axis of their own and plain overlap hid the rest. A leak ("believer" as a kind of "belief", 2,082 senses) is gone.
+
+**Meanings.** A word keeps all of its meanings in memory; `naomi.senses` weighs them per question. Stories held out 18 -> 20 of 20, fresh 26 -> 27 of 30.
+
+**Pronouns** (`naomi.referents`). Learned chooser over earlier mentions (GUM stories, letters, biographies, vlogs, podcasts); features come from lexicon dimensions and tree positions. The link is kept beside the sentence, weakens what is thought from it, falls with its source. GUM test: likeliest candidate right 0.80, nearest mention 0.23; takes a stand on 0.74 of pronouns, right in 0.82 of those. Own stories: 12/12 (tuned on), 13/16 (held out), none wrong. "It" is the weak one.
+
+**Why real stories failed.** (1) An opening single quotation mark stuck to the word ("'do" became "'d o"): fixing that alone took fully read Grimm sentences (150, 3-20 words) from 59 to 73. (2) The grammar has no rules for long joined sentences, "said he", participles, bare relatives. (3) The learned encoder that should take over could not load, and had been trained mostly on the parser's own trees. (4) Function words missing from the lexicon: "you" was read as a name, "than" too, "so" only as a conjunction, Spanish "que" as a noun; 12% of English and 10% of Spanish words could not get the word class people gave them.
+
+**Encoder** (`naomi.trees`, `scripts/train_trees.py`, 3.9M parameters, 8.6 MB, 38 min on 2 CPU cores). Trained on trees made by people (UD English EWT + GUM, Spanish AnCora, converted). It never sees a spelling or a language name: only what the language's files say a word can be, USVS points, and what the grammar file allows between two words. Gives several trees with probabilities. A tree the grammar completes by itself is weighed with them (`grammar_weight` per language).
+
+| | right head | head and relation |
+|---|---|---|
+| 900 UD EWT dev sentences not used for tuning, parser alone | .616 | .553 |
+| same, reader as it is now | .858 | .824 |
+| GUM test, encoder alone | .868 | .849 |
+| Spanish AnCora test, encoder alone | .867 | .836 |
+
+Same treebank family as the training data, so easier for the encoder than for the parser, whose conventions differ in places.
+
+**Does it use the grammar file?** The first version did not: Spanish read with the English grammar file scored the same (.849 / .850). Half of the training sentences are now put into made-up word orders, with the grammar table changed to match. On made-up orders (638 English / 649 Spanish dev sentences): right table .694 / .682, table of the real language .453 / .419. Cost: about 1.5 points on the real orders. Trained on English only and given Spanish files: .590 on Spanish AnCora test (.586 with the English grammar file: the two are too alike to tell; a language with another word order has not been tried).
+
+**Memory** keeps readings that differ in who did what to whom, believes a sentence as far as they agree, and tries the others only when the likeliest gives no answer. A clause with "who/which/that" about a particular one is a statement of its own.
+
+**Removed:** `perception_readings.py` and its data. No file is exempt from the no-word-lists test any more. Contractions, abbreviations and "cannot" moved from Python into `quantum_parser/lexicons/<lang>.json`.
+
+**Spanish end to end:** 6 of 8 one- and two-sentence stories (`stories_es.json`, looked at while working), none wrong, with a loop trained on English only.
+
+**Still failing.** *Questions about real story text:* 3 of 7 answerable ones on Grimm passages (`scripts/probes/real_story.py`, tuned on), none wrong; the trees are mostly there, the loop has only been trained on short clean statements and stays silent. By my own hand check the main who-did-what is right in about 31 of 40 unseen Grimm sentences (one judge). "does not work", "John's dog" next to "Mary's dog", "given a ring by the king", "his daughter" for "a daughter ... her". "Clara cooked soup." is read as a noun phrase (one held-out story lost, 20 -> 19). The Spanish tagger still has suffix rules in Python; the English and Spanish taggers are two functions, other languages use one that needs only files.
+
+Next: train the WRITE loop on trees of real text, with their extra parts.

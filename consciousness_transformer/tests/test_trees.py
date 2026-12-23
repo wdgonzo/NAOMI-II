@@ -1,0 +1,106 @@
+"""The tree encoder: every word a node, several readings with probabilities, one network for every language."""
+import inspect
+
+import numpy as np
+import pytest
+import torch
+
+from naomi import trees as T
+from naomi.memory import Memory
+from naomi.reader import CT_DIR, DEFAULT_ENCODER_CKPT, Reader, _sense_space
+from naomi.statements import Operators, gist
+from naomi.tree import token_nodes
+from naomi.types import REL_ROOT, REL_UNATTACHED
+
+pytestmark = pytest.mark.skipif(not (CT_DIR / DEFAULT_ENCODER_CKPT).exists(), reason="no trained encoder")
+
+
+@pytest.fixture(scope="module")
+def enc():
+    return T.TreeEncoder.load(CT_DIR / DEFAULT_ENCODER_CKPT, _sense_space())
+
+
+@pytest.mark.parametrize("lang, text", [
+    ("en", "'What do you want?' said the old man, and he laughed."),
+    ("en", "The day came that had been fixed for the marriage."),
+    ("es", "La mujer que vive en la casa roja compró un perro."),
+])
+def test_every_word_is_in_every_tree(enc, lang, text):
+    words, got = T.words_of(text, lang), enc.readings(text, lang)
+    assert got and sum(r.prob for r in got) == pytest.approx(1.0)
+    assert [r.prob for r in got] == sorted((r.prob for r in got), reverse=True)
+    for r in got:
+        nodes = token_nodes(r.tree)
+        assert sorted(n.token_index for n in nodes) == [i for i, w in enumerate(words) if w.is_node]
+        assert all(n.rel != REL_UNATTACHED for n in nodes) and sum(n.rel == REL_ROOT for n in nodes) == 1
+        assert all(n.sense is None for n in nodes)          # meanings stay open
+
+
+def test_two_ways_to_read_a_sentence(enc):
+    def head_of(tree, word):
+        return next(p.token for p in token_nodes(tree) if any(c.token == word for c in p.children))
+    heads = {head_of(r.tree, "with") for r in enc.readings("I saw the man with the telescope.")}
+    assert heads == {"saw", "man"}
+
+
+def test_the_language_comes_in_through_its_files(enc):
+    assert "lang" not in inspect.signature(T.TreeNet.__init__).parameters
+    assert not np.array_equal(T.grammar_table("en"), T.grammar_table("es"))
+    text = "El perro que vio la niña ladra."
+    words = T.words_of(text, "es")
+    x = T.numbers(words, enc.points, enc.sub_id)
+    pick = [np.array([int(np.flatnonzero(x.word == i)[0]) for i in range(x.n)])]
+    out = []
+    for lang in ("es", "en"):                   # same words, same weights, another grammar file: other scores
+        b = T.Batch([x], enc.points, len(enc.sub_id), [lang])
+        with torch.no_grad():
+            out.append(enc.net.arcs(b.inputs(pick), b.lens, b.node, b.allowed(pick))[1])
+    assert not torch.allclose(out[0], out[1])
+
+
+def test_an_unlisted_spelling_changes_nothing(enc):
+    a, b = ([(n.token_index, n.rel) for n in token_nodes(enc.readings(f"{name} saw the dog.")[0].tree)] for name in ("Zorblat", "Quixnar"))
+    assert a == b
+
+
+def test_memory_keeps_the_other_reading():
+    rd, mem = Reader(), Memory(_sense_space())
+    rr = rd.read("I saw the man with the telescope.")
+    assert rr.others and 0 < rr.sure < 1
+    nid = mem.store(rr)
+    assert mem.trust_of(nid).confidence > 0.95       # both say that I saw the man
+    ops = Operators(_sense_space())
+    assert gist(rr.tree, ops) == gist(rr.others[0][0], ops)
+
+
+def test_a_reading_with_another_gist_is_kept_and_used_only_when_asked_for():
+    rd, mem = Reader(), Memory(_sense_space())
+    rr = rd.read("The dog slept.")
+    other = rd.read("The dog ate a fish.")
+    rr.sure, rr.others = 0.7, [(other.tree, 0.3)]
+    nid = mem.store(rr)
+    assert mem.trust_of(nid).confidence == pytest.approx(0.7)
+    ((n, k, ratio),) = mem.other_readings([nid])
+    assert n == nid and ratio == pytest.approx(3 / 7)
+    assert mem.read_as(nid)[0].root.token == "slept"
+    with mem.reading(nid, k):
+        tree, sure, _links = mem.read_as(nid)
+        assert tree.root.token == "ate" and sure == pytest.approx(3 / 7)
+    assert mem.read_as(nid)[0].root.token == "slept"
+
+
+def test_a_spanish_question_is_answered_from_spanish_sentences():
+    """The loop was trained on English only: what it works on are points of meaning, not words."""
+    train = pytest.importorskip("train_write_loop")
+    from naomi.write_loop import Featurizer, SenseTable, WriteLoop, answer_from_memory
+    ckpt = CT_DIR / "runs" / "write_loop_typed_2026-12-22" / "best.pt"
+    if not ckpt.exists():
+        pytest.skip("no trained loop")
+    usvs, rd = _sense_space(), Reader(lang="es")
+    model, _ = WriteLoop.load(str(ckpt), usvs, "cpu")
+    fz = Featurizer(SenseTable(usvs, "real", 7), train.RELATIONS)
+    mem = Memory(usvs, lang="es")
+    for s in ("Juan comió una manzana.", "Pedro vio un perro."):
+        mem.store(rd.read(s))
+    for q, want in (("¿Qué comió Juan?", "manzana"), ("¿Quién vio un perro?", "pedro"), ("¿Qué vio Juan?", None)):
+        assert answer_from_memory(model, mem, rd.read(q).tree, fz).text == want

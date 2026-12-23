@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import warnings
 from collections import defaultdict
@@ -20,6 +21,14 @@ warnings.filterwarnings("ignore")
 
 DATA = ROOT / "data" / "reading"
 CORE = {"SUBJECT": "S", "OBJECT": "O", "INDIRECT_OBJECT": "I", "COMPLEMENT": "C"}
+
+
+def reader():
+    """Which reader is scored: the whole one, or with NAOMI_READER=parser / encoder one half of it."""
+    from naomi.reader import Reader
+    which = os.environ.get("NAOMI_READER", "")
+    kw = {"encoder_ckpt": os.environ["NAOMI_ENCODER"]} if "NAOMI_ENCODER" in os.environ else {}
+    return Reader(os.environ.get("NAOMI_LANG", "en"), use_parser=which != "encoder", use_encoder=which != "parser", **kw)
 
 
 def show(clause, ops) -> str:
@@ -55,7 +64,7 @@ def structure(split: str, verbose: bool) -> None:
     from naomi.reader import Reader, _sense_space
     from naomi.statements import Operators
     from naomi.tree import compact
-    ops, rd = Operators(_sense_space()), Reader(use_encoder=False)
+    ops, rd = Operators(_sense_space()), reader()
     good, total = defaultdict(int), defaultdict(int)
     for line in (DATA / f"{split}.tsv").read_text().splitlines():
         group, text, want = line.split("\t")
@@ -76,22 +85,23 @@ def stories(split: str, verbose: bool, ckpt: str, retries: int) -> None:
     usvs = T._sense_space()
     fz = Featurizer(SenseTable(usvs, "real", 7), T.RELATIONS)
     model, _ = WriteLoop.load(ckpt, usvs, "cpu")
-    rd = Reader(use_encoder=False)
+    rd = reader()
     right = wrong = silent = 0
     items = json.loads((DATA / f"stories_{split}.json").read_text())
     for it in items:
-        mem = Memory(usvs)
+        mem = Memory(usvs, lang=rd.lang)
         for s in it["story"]:
             rr = rd.read(s, known_names=mem.names())
             if rr.tree is not None:
-                mem.store(rr.tree, provenance={"source_id": s})
-        q = rd.read(it["question"], known_names=mem.names()).tree
-        got = answer_from_memory(model, mem, q, fz, retries=retries).text if q is not None else None
+                mem.store(rr, provenance={"source_id": s})
+        q = rd.read(it["question"], known_names=mem.names())
+        a = answer_from_memory(model, mem, q.tree, fz, retries=retries, others=q.others) if q.tree is not None else None
+        got = a.text if a else None
         right += got == it["answer"]
         wrong += got is not None and got != it["answer"]
         silent += got is None and it["answer"] is not None
         if verbose and got != it["answer"]:
-            print(f"  {' '.join(it['story'])} | {it['question']} want {it['answer']} got {got}")
+            print(f"  {' '.join(it['story'])} | {it['question']} want {it['answer']} got {got}", f"({a.score:.2f})" if got else "")
     print(f"stories {split}: right {right}/{len(items)}, wrong {wrong}, no answer though there is one {silent}", flush=True)
 
 
@@ -120,7 +130,7 @@ def _one_treebank(s):
     from naomi import treebank as TB
     from naomi.reader import Reader
     from naomi.tree import walk
-    _RD = _RD or Reader(use_encoder=False)
+    _RD = _RD or reader()
     rr = _RD.read(s.text)
     if rr.tree is None:
         return [s.text, None, 0, 0, 0]

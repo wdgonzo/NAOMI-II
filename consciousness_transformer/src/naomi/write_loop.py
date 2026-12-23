@@ -26,7 +26,7 @@ from torch.nn import functional as F
 from .statements import (ASSERTABLE, STATUS_STATED, STATUS_HYPOTHESIS, Operators, Statement, ThoughtWeb, answer_nodes, identity,
                          is_operator, open_senses, sense_of, view)
 from .senses import settle
-from .tree import walk
+from .tree import compact, walk
 from .types import KIND_NAME, REL_ROOT, Answer, Node, Tree
 
 WRITE, ANSWER, ABSTAIN = 0, 1, 2
@@ -585,15 +585,20 @@ def think(model: WriteLoop, webs: Sequence[ThoughtWeb], questions: Sequence[Tree
 
 
 READ_FIRST = (8, 16)        # look up this many statements, and more only if there is no answer yet
+OTHER_READINGS = 4          # how many other readings are tried when the likeliest ones give no answer
 READ_LIMIT = 32             # training webs hold about as many
 
 
 def answer_from_memory(model: WriteLoop, memory, question: Tree, fz: Featurizer, max_steps: int = 12, keep: bool = True,
-                       retries: int = 0, limit: Optional[int] = READ_LIMIT) -> Answer:
+                       retries: int = 0, limit: Optional[int] = READ_LIMIT, others: Sequence[Tuple[Tree, float]] = ()) -> Answer:
     """Look up what bears on the question, think, and leave the verified thoughts, with their trace, in the working layer.
 
     ``limit=None`` reads the whole memory, as before lookup existed. The trace goes back to what was read from a source,
-    also through thoughts kept from earlier questions."""
+    also through thoughts kept from earlier questions.
+
+    If the likeliest reading of what was looked up gives no answer, its other readings are tried, one sentence at a time (they
+    exclude each other), then those of the question (``others``). Such an answer is as unsure as the reading it rests on, says
+    so in its trace, and is not kept."""
     question, _rules = memory.ground(question)
     question, _sure, _links = memory.fill(question, memory.discourse().copy().read(question))
     if limit is None:
@@ -607,7 +612,20 @@ def answer_from_memory(model: WriteLoop, memory, question: Tree, fz: Featurizer,
         out = _answer(model, ThoughtWeb.from_memory(memory, only=found.nids), memory, question, fz, max_steps, keep, retries)
         out.looked_up, out.left_out = found.why, found.left_out
         if out.text is not None:
-            break
+            return out
+    for nid, k, ratio in memory.other_readings(before or ())[:OTHER_READINGS]:
+        with memory.reading(nid, k):
+            new = _answer(model, ThoughtWeb.from_memory(memory, only=before), memory, question, fz, max_steps, False, retries)
+            if new.text is not None:
+                new.trace.append(f"    with #{nid} read another way: {compact(memory.read_as(nid)[0])}")
+                new.looked_up, new.left_out = out.looked_up, out.left_out
+                return new
+    for tree, p in others[:OTHER_READINGS]:
+        new = answer_from_memory(model, memory, tree, fz, max_steps, False, retries, limit)
+        if new.text is not None:
+            new.score *= p
+            new.trace.append(f"    with the question read another way ({p:.2f}): {compact(tree)}")
+            return new
     return out
 
 

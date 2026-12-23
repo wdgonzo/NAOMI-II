@@ -92,6 +92,11 @@ def read_conllu(path) -> List[Sent]:
         return parse_conllu(f)
 
 
+def tag_of(t: "Tok", table: dict) -> str:
+    """The word's part of speech in the project's terms."""
+    return next((r["tag"] for r in table["tags"] if t.upos == r["upos"] and t.deprel == r["ud"]), t.upos)
+
+
 # ----------------------------------------------------------------------------- converter
 class _N:
     __slots__ = ("id", "upos", "feats", "ud", "orig", "kids", "par", "label", "ops", "rule")
@@ -150,6 +155,13 @@ def _build(sent: Sent, table: dict):
             _detach(n)
             del nodes[n.id]
     return nodes, root
+
+
+def _as_marker(nodes, root, cfg):
+    for n in nodes.values():
+        if n is not root and n.par is not None and base(n.ud) == cfg["ud"] and base(n.par.ud) in cfg["head_ud"] and any(
+                n.feats.get(k) == v for k, v in (f.split("=") for f in cfg["dep_feat"])):
+            n.ud = cfg["becomes"]
 
 
 def _copula_swap(nodes, root, cfg):
@@ -273,7 +285,9 @@ def convert(sent: Sent, table: dict) -> Conv:
     nodes, root = _build(sent, table)
     ops = table["ops"]
     for name in table["op_order"]:
-        if name == "copula_swap":
+        if name == "as_marker":
+            _as_marker(nodes, root, ops[name])
+        elif name == "copula_swap":
             _CUR[0] = name
             _copula_swap(nodes, root, ops[name])
         elif name == "phrase_head_swap":

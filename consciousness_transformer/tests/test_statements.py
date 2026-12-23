@@ -5,6 +5,7 @@ from naomi.memory import LAYER_FACT, LAYER_LONG, Memory
 from naomi.reader import _sense_space
 from naomi.statements import (STATUS_HYPOTHESIS, STATUS_RETRACTED, STATUS_VERIFIED, Operators, ThoughtWeb, check,
                               derivations, split_conditional)
+from naomi.tree import walk
 from naomi.types import KIND_NAME, REL_ROOT, Node, Tree
 
 
@@ -156,3 +157,23 @@ def test_memory_round_trip_guards_the_fact_layer(ops):
     m.retract(s)
     assert m.trust_of(nid).status == STATUS_RETRACTED
     assert len(ThoughtWeb.from_memory(m).live()) == 1           # only the general statement is left
+
+
+@pytest.mark.parametrize("text, more", [
+    ("There was a fisherman who lived in a hut.", ["lived", "fisherman", "hut"]),
+    ("John saw a dog which ate the bread.", ["ate", "dog", "bread"]),
+    ("Someone who eats a fish feels sad.", None),
+    ("John did not see a dog which ate the bread.", None),
+    ("If John saw a dog which ate the bread, he slept.", None),
+])
+def test_a_clause_about_somebody_is_a_statement_of_its_own(text, more):
+    from naomi.reader import Reader
+    from naomi.statements import said_of_it, view
+    ops = Operators(_sense_space())
+    got = said_of_it(view(Reader().read(text).tree, ops), ops)
+    if more is None:
+        assert not got
+    else:
+        (root,) = got
+        words = [n.token for n, _d, _p in walk(root)]
+        assert root.token == more[0] and set(more) <= set(words)

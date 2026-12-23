@@ -8,3 +8,5 @@ Stories: `stories_*.json` = sentences, question, answer (null = must abstain).
 
 `stories_dev` was used while working, `stories_heldout` and `stories_fresh` were scored after the first round of training and
 then looked at, `stories_final` was committed before anything was scored on it and has been scored once per model.
+`stories_pronoun_dev` was used while working on pronouns; `stories_pronoun_heldout` was written before anything was scored on it, then
+looked at. `stories_es` is Spanish (`NAOMI_LANG=es python scripts/check_reading.py --stories es`) and was looked at while working.

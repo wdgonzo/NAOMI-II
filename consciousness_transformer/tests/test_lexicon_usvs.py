@@ -137,7 +137,7 @@ _NEW_MARKS = {"STANDS_ALONE", "FILLS_COMPLEMENT", "ASKS_WHICH", "LINKING", "TAKE
 def test_lexicon_tagging_equals_old_tagging_for_every_table_word():
     from parser import pos_tagger as P
     for w, (tag, subs, possible) in _GOLD["words"].items():
-        if w == "her":
+        if w in ("her", "being"):       # changed on purpose: also a pronoun; also a noun
             continue
         t = P.tag_words([w])[0]
         assert (P.simple_tag(w).name, [s.name for s in t.subtypes if s.name not in _NEW_MARKS],
@@ -148,10 +148,11 @@ def test_lexicon_tagging_equals_old_tagging_on_gold_sentences_and_spanish():
     from parser import pos_tagger as P
     for sent in _GOLD["sample"]:
         got = [[w.text, w.pos.name, [s.name for s in w.subtypes if s.name not in _NEW_MARKS]] for w in P.tag_words([t[0] for t in sent])]
-        assert got == sent
+        want = [["you", "PRON", []] if t[0] == "you" else t for t in sent]        # was taken for a name until 2026-12-22
+        assert got == want
     got = {w.text: [w.pos.name, [s.name for s in w.subtypes]]
            for w in P.tag_spanish_words(list(_GOLD["es"]))}
-    assert got == _GOLD["es"]
+    assert got == {**_GOLD["es"], "nadie": ["PRON", []], "nada": ["PRON", []]}      # were nouns until 2026-12-22
 
 
 def test_tagger_tables_come_from_the_lexicon_files():
