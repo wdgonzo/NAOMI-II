@@ -38,6 +38,7 @@ class Points:
         self.usvs, self.at = usvs, {None: 0}
         self.idx, self.val = [np.zeros(0, dtype=np.int64)], [np.zeros(0, dtype=np.float32)]
         self._pairs: Optional[Tuple[np.ndarray, np.ndarray]] = None
+        self._there: Optional[tuple] = None         # the same on the device in use
         n = len(usvs.sense_ids)
         df = np.bincount(usvs.sense_axis_idx, minlength=len(usvs.axes)).astype(np.float64)
         self.weight = np.log((n + 1.0) / (df + 1.0)).astype(np.float32)         # an axis that few meanings lie on says more
@@ -90,6 +91,13 @@ class Points:
             within = np.asarray((on @ pos.T).todense(), dtype=np.float32) / (np.asarray(pos.sum(1)).ravel()[None, :] + 1e-9)
             self._pairs = close.astype(np.float32), within.astype(np.float32)
         return self._pairs
+
+
+    def pairs_on(self, device) -> Tuple[torch.Tensor, torch.Tensor]:
+        now = self.pairs()
+        if self._there is None or self._there[0] is not now or self._there[1] != str(device):
+            self._there = now, str(device), tuple(torch.from_numpy(x).to(device) for x in now)
+        return self._there[2]
 
 
 @dataclass
@@ -151,37 +159,32 @@ class Batch:
     def __init__(self, gs: Sequence[Graph], points: Points, device="cpu"):
         B, N = len(gs), max(len(g.words) for g in gs)
         self.graphs, self.n = gs, N
+        size = np.array([len(g.words) for g in gs])
+        here = np.arange(N)[None, :] < size[:, None]
+        to = (lambda a: torch.from_numpy(a).to(device, non_blocking=True))
 
         def pad(name, fill=0, dtype=np.int64):
             out = np.full((B, N, *getattr(gs[0], name).shape[1:]), fill, dtype=dtype)
-            for b, g in enumerate(gs):
-                out[b, :len(g.words)] = getattr(g, name)
+            out[here] = np.concatenate([getattr(g, name) for g in gs])
             return out
-        mixed, parent, stmt, ident = pad("mixed"), pad("parent", -1), pad("stmt", -1), pad("ident", -1)
-        self.here = np.zeros((B, N), dtype=bool)
-        for b, g in enumerate(gs):
-            self.here[b, :len(g.words)] = True
         meanings = pad("meanings")
         used, inv = np.unique(meanings, return_inverse=True)
-        i = np.concatenate([points.idx[r] for r in used])
-        size = np.array([len(points.idx[r]) for r in used])
-        to = (lambda a: torch.from_numpy(a).to(device))
-        self.axis, self.value = to(i), to(np.concatenate([points.val[r] for r in used]))
-        self.start = to(np.concatenate([[0], np.cumsum(size)[:-1]]))
+        self.axis, self.value = to(np.concatenate([points.idx[r] for r in used])), to(np.concatenate([points.val[r] for r in used]))
+        self.start = to(np.concatenate([[0], np.cumsum([len(points.idx[r]) for r in used])[:-1]]).astype(np.int64))
         self.meanings, self.share = to(inv.reshape(meanings.shape)), to(pad("share", 0.0, np.float32))
         self.rel, self.name, self.asked = to(pad("rel")), to(pad("name")), to(pad("asked"))
-        at = np.arange(N)
-        up = parent[:, :, None] == at[None, None, :]
+        mixed, parent, stmt, ident = to(pad("mixed")), to(pad("parent", -1)), to(pad("stmt", -1)), to(pad("ident", -1))
+        up = parent[:, :, None] == torch.arange(N, device=device)
         some = (stmt[:, :, None] >= 0) & (stmt[:, None, :] >= 0)
-        close, within = points.pairs()
-        pick = (mixed[:, :, None], mixed[:, None, :])
+        same = (lambda x: (x[:, :, None] == x[:, None, :]) & (x[:, :, None] >= 0))
+        close, within = points.pairs_on(device)
         real = (mixed[:, :, None] > 0) & (mixed[:, None, :] > 0)
+        pick = (mixed[:, :, None], mixed[:, None, :])
         inside = within[pick] * real
-        self.links = to(np.stack([up, up.transpose(0, 2, 1), (parent[:, :, None] == parent[:, None, :]) & (parent[:, :, None] >= 0),
-                                  (stmt[:, :, None] == stmt[:, None, :]) & some, (ident[:, :, None] == ident[:, None, :]) & (ident[:, :, None] >= 0),
-                                  (stmt[:, :, None] > stmt[:, None, :]) & some, (stmt[:, :, None] < stmt[:, None, :]) & some,
-                                  close[pick] * real, inside, inside.transpose(0, 2, 1)], 1).astype(np.float32))
-        self.here = to(self.here)
+        self.links = torch.stack([x.float() for x in (
+            up, up.transpose(1, 2), same(parent), same(stmt), same(ident), (stmt[:, :, None] > stmt[:, None, :]) & some,
+            (stmt[:, :, None] < stmt[:, None, :]) & some, close[pick] * real, inside, inside.transpose(1, 2))], 1)
+        self.here = to(here)
         self.how = torch.tensor([g.how for g in gs], device=device)
         what = np.zeros((B, N), dtype=bool)
         for b, g in enumerate(gs):

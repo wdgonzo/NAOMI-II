@@ -50,11 +50,26 @@ class Maker:
         rng, out = random.Random(seed), []
         while len(out) < n:
             p = make(rng, self.words[part], **kw)
-            g = self.graph_of(p)
+            try:
+                g = self.graph_of(p)
+            except KeyError:
+                continue
+            if self.read.closed and len(self.graph.points.idx) > self.known:
+                continue                    # a copy may not add points: the others would not know them
             if p.what and g.what is None or len(g.words) > 260:         # the encoder lost the word asked for, or too long to batch
                 continue
             out.append((p, g))
         return out
+
+
+MAKER = None
+
+
+def fresh(job):
+    """One helper's share of new puzzles."""
+    n, seed, kw, no_story = job
+    items = MAKER.many(n, seed, **kw)
+    return [MAKER.graph_of(p, []) if no_story else g for p, g in items]
 
 
 def right(m, o, b):
@@ -83,7 +98,7 @@ def score(m, items, points, steps, answers, write=True, size=32, device="cpu"):
 
 def batches(items, rng, size):
     """Stories of about the same length together."""
-    ids = sorted(range(len(items)), key=lambda i: (len(items[i][1].words) // 8, rng.random()))
+    ids = sorted(range(len(items)), key=lambda i: (len(items[i].words) // 4, rng.random()))
     out = [ids[i:i + size] for i in range(0, len(ids), size)]
     rng.shuffle(out)
     return out
@@ -106,6 +121,11 @@ def main():
     ap.add_argument("--no-writes", action="store_true", help="control: looks as often, writes nothing")
     ap.add_argument("--one-step", action="store_true", help="control: looks once")
     ap.add_argument("--no-story", action="store_true", help="control: sees only the question")
+    ap.add_argument("--helpers", type=int, default=2)
+    ap.add_argument("--warm", type=int, default=20000)
+    ap.add_argument("--keep-pool", action="store_true", help="no new puzzles while training")
+    ap.add_argument("--clip", type=float, default=1.0)
+    ap.add_argument("--thrift", type=float, default=0.01)
     ap.add_argument("--init", default="")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--test-size", type=int, default=300)
@@ -117,11 +137,23 @@ def main():
     answers, points = len(mk.graph.answers), mk.graph.points
     t0 = time.time()
     test = panels(mk, a.test_size)
-    pool = mk.many(a.pool // 5, 1000 + a.seed, **EASY) + mk.many(a.pool - a.pool // 5, 2000 + a.seed, **USUAL)
+    mk.many(a.warm, 999, **USUAL)                   # every frame read once, every point known, before the helpers are copied
     if a.no_story:
-        pool = [(p, mk.graph_of(p, [])) for p, _g in pool]
-    easy = pool[:a.pool // 5]
-    print(f"{len(pool)} puzzles, {sum(len(g.words) for _p, g in pool) / len(pool):.0f} words each, {len(points.idx)} points; {time.time() - t0:.0f}s", flush=True)
+        test = {k: [(p, mk.graph_of(p, [])) for p, _g in v] for k, v in test.items()}
+    mk.read.closed, mk.known = True, len(points.idx)
+    global MAKER
+    MAKER = mk
+    helpers = Pool(a.helpers)                       # before the GPU is touched
+    chunk = 500
+
+    def jobs(kw, seed):
+        while True:
+            seed += 1
+            yield chunk, 10 ** 6 * (a.seed + 1) + seed, kw, a.no_story
+    easy = [g for part in helpers.map(fresh, [x for x, _i in zip(jobs(EASY, 0), range(max(1, a.pool // 5 // chunk)))]) for g in part]
+    pool = [g for part in helpers.map(fresh, [x for x, _i in zip(jobs(USUAL, 10 ** 5), range(max(1, a.pool // chunk)))]) for g in part]
+    more, coming, oldest, met = jobs(USUAL, 5 * 10 ** 5), [], 0, len(pool)
+    print(f"{len(pool)} puzzles, {sum(len(g.words) for g in pool) / len(pool):.0f} words each, {len(points.idx)} points; {time.time() - t0:.0f}s", flush=True)
     m = Loop(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers).to(a.device)
     if a.init:
         m.load_state_dict(Loop.load(a.init, usvs)[0].state_dict())
@@ -136,8 +168,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     steps, write = 1 if a.one_step else a.steps, not a.no_writes
     rng, best, step, tot, seen, t0 = random.Random(a.seed), 0.0, 0, 0.0, 0, time.time()
-    shown = 0.0
-    done = False
+    shown, done, taken = 0.0, False, []
     while not done:
         used = (time.time() - t0) / 60 / a.minutes
         src = easy if used < 0.08 else pool
@@ -151,18 +182,30 @@ def main():
             step += 1
             for g in opt.param_groups:
                 g["lr"] = a.lr * min(1.0, step / 300) * max(0.03, 1 - used)
+            coming = [c for c in coming if not c.ready() or taken.append(c)]
+            while len(coming) < a.helpers and not a.keep_pool:
+                coming.append(helpers.apply_async(fresh, (next(more),)))
+            for c in taken:                         # new puzzles take the place of the oldest
+                got = c.get()
+                for g in got:
+                    pool[oldest] = g
+                    oldest = (oldest + 1) % len(pool)
+                met += len(got)
+            taken.clear()
             m.train()
-            b = Batch([src[i][1] for i in ids], points, a.device)
-            loss, _each = m.loss(m(b, steps, answers, write), b)
+            b = Batch([src[i] for i in ids], points, a.device)
+            with torch.autocast(a.device, dtype=torch.bfloat16, enabled=a.device != "cpu"):
+                o = m(b, steps, answers, write)
+            loss, _each = m.loss(o, b, a.thrift)
             opt.zero_grad()
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(m.parameters(), 1.0)
+            torch.nn.utils.clip_grad_norm_(m.parameters(), a.clip)
             opt.step()
-            tot, seen = tot + float(loss.detach()), seen + 1
+            tot, seen = tot + loss.detach(), seen + 1
             if used - shown > 0.1:
                 shown = used
                 s = {k: score(m, v[:200], points, steps, answers, write, device=a.device) for k, v in test.items()}
-                print(f"step {step} {(time.time() - t0) / 60:.1f} min loss {tot / seen:.3f} " + json.dumps({k: v['right'] for k, v in s.items()}) + " " + json.dumps(s["usual"]), flush=True)
+                print(f"step {step} {(time.time() - t0) / 60:.1f} min puzzles {step * a.batch // 1000}k ({met // 1000}k different) loss {tot / seen:.3f} " + json.dumps({k: v['right'] for k, v in s.items()}) + " " + json.dumps(s["usual"]), flush=True)
                 tot, seen = 0.0, 0
                 if s["usual"]["right"] >= best:
                     best = s["usual"]["right"]
@@ -171,6 +214,7 @@ def main():
     if s["usual"]["right"] >= best - 0.01:
         m.save(out / "best.pt", usvs, {"args": vars(a), "score": s, "step": step})
     print("end", json.dumps(s), flush=True)
+    helpers.terminate()
     (out / "score.json").write_text(json.dumps(s, indent=1))
 
 

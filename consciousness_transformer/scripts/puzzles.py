@@ -391,6 +391,7 @@ class ReadPuzzles:
     def __init__(self, lang: str = "en"):
         from naomi.reader import Reader
         self.rd, self.lang, self.trees = Reader(lang=lang), lang, {}
+        self.closed = False         # True: read no frame that was not read before (for copies that only make puzzles)
 
     def shape(self, s: Said) -> Tuple[Said, Dict[str, str]]:
         fill, swap, k = {}, {}, 0
@@ -422,6 +423,8 @@ class ReadPuzzles:
         shape, swap = self.shape(s)
         t = self.trees.get(shape)
         if t is None:
+            if self.closed:
+                raise KeyError(shape)
             t = self.trees[shape] = self.rd.read(text_of(shape, self.lang))
         tree = copy_tree(t.tree)
         for n, _d, _p in walk(tree.root):
