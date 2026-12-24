@@ -144,3 +144,21 @@ def test_every_reading_reaches_the_loop_and_it_can_choose():
     assert len(o.ways) == 1 + len(o.redone) == 2
     for w in o.ways:
         assert torch.allclose(torch.zeros(b.n_choices).index_add(0, b.way_of, w)[b.way_of], torch.ones(len(w)), atol=1e-4)        # every word hangs somewhere, once
+
+
+def test_a_word_of_many_shares_is_compared_as_few_points():
+    """All points are compared with all: the exact shares of its parts of speech must not make every single word of a story its own."""
+    from naomi.mind import Grapher, answers_of
+    from naomi.reader import make_node
+    g = Grapher(_sense_space(), answers_of("en"))
+    noun, verb = (make_node("OBJECT", "watch", 1, p, strict_pos=True) for p in ("NOUN", "VERB"))
+    seen = set()
+    for k in range(200):
+        noun.also = [(0.001 + 0.002 * k, verb.lemma, list(verb.senses))]
+        rows, share, mixed = g.meaning(noun)
+        assert len(rows) == len(noun.senses) + len(verb.senses) and abs(sum(share) - 1) < 1e-6
+        assert abs(sum(share[len(noun.senses):]) - noun.also[0][0]) < 1e-6          # what it is given to choose from is exact
+        seen.add(mixed)
+    assert len(seen) == 3 and 0 not in seen
+    noun.senses, noun.form = [], {"BEFORE": 1.0}        # unknown as a noun, in a form that says something: what else it may be stays
+    assert len(g.meaning(noun)[0]) == 1 + len(verb.senses)
