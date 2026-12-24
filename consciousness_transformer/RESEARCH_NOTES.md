@@ -5854,3 +5854,13 @@ The encoder should offer every valid way to read a sentence; choosing is the loo
 So the right reading is mostly known to the encoder, and lost by offering six whole trees: a long sentence has several open places, and six trees cannot hold their combinations. Offering word by word can. Treebanks mark one reading only, so whether other valid readings are offered is not measured; heads a word is the price paid.
 
 The training loss is on every word's probabilities, not on the first guess, so it was not wrong; what we kept and compared by it was.
+
+### One tree, every word with its own options; and is every valid way there? (2026-12-24, before dawn)
+
+**Six whole trees are gone.** A sentence is one tree again, and in it every word carries each place it may hang (`Tree.open`) and everything it may be (`Node.also`), with weights. On GUM dev the marked place is offered for .975 of the words (.864 come first). The loop chooses word by word.
+
+**Choosing by context, second trial:** 9,779 open words of GUM dev; the encoder's first choice is right in .742, the loop's in .740 after seven minutes of CPU on 78,000 marked words that the encoder had not seen, and it learned not to go back. So what stands around a sentence helped nothing here. Whether it does where it must (the `unclear` puzzles) is not trained yet.
+
+**Every valid way, not only the marked one** (`scripts/check_all_ways.py`, 27 sentences by hand): where a word hangs, all ways are offered in 14 of 22 sentences (40 of 49 ways); what it is, in none of 5. Prepositions are open as they should be. Closed though they are open: "old men and women" (.993 on "men"), "Peter said that Anna left yesterday" (.986), "her duck" (noun 1.0), "time flies". The larger encoder is the same (13 of 22).
+
+**Why.** A treebank marks one way. Training to give that one all the weight teaches that the other valid ones are wrong, wherever people nearly always meant the same one. The grammar file cannot say alone which are valid: it allows 2.6 other places for each word (it allows .993 of the marked ones), most of them nonsense. To do: keep "can it be" apart from "how likely is it", with the grammar file for the outer limit, and what the form alone allows (without the meanings of the words) for the inner one.

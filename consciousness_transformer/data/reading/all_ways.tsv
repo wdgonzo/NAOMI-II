@@ -1,0 +1,29 @@
+# Sentences that can truly be read in more than one way, and every place the open word may hang (top: the head of the sentence), or every
+# part of speech it may be. Written by hand (2026-12-24), before any encoder was trained for it. word: heads / word = parts of speech
+Anna saw the man with the telescope.	with: saw man
+Anna hit the thief with the stick.	with: hit thief
+Peter chased the boy on the horse.	on: chased boy
+The king shot the wolf in the coat.	in: shot wolf
+Anna watched the bird from the window.	from: watched bird
+Peter painted the house near the river.	near: painted house
+Anna read the letter from the king.	from: read letter
+Peter found the key in the box.	in: found key
+Anna called the friend of the king with the dog.	with: called friend king
+Peter saw the girl in the garden with the lamp.	with: saw girl garden
+Anna met the son of the doctor from the village.	from: met son doctor
+Old men and women came.	Old: men and
+Anna bought red apples and pears.	red: apples and
+Small dogs and cats slept.	Small: dogs and
+Peter said that Anna left yesterday.	yesterday: said left
+Anna told Peter that the king came on Monday.	on: told came
+Peter knew that Anna slept in the kitchen.	in: knew slept
+Anna promised to leave quickly.	quickly: promised leave
+Peter decided to sing again.	again: decided sing
+Anna saw the man who stole the ring in the garden.	in: saw man stole ring
+The dog of the woman that barked slept.	barked: dog woman
+Peter liked the picture of the house that Anna painted.	painted: picture house
+Anna saw her duck.	duck = NOUN VERB
+Peter saw the cooking pot.	cooking = NOUN VERB
+Time flies like an arrow.	flies = NOUN VERB
+Fruit flies like a banana.	like = ADP VERB
+The old man the boat.	man = NOUN VERB
