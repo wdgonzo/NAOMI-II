@@ -8,7 +8,7 @@ run() { name=$1; shift; python -u scripts/train_trees.py --epochs 80 --out $O/$n
 form="--plain --hidden 256 --batch 10000 --lr 3e-3"
 words="--init runs/trees_2026-12-23b/best.pt --batch 3000 --lr 6e-4"
 fine() { grep -q "^epoch" $O/$1.log || { echo "THE TRIAL $1 DID NOT TRAIN"; tail -5 $O/$1.err; exit 1; }; }
-for x in train dev; do ln -sf $S/set.$x $S/form.$x; done
+ln -sf $S/set.dev $S/form.dev          # form.parts: the whole set in parts, or the two nets do not fit into the memory of the machine
 python - <<P                        # what the net that knows words learns from, and a little of all for the trials
 import pickle
 r, d = (pickle.load(open("$S/set." + x, "rb")) for x in ("train", "dev"))

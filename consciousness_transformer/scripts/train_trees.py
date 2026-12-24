@@ -115,6 +115,13 @@ def left_out(sent_id, part):
     return zlib.crc32(re.sub(r"-\d+$", "", sent_id).encode()) % n == k
 
 
+def in_parts(path):
+    """The rows of a training set that was written part by part, so that not all of it has to be in memory at once."""
+    with open(path, "rb") as f:
+        while f.peek(1):
+            yield from pickle.load(f)
+
+
 def load(specs, limit, cache, teach=(), short=0, part="", others=0):
     if cache and Path(cache).exists():
         return pickle.load(open(cache, "rb"))
@@ -486,16 +493,18 @@ def main():
         items = [Item(r, enc.points, enc.sub_id, enc.net.plain) for r in dev]
         print(json.dumps(score(enc.net, enc.points, len(enc.sub_id), items, a.grammar)))
         return
-    train = load(a.train, a.limit, a.cache and a.cache + ".train", a.teach, a.short, a.part, a.others)
+    parts = a.cache and Path(a.cache + ".parts")
+    train = [] if parts and parts.exists() else load(a.train, a.limit, a.cache and a.cache + ".train", a.teach, a.short, a.part, a.others)
     if a.languages:
         train = [x for x in train if x[0] in a.languages]
-    subs = Counter(s for _l, ws, *_ in train for w in ws for o in w.options for s in o.subtypes)
+    subs = Counter(s for _l, ws, *_ in (train or in_parts(parts)) for w in ws for o in w.options for s in o.subtypes)
     sub_id = {s: i for i, s in enumerate(sorted(s for s, n in subs.items() if n >= 20))}
     old = TreeEncoder.load(a.init, usvs) if a.init else None
     if old:
         sub_id = old.sub_id
     points = Points(usvs)
     t0, T = time.time(), []
+    T += [Item(r, points, sub_id, a.plain) for r in ([] if train else in_parts(parts)) if not a.languages or r[0] in a.languages]
     random.Random(0).shuffle(train)
     while train:                            # one gives its place to the other: a small machine has not the room for both
         T.append(Item(train.pop(), points, sub_id, a.plain))
