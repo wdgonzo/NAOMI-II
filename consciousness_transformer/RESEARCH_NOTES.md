@@ -5764,3 +5764,17 @@ It says that it knows in .91 of the people's questions and is then right in .39:
 **Found on the way.** Colab ends a machine that no cell is running on after about ten minutes: a cell stays with the job now. The control overfits (new words .755 -> .680), the loop that must write does not.
 
 **Open:** saying "not known" on real stories; training text beyond 232 tales; the encoder is trained on CPU still; other closed-class words are typed in, not counted; the other readings of a sentence do not reach the loop.
+
+### Faster, and honest about its chances (2026-12-23 night)
+
+**Reading once.** Every step used to work out every word of the story again, though only the new thoughts had changed. With `once=True` the memory is read once and a step works out the thinker and its newest thoughts. One batch of 48, forward and back, 2 CPU cores: puzzles 7.48 -> 0.79 s, stories 20.9 -> 1.78 s; 24 steps cost about twice what 8 do. On a T4 numbers are now kept in 16 bits too. Measured only on the CPU so far, and it is not proven yet that it learns as well: from the old weights, which are not made for it, puzzles .55 -> .73 in 6.6 min of CPU. `colab/loop_runs.sh` round 8 asks that from nothing, for equal time.
+
+**Claim, guess, or say that it does not know.** Paying for right answers and charging for wrong ones (a policy on expected worth) went silent: 77% claims -> 1%, and never a guess. It could not see how sure it was of its word, and guessing was never tried. What works: (1) `how` is said knowing how sure the word is; (2) on questions for a word it learns how likely that word is right, whichever it is (log loss: sure and wrong costs most); (3) `data/worth.json` holds what mistakes cost, and the answer worth most is given. Trial: only these parts trained, on half of the unseen stories, tested on the other half, and the other way round:
+
+| people's questions, other stories | claims, right | guesses, right | silent | claims and is wrong, of all |
+|---|---|---|---|---|
+| before | 77%, .35 | none | 23% | 50% |
+| normal | 3-4%, .64-.86 | 39-44%, .42-.45 | 52-58% | 0.6-1.1% |
+| careful | 0-1% | 17%, .58 | 82-83% | 0% |
+
+Chance it gives -> how often right: .04->.06, .13->.14, .24->.31, .39->.38, .62->.54. Puzzles .997 before and after. It still has to be trained in with the rest (`--honest`).

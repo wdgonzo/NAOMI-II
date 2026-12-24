@@ -138,6 +138,7 @@ class Graph:
     words: List[str]
     how: int = -1               # the right answer, while training
     what: Optional[np.ndarray] = None
+    guess: bool = False         # asks for a word, so that a guess is possible
 
 
 class Grapher:
@@ -213,11 +214,16 @@ class Batch:
             (stmt[:, :, None] < stmt[:, None, :]) & some, near, inside, inside.transpose(1, 2))], 1)
         self.here = to(here)
         self.how = torch.tensor([g.how for g in gs], device=device)
+        self.guess = torch.tensor([bool(g.guess) for g in gs], device=device)
         what = np.zeros((B, N), dtype=bool)
         for b, g in enumerate(gs):
             if g.what is not None:
                 what[b, :len(g.words)] = g.what
         self.what = to(what)
+
+
+def NEVER(x: torch.Tensor) -> float:
+    return torch.finfo(x.dtype).min / 2         # also where numbers are kept in 16 bits
 
 
 class Look(nn.Module):
@@ -240,11 +246,30 @@ class Look(nn.Module):
         y = self.n1(x)
         q, k, v = (f(y).view(B, N, self.h, -1).transpose(1, 2) for f in (self.q, self.k, self.v))
         s = q @ k.transpose(-1, -2) / (W // self.h) ** 0.5 + self.link(links.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)
-        a = s.masked_fill(~here[:, None, None, :], -1e9).softmax(-1)
+        a = s.masked_fill(~here[:, None, None, :], NEVER(s)).softmax(-1)
         L = links.shape[1]
         n = links.sum(-1, keepdim=True)
         m = torch.cat([links @ self.give(y).view(B, N, L, -1).transpose(1, 2), n], -1) / (n + 1)
         x = x + self.drop(self.out((a @ v).transpose(1, 2).reshape(B, N, W)) + self.get(m.transpose(1, 2).reshape(B, N, -1)))
+        return x + self.drop(self.ff(self.n2(x)))
+
+    def keep(self, x):
+        """What others need of these nodes to look at them: worked out once."""
+        B, N, _W = x.shape
+        y = self.n1(x)
+        return (*(f(y).view(B, N, self.h, -1).transpose(1, 2) for f in (self.k, self.v)), self.give(y).view(B, N, self.link.in_features, -1).transpose(1, 2))
+
+    def look(self, x, kept, links, here):
+        """A few nodes ``x`` [B, R, W] look at all that is kept. ``links`` [B, kinds, R, N], ``here`` [B, N]"""
+        B, R, W = x.shape
+        k, v, give = kept
+        y = self.n1(x)
+        q = self.q(y).view(B, R, self.h, -1).transpose(1, 2)
+        s = q @ k.transpose(-1, -2) / (W // self.h) ** 0.5 + self.link(links.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)
+        a = s.masked_fill(~here[:, None, None, :], NEVER(s)).softmax(-1)
+        n = links.sum(-1, keepdim=True)
+        m = torch.cat([links @ give, n], -1) / (n + 1)
+        x = x + self.drop(self.out((a @ v).transpose(1, 2).reshape(B, R, W)) + self.get(m.transpose(1, 2).reshape(B, R, -1)))
         return x + self.drop(self.ff(self.n2(x)))
 
 
@@ -259,12 +284,13 @@ class Out:
 
 class Loop(nn.Module):
     def __init__(self, n_axes: int, own: Sequence[int], width: int = 160, heads: int = 8, layers: int = 2, drop: float = 0.1,
-                 thoughts: int = 1, carry: bool = True):
+                 thoughts: int = 1, carry: bool = True, once: bool = False):
         """``own``: the axes that function words lie on, all of them alike; a thought can have values there. ``thoughts``: how many
         are written in one step. ``carry``: whether what a node took in lasts to the next step. Without it only what was written
-        lasts, so all reasoning stands in the graph."""
+        lasts, so all reasoning stands in the graph. ``once``: the memory is read once, and a step works out only the thinker and
+        its newest thoughts, which look at everything; a step then costs next to nothing, however long the story."""
         super().__init__()
-        self.config = dict(width=width, heads=heads, layers=layers, drop=drop, thoughts=thoughts, carry=carry)
+        self.config = dict(width=width, heads=heads, layers=layers, drop=drop, thoughts=thoughts, carry=carry, once=once)
         self.register_buffer("own", torch.tensor(list(own)))
         self.point = nn.EmbeddingBag(n_axes, width, mode="sum")
         nn.init.normal_(self.point.weight, std=0.05)
@@ -279,11 +305,15 @@ class Loop(nn.Module):
         self.nothing = nn.Parameter(torch.zeros(PARTS))
         self.tone = nn.Linear(width, thoughts * len(self.own))
         self.how_q, self.how_k = nn.Linear(width, width), nn.Linear(width, width)
+        self.sure = nn.Sequential(nn.Linear(2, width), nn.GELU(), nn.Linear(width, width))      # how sure it is of its word, for how it says it
+        nn.init.zeros_(self.sure[2].weight), nn.init.zeros_(self.sure[2].bias)
         self.what_q, self.what_k = nn.Linear(width, width), nn.Linear(width, width)
         self.stop = nn.Linear(width, 1)
         nn.init.constant_(self.stop.bias, -1.0)
 
     def forward(self, b: Batch, steps: int, answers: int, write: bool = True) -> Out:
+        if self.config.get("once"):
+            return self.read_once(b, steps, answers, write)
         B, N = b.rel.shape
         dev = b.rel.device
         K = self.config["thoughts"]
@@ -308,14 +338,14 @@ class Loop(nn.Module):
             if t == 0:                          # which meaning of each word: seen in context, weighed with how common it is
                 s = (self.which_q(z[:, :N])[:, :, None] * self.which_k(each)).sum(-1) / z.shape[-1] ** 0.5 + torch.log(b.share + 1e-6)
                 x0 = torch.cat([x0[:, :1], (frame + (each * (s.softmax(-1) * (b.share.sum(-1, keepdim=True) > 0))[..., None]).sum(2))[:, 1:], x0[:, N:]], 1)
-            how = F.log_softmax((self.how_q(me)[:, None] * self.how_k(z[:, 1:1 + answers])).sum(-1) / z.shape[-1] ** 0.5, -1)
             what = (self.what_q(me)[:, None] * self.what_k(z[:, :N])).sum(-1) / z.shape[-1] ** 0.5
-            what = F.log_softmax(what.masked_fill(~words, -1e9), -1)
+            what = F.log_softmax(what.masked_fill(~words, NEVER(what)), -1)
+            how = self.say(me, self.how_k(z[:, 1:1 + answers]), what)
             stop = torch.sigmoid(self.stop(me)[:, 0]) if t + 1 < steps else torch.ones(B, device=dev)
             # the thought
             q = self.part_q(me).view(B, K * PARTS, -1)
             s = torch.einsum("bpw,bnw->bpn", q, self.part_k(z)) / z.shape[-1] ** 0.5
-            s = s.masked_fill(~here[:, None, :], -1e9)
+            s = s.masked_fill(~here[:, None, :], NEVER(s))
             s = torch.cat([s[:, :, 1:], self.nothing.repeat(K)[None, :, None].expand(B, -1, 1)], -1).softmax(-1)
             at = torch.cat([torch.zeros(B, K * PARTS, 1, device=dev), s[:, :, :-1]], -1).view(B, K, PARTS, T)       # the thinker is no part of a thought
             tone = torch.sigmoid(self.tone(me) - 2.0).view(B, K, -1)
@@ -332,11 +362,73 @@ class Loop(nn.Module):
                 links[:, len(LINKS) + PARTS:, :, i:j] = at.permute(0, 2, 3, 1)
         return Out(*(torch.stack(c) for c in zip(*outs)))
 
-    def loss(self, o: Out, b: Batch, thrift: float = 0.01, usual_stop: float = 0.25) -> Tuple[torch.Tensor, torch.Tensor]:
-        """Right answers, wherever it stops; a small price for not stopping about where most puzzles need."""
+    def say(self, me, how_k, what) -> torch.Tensor:
+        """How to say it, knowing how sure the word is."""
+        top = what.max(-1, keepdim=True).values.detach()
+        q = self.how_q(me) + self.sure(torch.cat([top.exp(), top], -1).to(me.dtype))
+        return F.log_softmax((q[:, None] * how_k).sum(-1) / me.shape[-1] ** 0.5, -1)
+
+    def read_once(self, b: Batch, steps: int, answers: int, write: bool) -> Out:
+        B, N = b.rel.shape
+        dev, K, L = b.rel.device, self.config["thoughts"], len(LINKS)
+        T, root = N + steps * K, self.norm.normalized_shape[0] ** 0.5
+        each = self.point(b.axis, b.start, per_sample_weights=b.value)[b.meanings]
+        frame = self.rel(b.rel) + self.name(b.name) + self.asked(b.asked)
+        x = frame + (each * b.share[..., None]).sum(2)
+        x0 = x = torch.cat([self.thinker.expand(B, 1, -1), x[:, 1:]], 1)
+        links, words = F.pad(b.links, (0, 0, 0, 0, 0, 2 * PARTS)), b.here & (b.rel > 0)
+        kept = []
+        for i, layer in enumerate(self.layers):
+            kept.append(layer.keep(x))
+            x = layer.look(x, kept[-1], links, b.here)
+            if i == 0:                          # which meaning of each word: seen in context, weighed with how common it is
+                s = (self.which_q(self.norm(x))[:, :, None] * self.which_k(each)).sum(-1) / root + torch.log(b.share + 1e-6)
+                settled = (each * ((s.softmax(-1) - b.share) * (b.share.sum(-1, keepdim=True) > 0))[..., None]).sum(2)
+                settled = torch.cat([torch.zeros_like(settled[:, :1]), settled[:, 1:]], 1)
+                x, x0 = x + settled, x0 + settled
+        z = self.norm(x)
+        me, part_k, here = z[:, 0], self.part_k(z), b.here
+        how_k, what_k = self.how_k(z[:, 1:1 + answers]), self.what_k(z)
+        going, outs = torch.ones(B, device=dev), []
+        for t in range(steps):
+            what = (self.what_q(me)[:, None] * what_k).sum(-1) / root
+            what = F.log_softmax(what.masked_fill(~words, NEVER(what)), -1)
+            how = self.say(me, how_k, what)
+            stop = torch.sigmoid(self.stop(me)[:, 0]) if t + 1 < steps else torch.ones(B, device=dev)
+            q = self.part_q(me).view(B, K * PARTS, -1)
+            s = q @ part_k.transpose(1, 2) / root
+            s = s.masked_fill(~here[:, None, :], NEVER(s))
+            s = torch.cat([s[:, :, 1:], self.nothing.repeat(K)[None, :, None].expand(B, -1, 1).to(s.dtype)], -1).softmax(-1)
+            at = torch.cat([torch.zeros_like(s[:, :, :1]), s[:, :, :-1]], -1).view(B, K, PARTS, -1)
+            tone = torch.sigmoid(self.tone(me) - 2.0).view(B, K, -1)
+            outs.append((how, what, going * stop, F.pad(at, (0, T - at.shape[-1])), tone))
+            going = going * (1 - stop)
+            if t + 1 == steps:
+                break
+            new = self.thought + tone @ self.point.weight[self.own] + sum(f(at[:, :, p] @ x0) for p, f in enumerate(self.part_v)) if write else x0[:, :0]
+            R = new.shape[1]
+            y = torch.cat([self.thinker.expand(B, 1, -1), new], 1)
+            rows = torch.cat([y.new_zeros(B, 1, 2 * PARTS, at.shape[-1]), F.pad(at, (0, 0, 0, PARTS))[:, :R]], 1).transpose(1, 2)
+            rows = F.pad(rows, (0, R, 0, 0, L, 0))              # nothing links to the newest yet; they see each other by attention
+            here = torch.cat([here, here.new_ones(B, R)], 1)
+            for i, layer in enumerate(self.layers):
+                kept[i] = tuple(torch.cat([a, c[:, :, 1:]], 2) for a, c in zip(kept[i], layer.keep(y)))
+                y = layer.look(y, kept[i], rows, here)
+            z = self.norm(y)
+            me, x0, part_k = z[:, 0], torch.cat([x0, new], 1), torch.cat([part_k, self.part_k(z[:, 1:])], 1)
+        return Out(*(torch.stack(c) for c in zip(*outs)))
+
+    def loss(self, o: Out, b: Batch, thrift: float = 0.01, usual_stop: float = 0.25, honest: Optional[Tuple[int, int]] = None) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Right answers, wherever it stops; a small price for not stopping about where most puzzles need.
+        ``honest`` (the answer that claims, the answer that does not): for questions that ask for a word (``b.guess``) it learns how likely the
+        word it points at is right, whatever word that is. To be sure and wrong costs most. What to do with that chance is settled
+        by what a mistake costs (``decide``)."""
         how = -o.how.gather(2, b.how[None, :, None].expand(len(o.how), -1, 1))[..., 0]
         asks = b.what.any(-1)
         what = -torch.logsumexp(o.what.masked_fill(~b.what[None], -1e9), -1).masked_fill(~asks[None], 0.0)
+        if honest is not None:
+            hit = b.what[None].expand_as(o.what).gather(2, o.what.argmax(-1, keepdim=True))[..., 0]
+            how = torch.where(b.guess[None], -torch.where(hit, o.how[..., honest[0]], o.how[..., honest[1]]), how)
         t = torch.arange(len(o.stop), device=o.stop.device)
         prior = usual_stop * (1 - usual_stop) ** t
         prior = prior / prior.sum()
@@ -344,12 +436,13 @@ class Loop(nn.Module):
         return ((how + what) * o.stop).sum(0).mean() + thrift * kl.mean(), (how + what).mean(1).detach()
 
     @torch.no_grad()
-    def answers(self, o: Out) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-        """(how [B], its probability, word [B], step it most likely stopped at)."""
+    def answers(self, o: Out, worth: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """(how [B], its probability, word [B], step it most likely stopped at). ``worth`` [said, so]: say what is worth most, given how
+        likely each answer is, instead of the likeliest (``data/worth.json``)."""
         how = (o.how.exp() * o.stop[..., None]).sum(0)
         what = (o.what.exp() * o.stop[..., None]).sum(0)
-        p, i = how.max(-1)
-        return i, p, what, o.stop.argmax(0)
+        i = (how if worth is None else how @ worth.t()).argmax(-1)
+        return i, how.gather(1, i[:, None])[:, 0], what, o.stop.argmax(0)
 
     # ---- files: axes by name, so a rebuilt USVS keeps what was learned
     def save(self, path, usvs, meta: Optional[dict] = None) -> None:
@@ -383,6 +476,11 @@ class Loop(nn.Module):
 def function_axes(usvs) -> List[int]:
     """The axes that are named after no dictionary relation: those that function words lie on."""
     return [i for i, a in enumerate(usvs.axes) if ":" not in a]
+
+
+def worth_of(kind: str) -> torch.Tensor:
+    import json
+    return torch.tensor(json.loads((Path(__file__).resolve().parents[2] / "data" / "worth.json").read_text(encoding="utf-8"))[kind], dtype=torch.float32)
 
 
 def answers_of(lang: str) -> List[Tuple[str, Dict[str, float]]]:

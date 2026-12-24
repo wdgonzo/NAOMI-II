@@ -1,15 +1,14 @@
 #!/bin/bash
-# What the GPU machine runs now. Runs in one round share the GPU and one prepared set of puzzles and story questions.
-cd "$(dirname "$0")/.."; export PYTHONPATH=.:src:scripts OMP_NUM_THREADS=1 PYTHONWARNINGS=ignore PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-ROUND=r7; DATA=/content/mixed_v7.pkl; O=/content/out/$ROUND; mkdir -p $O
-# the stories are for research use only: fetched where they are used, never kept in this repository
+# What the GPU machine runs now: short runs that answer one question each, one after the other on a free GPU.
+cd "$(dirname "$0")/.."; export PYTHONPATH=.:src:scripts OMP_NUM_THREADS=2 PYTHONWARNINGS=ignore PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+ROUND=r8; DATA=/content/mixed_v8.pkl; O=/content/out/$ROUND; mkdir -p $O
 [ -d /content/FairytaleQAData ] || git clone -q --depth 1 https://github.com/uci-soe/FairytaleQAData /content/FairytaleQAData
 [ -f /content/stories.pkl ] || python -u scripts/stories.py --read /content/FairytaleQAData --helpers $(nproc) --out /content/stories.pkl 2>/dev/null
 [ -f $DATA ] || python -u scripts/train_loop.py --data $DATA --pool 40000 --warm 15000 --stories /content/stories.pkl --each 8 --helpers $(nproc) 2>/dev/null
-run() { name=$1; shift; python -u scripts/train_loop.py --data $DATA --out $O/$name --batch 48 --share 0.5 --minutes 90 --lr 8e-4 "$@" > $O/$name.log 2>$O/$name.err & }
-run written --written-only --thoughts 4 --steps 8 --init runs/loop_2026-12-23/best.pt
-sleep 150        # one at a time into memory
-run one_step --one-step
-wait
+run() { name=$1; shift; python -u scripts/train_loop.py --data $DATA --out $O/$name --share 0.5 --honest --written-only --thoughts 4 "$@" > $O/$name.log 2>$O/$name.err; }
+run every_step --minutes 10 --batch 48 --steps 8 --lr 1e-3                      # 1. from nothing, the old way ...
+run once --once --minutes 10 --batch 96 --steps 8 --lr 1e-3                     #    ... and reading once, for the same time
+run quarter --once --minutes 10 --batch 96 --steps 8 --lr 1e-3 --of-stories 0.25        # 2. does more text help: a quarter of it against all
+run wide --once --minutes 10 --batch 96 --steps 8 --lr 1e-3 --width 256         # 3. does a larger one help
 for f in $O/*.err; do grep -vi warn $f | tail -n 3; done
 echo ALL DONE

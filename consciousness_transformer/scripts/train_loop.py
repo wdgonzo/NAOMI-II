@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 warnings.filterwarnings("ignore")
 
-from naomi.loop import Batch, Grapher, Loop, answers_of, function_axes  # noqa: E402
+from naomi.loop import Batch, Grapher, Loop, Out, answers_of, function_axes  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
 from puzzles import MAYBE, NO, SHOWN, UNKNOWN, YES, Puzzle, ReadPuzzles, Words, make, text_of  # noqa: E402
 
@@ -74,8 +74,8 @@ def told(path, graph, each, seed=0):
     test, train = {}, []
     for part, stories in got.items():
         s, rng = Stories(stories, graph, YES, UNKNOWN), random.Random(seed + 7)
-        for kind in ("people", "hidden"):
-            for st in s.stories:
+        for st in s.stories:                # story by story, so that a part of the questions is a part of the stories
+            for kind in ("people", "hidden"):
                 for g, _q, w in s.people(rng, st) if kind == "people" else s.hidden(rng, st, each if part == "train" else 2):
                     if part == "train":
                         train.append(g)
@@ -153,7 +153,10 @@ def main():
     ap.add_argument("--keep-pool", action="store_true", help="no new puzzles while training")
     ap.add_argument("--stories", default="", help="real stories, read (scripts/stories.py --read): questions about them are mixed in")
     ap.add_argument("--each", type=int, default=6, help="statements of a story part with something hidden")
+    ap.add_argument("--of-stories", type=float, default=1.0, help="use only this part of the story questions: does more text help?")
     ap.add_argument("--share", type=float, default=0.4, help="how much of what it trains on is about real stories")
+    ap.add_argument("--once", action="store_true", help="read the memory once; steps work out only new thoughts")
+    ap.add_argument("--honest", action="store_true", help="learn how likely its word is right, where one is asked for")
     ap.add_argument("--clip", type=float, default=1.0)
     ap.add_argument("--thrift", type=float, default=0.01)
     ap.add_argument("--init", default="")
@@ -197,10 +200,11 @@ def main():
             helpers.terminate()
             print(f"{len(pool)} puzzles made in {time.time() - t0:.0f}s", flush=True)
             return
+    tales = tales[:int(len(tales) * a.of_stories)]          # whole stories, in the order they were read
     coming = []
     print(f"{len(tales)} questions about real stories, {len(points.compared)} words", flush=True)
     print(f"{len(pool)} puzzles, {sum(len(g.words) for g in pool) / len(pool):.0f} words each, {len(points.idx)} points; {time.time() - t0:.0f}s", flush=True)
-    m = Loop(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only).to(a.device)
+    m = Loop(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only, once=a.once).to(a.device)
     if a.init:
         m.load_state_dict(Loop.load(a.init, usvs)[0].state_dict())
     print("parameters without unused axes:", sum(p.numel() for n, p in m.named_parameters() if n != "point.weight") + len(np.unique(np.concatenate(points.idx))) * a.width, flush=True)
@@ -213,6 +217,7 @@ def main():
     opt = torch.optim.AdamW(m.parameters(), lr=a.lr, weight_decay=0.01, betas=(0.9, 0.95))
     out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
     out.mkdir(parents=True, exist_ok=True)
+    fp16 = torch.amp.GradScaler("cuda", enabled=a.device != "cpu" and not half)         # half the numbers' size on a T4 as well
     steps, write = 1 if a.one_step else a.steps, not a.no_writes
     rng, best, step, tot, seen, t0 = random.Random(a.seed), 0.0, 0, 0.0, 0, time.time()
     shown, done, taken = 0.0, False, []
@@ -243,14 +248,19 @@ def main():
                 met += len(got)
             taken.clear()
             m.train()
-            b = Batch([src[i] for i in ids], points, a.device)
-            with torch.autocast(a.device, dtype=torch.bfloat16, enabled=half):
+            gs = [src[i] for i in ids]
+            for g in gs:
+                g.guess = g.how == UNKNOWN or g.how == YES and g.what is not None
+            b = Batch(gs, points, a.device)
+            with torch.autocast(a.device, dtype=torch.bfloat16 if half else torch.float16, enabled=a.device != "cpu"):
                 o = m(b, steps, answers, write)
-            loss, _each = m.loss(o, b, a.thrift)
+            loss, _each = m.loss(Out(*(x.float() for x in (o.how, o.what, o.stop, o.parts, o.tone))), b, a.thrift, honest=(YES, UNKNOWN) if a.honest else None)
             opt.zero_grad()
-            loss.backward()
+            fp16.scale(loss).backward()
+            fp16.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(m.parameters(), a.clip)
-            opt.step()
+            fp16.step(opt)
+            fp16.update()
             tot, seen = tot + loss.detach(), seen + 1
             if used - shown > 0.1:
                 shown = used

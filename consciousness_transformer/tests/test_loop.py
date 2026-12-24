@@ -10,6 +10,7 @@ import pytest
 import torch
 
 from naomi import loop as L
+from naomi.loop import Batch, Loop
 from naomi.reader import _sense_space
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,3 +99,27 @@ def test_new_words_are_new():
     a, b = Words("train"), Words("new")
     for f in ("names", "things", "places", "states"):
         assert not set(getattr(a, f)) & set(getattr(b, f)) and getattr(b, f)
+
+
+def test_a_mistake_that_costs_more_makes_it_say_less():
+    from types import SimpleNamespace
+    from naomi.loop import worth_of
+    p = torch.tensor([[.95, 0, 0, .05], [.7, 0, 0, .3], [.4, 0, 0, .6], [.1, 0, 0, .9], [0, 0, 1., 0]])
+    o = SimpleNamespace(how=torch.log(p + 1e-9)[None], what=torch.zeros(1, 5, 3), stop=torch.ones(1, 5))
+    say = (lambda kind: Loop.answers(None, o, worth_of(kind))[0].tolist())
+    assert say("normal") == [0, 2, 2, 3, 2]             # claims, guesses, guesses, does not know; a real "maybe" stays one
+    assert say("careful") == [0, 2, 3, 3, 2]
+
+
+def test_reading_once_gives_the_same_shapes():
+    from puzzles import ReadPuzzles
+    from train_loop import USUAL, Maker
+    import random
+    mk = Maker(_sense_space())
+    b = Batch([g for _p, g in mk.many(3, 5, **USUAL)], mk.graph.points)
+    kw = dict(width=32, heads=4, thoughts=2, carry=False)
+    from naomi.loop import function_axes
+    n = len(mk.graph.points.usvs.axes), function_axes(mk.graph.points.usvs)
+    o, r = Loop(*n, **kw)(b, 3, 4), Loop(*n, once=True, **kw)(b, 3, 4)
+    assert [getattr(o, k).shape for k in vars(o)] == [getattr(r, k).shape for k in vars(r)]
+    assert torch.allclose(r.stop.sum(0), torch.ones(3))
