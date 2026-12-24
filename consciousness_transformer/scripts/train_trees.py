@@ -278,9 +278,9 @@ class OtherOrder:
 
     def __init__(self, it, rng):
         x = it.x
-        rel_p = [rng.random() < 0.5 for _ in RELATIONS]
-        flip = np.array([[r not in FIXED and (rel_p[r] if rng.random() < 0.7 else rng.random() < 0.5) for r in range(len(RELATIONS))]
-                         for _ in TAG_ID])
+        toss, shape = np.random.default_rng(rng.getrandbits(32)).random, (len(TAG_ID), len(RELATIONS))
+        flip = np.where(toss(shape) < 0.7, toss(shape[1]) < 0.5, toss(shape) < 0.5)     # most kinds go to one side with every word class
+        flip[:, list(FIXED)] = False
         g = grammar_table(it.lang).copy()
         g = np.where(flip[None, :, None, :], g[:, :, ::-1, :], g)
         kids, tag = {}, x.tag[it.gold]
@@ -345,7 +345,7 @@ def batches(items, size, rng=None):
 
 
 def forward(net, points, n_sub, its, grammar=None, predicted=False):
-    bt = Batch([it.x for it in its], points, n_sub, [it.lang if grammar is None else grammar for it in its])
+    bt = Batch([it.x for it in its], points, n_sub, [it.lang if grammar is None else grammar for it in its], not net.plain)
     dev = net.root.device
     to = (lambda xs: tuple(x.to(dev, non_blocking=True) for x in xs))
     lp = net.tags(to(bt.inputs()), bt.lens)

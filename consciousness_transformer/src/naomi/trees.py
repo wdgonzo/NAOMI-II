@@ -269,7 +269,8 @@ class Batch:
     """``pick``: per sentence the option row chosen for each word, or None for all of them at once. ``langs``: per sentence the
     language whose grammar file counts, or a grammar table (training makes up word orders, see scripts/train_trees.py)."""
 
-    def __init__(self, items: Sequence[Numbers], points: Points, n_sub: int, langs: Sequence):
+    def __init__(self, items: Sequence[Numbers], points: Points, n_sub: int, langs: Sequence, meanings: bool = True):
+        self.meanings = meanings                # a net that sees the form only has no use for them
         self.B, self.T = len(items), max(x.n for x in items)
         self.items, self.points, self.n_sub = items, points, n_sub
         self.tables = [grammar_table(g) if isinstance(g, str) else g for g in langs]
@@ -284,24 +285,29 @@ class Batch:
         tags = np.zeros((self.B, self.T, 2 * len(TAGS) + FACTS + len(HINTS)), dtype=np.float32)
         subs = np.zeros((self.B, self.T, self.n_sub), dtype=np.float32)
         name = np.zeros((self.B, self.T, 1), dtype=np.float32)
-        ax, val, off = [], [], np.zeros(self.B * self.T, dtype=np.int64)
+        rows = [np.arange(len(x.word)) if pick is None else pick[b] for b, x in enumerate(self.items)]
         for b, x in enumerate(self.items):
-            rows = range(len(x.word)) if pick is None else pick[b]
             tags[b, :x.n, -len(HINTS):] = x.hints
-            many = np.bincount(x.word, minlength=x.n) if pick is None else np.ones(x.n)
-            for r in rows:
-                i, slot = x.word[r], b * self.T + x.word[r]
-                tags[b, i, x.tag[r]] = 1.0
-                if pick is None:
-                    tags[b, i, len(TAGS) + x.tag[r]] = x.first[r]
-                tags[b, i, 2 * len(TAGS):2 * len(TAGS) + FACTS] += self.facts[b][x.tag[r]] / many[i]
-                subs[b, i, x.subs[r]] = 1.0
-                name[b, i, 0] = max(name[b, i, 0], x.name[r])
-                p = x.point[r]
-                if p:
-                    ax.append(self.points.idx[p])
-                    val.append(self.points.val[p] / np.float32(many[i]))
-                    off[slot] += len(self.points.idx[p])
+        cut = (lambda what: np.concatenate([getattr(x, what)[r] for x, r in zip(self.items, rows)]))
+        b, i, t, point = np.repeat(np.arange(self.B), [len(r) for r in rows]), cut("word"), cut("tag"), cut("point")
+        slot = b * self.T + i
+        many = np.bincount(slot, minlength=self.B * self.T)[slot].astype(np.float32)
+        tags[b, i, t] = 1.0
+        if pick is None:
+            tags[b, i, len(TAGS) + t] = cut("first")
+        np.add.at(tags, (b, i, slice(2 * len(TAGS), 2 * len(TAGS) + FACTS)), np.stack(self.facts)[b, t] / many[:, None])
+        np.maximum.at(name, (b, i, 0), cut("name"))
+        if self.n_sub:
+            for k, q in enumerate([x.subs[r] for x, rs in zip(self.items, rows) for r in rs]):
+                if q:
+                    subs[b[k], i[k], q] = 1.0
+        off, ax, val = np.zeros(self.B * self.T, dtype=np.int64), [], []
+        if self.meanings:
+            for k in np.flatnonzero(point):
+                p = point[k]
+                ax.append(self.points.idx[p])
+                val.append(self.points.val[p] / many[k])
+                off[slot[k]] += len(self.points.idx[p])
         starts = np.concatenate([[0], np.cumsum(off)[:-1]])
         cat = (lambda xs, t: torch.from_numpy(np.concatenate(xs)) if xs else torch.zeros(0, dtype=t))
         return (torch.from_numpy(tags), torch.from_numpy(subs), torch.from_numpy(name), cat(ax, torch.long),
