@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."; export PYTHONPATH=.:src:scripts OMP_NUM_THREADS=1 PYTHO
 O=/content/out/form; S=/content/encset2; mkdir -p $O; M=${MINUTES:-25}
 run() { name=$1; shift; python -u scripts/train_trees.py --epochs 80 --out $O/$name "$@" > $O/$name.log 2>$O/$name.err; }
 form="--plain --hidden 256 --batch 10000 --lr 3e-3"
-words="--init runs/trees_2026-12-23b/best.pt --batch 3000 --lr 6e-4"
+words="--init runs/trees_2026-12-24/best.pt --batch 3000 --lr 6e-4"
 fine() { grep -q "^epoch" $O/$1.log || { echo "THE TRIAL $1 DID NOT TRAIN"; tail -5 $O/$1.err; exit 1; }; }
 ln -sf $S/set.dev $S/form.dev          # form.parts: the whole set in parts, or the two nets do not fit into the memory of the machine
 python - <<P                        # what the net that knows words learns from, and a little of all for the trials

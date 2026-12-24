@@ -26,7 +26,7 @@ from .types import (KIND_NAME, KIND_WORD, REL_ROOT, REL_UNATTACHED, SOURCE_NONE,
 CT_DIR = Path(__file__).resolve().parents[2]  # .../consciousness_transformer
 
 PARSER_MAX_HYPOTHESES = 4000
-DEFAULT_ENCODER_CKPT = "runs/trees_2026-12-23b/best.pt"
+DEFAULT_ENCODER_CKPT = "runs/trees_2026-12-24/best.pt"
 SOURCE_ENCODER = "encoder"
 # tagger categories (the pipeline's own UPOS names) -> WordNet part-of-speech letters (lexicon access)
 _WN_POS = {"NOUN": "n", "VERB": "v", "ADJ": "a", "ADV": "r"}

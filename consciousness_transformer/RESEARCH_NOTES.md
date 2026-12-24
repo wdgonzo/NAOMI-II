@@ -5921,3 +5921,20 @@ Loss against the share of a language's links that the other table lacks: correla
 4. **English and Spanish words may be all that the wordnet knows them as** ("man" as a verb). The senses always came from the wordnet; the parts of speech came only from counted word lists. It costs the net that knows words .3 points of heads in English and none in Spanish, as it never saw them; so it trains on beside the form net.
 
 It passes if, joined to the net that knows words and offered from .02: every way where a word hangs in at least 18 of 22, every way what it is in at least 3 of 5, at most 2.4 places a word (GUM test) and at most 1.25 parts of speech a word, marked links at .977 or more. The encoder in use, with point 4: 14, 0, 2.01, 1.08, .976. The net that knows words is taken over only if it beats .8625 (English) and .8898 (Spanish) heads on 400 dev sentences each.
+
+**Result: all five marks passed; in use since 2026-12-24 12:30** (`runs/trees_2026-12-24/best.pt`, both nets in one file). T4, 25 + 20 minutes. After the first 25 minutes (8 passes; the CPU held the GPU back) it stood just short, and it went on for 20 minutes from there with batches made faster. So it had two tries at the marks, the second only for more training.
+
+| joined, offered from .02 | encoder before | to pass | after 25 min | after 45 min |
+|---|---|---|---|---|
+| every way where a word hangs, of 22 | 14 | 18 | 17 | **20** |
+| every way what it is, of 5 | 0 | 3 | 4 | **4** |
+| places a word (GUM test) | 2.01 | 2.4 at most | 2.38 | **2.23** |
+| parts of speech a word | 1.08 | 1.25 at most | 1.26 | **1.24** |
+| marked links offered | .976 | .977 | .985 | **.985** |
+| whole sentence offered / over 25 words | .79 / .55 | | .85 / .64 | .85 / .65 |
+
+The net that knows words, 23 minutes on from the old one: heads .8703 (was .8625) English, .8928 (was .8898) Spanish, 400 dev sentences each; so it is taken over too. (The old one did not know the word types that the wordnet adds; without them it had .8659 and .8890.)
+
+**Languages it never trained on**, heads by the form net alone, own table / English table: Turkish .588 / .453 (16 languages: .531 / .404), Welsh .717 / .586 (.700 / .560), Tamil .679 / .467 (first time; it has no relative in the set). More languages help, and the table does its work in a family it never met.
+
+Still closed: "Peter said that Anna left yesterday" (.005 on "said") and "Anna saw her duck" (verb .017): taught as open, but the example is of a kind the treebanks seldom have. The 27 sentences are few, and now that they guided two rounds they are no longer untouched: the next judgement needs new ones.

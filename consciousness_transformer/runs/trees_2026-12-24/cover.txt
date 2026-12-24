@@ -1,0 +1,4 @@
+from 0.05: marked links 0.971, places a word 1.71; whole sentence  all 0.76  1-8 0.96  9-15 0.84  16-25 0.71  26+ 0.47; marked part of speech 0.998, parts a word 1.12
+from 0.02: marked links 0.985, places a word 2.23; whole sentence  all 0.85  1-8 0.98  9-15 0.90  16-25 0.83  26+ 0.65; marked part of speech 0.999, parts a word 1.24
+from 0.01: marked links 0.990, places a word 2.72; whole sentence  all 0.89  1-8 0.99  9-15 0.92  16-25 0.90  26+ 0.73; marked part of speech 1.000, parts a word 1.32
+from 0.003: marked links 0.994, places a word 3.79; whole sentence  all 0.95  1-8 1.00  9-15 0.97  16-25 0.94  26+ 0.86; marked part of speech 1.000, parts a word 1.42
