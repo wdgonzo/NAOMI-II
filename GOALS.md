@@ -16,6 +16,17 @@ memory, written by ordinary graph/tensor writes, never by training. See
 `consciousness_transformer/MIND_ARCHITECTURE.md` for the design contract.
 
 **What NAOMI is for (owner, 2026-12-23).** It separates knowing from thinking: knowledge is stored, reasoning is trained, so it can
+
+**Dials of a response (owner, 2026-12-23).** Settings that say how to answer, not what is true. What each one turns is learned, never a
+rule in code:
+- *Carefulness*: how sure it must be to claim, to guess ("maybe"), or to say that it does not know. First version: `data/worth.json`.
+- *Explaining*: how much of the reasoning behind an answer is told.
+- *Talkativeness*: how far it goes beyond the question: other possibilities, related things that it finds interesting. What is worth
+  saying is learned; it is NOT worked out only from which thought contributed to the answer.
+
+**Readings (owner, 2026-12-23).** The loop gets the list of possible readings of a sentence and chooses among them by what it knows from the
+context. It is trained to notice when a choice does not hold, to go back and choose again. It is not told when to do so.
+
 learn on the device by writing to memory. Three parts, one shared space: an encoder (language to meaning trees), a memory, and a
 trained loop that walks the memory and writes thoughts until it can answer; USVS is the space all three speak in. If something is
 neither stored nor trained, it does not belong. The model in detail: `consciousness_transformer/dev/design/NAOMI_MODEL.md`.
