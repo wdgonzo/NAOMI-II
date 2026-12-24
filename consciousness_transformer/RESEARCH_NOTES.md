@@ -5806,8 +5806,8 @@ T4 alone, `colab/loop_runs.sh`, `runs/round8_2026-12-23`; seed 0, one run each, 
 |---|---|---|---|---|---|---|
 | works every word out again each step | 35,000 | .530 | .483 | .192 | .264 | .189 |
 | **reads once** | 194,000 | .787 | .617 | .293 | .349 | .293 |
-| reads once, a quarter of the stories | 194,000 | .823 | .603 | .222 | see file | .219 |
-| reads once, twice as wide | 176,000 | .780 | .623 | .308 | see file | .295 |
+| reads once, a quarter of the stories | 194,000 | .823 | .603 | .222 | .292 | .219 |
+| reads once, twice as wide | 176,000 | .780 | .623 | .308 | .338 | .295 |
 
 1. **Reading once learns better in the same time**: five and a half times as many examples a minute. Whether it ends as high as the old way after a long run is not shown.
 2. **More text helps**: four times the stories, .222 -> .293, at the same mix and the same number of examples. The puzzles gained nothing by it.
