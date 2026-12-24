@@ -1,4 +1,4 @@
-"""Real documents in which people marked how each sentence is to be read (treebanks): the loop gets a stretch of the text with every
+"""Real documents in which people marked how each sentence is to be read (treebanks): the mind gets a stretch of the text with every
 reading the encoder saw, and learns to choose the marked one from what stands around it. No question is asked.
 
 Only documents that the encoder was not trained on are of use: of the others it is too sure. The text is not kept in this repository.

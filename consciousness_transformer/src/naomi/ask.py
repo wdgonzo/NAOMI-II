@@ -1,4 +1,4 @@
-"""Tell it something, ask it something: encoder -> memory -> loop. Nothing else decides.
+"""Tell it something, ask it something: encoder -> memory -> mind. Nothing else decides.
 
   python -m naomi.ask runs/loop_X/best.pt "Anna gave the lamp to Peter. Peter went home." "Who has the lamp?"
 """
@@ -10,7 +10,7 @@ from typing import List, Tuple
 
 import torch
 
-from .loop import RELATIONS, Batch, Grapher, Loop, answers_of, worth_of
+from .mind import RELATIONS, Batch, Grapher, Mind, answers_of, worth_of
 from .memory import Memory
 from .reader import Reader, _sense_space
 from .types import LAYERS
@@ -29,7 +29,7 @@ class Naomi:
     def __init__(self, model: str, lang: str = "en", care: str = "normal"):
         """``care``: what a mistake costs, a table of data/worth.json; "" says whatever is likeliest."""
         self.usvs, self.lang = _sense_space(), lang
-        self.loop, self.meta = Loop.load(model, self.usvs)
+        self.mind, self.meta = Mind.load(model, self.usvs)
         self.reader, self.graph = Reader(lang=lang), Grapher(self.usvs, answers_of(lang))
         self.memory, self.worth = Memory(), worth_of(care) if care else None
 
@@ -45,15 +45,15 @@ class Naomi:
         r = self.reader.read(question, known_names=self.memory.names())
         g = self.graph([s.tree for s in self.memory.reach(r.tree)], r.tree)
         b, a = Batch([g], self.graph.points), self.meta["args"]
-        o = self.loop(b, 1 if a["one_step"] else a["steps"], len(self.graph.answers), not a["no_writes"])
-        how, p, what, stop = self.loop.answers(o, self.worth)
+        o = self.mind(b, 1 if a["one_step"] else a["steps"], len(self.graph.answers), not a["no_writes"])
+        how, p, what, stop = self.mind.answers(o, self.worth)
         last = int(stop[0])
         silent = int(how[0]) == len(self.graph.answers) - 1
         return Said(self.graph.answers[int(how[0])][0], "" if silent else g.words[int(what[0].argmax())], round(float(p[0]), 2), last + 1, self.thoughts(g, o, last))
 
     def thoughts(self, g, o, last: int) -> List[str]:
         """Each written thought: what its parts point at most, and its own values on the function-word dimensions."""
-        names = [self.usvs.axes[i] for i in self.loop.own.tolist()]
+        names = [self.usvs.axes[i] for i in self.mind.own.tolist()]
         k, n, out = o.parts.shape[2], len(g.words), []
 
         def word(i: int) -> str:

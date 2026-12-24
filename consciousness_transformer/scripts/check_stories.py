@@ -1,6 +1,6 @@
-"""How the loop does on questions about real stories, with what it could get without understanding beside it.
+"""How the mind does on questions about real stories, with what it could get without understanding beside it.
 
-  python scripts/check_stories.py MODEL.pt DATA.pkl [--steps 8] [--n 300]       DATA: from train_loop.py --data --stories
+  python scripts/check_stories.py MODEL.pt DATA.pkl [--steps 8] [--n 300]       DATA: from train_mind.py --data --stories
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 warnings.filterwarnings("ignore")
 
-from naomi.loop import REL_ID, Batch, Loop, worth_of  # noqa: E402
+from naomi.mind import REL_ID, Batch, Mind, worth_of  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
 from puzzles import MAYBE, UNKNOWN, YES  # noqa: E402
 from stories import TAKES_PART, usual_guess  # noqa: E402
@@ -45,7 +45,7 @@ def main():
     u = _sense_space()
     test, _easy, _pool, _tales, points = pickle.load(open(a.data, "rb"))
     points.usvs = u
-    m, meta = Loop.load(a.model, u)
+    m, meta = Mind.load(a.model, u)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     m.to(dev).eval()
     r, part = meta["args"], {REL_ID[x] for x in TAKES_PART}

@@ -4,7 +4,7 @@ A statement keeps, word by word, every place the encoder thought possible with i
 place in the order of telling. How certain something is, and when it was, stands in the tree itself, on USVS dimensions.
 
 ``reach`` brings the statements that hang together with a question by shared words, step by step: the lamp, then whoever has to do
-with the lamp, then where they went. A rare word ties more closely than a common one. The loop is given all the readings
+with the lamp, then where they went. A rare word ties more closely than a common one. The mind is given all the readings
 of each, with their weights, and chooses.
 """
 from __future__ import annotations
@@ -32,8 +32,10 @@ def usual(lemma: str, senses: Tuple[str, ...]) -> Tuple[float, ...]:
         except Exception:                       # a function word's meaning: not in WordNet
             count = 0
         out.append((count + 1.0) / (rank + 1.0))
-    total = sum(out)
-    return tuple(x / total for x in out)
+    ours, theirs = (sum(x for x, s in zip(out, senses) if s.startswith("fn.") == own) for own in (True, False))
+    if ours and theirs:                         # a word that the language file has a meaning for, and the wordnet others: half each, for it counts none of the first
+        return tuple(x / (ours if s.startswith("fn.") else theirs) / 2 for x, s in zip(out, senses))
+    return tuple(x / (ours + theirs) for x in out)
 
 
 @dataclass
@@ -46,7 +48,7 @@ class Statement:
 
 def words(tree: Tree) -> Set[str]:
     """What ties a statement to others: its names and the words that have a meaning of their own."""
-    return {n.lemma for n, _d, _p in walk(tree.root) if n.kind == KIND_NAME or any(not s.startswith("fn.") for s in n.senses)}
+    return {n.lemma for n, _d, _p in walk(tree.root) if n.kind == KIND_NAME or (n.senses and not any(s.startswith("fn.") for s in n.senses))}
 
 
 class Memory:

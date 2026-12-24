@@ -89,6 +89,77 @@ class Word:
         return self.options[0].tag != _PUNCT_POS
 
 
+@lru_cache(maxsize=None)
+def _counts(senses: Tuple[str, ...]) -> bool:
+    """Whether a word can be a number by its meaning ("seventy")."""
+    from nltk.corpus import wordnet as wn
+    whole = wn.synset("integer.n.01")
+    return any(whole in wn.synset(s).closure(lambda x: x.hypernyms()) for s in senses if not s.startswith(FN_PREFIX))
+
+
+def _signs(lang: str) -> Dict[str, str]:
+    return language(lang)["signs"]
+
+
+def _all_it_may_be(opts: List[Option], text: str, i: int, lang: str) -> None:
+    """Adds every other part of speech the word may have: all that its spelling was ever counted as, all that the wordnet has it as, what
+    its form allows (a participle is an adjective too, "visiting relatives"), a name if it has a capital, and for a word that nothing is
+    known of, any of the open classes. Nothing is judged here: how likely each is, is the encoder's to say."""
+    from src.parser.pos_tagger import forms
+    low = text.lower()
+
+    def add(t, of=None):
+        if t in TAG_ID and all(o.tag != t for o in opts):
+            if t in (_PUNCT_POS, _NAME):
+                opts.append(Option(t, [], low if t == _NAME else text, [], KIND_NAME))
+                return
+            n = make_node(REL_UNATTACHED, text, i, t, None, [], lang, strict_pos=True)
+            opts.append(Option(t, [], of.lemma if of and not n.senses else n.lemma, n.senses or list(of.senses if of else ()), n.kind))
+    if not any(c.isalnum() for c in text):
+        if opts[0].tag != _PUNCT_POS and text in _DASHES:
+            opts.insert(0, Option(_PUNCT_POS, [], text, [], KIND_NAME))
+        add("SYM"), add(_PUNCT_POS)
+        if text in _SIGNS:                      # a sign that stands for a word is one: "sick & tired", "5 %"
+            if opts[0].tag == _PUNCT_POS:
+                opts.append(opts.pop(0))
+            word = _signs(lang).get(text)
+            if word:
+                for t in ("CCONJ", "ADP"):
+                    n = make_node(REL_UNATTACHED, word, i, t, None, [], lang, strict_pos=True)
+                    if n.senses or t == "CCONJ":
+                        add(t, n)
+            add("NOUN")
+        return
+    if any(c.isdigit() for c in text):
+        for t in ("NUM", "NOUN", "ADJ", "SYM", _NAME):
+            add(t)
+        return
+    seen = [t for t, _lemma, _n in forms(lang).get(low, ())]
+    for t in dict.fromkeys(seen):
+        add(t)
+    if any(c.isalpha() for c in text):
+        for t in _OPEN:
+            if all(o.tag != t for o in opts) and make_node(REL_UNATTACHED, low, i, t, None, [], lang, strict_pos=True).senses:
+                add(t)
+        verb = next((o for o in opts if o.tag == VERBAL[0]), None)
+        form = suggests(low, lang).get("form", {})
+        if verb and verb.lemma != low and (form.get("Part", 0) + form.get("Ger", 0) >= 0.05):
+            add("ADJ", verb), add("NOUN", verb)
+        open_ = any(o.tag in (*_OPEN, _NAME) for o in opts)
+        for t, share in suggests(low, lang).get("tag", {}).items():         # and what words with its ending are, seldom counts too
+            if t in _OPEN and open_ and share >= 0.01:
+                add(t, next((o for o in opts if o.tag in _OPEN and o.senses), None))
+        if not seen and not any(o.senses for o in opts):
+            for t in (*_OPEN, "INTJ", "X"):             # X: a word of another language
+                add(t)
+        if _counts(tuple(s for o in opts if o.tag == "NOUN" for s in o.senses)):
+            add("NUM", next(o for o in opts if o.tag == "NOUN"))
+        for t in _ALSO.get(opts[0].tag, ()):
+            add(t, opts[0])
+        if text[:1].isupper() or not seen:
+            add(_NAME)
+
+
 def words_of(sentence: str, lang: str = "en", known_names=()) -> List[Word]:
     tag, readings_of = tagger(lang)
     out = []
@@ -101,13 +172,7 @@ def words_of(sentence: str, lang: str = "en", known_names=()) -> List[Word]:
                 continue
             n = make_node(REL_UNATTACHED, w.text, i, t.name, None, names, lang, strict_pos=True)
             opts.append(Option(t.name, names, n.lemma, n.senses, n.kind))
-        # whatever else the wordnet knows the word as: "the old man the boat"
-        if opts[0].tag in _OPEN and opts[0].kind != KIND_NAME:
-            for t in _OPEN:
-                if all(o.tag != t for o in opts):
-                    n = make_node(REL_UNATTACHED, w.text, i, t, None, [], lang, strict_pos=True)
-                    if n.senses and not any(s.startswith(FN_PREFIX) for s in n.senses):
-                        opts.append(Option(t, [], n.lemma, n.senses, n.kind))
+        _all_it_may_be(opts, w.text, i, lang)
         said = suggests(w.text, lang) if opts[0].tag != _PUNCT_POS and opts[0].kind != KIND_NAME else {}
         out.append(Word(w.text.lower(), opts, np.array([said.get(k, {}).get(v, 0.0) for k, v in HINTS], dtype=np.float32)))
     return out
@@ -166,7 +231,7 @@ def language(lang: str) -> dict:
     """What the language's lexicon file says about the language itself: ``grammar``, the name of its grammar file."""
     with open(REPO / "quantum_parser" / "lexicons" / f"{lang}.json", encoding="utf-8") as f:
         d = json.load(f)
-    return {"grammar": d["grammar"], "degree": {k: v for k, v in d.get("degree", {}).items() if k != "_doc"}}
+    return {"grammar": d["grammar"], "degree": {k: v for k, v in d.get("degree", {}).items() if k != "_doc"}, "signs": d.get("writing", {}).get("signs", {})}
 
 
 @lru_cache(maxsize=None)
@@ -197,8 +262,13 @@ def unspoken(lang: str, kind: str) -> Tuple[str, Tuple[str, ...]]:
 SPEAKER = "I"
 COUNTED = "x-"
 _OPEN = ("NOUN", "VERB", "ADJ", "ADV")
+_NAME = "PROPN"
+_SIGNS = "&+=%$€£@#<>~°§×÷−"
+_ALSO = {"DET": ("PRON", "NUM"), "PRON": ("DET",), "AUX": ("VERB",), "ADP": ("ADV", "SCONJ"), "SCONJ": ("ADV", "ADP", "CCONJ", "INTJ"), "ADV": ("ADJ", "INTJ"),
+         "CCONJ": ("ADV", "SCONJ", "ADP", "INTJ"), "PROPN": ("INTJ",), "PART": ("ADP", "SCONJ")}     # words of a closed class that stand alone or not
+_DASHES = "\u2013\u2014--\u2015\u2022\u00b7|/\u2026"
 POSSIBLE = 0.25                 # how much of a word's shares comes from the net that sees the form only
-OFFERED = 0.003                 # a head with less than this share is not offered to the loop. What a word may BE is never left out: all that the wordnet has
+OFFERED = 0.0003                 # a head with less than this share is not offered to the mind. What a word may BE is never left out: all that the wordnet has
 
 
 @lru_cache(maxsize=None)
@@ -229,7 +299,8 @@ class Points:
     def add(self, o: Option) -> int:
         if not o.senses or o.kind == KIND_NAME:
             return 0
-        key = (tuple(o.senses[:SENSES]), tuple(sorted(o.subtypes)))
+        ours = [s for s in o.senses if s.startswith(FN_PREFIX)]            # for the encoder, what the language file says goes first
+        key = (tuple((ours or o.senses)[:SENSES]), tuple(sorted(o.subtypes)))
         if key not in self.row:
             vs = [v for v in (self.usvs.form_dense(s, key[1]) for s in key[0]) if v is not None]
             m = np.mean(vs, axis=0) if vs else np.zeros(1, dtype=np.float32)
@@ -475,13 +546,34 @@ class TreeEncoder:
         return lp.numpy()
 
     @torch.no_grad()
-    def shares(self, words: List[Word], lang: str = "en", k: int = 6):
-        """(shares of the parts of speech [words, tags], shares of the heads [words, 1 + words]), as they are offered."""
-        x, bt, other = self._batches(words, lang)
-        lp = self._tags(x, bt, other)
-        picks = self._choices(x, lp, k)
-        many = np.exp([q for q, _p in picks])
-        return np.exp(lp), sum(w * self._heads(pick, bt, other)[2] for w, (_q, pick) in zip(many / many.sum(), picks))
+    def shares(self, words: List[Word], lang: str = "en"):
+        """(shares of the parts of speech [words, tags], shares of the links [words, 1 + words, relations]), as they are offered."""
+        x, _bt, other = self._batches(words, lang)
+        lp = self._tags(x, _bt, other)
+        return np.exp(lp), self._links(words, x, lp, self._choices(x, lp, 1)[0][1], lang)
+
+    def _links(self, words: List[Word], x: Numbers, lp: np.ndarray, pick: np.ndarray, lang) -> np.ndarray:
+        """How likely every word hangs on every other, as what: with the likeliest parts of speech, and with each other one that a word may
+        be, one word at a time, so that no part of speech is offered without its places."""
+        picks, w = [pick], [1.0]
+        for r in range(len(x.word)):
+            i = x.word[r]
+            if r != pick[i] and x.node[i]:
+                p = pick.copy()
+                p[i] = r
+                picks.append(p), w.append(float(np.exp(lp[i, x.tag[r]] - lp[i, x.tag[pick[i]]])))
+        w = torch.tensor(w) / sum(w)
+        out, n = torch.zeros(x.n, 1 + x.n, len(RELATIONS)), len(picks)
+        for net, f, part, name in [(self.net, self, 1.0 if self.form is None else 1 - POSSIBLE, lang)] + (
+                [] if self.form is None else [(self.form.net, self.form, POSSIBLE, counted_name(lang) if isinstance(lang, str) else lang)]):
+            y = x if f is self else numbers(words, f.points, f.sub_id)
+            bt = Batch([y] * n, f.points, len(f.sub_id), [name] * n, not net.plain)
+            allowed = bt.allowed(picks)
+            H, arc = net.arcs(bt.inputs(picks), bt.lens, bt.node, allowed)
+            p = arc.exp() * w[:, None, None]
+            b, d, h = torch.nonzero((p > OFFERED / 100) & bt.node[:, :, None], as_tuple=True)
+            out.index_put_((d, h), part * p[b, d, h][:, None] * net.rels(H, allowed, b, d, h).exp(), accumulate=True)
+        return out.numpy()
 
     def _batches(self, words, lang):
         x = numbers(words, self.points, self.sub_id)
@@ -514,11 +606,9 @@ class TreeEncoder:
         picks = self._choices(x, lps, k)
         found: Dict[tuple, Tuple[float, dict, dict, np.ndarray]] = {}
         many = np.exp([lp for lp, _p in picks])
-        many, heads_of, first = many / many.sum(), 0.0, None
+        many = many / many.sum()
         for share, (lp, pick) in zip(many, picks):
             H, allowed, offered, arc = self._heads(pick, bt, other)
-            heads_of = heads_of + share * offered
-            first = first or (H, allowed)
             for heads in self._k_best(arc[0].numpy(), np.flatnonzero(x.node), k):
                 dep = sorted(heads)
                 r = self.net.rels(H, allowed, torch.zeros(len(dep), dtype=torch.long), torch.tensor(dep), torch.tensor([heads[i] for i in dep]))
@@ -537,25 +627,20 @@ class TreeEncoder:
                 infos.append(TokenInfo(w.token, o.tag, list(o.subtypes), o.kind, list(o.senses), o.lemma))
             tree = build_tree(sentence, infos, heads, rels)
             if not out:
-                self._open(tree, words, x, pick, np.exp(lps), heads_of, heads, first)
+                self._open(tree, words, x, pick, np.exp(lps), self._links(words, x, lps, pick, lang if grammar is None else grammar), heads)
             self._finish(tree, x, pick, bt if other is None else other, lang, surface)
             out.append(Reading(tree, float(q)))
         return out
 
-    def _open(self, tree: Tree, words, x: Numbers, pick, kinds, share, heads, states) -> None:
-        """What else every word may hang on, and what else it may be."""
-        nodes = [int(i) for i in np.flatnonzero(x.node)]
-        links = [(i, h) for i in nodes for h in [0, *(j + 1 for j in nodes)] if h != heads[i] and share[i, h] >= OFFERED]
-        rels = []
-        if links:
-            d, h = (torch.tensor(v) for v in zip(*links))
-            rels = self.net.rels(*states, torch.zeros(len(links), dtype=torch.long), d, h).argmax(-1).tolist()
+    def _open(self, tree: Tree, words, x: Numbers, pick, kinds, share, heads) -> None:
+        """What else every word may hang on, as what, and what else it may be."""
         own = {n.token_index: n for n, _d, _p in walk(tree.root) if n.token_index is not None}
-        for i in nodes:
-            here = [(h - 1, RELATIONS[r], float(share[i, h])) for (j, h), r in zip(links, rels) if j == i]
-            total = float(share[i, heads[i]]) + sum(p for _h, _r, p in here)
-            tree.open.append((i, heads[i] - 1, own[i].rel, round(float(share[i, heads[i]]) / total, 4)))
-            tree.open += [(i, h, r, round(p / total, 4)) for h, r, p in sorted(here, key=lambda q: -q[2])]
+        for i in map(int, np.flatnonzero(x.node)):
+            first = (heads[i], RELATIONS.index(own[i].rel) if own[i].rel in RELATIONS else 0)
+            here = [(int(h), int(r)) for h, r in zip(*np.nonzero(share[i] >= OFFERED)) if (h, r) != first]
+            total = float(share[i][first] + sum(share[i][q] for q in here)) + 1e-9
+            tree.open.append((i, heads[i] - 1, own[i].rel, round(float(share[i][first]) / total, 5)))
+            tree.open += [(i, h - 1, RELATIONS[r], round(float(share[i, h, r]) / total, 5)) for h, r in sorted(here, key=lambda q: -share[i][q])]
             for o in words[i].options:
                 t = TAG_ID[o.tag]
                 if t != x.tag[pick[i]] and o.senses and list(o.senses) != list(own[i].senses):
@@ -579,7 +664,7 @@ class TreeEncoder:
 
         def is_said_by_form(n: Node, c: Node) -> bool:
             """A helper verb: what it says ("did", "will", "can") is what other languages say in the form of the verb itself."""
-            return c.pos == VERBAL[1] and c.rel == R_MODIFIES and not c.children and verb(n) and all(s.startswith(FN_PREFIX) for s in c.senses) and bool(c.senses)
+            return c.pos == VERBAL[1] and c.rel == R_MODIFIES and not c.children and verb(n) and any(s.startswith(FN_PREFIX) for s in c.senses) and sum(w for w, *_ in c.also) < OFFERED
 
         def go(n: Node, shared: bool) -> None:
             if n.kind != KIND_NAME:

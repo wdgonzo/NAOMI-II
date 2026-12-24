@@ -1,7 +1,7 @@
-"""Train the loop (naomi.loop) on puzzle worlds (scripts/puzzles.py), by right answers only.
+"""Train the mind (naomi.mind) on puzzle worlds (scripts/puzzles.py), by right answers only.
 
-  python scripts/train_loop.py --out runs/loop_X --minutes 60
-  python scripts/train_loop.py --score runs/loop_X/best.pt
+  python scripts/train_mind.py --out runs/loop_X --minutes 60
+  python scripts/train_mind.py --score runs/loop_X/best.pt
 
 Tests kept apart from training: words it never met, longer stories and chains than in training, the story taken away or exchanged
 for another, one step instead of many, a dimension scrambled, and the same puzzles in Spanish words' points.
@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 warnings.filterwarnings("ignore")
 
-from naomi.loop import Batch, Grapher, Loop, Out, answers_of, function_axes  # noqa: E402
+from naomi.mind import Batch, Grapher, Mind, Out, answers_of, function_axes  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
 from puzzles import MAYBE, NO, SHOWN, UNKNOWN, YES, Puzzle, ReadPuzzles, Words, make, text_of  # noqa: E402
 
@@ -145,7 +145,7 @@ def panels(mk, n):
 def main():
     global MAKER
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="runs/loop")
+    ap.add_argument("--out", default="runs/mind")
     ap.add_argument("--minutes", type=float, default=60)
     ap.add_argument("--pool", type=int, default=20000)
     ap.add_argument("--steps", type=int, default=6)
@@ -217,9 +217,9 @@ def main():
     coming = []
     print(f"{len(tales)} questions about real stories, {len(points.compared)} words", flush=True)
     print(f"{len(pool)} puzzles, {sum(len(g.words) for g in pool) / len(pool):.0f} words each, {len(points.idx)} points; {time.time() - t0:.0f}s", flush=True)
-    m = Loop(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only, once=a.once, back=a.back).to(a.device)
+    m = Mind(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only, once=a.once, back=a.back).to(a.device)
     if a.init:
-        m.load_state_dict(Loop.load(a.init, usvs)[0].state_dict())
+        m.load_state_dict(Mind.load(a.init, usvs)[0].state_dict())
     print("parameters without unused axes:", sum(p.numel() for n, p in m.named_parameters() if n != "point.weight") + len(np.unique(np.concatenate(points.idx))) * a.width, flush=True)
     with torch.no_grad():               # axes never met say nothing
         off = torch.ones(len(usvs.axes), dtype=torch.bool)

@@ -14,7 +14,7 @@ ALLOWED = {
     "diagnostics", "root", "rel", "token", "lemma", "pos", "kind", "senses", "sense", "label", "subtypes",
     "children", "index", "type", "parent", "parent_token", "size", "count", "current", "short_term",
     "long_term", "fact", "layer", "provenance", "handle", "sense_rules", "reader", "trees", "by_layer",
-    "node_kinds", "sentences", "token_index", "score",
+    "node_kinds", "sentences", "token_index", "score", "signs", "writing",
     # diagnostic kinds
     "reversed_edge", "extra_edge", "multiple_components", "unattached_component", "unattached_token",
     "graph_token_mismatch",
@@ -81,7 +81,7 @@ ALLOWED = {
     # relation names of the Universal Dependencies scheme (naomi.treebank)
     'aux', 'cop', 'nsubj', 'csubj', 'expl', 'conj', 'punct', 'parataxis', 'case', 's_type', 'intj',
     'implied', 'person', 'gender', 'form', 'mood',
-    # naomi.loop / naomi.ask / naomi.memory: names of links, array and checkpoint keys, options of a run
+    # naomi.mind / naomi.ask / naomi.memory: names of links, array and checkpoint keys, options of a run
     'args', 'no_writes', 'one_step', 'meanings', 'share', 'asked', 'mixed', 'own', 'thoughts', 'carry', 'around', 'close', 'dependent',
     'earlier', 'later', 'same_statement', 'same_word', 'sibling', 'tone', 'point', 'answers', 'lexicon', 'others', 'degree', 'sure', 'within',
     'subjects', 'clauses', 'words', 'once', 'as_helper', 'back', 'also', 'open', 'compound', 'fixed', 'flat', 'frag', 'goeswith', 'languages', 'relations',

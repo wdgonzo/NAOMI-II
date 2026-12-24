@@ -34,6 +34,7 @@ _WN_POS = {"NOUN": "n", "VERB": "v", "ADJ": "a", "ADV": "r"}
 _NAME_POS = ("PROPN", "NUM")
 _PUNCT_POS = "PUNCT"
 _PARSER_DIR, _LEXICON_DIR = "quantum_parser", "lexicons"
+_WORDNET_HAS = ("NOUN", "VERB", "ADJ", "ADV")
 FN_PREFIX = "fn."  # id prefix of closed-class lexicon senses (see nsm_ct.ground.usvs)
 _INFLECTED_SUBS = frozenset({"PAST", "PAST_PARTICIPLE", "PRESENT_PARTICIPLE", "PLURAL"})
 
@@ -155,7 +156,8 @@ def sense_candidates(token: str, lemma: str, wn_pos: Optional[str], pos: Optiona
     try:
         cands, _ = _sense_space().senses_of_surface(token, pos, lang)
         if cands and all(c.startswith(FN_PREFIX) for c in cands):
-            return list(cands)
+            more = _wn_senses(lemma, wn_pos, True, lang) if wn_pos and pos in _WORDNET_HAS else ()     # "have" is ours, and "have lunch" the wordnet's
+            return [*cands, *(s for s in more if s not in cands)]
     except Exception:
         pass
     lemmas: List[str] = []

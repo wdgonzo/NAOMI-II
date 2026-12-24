@@ -7,10 +7,10 @@ B?" is no test: exchanged in story and question alike, the answer stays.
 import random
 import sys
 
-from naomi.loop import Loop
+from naomi.mind import Mind
 from naomi.reader import _sense_space
 from puzzles import MAYBE, NO, make, text_of
-from train_loop import Maker, score
+from train_mind import Maker, score
 
 TESTS = [("BEFORE", "AFTER", "order", lambda p, said: bool(p.what)),
          ("NOT", "MAYBE", "acts", lambda p, said: p.how in (NO, MAYBE) and any(w in said for w in ("did not", "never", "may have", "Maybe", "probably"))),
@@ -19,7 +19,7 @@ TESTS = [("BEFORE", "AFTER", "order", lambda p, said: bool(p.what)),
 
 def main(n=80):
     u = _sense_space()
-    m, meta = Loop.load(sys.argv[1], u)
+    m, meta = Mind.load(sys.argv[1], u)
     mk, at, w = Maker(u), {u.axes[i]: i for i in m.own.tolist()}, m.point.weight.data
     run = (lambda items: score(m, items, mk.graph.points, meta["args"]["steps"], len(mk.graph.answers))["right"])
     for a, b, world, fits in TESTS:

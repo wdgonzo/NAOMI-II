@@ -1,5 +1,5 @@
-"""What reaches the loop, not what the encoder thinks inside: of all that a word may mean and be, and of all places it may hang, how much is
-in the trees that are handed on? No question of what comes first: choosing is the loop's work.
+"""What reaches the mind, not what the encoder thinks inside: of all that a word may mean and be, and of all places it may hang, how much is
+in the trees that are handed on? No question of what comes first: choosing is the mind's work.
 
   python scripts/check_delivered.py [--ud FILE.conllu] [--n 400] [--show]"""
 from __future__ import annotations
@@ -10,7 +10,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 warnings.filterwarnings("ignore")
-from naomi import loop, treebank as TB  # noqa: E402
+from naomi import mind, treebank as TB  # noqa: E402
 from naomi.memory import usual  # noqa: E402
 from naomi.reader import DEFAULT_ENCODER_CKPT, _sense_space  # noqa: E402
 from naomi.tree import walk  # noqa: E402
@@ -18,10 +18,10 @@ from naomi.trees import TAG_ID, TreeEncoder, words_of  # noqa: E402
 
 
 def meanings(n):
-    """The meanings of a word that the loop gets to see."""
+    """The meanings of a word that the mind gets to see."""
     left = 1 - sum(p for p, *_ in n.also)
     all_ = [(left * p, s) for p, s in zip(usual(n.lemma, tuple(n.senses)), n.senses)] + [(q * p, s) for q, lem, ss in n.also for p, s in zip(usual(lem, tuple(ss)), ss)]
-    return [s for _p, s in sorted(all_, key=lambda x: -x[0])][:getattr(loop, "MEANINGS", None)]
+    return [s for _p, s in sorted(all_, key=lambda x: -x[0])][:getattr(mind, "MEANINGS", None)]
 
 
 def read(enc, text, words=None):
@@ -31,7 +31,7 @@ def read(enc, text, words=None):
 
 
 def types(word, node):
-    """Which of its parts of speech reach the loop: those whose meanings do."""
+    """Which of its parts of speech reach the mind: those whose meanings do."""
     got = set(meanings(node))
     return {o.tag for o in word.options if o.tag == (node.originally or node.pos) or (o.senses and got & set(o.senses))}
 
@@ -109,7 +109,7 @@ def main():
                         ok.append(hit)
                         if gold[m.a + k].synset() not in wordnet.synsets(x.lemma)[:4]:
                             rare.append(hit)
-    print(f"SemCor: the meaning people marked reaches the loop for {np.mean(ok):.4f} of {len(ok)} words; {np.mean(rare):.3f} of the {len(rare)} with a rarer meaning ({own} words of the language file left out)")
+    print(f"SemCor: the meaning people marked reaches the mind for {np.mean(ok):.4f} of {len(ok)} words; {np.mean(rare):.3f} of the {len(rare)} with a rarer meaning ({own} words of the language file left out)")
 
 
 if __name__ == "__main__":

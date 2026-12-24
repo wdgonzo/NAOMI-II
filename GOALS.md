@@ -26,7 +26,7 @@ rule in code:
   How (owner): a later training step, nearer to how transformers are trained: guess the question that somebody might ask. What is
   guessed is an idea, a tree in memory's terms, not the next word.
 
-**Readings (owner, 2026-12-23).** The loop gets the list of possible readings of a sentence and chooses among them by what it knows from the
+**Readings (owner, 2026-12-23).** The mind gets the list of possible readings of a sentence and chooses among them by what it knows from the
 context. It is trained to notice when a choice does not hold, to go back and choose again. It is not told when to do so.
 
 learn on the device by writing to memory. Three parts, one shared space: an encoder (language to meaning trees), a memory, and a
@@ -38,9 +38,9 @@ neither stored nor trained, it does not belong. The model in detail: `consciousn
 | Goal | Status |
 |---|---|
 | Read | one learned encoder for English and Spanish, trained on human-made trees: 82% of words with the right head and relation on unseen UD sentences (parser alone 55%); several readings kept (2026-12-22, `Claude_Redemption`, `src/naomi/trees.py`); typed sentences, questions and if-sentences 74 of 78 held out (2026-12-22, `Claude_Redemption`); usable on short simple text (5-8% of links wrong at <=10 words; ~20% beyond); `Reader` upgraded to form-aware USVS-3 (`src/naomi/reader.py`, `src/nsm_ct/ground/usvs.py`) |
-| Remember | statements with all their readings, in layers, found by shared words step by step, saved and loaded (2026-12-23, `src/naomi/memory.py`, on `Claude_Redemption`). Not yet: rules the loop works out, certainty of what was read |
-| Resolve | meanings and pronouns are soft points, counted from text, and the loop settles them (2026-12-23). "he, she, him, her, it" are in its puzzles; typed pronoun stories 20 of 28 |
-| Answer from memory | by the loop alone, a pointer into memory or yes, no, maybe, not known (2026-12-23, `src/naomi/ask.py`). Human questions about a story, given the section that has the answer: right word .37, .71 of the fifth it is surest of; "not known" .76 where it is not there. Being measured again after an audit (`runs/loop_2026-12-23b`); `MindLoopNet` had ROUGE-L .26 (`main`) |
+| Remember | statements with all their readings, in layers, found by shared words step by step, saved and loaded (2026-12-23, `src/naomi/memory.py`, on `Claude_Redemption`). Not yet: rules the mind works out, certainty of what was read |
+| Resolve | meanings and pronouns are soft points, counted from text, and the mind settles them (2026-12-23). "he, she, him, her, it" are in its puzzles; typed pronoun stories 20 of 28 |
+| Answer from memory | by the mind alone, a pointer into memory or yes, no, maybe, not known (2026-12-23, `src/naomi/ask.py`). Human questions about a story, given the section that has the answer: right word .37, .71 of the fifth it is surest of; "not known" .76 where it is not there. Being measured again after an audit (`runs/loop_2026-12-23b`); `MindLoopNet` had ROUGE-L .26 (`main`) |
 | Reason | New loop, right answers only: .99 on mixed puzzles, .88 on chains twice as long as trained, .51 with its thoughts taken away; exchanging BEFORE and AFTER turns its answers round. Sentences typed by hand: 83 of 130 (2026-12-23, `src/naomi/loop.py`) |
 | Speak | **live (`src/naomi/decoder.py`, `src/naomi/orderer.py`):** deterministic lexicon + `NaomiOrderer` (`runs/naomi_orderer/usvs3_best.pt`) realizes USVS `Tree`s (`roundtrip_meaning=0.6303` on test; no token LM) |
 | Any language | same encoder and loop for English and Spanish, language only in lexicon and grammar files (2026-12-22); first Spanish questions 6 of 8; working at curriculum scale (archived code), not yet at real-text scale |

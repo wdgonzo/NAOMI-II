@@ -1,9 +1,9 @@
-"""Puzzle worlds: stories with questions whose answers are true in a simulated world. The teacher of the loop, never part of it.
+"""Puzzle worlds: stories with questions whose answers are true in a simulated world. The teacher of the mind, never part of it.
 
 A story mixes several small worlds (who has what and is where; what holds of which kind; what came before what; who did what to
 whom), told in sentences that the real encoder reads. Every participant is drawn at random, so most stories are absurd and what is
 likely says nothing about what is true. The world keeps what the sentences settle and what they leave open; from that follow
-"yes", "no", "maybe" and "not known", and who or what it is about if that is asked. The loop is told the answer and nothing else.
+"yes", "no", "maybe" and "not known", and who or what it is about if that is asked. The mind is told the answer and nothing else.
 
   python scripts/puzzles.py --show 5
 """

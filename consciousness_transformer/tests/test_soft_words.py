@@ -2,7 +2,7 @@
 
 import pytest
 
-from naomi.loop import Grapher, answers_of
+from naomi.mind import Grapher, answers_of
 from naomi.reader import _sense_space, make_node
 from naomi.tree import tree_from_dict, tree_to_dict
 from naomi.types import Tree

@@ -1,13 +1,13 @@
-"""Real stories for the loop, read by the encoder. Two kinds of question, the answer to both being a word of the story:
+"""Real stories for the mind, read by the encoder. Two kinds of question, the answer to both being a word of the story:
 
   people    what people asked about a story (FairytaleQA), with their answer
   hidden    a statement with one participant taken out ("Who gave the king the ring?"), to be found again from the rest of its section
-  whole     what people asked, with the whole story in memory: what the loop gets is what memory finds for the question
+  whole     what people asked, with the whole story in memory: what the mind gets is what memory finds for the question
 
-For ``people`` the loop is given the section that the people who made the data marked as having the answer: it reads, it does not search.
+For ``people`` the mind is given the section that the people who made the data marked as having the answer: it reads, it does not search.
 Questions whose answer is not a word of the text are left out (about one in fifteen of those marked explicit).
 
-Neither asks what word comes next: the loop sees trees, what is hidden is who or what took part, and it lies anywhere in the story.
+Neither asks what word comes next: the mind sees trees, what is hidden is who or what took part, and it lies anywhere in the story.
 Where the rest of the story does not have it, the right answer is that it is not known.
 
   git clone https://github.com/uci-soe/FairytaleQAData /tmp/ftqa/FairytaleQAData          (research use only: not kept in this repository)
@@ -92,7 +92,7 @@ def _top(n):
     for c, _d, _p in sorted(walk(n), key=lambda x: x[1]):
         if c.implied is not None:
             continue                # not said: a bare "distress" is read as an order, which somebody wants
-        if c.kind == KIND_NAME or any(not s.startswith("fn.") for s in c.senses):
+        if c.kind == KIND_NAME or (c.senses and not any(s.startswith("fn.") for s in c.senses)):
             return c.lemma
     return ""                       # nothing to look for in the story
 
@@ -113,7 +113,7 @@ def jobs(folder: Path, part: str, least: int = 0):
 
 # --------------------------------------------------------------------------- questions out of them
 class Stories:
-    """Read stories -> (Graph with its answer). ``grapher``: naomi.loop.Grapher; ``answers``: {"yes": number, "unknown": number}."""
+    """Read stories -> (Graph with its answer). ``grapher``: naomi.mind.Grapher; ``answers``: {"yes": number, "unknown": number}."""
 
     def __init__(self, stories, grapher, yes: int, unknown: int, lang: str = "en", sure: float = 0.0):
         """``sure``: something is hidden only in statements that the encoder is so sure of."""
@@ -194,7 +194,7 @@ class Stories:
 
 def usual_guess(g) -> int:
     """What a reader without understanding would say: the name or noun that takes part most often in the story."""
-    from naomi.loop import REL_ID
+    from naomi.mind import REL_ID
     from naomi.reader import sense_candidates
     part = {REL_ID[r] for r in TAKES_PART}
     c = Counter(int(i) for k, (i, r, s, a) in enumerate(zip(g.ident, g.rel, g.stmt, g.asked)) if s >= 0 and not a and r in part
@@ -221,7 +221,7 @@ def main():
                       sum(len(q) for _n, _x, q in got[part]), f"questions {time.time() - t0:.0f}s", flush=True)
         pickle.dump(got, open(a.out, "wb"), protocol=5)
     if a.show:
-        from naomi.loop import Grapher, answers_of
+        from naomi.mind import Grapher, answers_of
         from naomi.reader import _sense_space
         from puzzles import UNKNOWN, YES
         got, rng = pickle.load(open(a.show, "rb")), random.Random(1)

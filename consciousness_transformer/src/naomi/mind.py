@@ -1,4 +1,4 @@
-"""The loop: it walks the memory and writes thoughts until it can answer. See dev/design/NAOMI_MODEL.md.
+"""The mind: it walks the memory and writes thoughts until it can answer. See dev/design/NAOMI_MODEL.md.
 
 What it is given is storage: words of statements as USVS points, how they hang together, what the lexicon has for yes, no, maybe
 and not known. What it does with them is trained, and only by whether its answers are right. No dimension is named in this file,
@@ -124,7 +124,7 @@ class Points:
 
 @dataclass
 class Graph:
-    """What the loop has in reach, as arrays. Node 0 is the thinker itself; then the lexicon's answers; then the words."""
+    """What the mind has in reach, as arrays. Node 0 is the thinker itself; then the lexicon's answers; then the words."""
     meanings: np.ndarray        # [all meanings of all words] rows of Points
     share: np.ndarray           # how common each is (those of a word sum to 1)
     whose: np.ndarray           # which word it is a meaning of
@@ -206,7 +206,6 @@ class Grapher:
                     for head, rel, p in others:
                         if head < 0 or head in place:
                             to = (place[head] if head >= 0 else -1, REL_ID.get(rel, 0))
-                            to = link if to[0] == link[0] else to
                             if to[0] != k:
                                 ways[to] = ways.get(to, 0.0) + p
                 total = sum(ways.values())
@@ -341,7 +340,7 @@ class Out:
     redone: Sequence = ()       # how far it went back, each time that it could [B]
 
 
-class Loop(nn.Module):
+class Mind(nn.Module):
     def __init__(self, n_axes: int, own: Sequence[int], width: int = 160, heads: int = 8, layers: int = 2, drop: float = 0.1,
                  thoughts: int = 1, carry: bool = True, once: bool = False, back: int = 0):
         """``own``: the axes that function words lie on, all of them alike; a thought can have values there. ``thoughts``: how many
@@ -350,7 +349,7 @@ class Loop(nn.Module):
         its newest thoughts, which look at everything. A step then costs next to nothing, however long the story. It is not the same
         computation made faster: words no longer see the thoughts about them, unless it goes back.
         ``back``: after so many steps it may go back to what it read, with what it thinks by now, and choose again among the readings
-        of every statement and the meanings of every word. How far it does is learned (``Loop.redo``)."""
+        of every statement and the meanings of every word. How far it does is learned (``Mind.redo``)."""
         super().__init__()
         self.config = dict(width=width, heads=heads, layers=layers, drop=drop, thoughts=thoughts, carry=carry, once=once, back=back)
         self.register_buffer("own", torch.tensor(list(own)))
@@ -578,7 +577,7 @@ class Loop(nn.Module):
                     "axes": [usvs.axes[i] for i in used.tolist()], "point": w[used].half(), "meta": meta or {}}, path)
 
     @classmethod
-    def load(cls, path, usvs) -> Tuple["Loop", dict]:
+    def load(cls, path, usvs) -> Tuple["Mind", dict]:
         ck = torch.load(path, map_location="cpu", weights_only=False)
         m = cls(len(usvs.axes), function_axes(usvs), **ck["config"])
         w = torch.zeros_like(m.point.weight)

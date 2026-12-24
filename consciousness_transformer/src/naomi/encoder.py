@@ -415,7 +415,7 @@ class Proposal:
 
 @dataclass(frozen=True)
 class USVSNode:
-    """Pure USVS node exposed to the Loop: meaning coordinates, referent ID, and role only."""
+    """Pure USVS node exposed to the mind: meaning coordinates, referent ID, and role only."""
     id: int
     coords: Tuple[Tuple[int, float], ...]
     referent: Optional[int]

@@ -1,6 +1,6 @@
-"""Does it think? Tests of a trained loop that a memorised habit would fail.
+"""Does it think? Tests of a trained mind that a memorised habit would fail.
 
-  python scripts/check_loop.py runs/loop_X/best.pt [--size 400]
+  python scripts/check_mind.py runs/loop_X/best.pt [--size 400]
 """
 import argparse
 import json
@@ -8,10 +8,10 @@ import json
 import numpy as np
 import torch
 
-from naomi.loop import Batch, Loop
+from naomi.mind import Batch, Mind
 from naomi.reader import _sense_space
 from puzzles import MAYBE, SHOWN, UNKNOWN
-from train_loop import LONG, USUAL, Maker, right, score
+from train_mind import LONG, USUAL, Maker, right, score
 
 
 @torch.no_grad()
@@ -33,7 +33,7 @@ def main():
     ap.add_argument("--only", nargs="*", default=[], help="scramble only these dimensions")
     a = ap.parse_args()
     u = _sense_space()
-    m, meta = Loop.load(a.model, u)
+    m, meta = Mind.load(a.model, u)
     steps = a.steps or meta["args"]["steps"]
     mk = Maker(u)
     pts, n = mk.graph.points, len(mk.graph.answers)

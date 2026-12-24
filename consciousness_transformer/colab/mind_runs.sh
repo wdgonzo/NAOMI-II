@@ -4,8 +4,8 @@ cd "$(dirname "$0")/.."; export PYTHONPATH=.:src:scripts OMP_NUM_THREADS=2 PYTHO
 ROUND=r8; DATA=/content/mixed_v8b.pkl; O=/content/out/$ROUND; mkdir -p $O
 [ -d /content/FairytaleQAData ] || git clone -q --depth 1 https://github.com/uci-soe/FairytaleQAData /content/FairytaleQAData
 [ -f /content/stories.pkl ] || python -u scripts/stories.py --read /content/FairytaleQAData --helpers $(nproc) --out /content/stories.pkl 2>/dev/null
-[ -f $DATA ] || python -u scripts/train_loop.py --data $DATA --pool 40000 --warm 15000 --stories /content/stories.pkl --each 8 --helpers $(nproc) 2>/dev/null
-run() { name=$1; shift; python -u scripts/train_loop.py --data $DATA --out $O/$name --share 0.5 --honest --written-only --thoughts 4 "$@" > $O/$name.log 2>$O/$name.err; }
+[ -f $DATA ] || python -u scripts/train_mind.py --data $DATA --pool 40000 --warm 15000 --stories /content/stories.pkl --each 8 --helpers $(nproc) 2>/dev/null
+run() { name=$1; shift; python -u scripts/train_mind.py --data $DATA --out $O/$name --share 0.5 --honest --written-only --thoughts 4 "$@" > $O/$name.log 2>$O/$name.err; }
 run every_step --minutes 10 --batch 48 --steps 8 --lr 1e-3                      # 1. from nothing, the old way ...
 run once --once --minutes 10 --batch 96 --steps 8 --lr 1e-3                     #    ... and reading once, for the same time
 run quarter --once --minutes 10 --batch 96 --steps 8 --lr 1e-3 --of-stories 0.25        # 2. does more text help: a quarter of it against all
