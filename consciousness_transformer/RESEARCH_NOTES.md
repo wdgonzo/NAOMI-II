@@ -5972,3 +5972,20 @@ The earlier numbers (marked link .985, "whole sentence" .95) left out two things
 What was changed, without training: every relation of a link is handed on with its share; places and relations are worked out for each other part of speech that a word may be, not for the likeliest only; the lists hold all that a spelling was ever counted as, all that the wordnet has it as, a participle as an adjective or noun, a name where it has a capital, a number, a sign that stands for a word; words of our own language files have the wordnet's meanings beside ours, half the weight each. Meanings are told apart: of 118,058 only 278 share their point with another.
 
 Before training with the fuller lists, 250 sentences of each test file, from .0003 (parts of speech / all complete): GUM .972 / .788, EWT .960 / .863, AnCora .976 / .742, GSD .928 / .675. The nets never met words with so many options (4 a word, before 1.7), so they spread their weight wrongly; four tests of what the form adds fail for the same reason until they are trained again. All text of the four training files goes in this time (65,000 sentences), and 38 more languages for the form net.
+
+**After training (2026-12-24, 16:30), `runs/trees_2026-12-24b/best.pt`, in use.** T4: both nets 25 min side by side, then the form net 25 min more. Sentences with nothing missing, 250 of each test file:
+
+| | this morning | lists fixed, from .0003 | + trained, same lists | + lists filled, from .00003 | parts of speech alone | places and relations alone |
+|---|---|---|---|---|---|---|
+| English GUM | .46 (600 sentences) | .788 | .952 | **.976** | .984 | .992 |
+| English EWT (web) | | .863 | .944 | **.956** | .964 | .992 |
+| Spanish AnCora (news) | .28 (dev, 500) | .742 | .940 | **.972** | .980 | .992 |
+| Spanish GSD (web) | | .675 | .863 | **.936** | .956 | .980 |
+
+The cut (.00003) was chosen on the dev files (.970 and .968 of 400 there). **The mark of .98 is reached by places and relations in all four files and by the whole in none.** What is left is mostly parts of speech: broken addresses ("com>"), typing errors ("arond"), "24h" marked as of no class, common words marked as names ("car wash"), and a few real gaps ("nearby" as a preposition, "b/c"). They were not taken into the lists, for they come from the test files.
+
+`scripts/count_kinds.py`: all that a spelling was marked as in the training files, closed classes too.
+
+What it costs: a word has 4.6 parts of speech, 7 to 10 places and 26 to 36 pairs of place and relation, nearly all with next to no weight. The mind in use, trained on two places a word, answers 46 of 78 questions about the typed stories with it (51 before): it must be trained on this.
+
+All 53 places and 36 parts of speech of `all_ways_2.tsv`, and all of `all_ways.tsv`, are handed on. SemCor: what is missing of the marked meanings (.016) are names, which it marks as "person", and verbs of two words ("depend on").

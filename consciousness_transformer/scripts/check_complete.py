@@ -15,7 +15,7 @@ from naomi.reader import DEFAULT_ENCODER_CKPT, _sense_space  # noqa: E402
 from naomi.trees import OFFERED, RELATIONS, TAG_ID, TAGS, TreeEncoder  # noqa: E402
 from train_trees import one  # noqa: E402
 
-CUTS = (0.003, 0.001, 0.0003, 0.0001)
+CUTS = (0.003, 0.001, 0.0003, 0.0001, 0.00003)
 
 
 def main():
@@ -45,7 +45,7 @@ def main():
                 q = {i: share[i, h, k if h else slice(None)].max() for i, (h, k) in links.items()}
                 low = {c: min(q.values()) >= c for c in CUTS}
                 many[-1] = (many[-1][0], np.mean([(share[i].max(-1) >= OFFERED).sum() for i in links]), np.mean([(share[i] >= OFFERED).sum() for i in links]))
-                no_link += [(round(float(v), 5), words[i].token, "<-", words[links[i][0] - 1].token if links[i][0] else "ROOT", RELATIONS[links[i][1]], s.text[:120])
+                no_link += [(round(float(v), 5), words[i].token, "<-", words[links[i][0] - 1].token if links[i][0] else "ROOT", RELATIONS[links[i][1]], s.text)
                             for i, v in q.items() if v < OFFERED]
             rows.append((not bad, low))
         t = np.array([x for x, _y in rows])

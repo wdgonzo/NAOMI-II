@@ -9,7 +9,7 @@ form="--plain --init $O/start_form.pt --batch 10000 --lr 2e-3"
 words="--init $O/start_words.pt --batch 4000 --lr 1e-3"
 fine() { grep -q "^epoch" $O/$1.log || { echo "THE TRIAL $1 DID NOT TRAIN"; tail -5 $O/$1.err; exit 1; }; }
 ln -sf $S/words.dev $S/form.dev          # *.parts: a set in parts, or the two nets do not fit into the memory of the machine
-python scripts/join_encoder.py --apart runs/trees_2026-12-24/best.pt $O/start_words.pt $O/start_form.pt 2>/dev/null
+python scripts/join_encoder.py --apart runs/trees_2026-12-24b/best.pt $O/start_words.pt $O/start_form.pt 2>/dev/null
 python - <<PY                        # a little of all, for the trials
 import pickle
 with open("$S/form.parts", "rb") as f: pickle.dump(pickle.load(f)[::4], open("$S/little.train", "wb"), protocol=4)

@@ -291,7 +291,8 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 
 ## Soft words and real stories (2026-12-23 evening, branch Claude_Redemption)
 
-- **`runs/trees_2026-12-24/best.pt`** - the encoder in use (`naomi.reader.DEFAULT_ENCODER_CKPT`): a net that knows words (English, Spanish) and one that sees the form only (40 languages, counted grammar tables), joined. `colab/encoder_runs.sh`, T4, 25 + 20 min. Trained on UD treebanks, some of them for non-commercial use only.
+- **`runs/trees_2026-12-24b/best.pt`** - the encoder in use: as the one below, trained on with every part of speech a word may have. `gate.txt`: sentences with nothing missing.
+- **`runs/trees_2026-12-24/best.pt`** - the encoder before it: a net that knows words (English, Spanish) and one that sees the form only (40 languages, counted grammar tables), joined. `colab/encoder_runs.sh`, T4, 25 + 20 min. Trained on UD treebanks, some of them for non-commercial use only.
 - **`runs/trees_2026-12-23b/best.pt`** - the encoder before it. From `trees_2026-12-23`, 55 + 45 min CPU, `scripts/train_trees.py --short 3500`.
 - **`runs/loop_2026-12-23b/best.pt`** - the loop to use. `colab/loop_runs.sh` round 7, T4, 90 min, from `loop_2026-12-23`. `score.json`, `one_step_score.json` (control), `stories.txt`, `check.txt`, `typed.txt`, `swaps.txt`, `train.log`.
   Trained in part on FairytaleQA (research use only; not in the repository).

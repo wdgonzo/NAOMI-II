@@ -23,6 +23,8 @@ he came, (not known whether). No sentence carries a label for its kind. In a pas
 from __future__ import annotations
 
 import gzip
+import re
+import unicodedata
 import json
 import math
 from dataclasses import dataclass, field
@@ -97,6 +99,28 @@ def _counts(senses: Tuple[str, ...]) -> bool:
     return any(whole in wn.synset(s).closure(lambda x: x.hypernyms()) for s in senses if not s.startswith(FN_PREFIX))
 
 
+_ROMAN = re.compile("M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")
+_NO_MARKS = "\0"
+
+
+def _bare(word: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", word) if not unicodedata.combining(c))
+
+
+@lru_cache(maxsize=None)
+def _kinds(lang: str) -> Dict[str, List[str]]:
+    """All that a spelling was marked as in the training treebanks (scripts/count_kinds.py); under _NO_MARKS, by the spelling without accents."""
+    path = REPO / "quantum_parser" / "lexicons" / f"{lang}_kinds.json.gz"
+    if not path.exists():
+        return {}
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        out = {w: list(c) for w, c in json.load(f).items()}
+    for w, c in list(out.items()):
+        if _bare(w) != w:
+            out.setdefault(_NO_MARKS + _bare(w), []).extend(c)
+    return out
+
+
 def _signs(lang: str) -> Dict[str, str]:
     return language(lang)["signs"]
 
@@ -134,7 +158,9 @@ def _all_it_may_be(opts: List[Option], text: str, i: int, lang: str) -> None:
         for t in ("NUM", "NOUN", "ADJ", "SYM", _NAME):
             add(t)
         return
-    seen = [t for t, _lemma, _n in forms(lang).get(low, ())]
+    seen = [t for t, _lemma, _n in forms(lang).get(low, ())] + _kinds(lang).get(low, [])
+    if not seen:
+        seen = _kinds(lang).get(_NO_MARKS + _bare(low), [])             # typed without its accents
     for t in dict.fromkeys(seen):
         add(t)
     if any(c.isalpha() for c in text):
@@ -158,6 +184,8 @@ def _all_it_may_be(opts: List[Option], text: str, i: int, lang: str) -> None:
             add(t, opts[0])
         if text[:1].isupper() or not seen:
             add(_NAME)
+        if _ROMAN.fullmatch(text):
+            add("NUM")
 
 
 def words_of(sentence: str, lang: str = "en", known_names=()) -> List[Word]:
@@ -268,7 +296,7 @@ _ALSO = {"DET": ("PRON", "NUM"), "PRON": ("DET",), "AUX": ("VERB",), "ADP": ("AD
          "CCONJ": ("ADV", "SCONJ", "ADP", "INTJ"), "PROPN": ("INTJ",), "PART": ("ADP", "SCONJ")}     # words of a closed class that stand alone or not
 _DASHES = "\u2013\u2014--\u2015\u2022\u00b7|/\u2026"
 POSSIBLE = 0.25                 # how much of a word's shares comes from the net that sees the form only
-OFFERED = 0.0003                 # a head with less than this share is not offered to the mind. What a word may BE is never left out: all that the wordnet has
+OFFERED = 0.00003                 # a head with less than this share is not offered to the mind. What a word may BE is never left out: all that the wordnet has
 
 
 @lru_cache(maxsize=None)
@@ -639,8 +667,8 @@ class TreeEncoder:
             first = (heads[i], RELATIONS.index(own[i].rel) if own[i].rel in RELATIONS else 0)
             here = [(int(h), int(r)) for h, r in zip(*np.nonzero(share[i] >= OFFERED)) if (h, r) != first]
             total = float(share[i][first] + sum(share[i][q] for q in here)) + 1e-9
-            tree.open.append((i, heads[i] - 1, own[i].rel, round(float(share[i][first]) / total, 5)))
-            tree.open += [(i, h - 1, RELATIONS[r], round(float(share[i, h, r]) / total, 5)) for h, r in sorted(here, key=lambda q: -share[i][q])]
+            tree.open.append((i, heads[i] - 1, own[i].rel, round(float(share[i][first]) / total, 6)))
+            tree.open += [(i, h - 1, RELATIONS[r], round(float(share[i, h, r]) / total, 6)) for h, r in sorted(here, key=lambda q: -share[i][q])]
             for o in words[i].options:
                 t = TAG_ID[o.tag]
                 if t != x.tag[pick[i]] and o.senses and list(o.senses) != list(own[i].senses):
