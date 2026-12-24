@@ -214,9 +214,11 @@ class Grapher:
                     of.append(k)
                     weight.append(p / total)
         c = list(zip(*rows))
-        return Graph(np.array([r for m in c[0] for r in m], dtype=np.int64), np.array([p for m in c[1] for p in m], dtype=np.float32),
-                     np.repeat(np.arange(len(rows)), [len(m) for m in c[0]]), *(np.array(x) for x in c[2:9]), list(c[9]),
-                     edges=np.array(edges, dtype=np.int32), of=np.array(of, dtype=np.int32), weight=np.array(weight, dtype=np.float32))
+        # kept small: a word has thirty places and relations, and there are tens of thousands of these in memory at once
+        few = (lambda x: x.astype(np.int16 if x.size == 0 or x.max() < 2 ** 15 else np.int32))
+        return Graph(np.array([r for m in c[0] for r in m], dtype=np.int32), np.array([p for m in c[1] for p in m], dtype=np.float16),
+                     few(np.repeat(np.arange(len(rows)), [len(m) for m in c[0]])), *(np.array(x, dtype=np.int32) for x in c[2:9]), list(c[9]),
+                     edges=few(np.array(edges, dtype=np.int32).reshape(-1, 4)), of=few(np.array(of, dtype=np.int32)), weight=np.array(weight, dtype=np.float16))
 
 
 class Batch:
@@ -235,19 +237,19 @@ class Batch:
         used, inv = np.unique(meanings, return_inverse=True)
         self.axis, self.value = to(np.concatenate([points.idx[r] for r in used])), to(np.concatenate([points.val[r] for r in used]))
         self.start = to(np.concatenate([[0], np.cumsum([len(points.idx[r]) for r in used])[:-1]]).astype(np.int64))
-        self.meanings, self.share = to(inv.reshape(-1).astype(np.int64)), to(np.concatenate([g.share for g in gs]))
-        self.whose = to(np.concatenate([g.whose + k * N for k, g in enumerate(gs)]).astype(np.int64))              # its word, numbered through the batch
+        self.meanings, self.share = to(inv.reshape(-1).astype(np.int64)), to(np.concatenate([g.share for g in gs]).astype(np.float32))
+        self.whose = to(np.concatenate([g.whose.astype(np.int64) + k * N for k, g in enumerate(gs)]).astype(np.int64))              # its word, numbered through the batch
         self.rel, self.name, self.asked = to(pad("rel")), to(pad("name")), to(pad("asked"))
         place = np.vectorize(points.compared.__getitem__, otypes=[np.int64])
         mixed, parent, stmt, ident = to(place(pad("mixed"))), to(pad("parent", -1)), to(pad("stmt", -1)), to(pad("ident", -1))
         # readings, numbered through the batch; edges with the place of their child and parent
         first = np.cumsum([0, *(len(g.of) for g in gs)])
-        e = np.concatenate([np.concatenate([np.full((len(g.edges), 1), k), g.edges[:, :3], g.edges[:, 3:] + first[k]], 1) for k, g in enumerate(gs)]).astype(np.int64)
+        e = np.concatenate([np.concatenate([np.full((len(g.edges), 1), k), g.edges[:, :3], g.edges[:, 3:].astype(np.int64) + first[k]], 1) for k, g in enumerate(gs)]).astype(np.int64)
         self.e_batch, self.e_child, self.e_parent, self.e_rel, self.e_way = (to(x.copy()) for x in e.T)
         stmts = np.cumsum([0, *(len(g.words) for g in gs)])         # the ways of one word are one choice
-        self.way_of, self.n_choices = to(np.concatenate([g.of + stmts[k] for k, g in enumerate(gs)]).astype(np.int64)), int(stmts[-1])
+        self.way_of, self.n_choices = to(np.concatenate([g.of.astype(np.int64) + stmts[k] for k, g in enumerate(gs)]).astype(np.int64)), int(stmts[-1])
         self.way_batch = to(np.concatenate([np.full(len(g.of), k) for k, g in enumerate(gs)]).astype(np.int64))
-        self.way_weight = to(np.concatenate([g.weight for g in gs]))
+        self.way_weight = to(np.concatenate([g.weight for g in gs]).astype(np.float32))
         self.way_right = to(np.concatenate([g.right if g.right is not None else np.zeros(len(g.of), dtype=np.float32) for g in gs]).astype(np.float32))
         self.marked = torch.zeros(self.n_choices, device=device).index_add(0, self.way_of, self.way_right) > 0
         self.asks_reading = bool(self.marked.any())
@@ -438,9 +440,9 @@ class Mind(nn.Module):
 
     def ways(self, z, b: Batch) -> torch.Tensor:
         """How well each place that a word may have fits what is known by now [ways]."""
-        c = z[b.e_batch, b.e_child]
-        p = self.way_p(z)[b.e_batch, b.e_parent.clamp(min=0)] * (b.e_parent >= 0)[:, None]
-        fit = (self.way_c(c) * (p + self.way_r(b.e_rel))).sum(-1).float() / z.shape[-1] ** 0.5
+        c = self.way_c(z)
+        fit = (c @ self.way_p(z).transpose(1, 2))[b.e_batch, b.e_child, b.e_parent.clamp(min=0)].float() * (b.e_parent >= 0)
+        fit = (fit + (c @ self.way_r.weight.t().to(c.dtype))[b.e_batch, b.e_child, b.e_rel].float()) / z.shape[-1] ** 0.5
         return torch.zeros(len(b.way_of), device=z.device).index_add(0, b.e_way, fit)
 
     def tied(self, chosen, b: Batch, rel) -> Tuple[torch.Tensor, torch.Tensor]:
@@ -449,7 +451,7 @@ class Mind(nn.Module):
         w = chosen[b.e_way]
         has = b.e_parent >= 0
         up = torch.zeros(B, N, N, device=w.device).index_put((b.e_batch[has], b.e_child[has], b.e_parent[has]), w[has], accumulate=True)
-        r = torch.zeros(B, N, rel.weight.shape[1], device=w.device).index_put((b.e_batch, b.e_child), w[:, None] * rel(b.e_rel), accumulate=True)
+        r = torch.zeros(B, N, len(rel.weight), device=w.device).index_put((b.e_batch, b.e_child, b.e_rel), w, accumulate=True) @ rel.weight
         return torch.stack([up, up.transpose(1, 2), up @ up.transpose(1, 2)], 1), r + rel(torch.zeros_like(b.rel)) * (b.rel == 0)[..., None]
 
     def read_once(self, b: Batch, steps: int, answers: int, write: bool) -> Out:
