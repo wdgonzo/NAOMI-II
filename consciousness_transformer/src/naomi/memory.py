@@ -4,7 +4,8 @@ A statement keeps every reading the encoder thought possible with its weight, th
 place in the order of telling. How certain something is, and when it was, stands in the tree itself, on USVS dimensions.
 
 ``reach`` brings the statements that hang together with a question by shared words, step by step: the lamp, then whoever has to do
-with the lamp, then where they went. A rare word ties more closely than a common one. The loop sees all of them and picks.
+with the lamp, then where they went. A rare word ties more closely than a common one. The loop sees the likeliest reading
+of each; the others are kept here and do not reach it yet.
 """
 from __future__ import annotations
 

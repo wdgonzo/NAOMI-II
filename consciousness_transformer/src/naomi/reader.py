@@ -1,14 +1,9 @@
 """Reader: sentence -> ReadResult (a Tree: every non-punctuation token a node, uncommitted senses).
 
-Pattern-free by owner decision: no word lists, regexes or heuristics that encode a language live
-here. Language knowledge comes only from (a) the deterministic grammar parser
-(``quantum_parser`` + ``grammars/<lang>.json``) and (b) the lexicon. This file (1) normalises text
-exactly like the corpus pipeline, (2) runs the parser under a wall-clock cap, (3) builds the tree
-from ALL of its hypothesis-graph edges (``naomi.tree.attach_graph``: language-neutral traversal,
-the grammar's edge types become the relation labels, anything unattached is marked UNATTACHED and
-diagnosed, never repaired), (4) fills lemma / candidate senses (single seam: ``sense_candidates``),
-(5) falls back to the stage-A learned encoder (``naomi.encoder.NaomiEncoder``, marked ``encoder``),
-(6) caches.
+The learned encoder (``naomi.trees``) reads. ``use_encoder=False`` lets the grammar file read by itself, to teach or to compare.
+What depends on a language is in its files (``quantum_parser/lexicons``, ``grammars``), not here: no word of any language stands in
+this file. What is still decided here and not learned: which class of word is a name (proper nouns and numbers: no meaning point),
+that a word of the language file has only the meanings given there, and which spelling is always a name (counted capitals).
 """
 
 from __future__ import annotations
@@ -87,7 +82,7 @@ def _wordnet_of(lang: str) -> str:
 # --------------------------------------------------------------------------- wordnet
 @lru_cache(maxsize=None)
 def _bases(lang: str) -> dict:
-    """The base form of words that the counts have none or only another one for (Spanish "fue": of ser, but also of ir)."""
+    """Base forms that the counted ones lack, by part of speech; all are kept (Spanish "fue" as a verb: of ir, and of ser)."""
     with open(CT_DIR.parent / _PARSER_DIR / _LEXICON_DIR / f"{lang}.json", encoding="utf-8") as f:
         return json.load(f).get("base_forms", {})
 
@@ -97,8 +92,6 @@ def _wn_lemmas(token: str, pos: Optional[str], lang: str = "en") -> Tuple[str, .
     if _wordnet_of(lang) != "eng":
         tagger(lang)
         from src.parser.pos_tagger import forms
-        if pos in _bases(lang).get(token, {}):
-            return (_bases(lang)[token][pos],)
         found = [lem for t, lem, _n in forms(lang).get(token, ()) if pos in (None, _WN_POS.get(t), "v" if t == "AUX" else None)]
         return tuple(dict.fromkeys(found)) or (token,)
     try:
@@ -211,6 +204,8 @@ def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optiona
                     label=label, subtypes=subs)
     lemma_pos = _WN_POS.get(pos) or ("v" if pos == "AUX" else None)
     lemmas = _wn_lemmas(token, lemma_pos, lang) if lemma_pos else (token,)
+    if pos in _bases(lang).get(token, {}):
+        lemmas = tuple(dict.fromkeys((*_bases(lang)[token][pos], *lemmas)))
     if len(lemmas) > 1 and any(st in _INFLECTED_SUBS for st in subs):
         non_surf = [lm for lm in lemmas if lm != token]
         surf = [lm for lm in lemmas if lm == token]

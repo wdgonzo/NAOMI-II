@@ -165,6 +165,12 @@ SPEAKER = "I"
 
 
 @lru_cache(maxsize=None)
+def _as_helper(lang: str) -> dict:
+    """What a word says as a helper of another verb where that is not what it says alone: "is singing" is singing, now."""
+    return json.loads((REPO / "quantum_parser" / "lexicons" / f"{lang}.json").read_text(encoding="utf-8")).get("as_helper", {})
+
+
+@lru_cache(maxsize=None)
 def meaning_of(kind: str) -> Tuple[str, Tuple[str, ...]]:
     """(word to show, meaning) of what is added: the meaning a named dimension was first anchored at (``ext_axes.json``), or the
     function word that is exactly that point."""
@@ -467,7 +473,7 @@ class TreeEncoder:
             for c in [c for c in n.children if is_said_by_form(n, c)]:
                 n.children.remove(c)
                 n.helpers.append(c.token)
-                for dim, v in _sense_space().sense_signature(c.senses[0]).items():
+                for dim, v in (_as_helper(lang).get(c.token.lower()) or _sense_space().sense_signature(c.senses[0])).items():
                     n.form[dim] = max(n.form.get(dim, 0.0), v)
             if n.token_index is not None and n.token_index < x.n and TAGS[x.tag[pick[n.token_index]]] in GRADED:
                 word, sure = degree_of(lang, n.token.lower(), n.lemma)

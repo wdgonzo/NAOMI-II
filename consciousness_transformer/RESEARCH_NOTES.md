@@ -5778,3 +5778,22 @@ It says that it knows in .91 of the people's questions and is then right in .39:
 | careful | 0-1% | 17%, .58 | 82-83% | 0% |
 
 Chance it gives -> how often right: .04->.06, .13->.14, .24->.31, .39->.38, .62->.54. Puzzles .997 before and after. It still has to be trained in with the rest (`--honest`).
+
+### Audit by two readers, and corrections to the above (2026-12-23 night)
+
+Two reviewers read the code without helping to write it, one of them without any background. **What was wrong in these notes or in the results:**
+- *Real stories*: the loop was given the section marked as having the answer (about 166 words), not the story (about 2,300). ".37" is reading, not searching. A panel with the whole story in memory (`whole`) is added.
+- *Wrong targets*: 74 of 750 dev questions (423 of 6,409 in training) had "desire" as an answer: a bare "distress" is read as an order, and the unspoken wish was taken for its top word. Fixed; the encoder still reads such fragments as orders.
+- *A leak*: "who/what" for a hidden participant kept whether it was one or many (15% of them). Fixed. How much it helped was not measured.
+- *Choosing the model* was done on the panel that was then reported. Now on puzzles and stories used for nothing else (`pick`).
+- *Puzzles*: "own" and "belong" were true of a thief; "last week" stood in stories told in order. Both taken out.
+- *"Reading once"* is another computation, not the same one faster: words used to see the thoughts, now they do not. That it learns as well is open.
+- *Confident and wrong, 1%* leaves out wrong guesses: 22 to 26% of all questions get a wrong word as "maybe". With `careful` about 7%.
+- *"Words it never met"* is true of the puzzles, not of a loop that has also read stories. *"One step only .47"* in `check.txt` is a loop made for many steps cut short; the fair control is the one trained with one step (.853).
+- *Helpers "where Spanish has them"* was not true of "puede, debe"; and "is singing" carried the meaning of being. Both fixed in the language files (`as_helper`). "Va a cantar" still does not say AFTER.
+- *One tree*: with the same 32 pairs counted, 14 before and 19 after, not 19 of 30. These sentences are what the fixes were made on. Now 20 of 30.
+- "Fue" had been set to "go" by hand; it keeps both meanings now. The dial was used by a check only; `ask.py` uses it now. A Spanish "no se sabe" was scored as wrong.
+
+**Still true and open:** thresholds of .5 decide what is added unsaid, and the loop is not told how sure that was; memory finds by shared words and cannot follow a pronoun; the sizes of what a form says (BEFORE 1, NOW .5) are typed, only the shares are counted; dev stories have guided the design and are not fresh. **Found sound:** the loop names no dimension; the test part of FairytaleQA is untouched; the loop beats word overlap (.33 against .12 on 96 questions).
+
+The trial of honest chances and the timings were run from scratch files that are not in the repository; round 8 repeats both.

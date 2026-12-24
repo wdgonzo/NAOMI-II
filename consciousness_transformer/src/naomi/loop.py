@@ -288,7 +288,8 @@ class Loop(nn.Module):
         """``own``: the axes that function words lie on, all of them alike; a thought can have values there. ``thoughts``: how many
         are written in one step. ``carry``: whether what a node took in lasts to the next step. Without it only what was written
         lasts, so all reasoning stands in the graph. ``once``: the memory is read once, and a step works out only the thinker and
-        its newest thoughts, which look at everything; a step then costs next to nothing, however long the story."""
+        its newest thoughts, which look at everything. A step then costs next to nothing, however long the story. It is not the same
+        computation made faster: words no longer see the thoughts about them."""
         super().__init__()
         self.config = dict(width=width, heads=heads, layers=layers, drop=drop, thoughts=thoughts, carry=carry, once=once)
         self.register_buffer("own", torch.tensor(list(own)))
@@ -462,6 +463,8 @@ class Loop(nn.Module):
         for a, v in zip(ck["axes"], ck["point"].float()):
             if a in usvs._axis_index:
                 w[usvs._axis_index[a]] = v
+        lacks = {k.split(".")[0] for k in m.state_dict()} - {k.split(".")[0] for k in ck["state"]} - {"point", "own", "tone"}
+        assert lacks <= {"sure"}, f"{path} has no weights for {lacks}"        # "sure" begins at nothing: a model from before it says what it said
         st = {**m.state_dict(), **{k: v.float() for k, v in ck["state"].items()}, "point.weight": w}
         old = {a: i for i, a in enumerate(ck["own"])}
         for i, j in enumerate(m.own.tolist()):

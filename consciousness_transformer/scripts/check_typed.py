@@ -26,6 +26,7 @@ def main():
                 told = story
             a = me.ask(q)
             known = {me.graph.answers[0][0], me.graph.answers[2][0]}                # yes, maybe: it names somebody
+            how = me.graph.answers[3][0] if how == "not known" else how             # in the language it answers in
             ok = (a.how == how if how else a.how in known) and (not what or a.what == what)
             good, wrong = good + ok, wrong + (not ok and a.how in (me.graph.answers[0][0], me.graph.answers[1][0]))
             if show and not ok:

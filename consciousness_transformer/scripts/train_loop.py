@@ -71,16 +71,21 @@ def told(path, graph, each, seed=0):
     from types import SimpleNamespace
     from stories import Stories
     got = pickle.load(open(path, "rb"))
-    test, train = {}, []
+    test, train, pick = {}, [], []
     for part, stories in got.items():
         s, rng = Stories(stories, graph, YES, UNKNOWN), random.Random(seed + 7)
-        for st in s.stories:                # story by story, so that a part of the questions is a part of the stories
-            for kind in ("people", "hidden"):
-                for g, _q, w in s.people(rng, st) if kind == "people" else s.hidden(rng, st, each if part == "train" else 2):
-                    if part == "train":
-                        train.append(g)
+        for k, st in enumerate(s.stories):  # story by story, so that a part of the questions is a part of the stories
+            for kind in ("people", "hidden", "whole")[:2 if part == "train" else 3]:
+                got_ = s.people(rng, st) if kind == "people" else s.whole(st) if kind == "whole" else s.hidden(rng, st, each if part == "train" else 2)
+                for g, _q, w in got_:
+                    item = SimpleNamespace(kind=kind, how=g.how, what=tuple(w) if g.what is not None else ()), g
+                    if part != "train":
+                        test.setdefault(kind if part == "dev" else f"{kind} {part}", []).append(item)
+                    elif k % 20 == 0:           # one story in twenty is only for choosing which model to keep
+                        pick.append(item)
                     else:
-                        test.setdefault(kind if part == "dev" else f"{kind} {part}", []).append((SimpleNamespace(kind=kind, how=g.how, what=tuple(w) if g.what is not None else ()), g))
+                        train.append(g)
+    test["pick stories"] = pick
     return test, train
 
 
@@ -118,6 +123,12 @@ def score(m, items, points, steps, answers, write=True, size=32, device="cpu"):
     return {"right": round(float(np.mean(got)), 3), "steps": round(float(np.mean(stops)) + 1, 1), **{k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}}
 
 
+def chosen(s):
+    """What decides which model is kept: puzzles and stories that are neither trained on nor reported."""
+    got = [s[k]["right"] for k in ("pick", "pick stories") if k in s]
+    return sum(got) / len(got)
+
+
 def batches(items, rng, size):
     """Stories of about the same length together."""
     ids = sorted(range(len(items)), key=lambda i: (len(items[i].words) // 4, rng.random()))
@@ -127,7 +138,7 @@ def batches(items, rng, size):
 
 
 def panels(mk, n):
-    return {"usual": mk.many(n, 101, **USUAL), "new words": mk.many(n, 102, "new", **USUAL), "long": mk.many(n, 103, **LONG),
+    return {"pick": mk.many(n, 100, **USUAL), "usual": mk.many(n, 101, **USUAL), "new words": mk.many(n, 102, "new", **USUAL), "long": mk.many(n, 103, **LONG),
             **{f"chain {k['size'][0]}": [x for j, w in enumerate(DEEP) if w["size"] == k["size"] for x in mk.many(n // 3, 110 + j, **w)] for k in DEEP[::3]}}
 
 
@@ -164,6 +175,7 @@ def main():
     ap.add_argument("--test-size", type=int, default=300)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args()
+    assert not (a.no_story and a.data), "a data file has its stories in it: make one with --no-story instead"
     torch.manual_seed(a.seed)
     usvs = _sense_space()
     mk = Maker(usvs) if not (a.data and Path(a.data).exists()) else None
@@ -226,7 +238,7 @@ def main():
         src = easy if used < 0.08 else pool
         if tales and src is pool:
             n = int(min(len(pool), 20000) * a.share / (1 - a.share))
-            src = rng.sample(pool, min(len(pool), 20000)) + (rng.sample(tales, n) if n <= len(tales) else tales)
+            src = rng.sample(pool, min(len(pool), 20000)) + rng.sample(tales * (1 + n // len(tales)), n)        # always the same share, however few there are
         for ids in batches(src, rng, a.batch):
             used = (time.time() - t0) / 60 / a.minutes
             if used >= 1:
@@ -267,11 +279,11 @@ def main():
                 s = {k: score(m, v[:200], points, steps, answers, write, device=a.device) for k, v in test.items()}
                 print(f"step {step} {(time.time() - t0) / 60:.1f} min puzzles {step * a.batch // 1000}k ({met // 1000}k different) loss {tot / seen:.3f} " + json.dumps({k: v['right'] for k, v in s.items()}) + " " + json.dumps(s["usual"]), flush=True)
                 tot, seen = 0.0, 0
-                if s["usual"]["right"] >= best:
-                    best = s["usual"]["right"]
+                if chosen(s) >= best:
+                    best = chosen(s)
                     m.save(out / "best.pt", usvs, {"args": vars(a), "score": s, "step": step})
     s = {k: score(m, v, points, steps, answers, write, device=a.device) for k, v in test.items()}
-    if s["usual"]["right"] >= best - 0.01:
+    if chosen(s) >= best - 0.01:
         m.save(out / "best.pt", usvs, {"args": vars(a), "score": s, "step": step})
     print("end", json.dumps(s), flush=True)
     if helpers:

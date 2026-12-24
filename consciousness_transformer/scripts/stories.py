@@ -1,7 +1,11 @@
 """Real stories for the loop, read by the encoder. Two kinds of question, the answer to both being a word of the story:
 
   people    what people asked about a story (FairytaleQA), with their answer
-  hidden    a statement of the story with one participant taken out ("Who gave the king the ring?"), to be found again from all the rest
+  hidden    a statement with one participant taken out ("Who gave the king the ring?"), to be found again from the rest of its section
+  whole     what people asked, with the whole story in memory: what the loop gets is what memory finds for the question
+
+For ``people`` the loop is given the section that the people who made the data marked as having the answer: it reads, it does not search.
+Questions whose answer is not a word of the text are left out (about one in fifteen of those marked explicit).
 
 Neither asks what word comes next: the loop sees trees, what is hidden is who or what took part, and it lies anywhere in the story.
 Where the rest of the story does not have it, the right answer is that it is not known.
@@ -76,16 +80,20 @@ def _read_story(job):
         t = read(q)
         heads = [a[0].root for a in map(read, answers) if a]
         if len(t) == 1 and heads:
-            qs.append((t[0], where, [_top(h) for h in heads]))
+            words = [w for w in map(_top, heads) if w]
+            if words:
+                qs.append((t[0], where, words))
     return name, out, qs
 
 
 def _top(n):
     """The word an answer turns on: its top word, or below it the first that has a meaning of its own."""
     for c, _d, _p in sorted(walk(n), key=lambda x: x[1]):
+        if c.implied is not None:
+            continue                # not said: a bare "distress" is read as an order, which somebody wants
         if c.kind == KIND_NAME or any(not s.startswith("fn.") for s in c.senses):
             return c.lemma
-    return n.lemma
+    return ""                       # nothing to look for in the story
 
 
 def jobs(folder: Path, part: str, least: int = 0):
@@ -147,6 +155,14 @@ class Stories:
                 trees = rng.choice(others)
             yield self.make(trees, q, words), q, words
 
+    def whole(self, story):
+        """What people asked, of the whole story. Where memory does not bring the answer, it is not in reach."""
+        _name, sections, qs = story
+        trees = [t for s in sections.values() for t in s]
+        for q, _where, words in qs:
+            if any(n.lemma in words for t in trees for n, _d, _p in walk(t.root)):
+                yield self.make(trees, q, words), q, words
+
     def hidden(self, rng: random.Random, story, each: int = 3, gone: float = 0.3):
         """From every section, statements with one participant taken out."""
         _name, sections, _qs = story
@@ -165,6 +181,7 @@ class Stories:
                 at = next(x for k, (x, _d, _p) in enumerate(walk(q.root)) if k == j)
                 a = self.ask[self.which(n)]
                 at.token, at.lemma, at.senses, at.kind, at.pos, at.subtypes, at.children = a.token, a.lemma, list(a.senses), a.kind, a.pos, list(a.subtypes), []
+                at.form, at.helpers = {}, []            # "who", not whether it was one or many
                 if any(x.lemma == n.lemma for x, _d, _p in walk(q.root)):
                     continue                    # named twice in the sentence: nothing is hidden
                 rest = [t for k, t in enumerate(trees) if k != i]

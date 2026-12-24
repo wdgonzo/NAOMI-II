@@ -10,7 +10,7 @@ from typing import List, Tuple
 
 import torch
 
-from .loop import RELATIONS, Batch, Grapher, Loop, answers_of
+from .loop import RELATIONS, Batch, Grapher, Loop, answers_of, worth_of
 from .memory import Memory
 from .reader import Reader, _sense_space
 from .types import LAYERS
@@ -19,18 +19,19 @@ from .types import LAYERS
 @dataclass
 class Said:
     how: str                    # the lexicon's word for how it stands: yes, no, maybe, not known
-    what: str                   # the word it points at, if it is sure enough that one is asked for
-    sure: float
+    what: str                   # the word it points at; "" where it says that it does not know
+    sure: float                 # how likely it holds what it says to be
     steps: int
     thoughts: List[str]         # what it wrote on the way, in words
 
 
 class Naomi:
-    def __init__(self, model: str, lang: str = "en"):
+    def __init__(self, model: str, lang: str = "en", care: str = "normal"):
+        """``care``: what a mistake costs, a table of data/worth.json; "" says whatever is likeliest."""
         self.usvs, self.lang = _sense_space(), lang
         self.loop, self.meta = Loop.load(model, self.usvs)
         self.reader, self.graph = Reader(lang=lang), Grapher(self.usvs, answers_of(lang))
-        self.memory = Memory()
+        self.memory, self.worth = Memory(), worth_of(care) if care else None
 
     def tell(self, text: str, layer: str = LAYERS[0]) -> None:
         from nsm_ct.corpus_text import _split_raw_sentences
@@ -45,9 +46,10 @@ class Naomi:
         g = self.graph(self.memory.reach(q), q)
         b, a = Batch([g], self.graph.points), self.meta["args"]
         o = self.loop(b, 1 if a["one_step"] else a["steps"], len(self.graph.answers), not a["no_writes"])
-        how, p, what, stop = self.loop.answers(o)
+        how, p, what, stop = self.loop.answers(o, self.worth)
         last = int(stop[0])
-        return Said(self.graph.answers[int(how[0])][0], g.words[int(what[0].argmax())], round(float(p[0]), 2), last + 1, self.thoughts(g, o, last))
+        silent = int(how[0]) == len(self.graph.answers) - 1
+        return Said(self.graph.answers[int(how[0])][0], "" if silent else g.words[int(what[0].argmax())], round(float(p[0]), 2), last + 1, self.thoughts(g, o, last))
 
     def thoughts(self, g, o, last: int) -> List[str]:
         """Each written thought: what its parts point at most, and its own values on the function-word dimensions."""
