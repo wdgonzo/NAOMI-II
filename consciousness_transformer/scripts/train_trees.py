@@ -45,7 +45,7 @@ _TABLE = TB.load_table()
 def one(job):
     """(language, treebank sentence) -> (language, words, {word: (head, relation)}, {word: part of speech}) or None."""
     lang, s = job
-    if lang.startswith(COUNTED):
+    if lang[0].startswith(COUNTED) if isinstance(lang, tuple) else lang.startswith(COUNTED):
         words, groups = words_as_marked(lang, s), [[t.id] for t in s.toks]
     else:
         words = words_of(s.text, lang)

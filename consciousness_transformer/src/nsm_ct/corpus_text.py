@@ -93,17 +93,18 @@ def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
     return [p for p in parts if p]
 
 
-def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang: str = "en") -> List[str]:
-    """Lowercase (unless ``keep_case``) + split off contractions/punctuation/quotation marks as their own tokens."""
+def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang="en") -> List[str]:
+    """Lowercase (unless ``keep_case``) + split off contractions/punctuation/quotation marks as their own tokens. ``lang``: the language, or a
+    function that gives each written word its own, for a sentence in several: every word is taken apart as its language writes."""
     text = raw_sentence if keep_case else raw_sentence.lower()
     text = text.replace("‘", "'").replace("’", "'")
     text = text.replace("“", '"').replace("”", '"')
     text = text.replace("--", " -- ")
     for ch in ".,!?;:()\"¿¡«»":
         text = text.replace(ch, f" {ch} ")
-    how, out, quoted = writing(lang), [], False
-    for word in text.split():
-        low = word.lower()
+    out, quoted, written = [], False, text.split()
+    for word, lang in zip(written, [lang] * len(written) if isinstance(lang, str) else lang(written)):
+        how, low = writing(lang), word.lower()
         if low in how["endings"] or low in how["begin_with_apostrophe"]:
             out.append(word)
             continue

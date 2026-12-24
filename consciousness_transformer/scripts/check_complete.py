@@ -1,7 +1,7 @@
 """The gate before the mind is trained: in how many sentences is NOTHING of the reading people marked missing from what is handed on? One word whose
 place, relation or part of speech is not among the options, and the sentence counts as missed. What comes first is not asked.
 
-  python scripts/check_complete.py LANG:FILE.conllu ... [--n 500] [--encoder E] [--show 20] [--types]        --types: only the word lists, fast"""
+  python scripts/check_complete.py LANG:FILE.conllu ... [LANG+LANG:FILE.conllu reads with several at once] [--n 500] [--encoder E] [--show 20] [--types]        --types: only the word lists, fast"""
 from __future__ import annotations
 import argparse, random, sys, warnings
 from collections import Counter
@@ -26,6 +26,7 @@ def main():
     enc = None if a.types else TreeEncoder.load(a.encoder, _sense_space())
     for spec in a.files:
         lang, path = spec.split(":", 1)
+        lang = tuple(lang.split("+")) if "+" in lang else lang
         ss = [s for s in TB.read_conllu(path) if 2 <= len(s.toks) <= 60]
         random.Random(0).shuffle(ss)
         rows, no_type, no_link, many, few = [], Counter(), [], [], 0
@@ -49,7 +50,7 @@ def main():
                             for i, v in q.items() if v < OFFERED]
             rows.append((not bad, low))
         t = np.array([x for x, _y in rows])
-        print(f"{Path(path).name}: {len(rows)} sentences ({few} could not be lined up); parts of speech complete {t.mean():.3f}, {np.mean([m[0] for m in many]):.2f} a word")
+        print(f"{spec.split(':')[0]} {Path(path).name}: {len(rows)} sentences ({few} could not be lined up); parts of speech complete {t.mean():.3f}, {np.mean([m[0] for m in many]):.2f} a word")
         if enc is not None:
             print("   places and relations complete, from " + "  ".join(f"{c}: {np.mean([y[c] for _x, y in rows]):.3f}" for c in CUTS)
                   + f";   ALL COMPLETE from {OFFERED}: {np.mean([x and y[OFFERED] for x, y in rows]):.3f}   ({np.mean([m[1] for m in many]):.1f} places, {np.mean([m[2] for m in many]):.1f} with relations, a word)", flush=True)
