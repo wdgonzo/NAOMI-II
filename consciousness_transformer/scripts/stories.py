@@ -57,7 +57,8 @@ def _reader():
 
 
 def _read_story(job):
-    """(story, section texts, questions) -> (story, sections of trees, [(question tree, sections, words that answer)])"""
+    """(story, section texts, questions) -> (story, sections of statements, [(question, sections, words that answer)]); a statement
+    is all its readings, [(tree, weight)]"""
     from nsm_ct.corpus_text import _split_raw_sentences
     name, sections, asked = job
     rd, names, out = _reader(), set(), {}
@@ -67,10 +68,10 @@ def _read_story(job):
         for s in _split_raw_sentences(re.sub(r"\s+", " ", text), "en"):
             if not re.search(r"\w", s) or len(s.split()) > 60:
                 continue
-            t = rd.read(s, known_names=names).tree
-            if t is not None:
-                names.update(n.lemma for n, _d, _p in walk(t.root) if n.kind == KIND_NAME)
-                got.append(t)
+            r = rd.read(s, known_names=names)
+            if r.tree is not None:
+                names.update(n.lemma for n, _d, _p in walk(r.tree.root) if n.kind == KIND_NAME)
+                got.append([(r.tree, r.sure), *((t, p) for t, p in r.others if p > 0.02)])
         rd._cache.clear()
         return got
     for k, text in sections.items():
@@ -78,7 +79,7 @@ def _read_story(job):
     qs = []
     for q, where, answers in asked:
         t = read(q)
-        heads = [a[0].root for a in map(read, answers) if a]
+        heads = [a[0][0][0].root for a in map(read, answers) if a]
         if len(t) == 1 and heads:
             words = [w for w in map(_top, heads) if w]
             if words:
@@ -114,11 +115,12 @@ def jobs(folder: Path, part: str, least: int = 0):
 class Stories:
     """Read stories -> (Graph with its answer). ``grapher``: naomi.loop.Grapher; ``answers``: {"yes": number, "unknown": number}."""
 
-    def __init__(self, stories, grapher, yes: int, unknown: int, lang: str = "en"):
+    def __init__(self, stories, grapher, yes: int, unknown: int, lang: str = "en", sure: float = 0.0):
+        """``sure``: something is hidden only in statements that the encoder is so sure of."""
         from naomi.reader import make_node
         self.graph, self.yes, self.unknown = grapher, yes, unknown
         self.ask = [make_node("SUBJECT", w, None, "PRON", None, [], lang) for w in ("who", "what")]
-        self.stories = stories
+        self.stories, self.sure = stories, sure
         self._closer: Dict[str, int] = {}
 
     def which(self, n) -> int:
@@ -134,11 +136,11 @@ class Stories:
             self._closer[n.lemma] = int(share <= 0.5)
         return self._closer[n.lemma]
 
-    def make(self, trees: Sequence[Tree], q: Tree, words: Sequence[str]):
+    def make(self, trees: Sequence[list], q: list, words: Sequence[str]):
         m = Memory()
-        for t in trees:
-            m.add(t)
-        g = self.graph(m.reach(q, ROOM), q)
+        for (t, sure), *others in trees:
+            m.add(t, others=others, sure=sure)
+        g = self.graph([s.ways for s in m.reach(q[0][0], ROOM)], q)
         want = np.array([w in words and not a and s >= 0 for w, a, s in zip(g.words, g.asked, g.stmt)])
         g.how, g.what = (self.yes, want) if want.any() else (self.unknown, None)
         return g
@@ -148,9 +150,9 @@ class Stories:
         _name, sections, qs = story
         for q, where, words in qs:
             trees = [t for w in where for t in sections[w]]
-            if not any(n.lemma in words for t in trees for n, _d, _p in walk(t.root)):
+            if not any(n.lemma in words for t in trees for n, _d, _p in walk(t[0][0].root)):
                 continue                        # the answer is not a word of the story: nothing to point at
-            others = [s for k, s in sections.items() if k not in where and s and not any(n.lemma in words for t in s for n, _d, _p in walk(t.root))]
+            others = [s for k, s in sections.items() if k not in where and s and not any(n.lemma in words for t in s for n, _d, _p in walk(t[0][0].root))]
             if others and rng.random() < elsewhere:
                 trees = rng.choice(others)
             yield self.make(trees, q, words), q, words
@@ -160,7 +162,7 @@ class Stories:
         _name, sections, qs = story
         trees = [t for s in sections.values() for t in s]
         for q, _where, words in qs:
-            if any(n.lemma in words for t in trees for n, _d, _p in walk(t.root)):
+            if any(n.lemma in words for t in trees for n, _d, _p in walk(t[0][0].root)):
                 yield self.make(trees, q, words), q, words
 
     def hidden(self, rng: random.Random, story, each: int = 3, gone: float = 0.3):
@@ -169,24 +171,24 @@ class Stories:
         for trees in sections.values():
             seen = Counter()
             spots = []
-            for i, t in enumerate(trees):
-                here = {n.lemma for n, _d, _p in walk(t.root)}
-                seen.update(here)
-                spots += [(i, j, n) for j, (n, _d, p) in enumerate(walk(t.root)) if p is not None and n.rel in TAKES_PART
+            for i, ((t, sure), *_others) in enumerate(trees):
+                seen.update({n.lemma for n, _d, _p in walk(t.root)})
+                spots += [(i, n) for n, _d, p in walk(t.root) if p is not None and n.rel in TAKES_PART and n.token_index is not None and sure >= self.sure
                           and n.pos in ("NOUN", "PROPN") and not any(s.startswith("fn.") for s in n.senses)]
-            spots = [s for s in spots if seen[s[2].lemma] > 1]
+            spots = [s for s in spots if seen[s[1].lemma] > 1]
             rng.shuffle(spots)
-            for i, j, n in spots[:each]:
-                q = copy_tree(trees[i])
-                at = next(x for k, (x, _d, _p) in enumerate(walk(q.root)) if k == j)
-                a = self.ask[self.which(n)]
-                at.token, at.lemma, at.senses, at.kind, at.pos, at.subtypes, at.children = a.token, a.lemma, list(a.senses), a.kind, a.pos, list(a.subtypes), []
-                at.form, at.helpers = {}, []            # "who", not whether it was one or many
-                if any(x.lemma == n.lemma for x, _d, _p in walk(q.root)):
+            for i, n in spots[:each]:
+                q, a = [(copy_tree(t), p) for t, p in trees[i]], self.ask[self.which(n)]
+                for t, _p in q:                 # in every reading of it
+                    for at in [x for x, _d, _u in walk(t.root) if x.token_index == n.token_index]:
+                        at.token, at.lemma, at.senses, at.kind, at.pos, at.subtypes = a.token, a.lemma, list(a.senses), a.kind, a.pos, list(a.subtypes)
+                        at.form, at.helpers = {}, []            # "who", not whether it was one or many
+                        at.children = []
+                if any(x.lemma == n.lemma for t, _p in q for x, _d, _u in walk(t.root)):
                     continue                    # named twice in the sentence: nothing is hidden
                 rest = [t for k, t in enumerate(trees) if k != i]
                 if rng.random() < gone:         # nor anywhere else: then it is not known
-                    rest = [t for t in rest if not any(x.lemma == n.lemma for x, _d, _p in walk(t.root))]
+                    rest = [t for t in rest if not any(x.lemma == n.lemma for x, _d, _p in walk(t[0][0].root))]
                     if len(rest) < 2:
                         continue
                 yield self.make(rest, q, [n.lemma]), q, [n.lemma]
@@ -232,7 +234,7 @@ def main():
             print(kind, len(all_), "questions,", len(known), "with an answer in reach; words", int(np.mean([len(g.words) for g, _q, _w in all_])),
                   "; the usual word is right", round(float(np.mean([g.what[usual_guess(g)] for g in known])), 3))
             for g, q, w in rng.sample(all_, min(8, len(all_))):
-                print("   ", " ".join(n.token for n, _d, _p in sorted(walk(q.root), key=lambda x: x[0].token_index if x[0].token_index is not None else 99)), "|", w, "" if g.what is not None else "NOT KNOWN")
+                print("   ", " ".join(n.token for n, _d, _p in sorted(walk(q[0][0].root), key=lambda x: x[0].token_index if x[0].token_index is not None else 99)), "|", w, "" if g.what is not None else "NOT KNOWN")
 
 
 if __name__ == "__main__":

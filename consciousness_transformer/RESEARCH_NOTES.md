@@ -5820,3 +5820,11 @@ Not comparable with .368 of `loop_2026-12-23b`, whose targets and tests had the 
 ### Is the reading good enough for more text? (2026-12-24)
 
 `scripts/check_fiction.py`, `trees_2026-12-23b`, GUM test part. Fiction (120 sentences): who takes part in what .89 found, .89 right when said; whole tree .47, among its six readings .64. All kinds (1,391): .87/.86, .36, .53. Sureness tells: from .9 up .98 of participants are right (one sentence in six), below .4 .83-.84 (half of them). Long sentences: over 25 words .84/.83, whole tree .04; a third of the sentences in the tales are that long. Modern fiction, and the encoder has trained on GUM's training part, so old books will be read somewhat worse; not measured.
+
+### All readings reach the loop, and it may choose again (2026-12-24)
+
+`Grapher` merges the ways to read a statement into one graph: what they share is there once, and every link that differs has the weight of its readings ("with": .64 on "saw", .36 on "man"). With `back=N` the loop chooses among readings and meanings after its first look, and after every N steps it may go back: it reads again with its thoughts in view and chooses again, as far as a learned gate lets it. It begins by trusting the encoder. Models from before give the same answers (difference under 1e-5).
+
+Two teachers: puzzles where something said before or after settles an unclear sentence (`unclear`: "Anna saw the man with the lamp. Anna never had the lamp. Who had the lamp?"), and documents in which people marked the right reading (`scripts/marked.py`).
+
+**First trial on marked documents: no gain.** Where the right reading is among several (676 statements of GUM dev), the encoder alone picks it in .654; after seven minutes on 5,827 sentences that the encoder had not seen, .61 to .67 from one measurement to the next. The loss on what it trains on kept falling: it learns the documents by heart. More marked text comes from training the encoder in halves that read each other's documents (`colab/encoder_runs.sh`).

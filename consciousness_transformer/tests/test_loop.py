@@ -43,8 +43,9 @@ def test_every_word_reaches_the_loop(made):
     from naomi.tree import token_nodes
     mk, items = made
     for p, g in items:
-        trees = [mk.read(s)[0] for s in [*p.story, p.question]]
-        assert len(g.words) == 1 + len(mk.graph.answers) + sum(len(token_nodes(t)) for t in trees)
+        trees = [mk.read(s)[0][0] for s in [*p.story, p.question]]
+        least = 1 + len(mk.graph.answers) + sum(len(token_nodes(t)) for t in trees)
+        assert len(g.words) >= least and (len(g.words) == least or len(g.weight) > len(trees))        # more only where readings differ
 
 
 def test_answers_are_pointers_and_stopping_adds_up(made):
@@ -91,7 +92,7 @@ def test_worlds_are_right():
             v, x = p.question.get("v"), p.question.get("x")
             told = [s for s in p.story if dict(s.fill).get("v") == v and dict(s.fill).get("x") == x]
             assert len(told) == 1 and (p.how == YES) == (told[0].frame in w.frames["act"] + w.frames["pas"])
-    assert {k for k, _h in seen} == {"things", "rules", "order", "acts", "deeds", "whom"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
+    assert {k for k, _h in seen} == {"things", "rules", "order", "acts", "deeds", "whom", "unclear"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
 
 
 def test_new_words_are_new():
@@ -121,5 +122,26 @@ def test_reading_once_gives_the_same_shapes():
     from naomi.loop import function_axes
     n = len(mk.graph.points.usvs.axes), function_axes(mk.graph.points.usvs)
     o, r = Loop(*n, **kw)(b, 3, 4), Loop(*n, once=True, **kw)(b, 3, 4)
-    assert [getattr(o, k).shape for k in vars(o)] == [getattr(r, k).shape for k in vars(r)]
+    assert [getattr(o, k).shape for k in ("how", "what", "stop", "parts", "tone")] == [getattr(r, k).shape for k in ("how", "what", "stop", "parts", "tone")]
     assert torch.allclose(r.stop.sum(0), torch.ones(3))
+
+
+def test_every_reading_reaches_the_loop_and_it_can_choose():
+    from naomi.loop import function_axes
+    from naomi.reader import Reader
+    from naomi.loop import Grapher, answers_of
+    u, rd = _sense_space(), Reader()
+    g = Grapher(u, answers_of("en"))
+    r = rd.read("Anna saw the man with the telescope.")
+    x = g([[(r.tree, r.sure), *r.others]], rd.read("Who has the telescope?").tree)
+    assert x.words.count("telescope") == 2 and len(x.weight) == 1 + 1 + len(r.others)      # shared words are there once
+    x.how = 0
+    b = Batch([x], g.points)
+    m = Loop(len(u.axes), function_axes(u), width=32, heads=4, thoughts=2, carry=False, once=True, back=2)
+    up = m.tied(b.way_weight, b, m.rel)[0][0, 0]
+    at = {w: float(up[x.words.index("with"), x.words.index(w)]) for w in ("see", "man")}
+    assert abs(sum(at.values()) - 1) < 1e-4 and min(at.values()) > 0.1                      # both ways, by their weight
+    o = m(b, 4, 4)
+    assert len(o.ways) == 1 + len(o.redone) == 2
+    for w in o.ways:
+        assert abs(float(w[:len(r.others) + 1].sum()) - 1) < 1e-4

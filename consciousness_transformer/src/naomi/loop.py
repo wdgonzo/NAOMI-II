@@ -139,10 +139,16 @@ class Graph:
     how: int = -1               # the right answer, while training
     what: Optional[np.ndarray] = None
     guess: bool = False         # asks for a word, so that a guess is possible
+    # the ways to read each statement: [edges, 4] child, parent (-1 for none), relation, reading; [readings] its statement and its weight
+    edges: Optional[np.ndarray] = None
+    of: Optional[np.ndarray] = None
+    weight: Optional[np.ndarray] = None
+    right: Optional[np.ndarray] = None      # [readings] while training, where people marked the right one: 1 for it
 
 
 class Grapher:
-    """Trees -> Graph. Only bookkeeping: nothing is left out, nothing is chosen."""
+    """Trees -> Graph. Only bookkeeping: nothing is left out, nothing is chosen. A statement is a tree, or the ways to read it,
+    [(tree, weight)], likeliest first: what they share is there once, and where they differ every way is there with its weight."""
 
     def __init__(self, usvs, answers: Sequence[Tuple[str, Dict[str, float]]]):
         self.points = Points(usvs)
@@ -166,20 +172,36 @@ class Grapher:
             self._open[key] = (*rows, *(0,) * pad), (*share, *(0.0,) * pad), self.points.compare(self.points.mix(rows, share))
         return self._open[key]
 
-    def __call__(self, story: Sequence[Tree], question: Tree) -> Graph:
+    def __call__(self, story: Sequence, question) -> Graph:
         rows = [((0,) * MEANINGS, (0.0,) * MEANINGS, 0, 0, 0, 0, -1, -1, -1, "")]
         for w, r in self.answers:
             rows.append(((r, 0, 0, 0)[:MEANINGS], (1.0, 0.0, 0.0, 0.0)[:MEANINGS], r, 0, 0, 0, -1, -1, -1, w))
         names: Dict[tuple, int] = {}
+        edges, of, weight = [], [], []
         for s, t in enumerate([*story, question]):
-            pos: Dict[int, int] = {}
-            for n, _d, p in walk(t.root):
-                pos[id(n)] = len(rows)
-                m, share, mixed = self.meaning(n)
-                rows.append((m, share, mixed, REL_ID.get(n.rel, 0), int(n.kind == KIND_NAME), int(t is question), pos[id(p)] if p is not None else -1, s,
-                             names.setdefault((n.lemma, n.kind == KIND_NAME), len(names)), n.lemma))
+            ways = [(t, 1.0)] if isinstance(t, Tree) else t
+            total, met = sum(w for _t, w in ways), {}
+            for tree, w in ways:
+                pos: Dict[int, int] = {}
+                here: Dict[tuple, int] = {}
+                for n, _d, p in walk(tree.root):
+                    up = pos[id(p)] if p is not None else -1
+                    # the same word in the same meaning is the same node in every reading; what is not said is known by what it hangs on
+                    key = (n.token_index, n.lemma, tuple(n.senses)) if n.token_index is not None else (n.implied, n.lemma, up)
+                    here[key] = here.get(key, 0) + 1
+                    key = (*key, here[key])
+                    if key not in met:
+                        met[key] = len(rows)
+                        m, share, mixed = self.meaning(n)
+                        rows.append((m, share, mixed, REL_ID.get(n.rel, 0), int(n.kind == KIND_NAME), int(t is question), up, s,
+                                     names.setdefault((n.lemma, n.kind == KIND_NAME), len(names)), n.lemma))
+                    pos[id(n)] = met[key]
+                    edges.append((met[key], up, REL_ID.get(n.rel, 0), len(of)))
+                of.append(s)
+                weight.append(w / total)
         c = list(zip(*rows))
-        return Graph(np.array(c[0]), np.array(c[1], dtype=np.float32), *(np.array(x) for x in c[2:9]), list(c[9]))
+        return Graph(np.array(c[0]), np.array(c[1], dtype=np.float32), *(np.array(x) for x in c[2:9]), list(c[9]),
+                     edges=np.array(edges, dtype=np.int32), of=np.array(of, dtype=np.int32), weight=np.array(weight, dtype=np.float32))
 
 
 class Batch:
@@ -202,6 +224,17 @@ class Batch:
         self.rel, self.name, self.asked = to(pad("rel")), to(pad("name")), to(pad("asked"))
         place = np.vectorize(points.compared.__getitem__, otypes=[np.int64])
         mixed, parent, stmt, ident = to(place(pad("mixed"))), to(pad("parent", -1)), to(pad("stmt", -1)), to(pad("ident", -1))
+        # readings, numbered through the batch; edges with the place of their child and parent
+        first = np.cumsum([0, *(len(g.of) for g in gs)])
+        e = np.concatenate([np.concatenate([np.full((len(g.edges), 1), k), g.edges[:, :3], g.edges[:, 3:] + first[k]], 1) for k, g in enumerate(gs)]).astype(np.int64)
+        self.e_batch, self.e_child, self.e_parent, self.e_rel, self.e_way = (to(x.copy()) for x in e.T)
+        stmts = np.cumsum([0, *(int(g.of.max()) + 1 for g in gs)])
+        self.way_of, self.n_stmts = to(np.concatenate([g.of + stmts[k] for k, g in enumerate(gs)]).astype(np.int64)), int(stmts[-1])
+        self.way_batch = to(np.concatenate([np.full(len(g.of), k) for k, g in enumerate(gs)]).astype(np.int64))
+        self.way_weight = to(np.concatenate([g.weight for g in gs]))
+        self.way_right = to(np.concatenate([g.right if g.right is not None else np.zeros(len(g.of), dtype=np.float32) for g in gs]).astype(np.float32))
+        self.marked = torch.zeros(self.n_stmts, device=device).index_add(0, self.way_of, self.way_right) > 0
+        self.asks_reading = bool(self.marked.any())
         up = parent[:, :, None] == torch.arange(N, device=device)
         some = (stmt[:, :, None] >= 0) & (stmt[:, None, :] >= 0)
         same = (lambda x: (x[:, :, None] == x[:, None, :]) & (x[:, :, None] >= 0))
@@ -280,18 +313,22 @@ class Out:
     stop: torch.Tensor          # [T, B] probability of stopping at each step (sums to 1)
     parts: torch.Tensor         # [T, B, thoughts, PARTS, N+T] what each thought points at
     tone: torch.Tensor          # [T, B, thoughts, function-word dimensions] each thought's own values
+    ways: Sequence = ()         # after each time it read: how far it chose each reading [readings]
+    redone: Sequence = ()       # how far it went back, each time that it could [B]
 
 
 class Loop(nn.Module):
     def __init__(self, n_axes: int, own: Sequence[int], width: int = 160, heads: int = 8, layers: int = 2, drop: float = 0.1,
-                 thoughts: int = 1, carry: bool = True, once: bool = False):
+                 thoughts: int = 1, carry: bool = True, once: bool = False, back: int = 0):
         """``own``: the axes that function words lie on, all of them alike; a thought can have values there. ``thoughts``: how many
         are written in one step. ``carry``: whether what a node took in lasts to the next step. Without it only what was written
         lasts, so all reasoning stands in the graph. ``once``: the memory is read once, and a step works out only the thinker and
         its newest thoughts, which look at everything. A step then costs next to nothing, however long the story. It is not the same
-        computation made faster: words no longer see the thoughts about them."""
+        computation made faster: words no longer see the thoughts about them, unless it goes back.
+        ``back``: after so many steps it may go back to what it read, with what it thinks by now, and choose again among the readings
+        of every statement and the meanings of every word. How far it does is learned (``Loop.redo``)."""
         super().__init__()
-        self.config = dict(width=width, heads=heads, layers=layers, drop=drop, thoughts=thoughts, carry=carry, once=once)
+        self.config = dict(width=width, heads=heads, layers=layers, drop=drop, thoughts=thoughts, carry=carry, once=once, back=back)
         self.register_buffer("own", torch.tensor(list(own)))
         self.point = nn.EmbeddingBag(n_axes, width, mode="sum")
         nn.init.normal_(self.point.weight, std=0.05)
@@ -309,6 +346,12 @@ class Loop(nn.Module):
         self.sure = nn.Sequential(nn.Linear(2, width), nn.GELU(), nn.Linear(width, width))      # how sure it is of its word, for how it says it
         nn.init.zeros_(self.sure[2].weight), nn.init.zeros_(self.sure[2].bias)
         self.what_q, self.what_k = nn.Linear(width, width), nn.Linear(width, width)
+        if back:
+            self.way_c, self.way_p, self.way_r = nn.Linear(width, width), nn.Linear(width, width), nn.Embedding(len(RELATIONS) + 1, width)
+            self.redo = nn.Linear(width, 1)
+            nn.init.normal_(self.way_r.weight, std=0.02)
+            nn.init.zeros_(self.way_c.weight), nn.init.zeros_(self.way_c.bias)          # it begins by trusting the encoder
+            nn.init.constant_(self.redo.bias, 1.0)
         self.stop = nn.Linear(width, 1)
         nn.init.constant_(self.stop.bias, -1.0)
 
@@ -369,28 +412,72 @@ class Loop(nn.Module):
         q = self.how_q(me) + self.sure(torch.cat([top.exp(), top], -1).to(me.dtype))
         return F.log_softmax((q[:, None] * how_k).sum(-1) / me.shape[-1] ** 0.5, -1)
 
+    def ways(self, z, b: Batch) -> torch.Tensor:
+        """How well each reading fits what is known by now [readings]: the sum over its links, so that what readings share says nothing."""
+        c = z[b.e_batch, b.e_child]
+        p = self.way_p(z)[b.e_batch, b.e_parent.clamp(min=0)] * (b.e_parent >= 0)[:, None]
+        fit = (self.way_c(c) * (p + self.way_r(b.e_rel))).sum(-1).float() / z.shape[-1] ** 0.5
+        return torch.zeros(len(b.way_of), device=z.device).index_add(0, b.e_way, fit)
+
+    def tied(self, chosen, b: Batch, rel) -> Tuple[torch.Tensor, torch.Tensor]:
+        """(links up, down and between siblings [B, 3, N, N], relation of every word [B, N, W]) with every reading as real as it is chosen."""
+        B, N = b.rel.shape
+        w = chosen[b.e_way]
+        has = b.e_parent >= 0
+        up = torch.zeros(B, N, N, device=w.device).index_put((b.e_batch[has], b.e_child[has], b.e_parent[has]), w[has], accumulate=True)
+        r = torch.zeros(B, N, rel.weight.shape[1], device=w.device).index_put((b.e_batch, b.e_child), w[:, None] * rel(b.e_rel), accumulate=True)
+        return torch.stack([up, up.transpose(1, 2), up @ up.transpose(1, 2)], 1), r + rel(torch.zeros_like(b.rel)) * (b.rel == 0)[..., None]
+
     def read_once(self, b: Batch, steps: int, answers: int, write: bool) -> Out:
         B, N = b.rel.shape
-        dev, K, L = b.rel.device, self.config["thoughts"], len(LINKS)
+        dev, K, back = b.rel.device, self.config["thoughts"], self.config.get("back", 0)
         T, root = N + steps * K, self.norm.normalized_shape[0] ** 0.5
         each = self.point(b.axis, b.start, per_sample_weights=b.value)[b.meanings]
-        frame = self.rel(b.rel) + self.name(b.name) + self.asked(b.asked)
-        x = frame + (each * b.share[..., None]).sum(2)
-        x0 = x = torch.cat([self.thinker.expand(B, 1, -1), x[:, 1:]], 1)
-        links, words = F.pad(b.links, (0, 0, 0, 0, 0, 2 * PARTS)), b.here & (b.rel > 0)
-        kept = []
-        for i, layer in enumerate(self.layers):
-            kept.append(layer.keep(x))
-            x = layer.look(x, kept[-1], links, b.here)
-            if i == 0:                          # which meaning of each word: seen in context, weighed with how common it is
-                s = (self.which_q(self.norm(x))[:, :, None] * self.which_k(each)).sum(-1) / root + torch.log(b.share + 1e-6)
-                settled = (each * ((s.softmax(-1) - b.share) * (b.share.sum(-1, keepdim=True) > 0))[..., None]).sum(2)
-                settled = torch.cat([torch.zeros_like(settled[:, :1]), settled[:, 1:]], 1)
-                x, x0 = x + settled, x0 + settled
-        z = self.norm(x)
-        me, part_k, here = z[:, 0], self.part_k(z), b.here
-        how_k, what_k = self.how_k(z[:, 1:1 + answers]), self.what_k(z)
-        going, outs = torch.ones(B, device=dev), []
+        plain, words = self.name(b.name) + self.asked(b.asked), b.here & (b.rel > 0)
+        known = (b.share.sum(-1, keepdim=True) > 0)
+        thinker = self.thinker.expand(B, 1, -1)
+
+        def group(x):                           # softmax among the readings of one statement
+            top = torch.full((b.n_stmts,), -1e9, device=dev).scatter_reduce(0, b.way_of, x.detach(), "amax")
+            y = (x - top[b.way_of]).exp()
+            return y / torch.zeros(b.n_stmts, device=dev).index_add(0, b.way_of, y)[b.way_of]
+
+        def read(way, share, thoughts, at, how_far):
+            """Everything once more, thoughts included; after the first layer it chooses, by ``how_far`` of the way from what it had chosen."""
+            R = thoughts.shape[1]
+            here = torch.cat([b.here, b.here.new_ones(B, R)], 1)
+
+            def lay(way, share):
+                tied, rel = self.tied(way, b, self.rel)
+                links = torch.cat([tied, b.links[:, 3:]], 1)
+                links = F.pad(links, (0, R, 0, R, 0, 2 * PARTS))
+                if R:
+                    side = links.new_zeros(B, 2 * PARTS, N + R, N + R)
+                    side[:, :PARTS, N:] = at[..., :N + R].transpose(1, 2)
+                    side[:, PARTS:, :, N:] = at[..., :N + R].permute(0, 2, 3, 1)
+                    links = torch.cat([links[:, :len(LINKS)], side], 1)
+                x = plain + rel + (each * share[..., None]).sum(2)
+                return links, torch.cat([thinker, x[:, 1:], thoughts], 1)
+            links, x = lay(way, share)
+            before, kept = x, []
+            for i, layer in enumerate(self.layers):
+                if i == 1:                      # which meaning of each word, which reading of each statement: seen in context, weighed with how common it is
+                    z = self.norm(x)
+                    s = (self.which_q(z[:, :N])[:, :, None] * self.which_k(each)).sum(-1).float() / root + torch.log(b.share + 1e-6)
+                    new = s.softmax(-1) * known
+                    share = share + how_far[:, None, None] * (new - share)
+                    if back:
+                        way = way + how_far[b.way_batch] * (group(torch.log(b.way_weight + 1e-6) + self.ways(z[:, :N], b)) - way)
+                    links, now = lay(way, share)
+                    x, before = x + now - before, now
+                kept.append(layer.keep(x))
+                x = checkpoint(layer.look, x, kept[-1], links, here, use_reentrant=False) if self.training and R else layer.look(x, kept[-1], links, here)
+            return way, share, before, kept, self.norm(x), here
+        nothing = self.thought.new_zeros(B, 0, self.thought.shape[0])
+        way, share, x0, kept, z, here = read(b.way_weight, b.share, nothing, None, torch.ones(B, device=dev))
+        going, outs, thoughts, pointed, ways, redone = torch.ones(B, device=dev), [], nothing, [], [way], []
+        me, part_k = z[:, 0], self.part_k(z)
+        how_k, what_k = self.how_k(z[:, 1:1 + answers]), self.what_k(z[:, :N])
         for t in range(steps):
             what = (self.what_q(me)[:, None] * what_k).sum(-1) / root
             what = F.log_softmax(what.masked_fill(~words, NEVER(what)), -1)
@@ -402,29 +489,41 @@ class Loop(nn.Module):
             s = torch.cat([s[:, :, 1:], self.nothing.repeat(K)[None, :, None].expand(B, -1, 1).to(s.dtype)], -1).softmax(-1)
             at = torch.cat([torch.zeros_like(s[:, :, :1]), s[:, :, :-1]], -1).view(B, K, PARTS, -1)
             tone = torch.sigmoid(self.tone(me) - 2.0).view(B, K, -1)
-            outs.append((how, what, going * stop, F.pad(at, (0, T - at.shape[-1])), tone))
+            full = F.pad(at, (0, T - at.shape[-1]))
+            outs.append((how, what, going * stop, full, tone))
             going = going * (1 - stop)
             if t + 1 == steps:
                 break
-            new = self.thought + tone @ self.point.weight[self.own] + sum(f(at[:, :, p] @ x0) for p, f in enumerate(self.part_v)) if write else x0[:, :0]
+            new = self.thought + tone @ self.point.weight[self.own] + sum(f(at[:, :, p] @ x0) for p, f in enumerate(self.part_v)) if write else nothing
             R = new.shape[1]
-            y = torch.cat([self.thinker.expand(B, 1, -1), new], 1)
+            thoughts = torch.cat([thoughts, new], 1)
+            pointed.append(full[:, :R])
+            if back and (t + 1) % back == 0:    # back to what it read, as far as it finds that worth it
+                far = torch.sigmoid(self.redo(me)[:, 0]).float()
+                redone.append(far)
+                if self.training or bool((far > 0.02).any()):
+                    way, share, x0, kept, z, here = read(way, share, thoughts, torch.cat(pointed, 1), far)
+                    ways.append(way)
+                    me, part_k = z[:, 0], self.part_k(z)
+                    how_k, what_k = self.how_k(z[:, 1:1 + answers]), self.what_k(z[:, :N])
+                    continue
+            y = torch.cat([thinker, new], 1)
             rows = torch.cat([y.new_zeros(B, 1, 2 * PARTS, at.shape[-1]), F.pad(at, (0, 0, 0, PARTS))[:, :R]], 1).transpose(1, 2)
-            rows = F.pad(rows, (0, R, 0, 0, L, 0))              # nothing links to the newest yet; they see each other by attention
+            rows = F.pad(rows, (0, R, 0, 0, len(LINKS), 0))     # nothing links to the newest yet; they see each other by attention
             here = torch.cat([here, here.new_ones(B, R)], 1)
             for i, layer in enumerate(self.layers):
                 kept[i] = tuple(torch.cat([a, c[:, :, 1:]], 2) for a, c in zip(kept[i], layer.keep(y)))
                 y = layer.look(y, kept[i], rows, here)
             z = self.norm(y)
             me, x0, part_k = z[:, 0], torch.cat([x0, new], 1), torch.cat([part_k, self.part_k(z[:, 1:])], 1)
-        return Out(*(torch.stack(c) for c in zip(*outs)))
+        return Out(*(torch.stack(c) for c in zip(*outs)), ways=ways, redone=redone)
 
     def loss(self, o: Out, b: Batch, thrift: float = 0.01, usual_stop: float = 0.25, honest: Optional[Tuple[int, int]] = None) -> Tuple[torch.Tensor, torch.Tensor]:
         """Right answers, wherever it stops; a small price for not stopping about where most puzzles need.
         ``honest`` (the answer that claims, the answer that does not): for questions that ask for a word (``b.guess``) it learns how likely the
         word it points at is right, whatever word that is. To be sure and wrong costs most. What to do with that chance is settled
         by what a mistake costs (``decide``)."""
-        how = -o.how.gather(2, b.how[None, :, None].expand(len(o.how), -1, 1))[..., 0]
+        how = -o.how.gather(2, b.how.clamp(min=0)[None, :, None].expand(len(o.how), -1, 1))[..., 0]
         asks = b.what.any(-1)
         what = -torch.logsumexp(o.what.masked_fill(~b.what[None], -1e9), -1).masked_fill(~asks[None], 0.0)
         if honest is not None:
@@ -434,7 +533,11 @@ class Loop(nn.Module):
         prior = usual_stop * (1 - usual_stop) ** t
         prior = prior / prior.sum()
         kl = (o.stop * (torch.log(o.stop + 1e-9) - torch.log(prior)[:, None])).sum(0)
-        return ((how + what) * o.stop).sum(0).mean() + thrift * kl.mean(), (how + what).mean(1).detach()
+        extra = thrift * kl.mean() + sum(0.1 * thrift * r.mean() for r in o.redone)         # going back has a small price too
+        if b.asks_reading:              # where people marked how a statement is to be read
+            mass = [torch.zeros(b.n_stmts, device=w.device).index_add(0, b.way_of, w.float() * b.way_right)[b.marked] for w in o.ways]
+            extra = extra - sum(torch.log(m + 1e-6).mean() for m in mass) / max(1, len(mass))
+        return ((how + what) * o.stop).sum(0)[b.how >= 0].sum() / max(1, len(b.how)) + extra, (how + what).mean(1).detach()
 
     @torch.no_grad()
     def answers(self, o: Out, worth: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:

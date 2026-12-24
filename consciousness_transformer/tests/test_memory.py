@@ -28,7 +28,7 @@ def test_what_hangs_together_with_a_question_is_found_in_a_big_memory(rd):
         m.add(rd.read(["Clara washed the plate.", "Hugo painted a ladder.", "Emma lost the red hat."][i % 3]).tree, "fact")
     for t in ("Anna gave the lamp to Peter.", "Peter went to the garden."):
         m.add(rd.read(t).tree)
-    got = [t.sentence.lower() for t in m.reach(rd.read("Where is the lamp?").tree, room=40)]
+    got = [s.tree.sentence.lower() for s in m.reach(rd.read("Where is the lamp?").tree, room=40)]
     assert any("lamp" in t for t in got) and any("garden" in t for t in got)          # the second only by way of Peter
     assert got.index(next(t for t in got if "lamp" in t)) < got.index(next(t for t in got if "garden" in t))
 

@@ -390,6 +390,35 @@ def whom(d: Draw, n: int):
     return out, qs
 
 
+def unclear(d: Draw, n: int):
+    """Sentences that can be read in two ways ("Anna saw the man with the lamp"), and something said before or after that settles which."""
+    if "with" not in d.w.frames:
+        return None
+    rng, out, qs = d.rng, [], []
+    for _ in range(min(n, 2)):
+        v = d.one(d.w.acts, lambda x: x[0])[0]
+        a, b = d.who(), d.who()
+        at, x = rng.random() < 0.35, None
+        x = d.one(d.w.places) if at else d.one(d.w.things)
+        slot, key = ("p", "at") if at else ("x", "with")
+        first = say(d, key, A=a, B=b, v=v, **{slot: x})
+        more = rng.choice(["not", "not", "not", "yes", ""])
+        who = rng.choice([a, b])
+        said = [first]
+        if more:
+            said.insert(rng.randint(0, 1), say(d, {"not": "un", "yes": "did"}[more] + key, A=who, **{slot: x}))
+        out += said
+        one = {"not": b if who is a else a, "yes": who, "": None}[more]
+        ask = (lambda w: say(d, "q_did" + key, A=w, **{slot: x}))
+        if more == "not":
+            qs += [(say(d, "q_who" + key, **{slot: x}), one, 2)] * 2 + [(ask(one), YES, 2), (ask(who), NO, 1)]
+        elif more == "yes":
+            qs += [(say(d, "q_who" + key, **{slot: x}), one, 1), (ask(one), YES, 1)]
+        else:
+            qs += [(ask(rng.choice([a, b])), MAYBE, 1)]
+    return out, qs
+
+
 def deeds(d: Draw, n: int):
     """Who does what, and what follows from doing it: a chain of up to ``n`` rules, beside others that lead nowhere."""
     if not d.w.deeds:
@@ -461,7 +490,7 @@ def answer(a) -> Tuple[int, Tuple[str, ...]]:
     return how, tuple(sorted(w.word if isinstance(w, Who) else w for w in what))
 
 
-WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds, "whom": whom}
+WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds, "whom": whom, "unclear": unclear}
 
 
 LEANS = re.compile(r"\b(it|him|her)\b", re.I)          # stands for something in the sentence before
@@ -596,13 +625,13 @@ class ReadPuzzles:
             if self.closed:
                 raise KeyError(shape)
             t = self.trees[shape] = self.rd.read(text_of(shape, self.lang))
-        tree = copy_tree(t.tree)
-        for n, _d, _p in walk(tree.root):
+        ways = [(copy_tree(x), p) for x, p in ((t.tree, t.sure), *t.others)]
+        for n in (n for x, _p in ways for n, _d, _q in walk(x.root)):
             new = swap.get(n.token)
             if new is not None:
                 m = make_node(n.rel, new, n.token_index, n.pos, None, list(n.subtypes), self.lang, strict_pos=True)
                 n.token, n.lemma, n.senses, n.kind, n.form = m.token, m.lemma, m.senses, m.kind, {**m.form, **{d: v for d, v in n.form.items() if n.helpers and d not in m.form}}
-        return tree, t.sure
+        return ways
 
 
 def main():
@@ -619,7 +648,7 @@ def main():
         if a.trees:
             from naomi.tree import compact
             for s in [*p.story, p.question]:
-                print("       ", compact(read(s)[0]))
+                print("       ", compact(read(s)[0][0]))
 
 
 if __name__ == "__main__":

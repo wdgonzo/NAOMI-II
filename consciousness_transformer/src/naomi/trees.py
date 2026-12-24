@@ -292,7 +292,7 @@ def gap_ids(T: int) -> torch.Tensor:
 # --------------------------------------------------------------------------- the network
 class TreeNet(nn.Module):
     def __init__(self, n_sub: int, n_axes: int, meaning: int = 96, hidden: int = 160, tag_hidden: int = 96, arc: int = 128, rel: int = 64,
-                 drop: float = 0.3):
+                 drop: float = 0.3, layers: int = 2):
         super().__init__()
         R = len(RELATIONS)
         self.meaning = nn.EmbeddingBag(n_axes, meaning, mode="sum", include_last_offset=False)
@@ -301,7 +301,7 @@ class TreeNet(nn.Module):
         self.tag_lstm = nn.LSTM(128, tag_hidden, 1, batch_first=True, bidirectional=True)
         self.tag_out = nn.Linear(2 * tag_hidden + 128, len(TAGS))
         self.inp = nn.Linear(2 * len(TAGS) + FACTS + len(HINTS) + n_sub + 1 + meaning, 192)
-        self.lstm = nn.LSTM(192, hidden, 2, batch_first=True, bidirectional=True, dropout=drop)
+        self.lstm = nn.LSTM(192, hidden, layers, batch_first=True, bidirectional=True, dropout=drop)
         self.drop = nn.Dropout(drop)
         h = 2 * hidden
         self.dep, self.head = nn.Linear(h, arc), nn.Linear(h, arc)
@@ -344,8 +344,8 @@ class TreeNet(nn.Module):
         h = torch.cat([self.root.expand(len(h), 1, -1), h], 1)
         s = torch.einsum("bid,de,bje->bij", d, self.U, h) + self.head_bias(h).transpose(1, 2)
         some = allowed.amax(-1, keepdim=True)
-        s = torch.cat([s[:, :, :1], s[:, :, 1:] + self.gap(gap_ids(T))[..., 0] + self.g_arc(torch.cat([allowed, some], -1))[..., 0]], 2)
-        ok = torch.cat([torch.ones_like(node[:, :, None]), node[:, None, :] & ~torch.eye(T, dtype=torch.bool)], 2)
+        s = torch.cat([s[:, :, :1], s[:, :, 1:] + self.gap(gap_ids(T).to(s.device))[..., 0] + self.g_arc(torch.cat([allowed, some], -1))[..., 0]], 2)
+        ok = torch.cat([torch.ones_like(node[:, :, None]), node[:, None, :] & ~torch.eye(T, dtype=torch.bool, device=node.device)], 2)
         return H, F.log_softmax(s.masked_fill(~ok, NEG), -1)
 
     def implied(self, H, x, b, at):

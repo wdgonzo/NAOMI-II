@@ -11,6 +11,9 @@ to what). The sentences themselves are licensed and stay out of the repository.
 from __future__ import annotations
 
 import argparse
+import copy
+import re
+import zlib
 import json
 import pickle
 import random
@@ -81,7 +84,15 @@ def taught(job):
     return lang, words, {i: (h, REL_ID[r]) for i, (h, r) in enumerate(zip(sv.head, sv.rel)) if r}, tags, {}, [{}, {}, {}]
 
 
-def load(specs, limit, cache, teach=(), short=0):
+def left_out(sent_id, part):
+    """Whether a sentence's document is one of those kept back, ``part`` = "K/N"."""
+    if not part:
+        return False
+    k, n = map(int, part.split("/"))
+    return zlib.crc32(re.sub(r"-\d+$", "", sent_id).encode()) % n == k
+
+
+def load(specs, limit, cache, teach=(), short=0, part=""):
     if cache and Path(cache).exists():
         return pickle.load(open(cache, "rb"))
     jobs = []
@@ -90,6 +101,7 @@ def load(specs, limit, cache, teach=(), short=0):
         got = [(lang, s) for s in TB.read_conllu(path) if 2 <= len(s.toks) <= 60]
         random.Random(0).shuffle(got)
         got = got[:limit] if limit else got
+        got = [x for x in got if not left_out(x[1].sent_id, part)]
         jobs += got
         if short:                       # and clauses of them as sentences of their own
             how, rng, new = TB.ways([s for _l, s in got]), random.Random(1), []
@@ -209,7 +221,9 @@ def batches(items, size, rng=None):
 
 def forward(net, points, n_sub, its, grammar=None, predicted=False):
     bt = Batch([it.x for it in its], points, n_sub, [it.lang if grammar is None else grammar for it in its])
-    lp = net.tags(bt.inputs(), bt.lens)
+    dev = net.root.device
+    to = (lambda xs: tuple(x.to(dev, non_blocking=True) for x in xs))
+    lp = net.tags(to(bt.inputs()), bt.lens)
     tb = torch.tensor([b for b, it in enumerate(its) for i in range(it.x.n) if it.choice[i]], dtype=torch.long)
     ti = torch.tensor([i for it in its for i in range(it.x.n) if it.choice[i]], dtype=torch.long)
     tg = torch.tensor([int(it.tag[i]) for it in its for i in range(it.x.n) if it.choice[i]], dtype=torch.long)
@@ -218,19 +232,19 @@ def forward(net, points, n_sub, its, grammar=None, predicted=False):
         pick = [np.array([it.x.where.get((i, int(a[b, i])), it.gold[i]) for i in range(it.x.n)]) for b, it in enumerate(its)]
     else:
         pick = [it.gold for it in its]
-    allowed, inp = bt.allowed(pick), bt.inputs(pick)
-    H, arc = net.arcs(inp, bt.lens, bt.node, allowed)
+    allowed, inp = bt.allowed(pick).to(dev), to(bt.inputs(pick))
+    H, arc = net.arcs(inp, bt.lens, bt.node.to(dev), allowed)
     ub = torch.tensor([b for b, it in enumerate(its) for i in range(it.x.n) if it.unsaid[i] >= 0], dtype=torch.long)
     ui = torch.tensor([i for it in its for i in range(it.x.n) if it.unsaid[i] >= 0], dtype=torch.long)
-    unsaid = (net.implied(H, inp, ub, ui), torch.tensor([int(v) for it in its for v in it.unsaid if v >= 0], dtype=torch.long), ub)
+    unsaid = (net.implied(H, inp, ub, ui), torch.tensor([int(v) for it in its for v in it.unsaid if v >= 0], dtype=torch.long, device=dev), ub)
     how = []
     for c in range(3):
         at = [(b, i, int(it.how[i, c])) for b, it in enumerate(its) for i in range(it.x.n) if it.how[i, c] >= 0]
         hb, hi, want = (torch.tensor(v, dtype=torch.long) for v in (zip(*at) if at else ((), (), ())))
-        how.append((net.said(H, inp, hb, hi)[c], want))
+        how.append((net.said(H, inp, hb, hi)[c], want.to(dev)))
     b = torch.tensor(np.concatenate([np.full(len(it.dep), k) for k, it in enumerate(its)]))
     d, h, r = (torch.from_numpy(np.concatenate([getattr(it, f) for it in its])) for f in ("dep", "head", "rel"))
-    return lp[tb, ti], tg, arc, H, allowed, b, d, h, r, unsaid, how
+    return lp[tb, ti], tg.to(dev), arc, H, allowed, b, d, h, r.to(dev), unsaid, how
 
 
 def loss_of(net, points, n_sub, its):
@@ -309,6 +323,10 @@ def main():
     ap.add_argument("--batch", type=int, default=1200)
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--other-orders", type=float, default=0.5, help="share of the sentences put into a made-up word order each time")
+    ap.add_argument("--hidden", type=int, default=160)
+    ap.add_argument("--layers", type=int, default=2)
+    ap.add_argument("--part", default="", help="K/N: leave out every N-th document from the K-th on; they can then be read as text it never saw (scripts/marked.py)")
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--score", default="")
     ap.add_argument("--grammar", default=None, help="score with the grammar file of another language")
     a = ap.parse_args()
@@ -320,7 +338,7 @@ def main():
         items = [Item(r, enc.points, enc.sub_id) for r in dev]
         print(json.dumps(score(enc.net, enc.points, len(enc.sub_id), items, a.grammar)))
         return
-    train = load(a.train, a.limit, a.cache and a.cache + ".train", a.teach, a.short)
+    train = load(a.train, a.limit, a.cache and a.cache + ".train", a.teach, a.short, a.part)
     subs = Counter(s for _l, ws, *_ in train for w in ws for o in w.options for s in o.subtypes)
     sub_id = {s: i for i, s in enumerate(sorted(s for s, n in subs.items() if n >= 20))}
     points = Points(usvs)
@@ -330,7 +348,7 @@ def main():
     del train, dev
     can = [whole(it) for it in T]
     print(f"{sum(can)} of {len(T)} sentences can be reordered", flush=True)
-    config = {}
+    config = {"hidden": a.hidden, "layers": a.layers}
     net = TreeNet(len(sub_id), len(usvs.axes), **config)
     with torch.no_grad():                       # an axis never met in training has no say
         seen = np.unique(np.concatenate(points.idx))
@@ -341,6 +359,7 @@ def main():
         old = TreeEncoder.load(a.init, usvs)
         assert set(old.sub_id) == set(sub_id), "another set of subtypes"
         net.load_state_dict(old.net.state_dict())
+    net.to(a.device)
     small, big = [p for n, p in net.named_parameters() if n != "meaning.weight"], [net.meaning.weight]
     opt = torch.optim.Adam(small, lr=a.lr, betas=(0.9, 0.95))
     opt2 = torch.optim.Adam(big, lr=a.lr / 2, betas=(0.9, 0.95))
@@ -368,12 +387,13 @@ def main():
             if left <= 0:
                 stop = True
                 break
-        s = score(net, points, len(sub_id), D)
+        there = copy.deepcopy(net).cpu()        # measured, and kept, from a copy
+        s = score(there, points, len(sub_id), D)
         m = float(np.mean([v["head_and_relation"] for v in s.values() if isinstance(v, dict) and "head_and_relation" in v]))
         print(f"epoch {ep} {(time.time() - t0) / 60:.1f} min loss {tot / (k + 1):.3f} {json.dumps(s)}", flush=True)
         if m > best:
             best = m
-            enc = TreeEncoder(net, sub_id, usvs, {"config": config, "dev": s, "args": vars(a), "epoch": ep})
+            enc = TreeEncoder(there, sub_id, usvs, {"config": config, "dev": s, "args": vars(a), "epoch": ep})
             enc.save(out / "best.pt")
             net.train()
         if stop:

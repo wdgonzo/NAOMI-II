@@ -4,8 +4,8 @@ A statement keeps every reading the encoder thought possible with its weight, th
 place in the order of telling. How certain something is, and when it was, stands in the tree itself, on USVS dimensions.
 
 ``reach`` brings the statements that hang together with a question by shared words, step by step: the lamp, then whoever has to do
-with the lamp, then where they went. A rare word ties more closely than a common one. The loop sees the likeliest reading
-of each; the others are kept here and do not reach it yet.
+with the lamp, then where they went. A rare word ties more closely than a common one. The loop is given all the readings
+of each, with their weights, and chooses.
 """
 from __future__ import annotations
 
@@ -44,6 +44,11 @@ class Statement:
     others: List[Tuple[Tree, float]] = field(default_factory=list)      # what else it may say, with its weight
     sure: Optional[float] = None                # the weight of ``tree`` among its readings
 
+    @property
+    def ways(self) -> List[Tuple[Tree, float]]:
+        """Every way to read it, with its weight, likeliest first."""
+        return [(self.tree, 1.0 if self.sure is None else self.sure), *self.others]
+
 
 def words(tree: Tree) -> Set[str]:
     """What ties a statement to others: its names and the words that have a meaning of their own."""
@@ -74,11 +79,11 @@ class Memory:
         for s in kept:
             self.add(s.tree, s.layer, s.source, s.others, s.sure)
 
-    def reach(self, question: Tree, room: int = 220, layers: Iterable[str] = LAYERS) -> List[Tree]:
-        """The statements nearest to the question, as many as ``room`` words hold, in the order they were told."""
+    def reach(self, question: Tree, room: int = 220, layers: Iterable[str] = LAYERS) -> List[Statement]:
+        """The statements nearest to the question, as many as ``room`` words hold, in the order they were told, with all their readings."""
         layers, size = set(layers), (lambda t: sum(1 for _ in walk(t.root)))
         if sum(size(s.tree) for s in self.all if s.layer in layers) <= room:
-            return [s.tree for s in self.all if s.layer in layers]
+            return [s for s in self.all if s.layer in layers]
         near, taken, edge = defaultdict(float), {}, {w: 1.0 for w in words(question)}
         while edge:
             for w, close in edge.items():
@@ -95,7 +100,7 @@ class Memory:
             room -= n
             taken[best] = near.pop(best)
             edge = {w: 0.5 * min(1.0, taken[best]) for w in words(self.all[best].tree)}
-        return [self.all[i].tree for i in sorted(taken)]
+        return [self.all[i] for i in sorted(taken)]
 
     # ---- files
     def save(self, path) -> None:

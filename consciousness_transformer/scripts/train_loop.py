@@ -41,7 +41,7 @@ class Maker:
         self.read, self.graph, self.words = ReadPuzzles(lang), Grapher(usvs, answers_of(lang)), {p: Words(p, lang) for p in ("train", "new")}
 
     def graph_of(self, p: Puzzle, story=None):
-        g = self.graph([self.read(s)[0] for s in (p.story if story is None else story)], self.read(p.question)[0])
+        g = self.graph([self.read(s) for s in (p.story if story is None else story)], self.read(p.question))
         g.how = p.how
         if p.what:
             want = {w.lower() for w in p.what}
@@ -167,6 +167,7 @@ def main():
     ap.add_argument("--of-stories", type=float, default=1.0, help="use only this part of the story questions: does more text help?")
     ap.add_argument("--share", type=float, default=0.4, help="how much of what it trains on is about real stories")
     ap.add_argument("--once", action="store_true", help="read the memory once; steps work out only new thoughts")
+    ap.add_argument("--back", type=int, default=0, help="after so many steps it may go back and choose again among the readings (with --once)")
     ap.add_argument("--honest", action="store_true", help="learn how likely its word is right, where one is asked for")
     ap.add_argument("--clip", type=float, default=1.0)
     ap.add_argument("--thrift", type=float, default=0.01)
@@ -216,7 +217,7 @@ def main():
     coming = []
     print(f"{len(tales)} questions about real stories, {len(points.compared)} words", flush=True)
     print(f"{len(pool)} puzzles, {sum(len(g.words) for g in pool) / len(pool):.0f} words each, {len(points.idx)} points; {time.time() - t0:.0f}s", flush=True)
-    m = Loop(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only, once=a.once).to(a.device)
+    m = Loop(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only, once=a.once, back=a.back).to(a.device)
     if a.init:
         m.load_state_dict(Loop.load(a.init, usvs)[0].state_dict())
     print("parameters without unused axes:", sum(p.numel() for n, p in m.named_parameters() if n != "point.weight") + len(np.unique(np.concatenate(points.idx))) * a.width, flush=True)
@@ -266,7 +267,7 @@ def main():
             b = Batch(gs, points, a.device)
             with torch.autocast(a.device, dtype=torch.bfloat16 if half else torch.float16, enabled=a.device != "cpu"):
                 o = m(b, steps, answers, write)
-            loss, _each = m.loss(Out(*(x.float() for x in (o.how, o.what, o.stop, o.parts, o.tone))), b, a.thrift, honest=(YES, UNKNOWN) if a.honest else None)
+            loss, _each = m.loss(Out(*(x.float() for x in (o.how, o.what, o.stop, o.parts, o.tone)), ways=o.ways, redone=o.redone), b, a.thrift, honest=(YES, UNKNOWN) if a.honest else None)
             opt.zero_grad()
             fp16.scale(loss).backward()
             fp16.unscale_(opt)
