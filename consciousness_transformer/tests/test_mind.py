@@ -162,3 +162,9 @@ def test_a_word_of_many_shares_is_compared_as_few_points():
     assert len(seen) == 3 and 0 not in seen
     noun.senses, noun.form = [], {"BEFORE": 1.0}        # unknown as a noun, in a form that says something: what else it may be stays
     assert len(g.meaning(noun)[0]) == 1 + len(verb.senses)
+
+
+def test_the_model_kept_is_not_the_most_silent():
+    from train_mind import chosen
+    silent, tries = ({"pick": {"right": .8, "word": .7}, "pick stories": {"right": r, "word": w}} for r, w in ((.33, .05), (.25, .30)))
+    assert chosen(tries) > chosen(silent)

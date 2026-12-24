@@ -100,32 +100,34 @@ def fresh(job):
 
 
 def right(m, o, b):
-    """Per puzzle: both parts of the answer right."""
+    """Per puzzle: (both parts of the answer right, the word right wherever one is right and whatever it says of it, steps)"""
     how, _p, what, stop = m.answers(o)
     word = what.argmax(-1)
-    asks = b.what.any(-1)
-    return ((how == b.how) & (~asks | b.what[torch.arange(len(word), device=word.device), word])).cpu(), stop.cpu()
+    asks, hit = b.what.any(-1), b.what[torch.arange(len(word), device=word.device), word]
+    return ((how == b.how) & (~asks | hit)).cpu(), hit[asks].cpu(), stop.cpu()
 
 
 @torch.no_grad()
 def score(m, items, points, steps, answers, write=True, size=32, device="cpu"):
     m.eval()
-    got, stops, by = [], [], defaultdict(list)
+    got, words, stops, by = [], [], [], defaultdict(list)
     for lo in range(0, len(items), size):
         part = items[lo:lo + size]
         b = Batch([g for _p, g in part], points, device)
-        r, st = right(m, m(b, steps, answers, write), b)
+        r, hit, st = right(m, m(b, steps, answers, write), b)
         got += r.tolist()
+        words += hit.tolist()
         stops += st.tolist()
         for (p, _g), x in zip(part, r.tolist()):
             by[p.kind].append(x)
             by[SHOWN[p.how] + ("+word" if p.what else "")].append(x)
-    return {"right": round(float(np.mean(got)), 3), "steps": round(float(np.mean(stops)) + 1, 1), **{k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}}
+    return {"right": round(float(np.mean(got)), 3), "word": round(float(np.mean(words or [0])), 3), "steps": round(float(np.mean(stops)) + 1, 1), **{k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}}
 
 
 def chosen(s):
-    """What decides which model is kept: puzzles and stories that are neither trained on nor reported."""
-    got = [s[k]["right"] for k in ("pick", "pick stories") if k in s]
+    """What decides which model is kept: puzzles and stories that are neither trained on nor reported. In stories it is the word it points at:
+    one that has learned how rarely it is right says that it does not know, and by ``right`` would do best by always saying so."""
+    got = [s[k][by] for k, by in (("pick", "right"), ("pick stories", "word")) if k in s]
     return sum(got) / len(got)
 
 
