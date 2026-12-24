@@ -1,0 +1,141 @@
+{
+ "pick": {
+  "right": 0.78,
+  "steps": 3.6,
+  "acts": 0.92,
+  "deeds": 0.88,
+  "maybe": 0.74,
+  "maybe+word": 1.0,
+  "no": 0.75,
+  "not known": 0.89,
+  "order": 0.49,
+  "rules": 0.73,
+  "things": 0.74,
+  "whom": 0.93,
+  "yes": 0.74,
+  "yes+word": 0.8
+ },
+ "usual": {
+  "right": 0.78,
+  "steps": 3.7,
+  "acts": 0.94,
+  "deeds": 0.91,
+  "maybe": 0.74,
+  "maybe+word": 0.83,
+  "no": 0.73,
+  "not known": 0.89,
+  "order": 0.51,
+  "rules": 0.74,
+  "things": 0.76,
+  "whom": 0.84,
+  "yes": 0.81,
+  "yes+word": 0.77
+ },
+ "new words": {
+  "right": 0.713,
+  "steps": 3.7,
+  "acts": 0.89,
+  "deeds": 0.55,
+  "maybe": 0.6,
+  "maybe+word": 0.9,
+  "no": 0.75,
+  "not known": 0.95,
+  "order": 0.65,
+  "rules": 0.76,
+  "things": 0.63,
+  "whom": 0.73,
+  "yes": 0.78,
+  "yes+word": 0.62
+ },
+ "long": {
+  "right": 0.697,
+  "steps": 3.5,
+  "acts": 0.96,
+  "deeds": 0.76,
+  "maybe": 0.7,
+  "maybe+word": 1.0,
+  "no": 0.64,
+  "not known": 0.89,
+  "order": 0.36,
+  "rules": 0.69,
+  "things": 0.51,
+  "whom": 0.84,
+  "yes": 0.71,
+  "yes+word": 0.61
+ },
+ "chain 2": {
+  "right": 0.613,
+  "steps": 3.3,
+  "deeds": 0.76,
+  "maybe": 0.5,
+  "no": 0.67,
+  "order": 0.4,
+  "rules": 0.68,
+  "yes": 0.65,
+  "yes+word": 0.75
+ },
+ "chain 4": {
+  "right": 0.607,
+  "steps": 2.9,
+  "deeds": 0.66,
+  "maybe": 0.45,
+  "no": 0.64,
+  "not known": 1.0,
+  "order": 0.52,
+  "rules": 0.64,
+  "yes": 0.71,
+  "yes+word": 0.7
+ },
+ "chain 6": {
+  "right": 0.65,
+  "steps": 2.9,
+  "deeds": 0.87,
+  "maybe": 0.48,
+  "no": 0.7,
+  "order": 0.46,
+  "rules": 0.62,
+  "yes": 0.66,
+  "yes+word": 0.81
+ },
+ "chain 8": {
+  "right": 0.623,
+  "steps": 2.9,
+  "deeds": 0.82,
+  "maybe": 0.45,
+  "no": 0.55,
+  "not known": 1.0,
+  "order": 0.39,
+  "rules": 0.66,
+  "yes": 0.64,
+  "yes+word": 0.9
+ },
+ "people": {
+  "right": 0.381,
+  "steps": 2.5,
+  "not known": 0.98,
+  "people": 0.38,
+  "yes+word": 0.08
+ },
+ "hidden": {
+  "right": 0.296,
+  "steps": 1.1,
+  "hidden": 0.3,
+  "not known": 0.98,
+  "yes+word": 0.01
+ },
+ "whole": {
+  "right": 0.341,
+  "steps": 2.2,
+  "not known": 0.95,
+  "whole": 0.34,
+  "yes+word": 0.07
+ },
+ "pick stories": {
+  "right": 0.362,
+  "steps": 1.6,
+  "hidden": 0.36,
+  "not known": 0.99,
+  "people": 0.38,
+  "yes+word": 0.04
+ }
+}

@@ -1,0 +1,177 @@
+## every_step 
+people: claims it 0.00 of the time, right 0.00
+people: guesses ('maybe') 0.00 of the time, right 0.00
+people: says it is not known 1.00 of the time; its word would have been right 0.13
+people: 468 with an answer in the story: answers 0.000, and is then right 0.000; its best word right 0.192 | any participant 0.014, the commonest 0.034 | 232 without: says it is not known 1.000
+    the fifth it is surest of: right 0.387
+hidden: claims it 0.00 of the time, right 0.00
+hidden: guesses ('maybe') 0.00 of the time, right 0.00
+hidden: says it is not known 1.00 of the time; its word would have been right 0.19
+hidden: 367 with an answer in the story: answers 0.000, and is then right 0.000; its best word right 0.264 | any participant 0.035, the commonest 0.136 | 154 without: says it is not known 1.000
+    the fifth it is surest of: right 0.562
+whole: claims it 0.00 of the time, right 0.00
+whole: guesses ('maybe') 0.00 of the time, right 0.00
+whole: says it is not known 1.00 of the time; its word would have been right 0.13
+whole: 488 with an answer in the story: answers 0.000, and is then right 0.000; its best word right 0.189 | any participant 0.013, the commonest 0.018 | 212 without: says it is not known 1.000
+    the fifth it is surest of: right 0.443
+## every_step normal
+people: claims it 0.00 of the time, right 0.00
+people: guesses ('maybe') 0.02 of the time, right 0.45
+people: says it is not known 0.98 of the time; its word would have been right 0.12
+people: 468 with an answer in the story: answers 0.019, and is then right 0.556; its best word right 0.192 | any participant 0.014, the commonest 0.034 | 232 without: says it is not known 0.991
+    the fifth it is surest of: right 0.355
+hidden: claims it 0.00 of the time, right 0.00
+hidden: guesses ('maybe') 0.10 of the time, right 0.33
+hidden: says it is not known 0.90 of the time; its word would have been right 0.17
+hidden: 367 with an answer in the story: answers 0.106, and is then right 0.462; its best word right 0.264 | any participant 0.035, the commonest 0.136 | 154 without: says it is not known 0.903
+    the fifth it is surest of: right 0.466
+whole: claims it 0.00 of the time, right 0.00
+whole: guesses ('maybe') 0.00 of the time, right 0.33
+whole: says it is not known 1.00 of the time; its word would have been right 0.13
+whole: 488 with an answer in the story: answers 0.006, and is then right 0.333; its best word right 0.189 | any participant 0.013, the commonest 0.018 | 212 without: says it is not known 1.000
+    the fifth it is surest of: right 0.433
+## every_step careful
+people: claims it 0.00 of the time, right 0.00
+people: guesses ('maybe') 0.00 of the time, right 0.00
+people: says it is not known 1.00 of the time; its word would have been right 0.13
+people: 468 with an answer in the story: answers 0.000, and is then right 0.000; its best word right 0.192 | any participant 0.014, the commonest 0.034 | 232 without: says it is not known 1.000
+    the fifth it is surest of: right 0.387
+hidden: claims it 0.00 of the time, right 0.00
+hidden: guesses ('maybe') 0.00 of the time, right 0.00
+hidden: says it is not known 1.00 of the time; its word would have been right 0.19
+hidden: 367 with an answer in the story: answers 0.000, and is then right 0.000; its best word right 0.264 | any participant 0.035, the commonest 0.136 | 154 without: says it is not known 1.000
+    the fifth it is surest of: right 0.562
+whole: claims it 0.00 of the time, right 0.00
+whole: guesses ('maybe') 0.00 of the time, right 0.00
+whole: says it is not known 1.00 of the time; its word would have been right 0.13
+whole: 488 with an answer in the story: answers 0.000, and is then right 0.000; its best word right 0.189 | any participant 0.013, the commonest 0.018 | 212 without: says it is not known 1.000
+    the fifth it is surest of: right 0.443
+## once 
+people: claims it 0.13 of the time, right 0.46
+people: guesses ('maybe') 0.00 of the time, right 0.00
+people: says it is not known 0.87 of the time; its word would have been right 0.15
+people: 468 with an answer in the story: answers 0.179, and is then right 0.512; its best word right 0.293 | any participant 0.014, the commonest 0.034 | 232 without: says it is not known 0.961
+    the fifth it is surest of: right 0.516
+hidden: claims it 0.06 of the time, right 0.30
+hidden: guesses ('maybe') 0.00 of the time, right 0.00
+hidden: says it is not known 0.94 of the time; its word would have been right 0.24
+hidden: 367 with an answer in the story: answers 0.046, and is then right 0.529; its best word right 0.349 | any participant 0.035, the commonest 0.136 | 154 without: says it is not known 0.916
+    the fifth it is surest of: right 0.562
+whole: claims it 0.14 of the time, right 0.47
+whole: guesses ('maybe') 0.00 of the time, right 0.00
+whole: says it is not known 0.86 of the time; its word would have been right 0.16
+whole: 488 with an answer in the story: answers 0.164, and is then right 0.562; its best word right 0.293 | any participant 0.013, the commonest 0.018 | 212 without: says it is not known 0.925
+    the fifth it is surest of: right 0.536
+## once normal
+people: claims it 0.01 of the time, right 0.50
+people: guesses ('maybe') 0.40 of the time, right 0.35
+people: says it is not known 0.59 of the time; its word would have been right 0.08
+people: 468 with an answer in the story: answers 0.515, and is then right 0.423; its best word right 0.293 | any participant 0.014, the commonest 0.034 | 232 without: says it is not known 0.797
+    the fifth it is surest of: right 0.237
+hidden: claims it 0.00 of the time, right 0.50
+hidden: guesses ('maybe') 0.48 of the time, right 0.34
+hidden: says it is not known 0.51 of the time; its word would have been right 0.16
+hidden: 367 with an answer in the story: answers 0.482, and is then right 0.486; its best word right 0.349 | any participant 0.035, the commonest 0.136 | 154 without: says it is not known 0.500
+    the fifth it is surest of: right 0.342
+whole: claims it 0.01 of the time, right 0.70
+whole: guesses ('maybe') 0.47 of the time, right 0.31
+whole: says it is not known 0.52 of the time; its word would have been right 0.10
+whole: 488 with an answer in the story: answers 0.549, and is then right 0.403; its best word right 0.293 | any participant 0.013, the commonest 0.018 | 212 without: says it is not known 0.670
+    the fifth it is surest of: right 0.237
+## once careful
+people: claims it 0.01 of the time, right 0.75
+people: guesses ('maybe') 0.13 of the time, right 0.44
+people: says it is not known 0.87 of the time; its word would have been right 0.16
+people: 468 with an answer in the story: answers 0.179, and is then right 0.512; its best word right 0.293 | any participant 0.014, the commonest 0.034 | 232 without: says it is not known 0.957
+    the fifth it is surest of: right 0.376
+hidden: claims it 0.00 of the time, right 0.00
+hidden: guesses ('maybe') 0.06 of the time, right 0.30
+hidden: says it is not known 0.94 of the time; its word would have been right 0.24
+hidden: 367 with an answer in the story: answers 0.046, and is then right 0.529; its best word right 0.349 | any participant 0.035, the commonest 0.136 | 154 without: says it is not known 0.916
+    the fifth it is surest of: right 0.603
+whole: claims it 0.00 of the time, right 1.00
+whole: guesses ('maybe') 0.14 of the time, right 0.45
+whole: says it is not known 0.86 of the time; its word would have been right 0.16
+whole: 488 with an answer in the story: answers 0.168, and is then right 0.561; its best word right 0.293 | any participant 0.013, the commonest 0.018 | 212 without: says it is not known 0.920
+    the fifth it is surest of: right 0.351
+## quarter 
+people: claims it 0.38 of the time, right 0.25
+people: guesses ('maybe') 0.00 of the time, right 0.00
+people: says it is not known 0.62 of the time; its word would have been right 0.09
+people: 468 with an answer in the story: answers 0.442, and is then right 0.319; its best word right 0.222 | any participant 0.014, the commonest 0.034 | 232 without: says it is not known 0.759
+    the fifth it is surest of: right 0.409
+hidden: claims it 0.28 of the time, right 0.26
+hidden: guesses ('maybe') 0.00 of the time, right 0.00
+hidden: says it is not known 0.72 of the time; its word would have been right 0.18
+hidden: 367 with an answer in the story: answers 0.267, and is then right 0.388; its best word right 0.292 | any participant 0.035, the commonest 0.136 | 154 without: says it is not known 0.695
+    the fifth it is surest of: right 0.479
+whole: claims it 0.46 of the time, right 0.23
+whole: guesses ('maybe') 0.00 of the time, right 0.00
+whole: says it is not known 0.54 of the time; its word would have been right 0.09
+whole: 488 with an answer in the story: answers 0.512, and is then right 0.296; its best word right 0.219 | any participant 0.013, the commonest 0.018 | 212 without: says it is not known 0.660
+    the fifth it is surest of: right 0.402
+## quarter normal
+people: claims it 0.10 of the time, right 0.40
+people: guesses ('maybe') 0.61 of the time, right 0.16
+people: says it is not known 0.30 of the time; its word would have been right 0.03
+people: 468 with an answer in the story: answers 0.808, and is then right 0.257; its best word right 0.222 | any participant 0.014, the commonest 0.034 | 232 without: says it is not known 0.504
+    the fifth it is surest of: right 0.312
+hidden: claims it 0.02 of the time, right 0.23
+hidden: guesses ('maybe') 0.75 of the time, right 0.22
+hidden: says it is not known 0.22 of the time; its word would have been right 0.15
+hidden: 367 with an answer in the story: answers 0.777, and is then right 0.312; its best word right 0.292 | any participant 0.035, the commonest 0.136 | 154 without: says it is not known 0.227
+    the fifth it is surest of: right 0.274
+whole: claims it 0.15 of the time, right 0.38
+whole: guesses ('maybe') 0.68 of the time, right 0.13
+whole: says it is not known 0.17 of the time; its word would have been right 0.04
+whole: 488 with an answer in the story: answers 0.867, and is then right 0.241; its best word right 0.219 | any participant 0.013, the commonest 0.018 | 212 without: says it is not known 0.250
+    the fifth it is surest of: right 0.412
+## quarter careful
+people: claims it 0.02 of the time, right 0.56
+people: guesses ('maybe') 0.35 of the time, right 0.23
+people: says it is not known 0.62 of the time; its word would have been right 0.09
+people: 468 with an answer in the story: answers 0.442, and is then right 0.319; its best word right 0.222 | any participant 0.014, the commonest 0.034 | 232 without: says it is not known 0.759
+    the fifth it is surest of: right 0.323
+hidden: claims it 0.00 of the time, right 0.00
+hidden: guesses ('maybe') 0.28 of the time, right 0.26
+hidden: says it is not known 0.72 of the time; its word would have been right 0.18
+hidden: 367 with an answer in the story: answers 0.267, and is then right 0.388; its best word right 0.292 | any participant 0.035, the commonest 0.136 | 154 without: says it is not known 0.695
+    the fifth it is surest of: right 0.342
+whole: claims it 0.02 of the time, right 0.47
+whole: guesses ('maybe') 0.44 of the time, right 0.22
+whole: says it is not known 0.54 of the time; its word would have been right 0.09
+whole: 488 with an answer in the story: answers 0.512, and is then right 0.296; its best word right 0.219 | any participant 0.013, the commonest 0.018 | 212 without: says it is not known 0.660
+    the fifth it is surest of: right 0.237
+## wide 
+people: claims it 0.09 of the time, right 0.60
+people: guesses ('maybe') 0.00 of the time, right 0.00
+people: says it is not known 0.91 of the time; its word would have been right 0.17
+people: 468 with an answer in the story: answers 0.128, and is then right 0.633; its best word right 0.308 | any participant 0.014, the commonest 0.034 | 232 without: says it is not known 0.983
+    the fifth it is surest of: right 0.559
+hidden: claims it 0.02 of the time, right 0.33
+hidden: guesses ('maybe') 0.00 of the time, right 0.00
+hidden: says it is not known 0.98 of the time; its word would have been right 0.24
+hidden: 367 with an answer in the story: answers 0.016, and is then right 0.500; its best word right 0.338 | any participant 0.035, the commonest 0.136 | 154 without: says it is not known 0.981
+    the fifth it is surest of: right 0.589
+whole: claims it 0.10 of the time, right 0.50
+whole: guesses ('maybe') 0.00 of the time, right 0.00
+whole: says it is not known 0.90 of the time; its word would have been right 0.17
+whole: 488 with an answer in the story: answers 0.123, and is then right 0.567; its best word right 0.295 | any participant 0.013, the commonest 0.018 | 212 without: says it is not known 0.962
+    the fifth it is surest of: right 0.536
+## wide normal
+people: claims it 0.01 of the time, right 0.89
+people: guesses ('maybe') 0.31 of the time, right 0.38
+people: says it is not known 0.68 of the time; its word would have been right 0.11
+people: 468 with an answer in the story: answers 0.429, and is then right 0.453; its best word right 0.308 | any participant 0.014, the commonest 0.034 | 232 without: says it is not known 0.892
+    the fifth it is surest of: right 0.290
+hidden: claims it 0.00 of the time, right 0.00
+hidden: guesses ('maybe') 0.35 of the time, right 0.37
+hidden: says it is not known 0.65 of the time; its word would have been right 0.17
+hidden: 367 with an answer in the story: answers 0.357, and is then right 0.511; its best word right 0.338 | any participant 0.035, the commonest 0.136 | 154 without: says it is not known 0.656
+    the fifth it is surest of: right 0.342
+whole: claims it 0.01 of the time, right 0.67
+whole: guesses ('maybe') 0.40 of the time, right 0.34
+whole: says it is not known 0.58 of the time; its word would have been right 0.11
+whole: 488 with an answer in the story: answers 0.475, and is then right 0.435; its best word right 0.295 | any participant 0.013, the commonest 0.018 | 212 without: says it is not known 0.717
+    the fifth it is surest of: right 0.299
+## wide careful

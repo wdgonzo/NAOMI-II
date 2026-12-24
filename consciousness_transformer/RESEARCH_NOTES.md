@@ -5797,3 +5797,22 @@ Two reviewers read the code without helping to write it, one of them without any
 **Still true and open:** thresholds of .5 decide what is added unsaid, and the loop is not told how sure that was; memory finds by shared words and cannot follow a pronoun; the sizes of what a form says (BEFORE 1, NOW .5) are typed, only the shares are counted; dev stories have guided the design and are not fresh. **Found sound:** the loop names no dimension; the test part of FairytaleQA is untouched; the loop beats word overlap (.33 against .12 on 96 questions).
 
 The trial of honest chances and the timings were run from scratch files that are not in the repository; round 8 repeats both.
+
+### Round 8: four runs of ten minutes, from nothing, after the audit's corrections (2026-12-23 night)
+
+T4 alone, `colab/loop_runs.sh`, `runs/round8_2026-12-23`; seed 0, one run each, so differences of a few points say nothing. 700 people's questions of 23 stories not trained on, 468 of them with the answer in the marked section; half puzzles, half stories in every run; all learn how likely their word is right.
+
+| ten minutes each | examples seen | puzzles | chain 8 | people, right word | hidden | whole story in memory |
+|---|---|---|---|---|---|---|
+| works every word out again each step | 35,000 | .530 | .483 | .192 | .264 | .189 |
+| **reads once** | 194,000 | .787 | .617 | .293 | .349 | .293 |
+| reads once, a quarter of the stories | 194,000 | .823 | .603 | .222 | see file | .219 |
+| reads once, twice as wide | 176,000 | .780 | .623 | .308 | see file | .295 |
+
+1. **Reading once learns better in the same time**: five and a half times as many examples a minute. Whether it ends as high as the old way after a long run is not shown.
+2. **More text helps**: four times the stories, .222 -> .293, at the same mix and the same number of examples. The puzzles gained nothing by it.
+3. **Twice the width does not help in ten minutes.**
+4. **The whole story in memory is no harder than the marked section** (.293 both): finding by shared words is not what holds it back.
+5. **Trained with the rest, honest chances work**: `once`, normal care, people's questions: claims 1%, guesses 40% (right .35), silent 59%; confident and wrong about 0.5% of all, wrong guesses about 26%. With only a quarter of the text it is much too sure on new stories (claims 10%, right .40): it remembers what it was trained on.
+
+Not comparable with .368 of `loop_2026-12-23b`, whose targets and tests had the faults listed above.

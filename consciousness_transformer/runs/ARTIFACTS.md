@@ -294,3 +294,4 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 - **`runs/trees_2026-12-23b/best.pt`** - the encoder in use (`naomi.reader.DEFAULT_ENCODER_CKPT`). From `trees_2026-12-23`, 55 + 45 min CPU, `scripts/train_trees.py --short 3500`.
 - **`runs/loop_2026-12-23b/best.pt`** - the loop to use. `colab/loop_runs.sh` round 7, T4, 90 min, from `loop_2026-12-23`. `score.json`, `one_step_score.json` (control), `stories.txt`, `check.txt`, `typed.txt`, `swaps.txt`, `train.log`.
   Trained in part on FairytaleQA (research use only; not in the repository).
+- **`runs/round8_2026-12-23/`** - four ten-minute runs that compare designs: scores, `stories.txt`, and `once.pt`, the design to go on with (`once=True`, honest chances). Not yet better at puzzles than `loop_2026-12-23b`, which stays the loop to use.
