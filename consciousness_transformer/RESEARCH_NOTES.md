@@ -5838,3 +5838,19 @@ Two teachers: puzzles where something said before or after settles an unclear se
 **Where two encoders agree on a whole sentence** (half of the sentences) .932 of the heads are right, against .866 overall. That is a way to make training sentences out of text that nobody annotated.
 
 The two halves (12 min each, .80 on dev) came out too weak to read for the choosing loop: they measured themselves on the CPU after every epoch, which took most of their time. Fixed (`--measure`).
+
+### Graded by the wrong question (2026-12-24, owner's point)
+
+The encoder should offer every valid way to read a sentence; choosing is the loop's work. We graded it, and chose which checkpoint to keep, by its first guess. `scripts/check_cover.py` asks whether the marked reading is offered (GUM test, 1,436 sentences, old encoder):
+
+| offered | marked links | heads a word | whole sentence | 16-25 words | over 25 |
+|---|---|---|---|---|---|
+| best tree | .867 | 1.00 | .39 | .20 | .05 |
+| six best trees (what the loop is given now) | .919 | 1.23 | .61 | .51 | .15 |
+| every head above .02, word by word | .970 | 1.89 | .76 | .70 | .48 |
+| every head above .003 | .986 | 2.91 | .87 | .84 | .71 |
+| two encoders, above .01 | .984 | 2.27 | .86 | .84 | .68 |
+
+So the right reading is mostly known to the encoder, and lost by offering six whole trees: a long sentence has several open places, and six trees cannot hold their combinations. Offering word by word can. Treebanks mark one reading only, so whether other valid readings are offered is not measured; heads a word is the price paid.
+
+The training loss is on every word's probabilities, not on the first guess, so it was not wrong; what we kept and compared by it was.
