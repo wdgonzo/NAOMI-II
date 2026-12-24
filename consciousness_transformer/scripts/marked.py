@@ -35,7 +35,7 @@ def heads(tree):
 
 
 def read_document(sents):
-    """[(readings [(tree, weight)], [whether each is the marked one])]"""
+    """[(tree, with every place a word may hang; {word: its marked head, -1 for the top})]"""
     global _ENC
     if _ENC is None:
         import torch
@@ -49,11 +49,9 @@ def read_document(sents):
         got = one(("en", s))
         if got is None or len(got[1]) > 60:
             continue
-        as_said, full = (_ENC.readings(s.text, "en", surface=x) for x in (True, False))
-        if full:
-            gold = got[2]
-            ok = [all(h.get(i, -1) == g for i, (g, _r) in gold.items()) for h in (heads(r.tree) for r in as_said)]
-            out.append(([(r.tree, r.prob) for r in full], ok))
+        rs = _ENC.readings(s.text, "en")
+        if rs:
+            out.append((rs[0].tree, {i: h - 1 for i, (h, _r) in got[2].items()}))
     return out
 
 
@@ -68,22 +66,40 @@ def graphs(docs, grapher, room: int = 220):
     """Stretches of a document, as many sentences as fit."""
     for doc in docs:
         part, size = [], 0
-        for ways, ok in [*doc, (None, None)]:
-            n = 0 if ways is None else sum(1 for _ in walk(ways[0][0].root))
-            if part and (ways is None or size + n > room):
-                g = grapher([w for w, _ok in part[:-1]], part[-1][0])
+        for t, gold in [*doc, (None, None)]:
+            n = 0 if t is None else sum(1 for _ in walk(t.root))
+            if part and (t is None or size + n > room):
+                g = grapher([x for x, _g in part[:-1]], part[-1][0])
                 g.asked[:] = 0
-                g.right = np.array([float(x) for _w, k in part for x in k], dtype=np.float32)
-                if any(any(k) and len(k) > 1 for _w, k in part):
-                    yield g
+                g.right = np.concatenate([marks(g, x, y, s) for s, (x, y) in enumerate(part)]).astype(np.float32)
+                yield g
                 part, size = [], 0
-            if ways is not None and n <= room:
-                part.append((ways, ok))
+            if t is not None and n <= room:
+                part.append((t, gold))
                 size += n
 
 
+def marks(g, tree, gold, s):
+    """For every way of the words of statement ``s``: 1 if it is the marked one. Where the marked one is not offered, none is."""
+    nodes = [n for n, _d, _p in walk(tree.root)]
+    at = np.flatnonzero(g.stmt == s)
+    number = {int(k): n.token_index for k, n in zip(at, nodes) if n.implied is None}
+    first = {x[0]: x[1] for x in reversed(tree.open)}               # the head it has in the tree, as the sentence says it
+    out = []
+    for e in g.edges[g.stmt[g.edges[:, 0]] == s]:
+        k, head = int(e[0]), int(e[1])
+        w = number.get(k)
+        if w is None or w not in gold:
+            out.append(0.0)
+        elif gold[w] == first.get(w):       # right as it stands: whatever finishing made of that link
+            out.append(float(head == g.parent[k]))
+        else:
+            out.append(float(number.get(head, -1) == gold[w]))
+    return np.array(out)
+
+
 def chosen_right(ways, b):
-    """(statements with a choice in which the marked reading is there, of them right, of them right by the encoder alone, all marked statements)"""
+    """(words with a choice in which the marked head is offered, of them right, of them right by the encoder alone)"""
     n = right = first = 0
     way, weight, ok, of = (x.float().cpu().numpy() for x in (ways, b.way_weight, b.way_right, b.way_of))
     for s in np.unique(of):
@@ -109,9 +125,10 @@ def main():
             part, path = f.split(":", 1)
             docs = [d for d in pool.imap(read_document, [d for d in documents(path) if not a.only or left_out(d[0].sent_id, a.only)]) if d]
             got.setdefault(part, []).extend(docs)
-            every = [k for d in docs for _w, k in d]
-            print(part, Path(path).name, len(docs), "documents", len(every), "sentences; first reading right", round(np.mean([k[0] for k in every]), 3),
-                  "among the readings", round(np.mean([any(k) for k in every]), 3), f"{time.time() - t0:.0f}s", flush=True)
+            every = [(next(x[1] for x in t.open if x[0] == w), h, {x[1] for x in t.open if x[0] == w}) for d in docs for t, gold in d for w, h in gold.items()
+                     if any(x[0] == w for x in t.open)]
+            print(part, Path(path).name, len(docs), "documents", len(every), "sentences; first place right", round(np.mean([x == y for x, y, _o in every]), 3),
+                  "offered", round(np.mean([y in o for _x, y, o in every]), 3), f"{time.time() - t0:.0f}s", flush=True)
     pickle.dump(got, open(a.out, "wb"), protocol=5)
 
 

@@ -78,6 +78,7 @@ class Node:
     implied: Optional[int] = None     # not spoken: the word whose form implies it ("quiero" -> I); then token_index lies past the sentence
     sure: float = 1.0                 # how likely it is that this is implied
     form: Dict[str, float] = field(default_factory=dict)   # what its form says beside its meaning, on USVS dimensions ("walked": BEFORE), as weights
+    also: List[tuple] = field(default_factory=list)        # as another part of speech: [(share, lemma, senses)]; what is left of 1 is for the node's own
     helpers: List[str] = field(default_factory=list)      # helper verbs whose meaning went into ``form`` ("did", "can")
     instance: Optional[str] = None    # which particular one (two people's dogs share a concept, not an instance)
 
@@ -90,6 +91,9 @@ class Tree:
     root: Node
     source: str = SOURCE_PARSER     # "parser" | "encoder_v6_legacy"
     diagnostics: List[dict] = field(default_factory=list)
+    # where every word may hang, by its number: [(word, head or -1 for the top, relation, share)], the head it has in ``root`` first. A sentence
+    # with five open places has more readings than can be listed; word by word they are all here.
+    open: List[tuple] = field(default_factory=list)
 
 
 @dataclass

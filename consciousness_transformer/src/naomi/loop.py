@@ -139,7 +139,7 @@ class Graph:
     how: int = -1               # the right answer, while training
     what: Optional[np.ndarray] = None
     guess: bool = False         # asks for a word, so that a guess is possible
-    # the ways to read each statement: [edges, 4] child, parent (-1 for none), relation, reading; [readings] its statement and its weight
+    # where every word may hang: [edges, 4] child, parent (-1 for none), relation, way; [ways] its word and its weight
     edges: Optional[np.ndarray] = None
     of: Optional[np.ndarray] = None
     weight: Optional[np.ndarray] = None
@@ -147,8 +147,8 @@ class Graph:
 
 
 class Grapher:
-    """Trees -> Graph. Only bookkeeping: nothing is left out, nothing is chosen. A statement is a tree, or the ways to read it,
-    [(tree, weight)], likeliest first: what they share is there once, and where they differ every way is there with its weight."""
+    """Trees -> Graph. Only bookkeeping: nothing is left out, nothing is chosen. Where a word may hang on several others, or be several
+    things, all of them are there with their weights (``Tree.open``, ``Node.also``)."""
 
     def __init__(self, usvs, answers: Sequence[Tuple[str, Dict[str, float]]]):
         self.points = Points(usvs)
@@ -161,10 +161,12 @@ class Grapher:
             return (r, *(0,) * (MEANINGS - 1)), (1.0, *(0.0,) * (MEANINGS - 1)), r
         if n.kind == KIND_NAME or not n.senses:
             return (0,) * MEANINGS, (0.0,) * MEANINGS, 0
-        key = (n.lemma, tuple(n.senses), tuple(sorted(n.form.items())))
+        key = (n.lemma, tuple(n.senses), tuple(sorted(n.form.items())), tuple((p, lemma, tuple(ss)) for p, lemma, ss in n.also))
         if key not in self._open:
             from .memory import usual
-            ps = sorted(zip(usual(n.lemma, key[1]), key[1]), key=lambda x: -x[0])[:MEANINGS]
+            left = 1.0 - sum(p for p, _l, _s in key[3])
+            all_ = [(left * p, s) for p, s in zip(usual(n.lemma, key[1]), key[1])] + [(q * p, s) for q, lemma, ss in key[3] if ss for p, s in zip(usual(lemma, ss), ss)]
+            ps = sorted(all_, key=lambda x: -x[0])[:MEANINGS]
             ps = [(p, self.points.also(self.points.row(s), n.form) if n.form else self.points.row(s)) for p, s in ps]
             total = sum(p for p, _r in ps)
             rows, share = [r for _p, r in ps], [p / total for p, _r in ps]
@@ -172,33 +174,44 @@ class Grapher:
             self._open[key] = (*rows, *(0,) * pad), (*share, *(0.0,) * pad), self.points.compare(self.points.mix(rows, share))
         return self._open[key]
 
-    def __call__(self, story: Sequence, question) -> Graph:
+    def __call__(self, story: Sequence[Tree], question: Tree) -> Graph:
         rows = [((0,) * MEANINGS, (0.0,) * MEANINGS, 0, 0, 0, 0, -1, -1, -1, "")]
         for w, r in self.answers:
             rows.append(((r, 0, 0, 0)[:MEANINGS], (1.0, 0.0, 0.0, 0.0)[:MEANINGS], r, 0, 0, 0, -1, -1, -1, w))
         names: Dict[tuple, int] = {}
         edges, of, weight = [], [], []
         for s, t in enumerate([*story, question]):
-            ways = [(t, 1.0)] if isinstance(t, Tree) else t
-            total, met = sum(w for _t, w in ways), {}
-            for tree, w in ways:
-                pos: Dict[int, int] = {}
-                here: Dict[tuple, int] = {}
-                for n, _d, p in walk(tree.root):
-                    up = pos[id(p)] if p is not None else -1
-                    # the same word in the same meaning is the same node in every reading; what is not said is known by what it hangs on
-                    key = (n.token_index, n.lemma, tuple(n.senses)) if n.token_index is not None else (n.implied, n.lemma, up)
-                    here[key] = here.get(key, 0) + 1
-                    key = (*key, here[key])
-                    if key not in met:
-                        met[key] = len(rows)
-                        m, share, mixed = self.meaning(n)
-                        rows.append((m, share, mixed, REL_ID.get(n.rel, 0), int(n.kind == KIND_NAME), int(t is question), up, s,
-                                     names.setdefault((n.lemma, n.kind == KIND_NAME), len(names)), n.lemma))
-                    pos[id(n)] = met[key]
-                    edges.append((met[key], up, REL_ID.get(n.rel, 0), len(of)))
-                of.append(s)
-                weight.append(w / total)
+            pos: Dict[int, int] = {}
+            place: Dict[int, int] = {}          # the word's number in the sentence -> its node
+            up: Dict[int, tuple] = {}
+            for n, _d, p in walk(t.root):
+                k = pos[id(n)] = len(rows)
+                if n.token_index is not None and n.implied is None:
+                    place[n.token_index] = k
+                m, share, mixed = self.meaning(n)
+                up[k] = (pos[id(p)] if p is not None else -1, REL_ID.get(n.rel, 0))
+                rows.append((m, share, mixed, up[k][1], int(n.kind == KIND_NAME), int(t is question), up[k][0], s,
+                             names.setdefault((n.lemma, n.kind == KIND_NAME), len(names)), n.lemma))
+            may: Dict[int, List[tuple]] = {}
+            for word, head, rel, p in t.open:
+                if word in place:
+                    may.setdefault(place[word], []).append((head, rel, p))
+            for k, link in up.items():
+                ways = {link: 1.0}
+                if k in may:                    # the first is the link it has in the tree, as that was finished
+                    (_h, _r, p), *others = may[k]
+                    ways = {link: p}
+                    for head, rel, p in others:
+                        if head < 0 or head in place:
+                            to = (place[head] if head >= 0 else -1, REL_ID.get(rel, 0))
+                            to = link if to[0] == link[0] else to
+                            if to[0] != k:
+                                ways[to] = ways.get(to, 0.0) + p
+                total = sum(ways.values())
+                for (head, rel), p in ways.items():
+                    edges.append((k, head, rel, len(of)))
+                    of.append(k)
+                    weight.append(p / total)
         c = list(zip(*rows))
         return Graph(np.array(c[0]), np.array(c[1], dtype=np.float32), *(np.array(x) for x in c[2:9]), list(c[9]),
                      edges=np.array(edges, dtype=np.int32), of=np.array(of, dtype=np.int32), weight=np.array(weight, dtype=np.float32))
@@ -228,12 +241,12 @@ class Batch:
         first = np.cumsum([0, *(len(g.of) for g in gs)])
         e = np.concatenate([np.concatenate([np.full((len(g.edges), 1), k), g.edges[:, :3], g.edges[:, 3:] + first[k]], 1) for k, g in enumerate(gs)]).astype(np.int64)
         self.e_batch, self.e_child, self.e_parent, self.e_rel, self.e_way = (to(x.copy()) for x in e.T)
-        stmts = np.cumsum([0, *(int(g.of.max()) + 1 for g in gs)])
-        self.way_of, self.n_stmts = to(np.concatenate([g.of + stmts[k] for k, g in enumerate(gs)]).astype(np.int64)), int(stmts[-1])
+        stmts = np.cumsum([0, *(len(g.words) for g in gs)])         # the ways of one word are one choice
+        self.way_of, self.n_choices = to(np.concatenate([g.of + stmts[k] for k, g in enumerate(gs)]).astype(np.int64)), int(stmts[-1])
         self.way_batch = to(np.concatenate([np.full(len(g.of), k) for k, g in enumerate(gs)]).astype(np.int64))
         self.way_weight = to(np.concatenate([g.weight for g in gs]))
         self.way_right = to(np.concatenate([g.right if g.right is not None else np.zeros(len(g.of), dtype=np.float32) for g in gs]).astype(np.float32))
-        self.marked = torch.zeros(self.n_stmts, device=device).index_add(0, self.way_of, self.way_right) > 0
+        self.marked = torch.zeros(self.n_choices, device=device).index_add(0, self.way_of, self.way_right) > 0
         self.asks_reading = bool(self.marked.any())
         up = parent[:, :, None] == torch.arange(N, device=device)
         some = (stmt[:, :, None] >= 0) & (stmt[:, None, :] >= 0)
@@ -413,7 +426,7 @@ class Loop(nn.Module):
         return F.log_softmax((q[:, None] * how_k).sum(-1) / me.shape[-1] ** 0.5, -1)
 
     def ways(self, z, b: Batch) -> torch.Tensor:
-        """How well each reading fits what is known by now [readings]: the sum over its links, so that what readings share says nothing."""
+        """How well each place that a word may have fits what is known by now [ways]."""
         c = z[b.e_batch, b.e_child]
         p = self.way_p(z)[b.e_batch, b.e_parent.clamp(min=0)] * (b.e_parent >= 0)[:, None]
         fit = (self.way_c(c) * (p + self.way_r(b.e_rel))).sum(-1).float() / z.shape[-1] ** 0.5
@@ -437,10 +450,10 @@ class Loop(nn.Module):
         known = (b.share.sum(-1, keepdim=True) > 0)
         thinker = self.thinker.expand(B, 1, -1)
 
-        def group(x):                           # softmax among the readings of one statement
-            top = torch.full((b.n_stmts,), -1e9, device=dev).scatter_reduce(0, b.way_of, x.detach(), "amax")
+        def group(x):                           # softmax among the ways of one word
+            top = torch.full((b.n_choices,), -1e9, device=dev).scatter_reduce(0, b.way_of, x.detach(), "amax")
             y = (x - top[b.way_of]).exp()
-            return y / torch.zeros(b.n_stmts, device=dev).index_add(0, b.way_of, y)[b.way_of]
+            return y / torch.zeros(b.n_choices, device=dev).index_add(0, b.way_of, y)[b.way_of]
 
         def read(way, share, thoughts, at, how_far):
             """Everything once more, thoughts included; after the first layer it chooses, by ``how_far`` of the way from what it had chosen."""
@@ -535,8 +548,8 @@ class Loop(nn.Module):
         kl = (o.stop * (torch.log(o.stop + 1e-9) - torch.log(prior)[:, None])).sum(0)
         extra = thrift * kl.mean() + sum(0.1 * thrift * r.mean() for r in o.redone)         # going back has a small price too
         if b.asks_reading:              # where people marked how a statement is to be read
-            mass = [torch.zeros(b.n_stmts, device=w.device).index_add(0, b.way_of, w.float() * b.way_right)[b.marked] for w in o.ways]
-            extra = extra - sum(torch.log(m + 1e-6).mean() for m in mass) / max(1, len(mass))
+            mass = [torch.zeros(b.n_choices, device=w.device).index_add(0, b.way_of, w.float() * b.way_right)[b.marked] for w in o.ways]
+            extra = extra - 3.0 * sum(torch.log(m + 1e-6).mean() for m in mass) / max(1, len(mass))
         return ((how + what) * o.stop).sum(0)[b.how >= 0].sum() / max(1, len(b.how)) + extra, (how + what).mean(1).detach()
 
     @torch.no_grad()

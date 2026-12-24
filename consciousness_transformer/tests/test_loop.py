@@ -43,9 +43,8 @@ def test_every_word_reaches_the_loop(made):
     from naomi.tree import token_nodes
     mk, items = made
     for p, g in items:
-        trees = [mk.read(s)[0][0] for s in [*p.story, p.question]]
-        least = 1 + len(mk.graph.answers) + sum(len(token_nodes(t)) for t in trees)
-        assert len(g.words) >= least and (len(g.words) == least or len(g.weight) > len(trees))        # more only where readings differ
+        trees = [mk.read(s) for s in [*p.story, p.question]]
+        assert len(g.words) == 1 + len(mk.graph.answers) + sum(len(token_nodes(t)) for t in trees)
 
 
 def test_answers_are_pointers_and_stopping_adds_up(made):
@@ -133,8 +132,8 @@ def test_every_reading_reaches_the_loop_and_it_can_choose():
     u, rd = _sense_space(), Reader()
     g = Grapher(u, answers_of("en"))
     r = rd.read("Anna saw the man with the telescope.")
-    x = g([[(r.tree, r.sure), *r.others]], rd.read("Who has the telescope?").tree)
-    assert x.words.count("telescope") == 2 and len(x.weight) == 1 + 1 + len(r.others)      # shared words are there once
+    x = g([r.tree], rd.read("Who has the telescope?").tree)
+    assert x.words.count("telescope") == 2 and len(x.weight) == len(x.edges) > len(x.words) - 5
     x.how = 0
     b = Batch([x], g.points)
     m = Loop(len(u.axes), function_axes(u), width=32, heads=4, thoughts=2, carry=False, once=True, back=2)
@@ -144,4 +143,4 @@ def test_every_reading_reaches_the_loop_and_it_can_choose():
     o = m(b, 4, 4)
     assert len(o.ways) == 1 + len(o.redone) == 2
     for w in o.ways:
-        assert abs(float(w[:len(r.others) + 1].sum()) - 1) < 1e-4
+        assert torch.allclose(torch.zeros(b.n_choices).index_add(0, b.way_of, w)[b.way_of], torch.ones(len(w)), atol=1e-4)        # every word hangs somewhere, once

@@ -58,7 +58,7 @@ def _reader():
 
 def _read_story(job):
     """(story, section texts, questions) -> (story, sections of statements, [(question, sections, words that answer)]); a statement
-    is all its readings, [(tree, weight)]"""
+    is (tree, how sure)"""
     from nsm_ct.corpus_text import _split_raw_sentences
     name, sections, asked = job
     rd, names, out = _reader(), set(), {}
@@ -71,7 +71,7 @@ def _read_story(job):
             r = rd.read(s, known_names=names)
             if r.tree is not None:
                 names.update(n.lemma for n, _d, _p in walk(r.tree.root) if n.kind == KIND_NAME)
-                got.append([(r.tree, r.sure), *((t, p) for t, p in r.others if p > 0.02)])
+                got.append((r.tree, r.sure))
         rd._cache.clear()
         return got
     for k, text in sections.items():
@@ -79,7 +79,7 @@ def _read_story(job):
     qs = []
     for q, where, answers in asked:
         t = read(q)
-        heads = [a[0][0][0].root for a in map(read, answers) if a]
+        heads = [a[0][0].root for a in map(read, answers) if a]
         if len(t) == 1 and heads:
             words = [w for w in map(_top, heads) if w]
             if words:
@@ -136,11 +136,11 @@ class Stories:
             self._closer[n.lemma] = int(share <= 0.5)
         return self._closer[n.lemma]
 
-    def make(self, trees: Sequence[list], q: list, words: Sequence[str]):
+    def make(self, trees: Sequence[Tuple[Tree, float]], q: Tree, words: Sequence[str]):
         m = Memory()
-        for (t, sure), *others in trees:
-            m.add(t, others=others, sure=sure)
-        g = self.graph([s.ways for s in m.reach(q[0][0], ROOM)], q)
+        for t, sure in trees:
+            m.add(t, sure=sure)
+        g = self.graph([s.tree for s in m.reach(q, ROOM)], q)
         want = np.array([w in words and not a and s >= 0 for w, a, s in zip(g.words, g.asked, g.stmt)])
         g.how, g.what = (self.yes, want) if want.any() else (self.unknown, None)
         return g
@@ -148,11 +148,11 @@ class Stories:
     def people(self, rng: random.Random, story, elsewhere: float = 0.3):
         """Every question people asked; some of them asked of a part of the story that does not have the answer."""
         _name, sections, qs = story
-        for q, where, words in qs:
+        for (q, _s), where, words in qs:
             trees = [t for w in where for t in sections[w]]
-            if not any(n.lemma in words for t in trees for n, _d, _p in walk(t[0][0].root)):
+            if not any(n.lemma in words for t in trees for n, _d, _p in walk(t[0].root)):
                 continue                        # the answer is not a word of the story: nothing to point at
-            others = [s for k, s in sections.items() if k not in where and s and not any(n.lemma in words for t in s for n, _d, _p in walk(t[0][0].root))]
+            others = [s for k, s in sections.items() if k not in where and s and not any(n.lemma in words for t in s for n, _d, _p in walk(t[0].root))]
             if others and rng.random() < elsewhere:
                 trees = rng.choice(others)
             yield self.make(trees, q, words), q, words
@@ -161,8 +161,8 @@ class Stories:
         """What people asked, of the whole story. Where memory does not bring the answer, it is not in reach."""
         _name, sections, qs = story
         trees = [t for s in sections.values() for t in s]
-        for q, _where, words in qs:
-            if any(n.lemma in words for t in trees for n, _d, _p in walk(t[0][0].root)):
+        for (q, _s), _where, words in qs:
+            if any(n.lemma in words for t in trees for n, _d, _p in walk(t[0].root)):
                 yield self.make(trees, q, words), q, words
 
     def hidden(self, rng: random.Random, story, each: int = 3, gone: float = 0.3):
@@ -171,24 +171,22 @@ class Stories:
         for trees in sections.values():
             seen = Counter()
             spots = []
-            for i, ((t, sure), *_others) in enumerate(trees):
+            for i, (t, sure) in enumerate(trees):
                 seen.update({n.lemma for n, _d, _p in walk(t.root)})
                 spots += [(i, n) for n, _d, p in walk(t.root) if p is not None and n.rel in TAKES_PART and n.token_index is not None and sure >= self.sure
                           and n.pos in ("NOUN", "PROPN") and not any(s.startswith("fn.") for s in n.senses)]
             spots = [s for s in spots if seen[s[1].lemma] > 1]
             rng.shuffle(spots)
             for i, n in spots[:each]:
-                q, a = [(copy_tree(t), p) for t, p in trees[i]], self.ask[self.which(n)]
-                for t, _p in q:                 # in every reading of it
-                    for at in [x for x, _d, _u in walk(t.root) if x.token_index == n.token_index]:
-                        at.token, at.lemma, at.senses, at.kind, at.pos, at.subtypes = a.token, a.lemma, list(a.senses), a.kind, a.pos, list(a.subtypes)
-                        at.form, at.helpers = {}, []            # "who", not whether it was one or many
-                        at.children = []
-                if any(x.lemma == n.lemma for t, _p in q for x, _d, _u in walk(t.root)):
+                q, a = copy_tree(trees[i][0]), self.ask[self.which(n)]
+                at = next(x for x, _d, _u in walk(q.root) if x.token_index == n.token_index)
+                at.token, at.lemma, at.senses, at.kind, at.pos, at.subtypes = a.token, a.lemma, list(a.senses), a.kind, a.pos, list(a.subtypes)
+                at.form, at.helpers, at.also, at.children = {}, [], [], []             # "who", not whether it was one or many
+                if any(x.lemma == n.lemma for x, _d, _u in walk(q.root)):
                     continue                    # named twice in the sentence: nothing is hidden
                 rest = [t for k, t in enumerate(trees) if k != i]
                 if rng.random() < gone:         # nor anywhere else: then it is not known
-                    rest = [t for t in rest if not any(x.lemma == n.lemma for x, _d, _p in walk(t[0][0].root))]
+                    rest = [t for t in rest if not any(x.lemma == n.lemma for x, _d, _p in walk(t[0].root))]
                     if len(rest) < 2:
                         continue
                 yield self.make(rest, q, [n.lemma]), q, [n.lemma]
@@ -234,7 +232,7 @@ def main():
             print(kind, len(all_), "questions,", len(known), "with an answer in reach; words", int(np.mean([len(g.words) for g, _q, _w in all_])),
                   "; the usual word is right", round(float(np.mean([g.what[usual_guess(g)] for g in known])), 3))
             for g, q, w in rng.sample(all_, min(8, len(all_))):
-                print("   ", " ".join(n.token for n, _d, _p in sorted(walk(q[0][0].root), key=lambda x: x[0].token_index if x[0].token_index is not None else 99)), "|", w, "" if g.what is not None else "NOT KNOWN")
+                print("   ", " ".join(n.token for n, _d, _p in sorted(walk(q.root), key=lambda x: x[0].token_index if x[0].token_index is not None else 99)), "|", w, "" if g.what is not None else "NOT KNOWN")
 
 
 if __name__ == "__main__":

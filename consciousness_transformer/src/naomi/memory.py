@@ -1,6 +1,6 @@
 """Memory: what was read and what was thought, kept as meaning trees. It stores and finds; it decides nothing.
 
-A statement keeps every reading the encoder thought possible with its weight, the layer it is in, where it came from, and its
+A statement keeps, word by word, every place the encoder thought possible with its weight, the layer it is in, where it came from, and its
 place in the order of telling. How certain something is, and when it was, stands in the tree itself, on USVS dimensions.
 
 ``reach`` brings the statements that hang together with a question by shared words, step by step: the lamp, then whoever has to do
@@ -41,13 +41,7 @@ class Statement:
     tree: Tree                                  # the likeliest reading
     layer: str
     source: str = ""
-    others: List[Tuple[Tree, float]] = field(default_factory=list)      # what else it may say, with its weight
-    sure: Optional[float] = None                # the weight of ``tree`` among its readings
-
-    @property
-    def ways(self) -> List[Tuple[Tree, float]]:
-        """Every way to read it, with its weight, likeliest first."""
-        return [(self.tree, 1.0 if self.sure is None else self.sure), *self.others]
+    sure: Optional[float] = None                # how likely every link of the tree is right; what else it may be is in the tree (``Tree.open``)
 
 
 def words(tree: Tree) -> Set[str]:
@@ -63,9 +57,9 @@ class Memory:
     def __len__(self) -> int:
         return len(self.all)
 
-    def add(self, tree: Tree, layer: str = LAYERS[0], source: str = "", others: Sequence[Tuple[Tree, float]] = (), sure: Optional[float] = None) -> int:
+    def add(self, tree: Tree, layer: str = LAYERS[0], source: str = "", sure: Optional[float] = None) -> int:
         assert layer in LAYERS, layer
-        self.all.append(Statement(tree, layer, source, list(others), sure))
+        self.all.append(Statement(tree, layer, source, sure))
         for w in words(tree):
             self.where[w].append(len(self.all) - 1)
         return len(self.all) - 1
@@ -77,10 +71,10 @@ class Memory:
     def clear(self, layer: str) -> None:
         kept, self.all, self.where = [s for s in self.all if s.layer != layer], [], defaultdict(list)
         for s in kept:
-            self.add(s.tree, s.layer, s.source, s.others, s.sure)
+            self.add(s.tree, s.layer, s.source, s.sure)
 
     def reach(self, question: Tree, room: int = 220, layers: Iterable[str] = LAYERS) -> List[Statement]:
-        """The statements nearest to the question, as many as ``room`` words hold, in the order they were told, with all their readings."""
+        """The statements nearest to the question, as many as ``room`` words hold, in the order they were told."""
         layers, size = set(layers), (lambda t: sum(1 for _ in walk(t.root)))
         if sum(size(s.tree) for s in self.all if s.layer in layers) <= room:
             return [s for s in self.all if s.layer in layers]
@@ -106,8 +100,7 @@ class Memory:
     def save(self, path) -> None:
         with gzip.open(path, "wt", encoding="utf-8") as f:
             for s in self.all:
-                f.write(json.dumps({"tree": tree_to_dict(s.tree), "layer": s.layer, "source": s.source, "sure": s.sure,
-                                    "others": [[tree_to_dict(t), w] for t, w in s.others]}, ensure_ascii=False) + "\n")
+                f.write(json.dumps({"tree": tree_to_dict(s.tree), "layer": s.layer, "source": s.source, "sure": s.sure}, ensure_ascii=False) + "\n")
 
     @classmethod
     def load(cls, path) -> "Memory":
@@ -115,5 +108,5 @@ class Memory:
         with gzip.open(path, "rt", encoding="utf-8") as f:
             for line in f:
                 d = json.loads(line)
-                m.add(tree_from_dict(d["tree"]), d["layer"], d["source"], [(tree_from_dict(t), w) for t, w in d["others"]], d["sure"])
+                m.add(tree_from_dict(d["tree"]), d["layer"], d["source"], d["sure"])
         return m

@@ -36,6 +36,7 @@ import torch.nn.functional as F
 from .encoder import AFTER, BEFORE, NEG, TokenInfo, build_tree, decode_heads, tree_score
 from .grammar import REPO, build_grammar_validator, load_grammar
 from .reader import CT_DIR, FN_PREFIX, _PUNCT_POS, _sense_space, form_of, make_node, normalize, suggests, tagger
+from .tree import walk
 from .types import KIND_NAME, REL_ROOT, REL_UNATTACHED, Node, Tree
 
 RELATIONS = (REL_ROOT, "APPOSITION", "COMPLEMENT", "COORDINATION", "DESCRIPTION", "INDIRECT_OBJECT", "MODIFICATION", "OBJECT", "PREPOSITION",
@@ -162,6 +163,7 @@ def unspoken(lang: str, kind: str) -> Tuple[str, Tuple[str, ...]]:
 
 
 SPEAKER = "I"
+OFFERED = 0.02                  # a head or a part of speech with less than this share is not offered to the loop
 
 
 @lru_cache(maxsize=None)
@@ -421,8 +423,12 @@ class TreeEncoder:
         bt = Batch([x], self.points, len(self.sub_id), [lang if grammar is None else grammar])
         picks = self._choices(x, self.net.tags(bt.inputs(), bt.lens)[0].numpy(), k)
         found: Dict[tuple, Tuple[float, dict, dict, np.ndarray]] = {}
-        for lp, pick in picks:
+        many = np.exp([lp for lp, _p in picks])
+        many, heads_of, first = many / many.sum(), 0.0, None
+        for share, (lp, pick) in zip(many, picks):
             H, arc = (allowed := bt.allowed([pick])) is not None and self.net.arcs(bt.inputs([pick]), bt.lens, bt.node, allowed)
+            heads_of = heads_of + share * arc[0].exp().numpy()
+            first = first or (H, allowed)
             for heads in self._k_best(arc[0].numpy(), np.flatnonzero(x.node), k):
                 dep = sorted(heads)
                 r = self.net.rels(H, allowed, torch.zeros(len(dep), dtype=torch.long), torch.tensor(dep), torch.tensor([heads[i] for i in dep]))
@@ -440,9 +446,34 @@ class TreeEncoder:
                 o = next(o for o in w.options if TAG_ID[o.tag] == x.tag[pick[i]])
                 infos.append(TokenInfo(w.token, o.tag, list(o.subtypes), o.kind, list(o.senses), o.lemma))
             tree = build_tree(sentence, infos, heads, rels)
+            if not out:
+                self._open(tree, words, x, pick, picks, many, heads_of, heads, first)
             self._finish(tree, x, pick, bt, lang, surface)
             out.append(Reading(tree, float(q)))
         return out
+
+    def _open(self, tree: Tree, words, x: Numbers, pick, picks, many, share, heads, states) -> None:
+        """What else every word may hang on, and what else it may be."""
+        nodes = [int(i) for i in np.flatnonzero(x.node)]
+        links = [(i, h) for i in nodes for h in [0, *(j + 1 for j in nodes)] if h != heads[i] and share[i, h] >= OFFERED]
+        rels = []
+        if links:
+            d, h = (torch.tensor(v) for v in zip(*links))
+            rels = self.net.rels(*states, torch.zeros(len(links), dtype=torch.long), d, h).argmax(-1).tolist()
+        own = {n.token_index: n for n, _d, _p in walk(tree.root) if n.token_index is not None}
+        for i in nodes:
+            here = [(h - 1, RELATIONS[r], float(share[i, h])) for (j, h), r in zip(links, rels) if j == i]
+            total = float(share[i, heads[i]]) + sum(p for _h, _r, p in here)
+            tree.open.append((i, heads[i] - 1, own[i].rel, round(float(share[i, heads[i]]) / total, 3)))
+            tree.open += [(i, h, r, round(p / total, 3)) for h, r, p in sorted(here, key=lambda q: -q[2])]
+            other: Dict[int, float] = {}
+            for w, (_lp, rows) in zip(many, picks):
+                if rows[i] != pick[i]:
+                    other[int(x.tag[rows[i]])] = other.get(int(x.tag[rows[i]]), 0.0) + float(w)
+            for t, w in other.items():
+                o = next(o for o in words[i].options if TAG_ID[o.tag] == t)
+                if w >= OFFERED and list(o.senses) != list(own[i].senses):
+                    own[i].also.append((round(w, 3), o.lemma, list(o.senses)))
 
     def _finish(self, tree: Tree, x: Numbers, pick, bt: Batch, lang: str, surface: bool) -> None:
         """What the form of the sentence says beyond its words: unspoken subjects, what each clause does, who acts in a passive."""
@@ -473,6 +504,7 @@ class TreeEncoder:
             for c in [c for c in n.children if is_said_by_form(n, c)]:
                 n.children.remove(c)
                 n.helpers.append(c.token)
+                tree.open = [(i, n.token_index if h == c.token_index else h, r, p) for i, h, r, p in tree.open if i != c.token_index]
                 for dim, v in (_as_helper(lang).get(c.token.lower()) or _sense_space().sense_signature(c.senses[0])).items():
                     n.form[dim] = max(n.form.get(dim, 0.0), v)
             if n.token_index is not None and n.token_index < x.n and TAGS[x.tag[pick[n.token_index]]] in GRADED:

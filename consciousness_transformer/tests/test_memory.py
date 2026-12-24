@@ -15,11 +15,11 @@ def rd():
 
 def test_every_reading_is_kept(rd, tmp_path):
     m, r = M.Memory(), rd.read("I saw the man with the telescope.")
-    assert r.others and 0 < r.sure < 1
-    m.add(r.tree, "current", r.sentence, r.others, r.sure)
+    assert len(r.tree.open) > len({x[0] for x in r.tree.open}) and 0 < r.sure < 1
+    m.add(r.tree, "current", r.sentence, r.sure)
     m.save(tmp_path / "m.gz")
     (s,) = M.Memory.load(tmp_path / "m.gz").all
-    assert compact(s.tree) == compact(r.tree) and len(s.others) == len(r.others) and s.sure == r.sure
+    assert compact(s.tree) == compact(r.tree) and s.tree.open == r.tree.open and s.sure == r.sure
 
 
 def test_what_hangs_together_with_a_question_is_found_in_a_big_memory(rd):

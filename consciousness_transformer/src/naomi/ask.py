@@ -38,13 +38,12 @@ class Naomi:
         for s in _split_raw_sentences(text, self.lang):
             r = self.reader.read(s, known_names=self.memory.names())
             if r.tree is not None:
-                self.memory.add(r.tree, layer, s, r.others, r.sure)
+                self.memory.add(r.tree, layer, s, r.sure)
 
     @torch.no_grad()
     def ask(self, question: str) -> Said:
         r = self.reader.read(question, known_names=self.memory.names())
-        choose = bool(self.loop.config.get("back"))             # a loop that never learned to choose is given the likeliest reading only
-        g = self.graph([s.ways if choose else s.tree for s in self.memory.reach(r.tree)], [(r.tree, r.sure), *r.others] if choose else r.tree)
+        g = self.graph([s.tree for s in self.memory.reach(r.tree)], r.tree)
         b, a = Batch([g], self.graph.points), self.meta["args"]
         o = self.loop(b, 1 if a["one_step"] else a["steps"], len(self.graph.answers), not a["no_writes"])
         how, p, what, stop = self.loop.answers(o, self.worth)

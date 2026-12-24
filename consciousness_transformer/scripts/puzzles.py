@@ -625,13 +625,14 @@ class ReadPuzzles:
             if self.closed:
                 raise KeyError(shape)
             t = self.trees[shape] = self.rd.read(text_of(shape, self.lang))
-        ways = [(copy_tree(x), p) for x, p in ((t.tree, t.sure), *t.others)]
-        for n in (n for x, _p in ways for n, _d, _q in walk(x.root)):
+        tree = copy_tree(t.tree)
+        for n, _d, _p in walk(tree.root):
             new = swap.get(n.token)
             if new is not None:
                 m = make_node(n.rel, new, n.token_index, n.pos, None, list(n.subtypes), self.lang, strict_pos=True)
+                n.also = []
                 n.token, n.lemma, n.senses, n.kind, n.form = m.token, m.lemma, m.senses, m.kind, {**m.form, **{d: v for d, v in n.form.items() if n.helpers and d not in m.form}}
-        return ways
+        return tree
 
 
 def main():
@@ -648,7 +649,7 @@ def main():
         if a.trees:
             from naomi.tree import compact
             for s in [*p.story, p.question]:
-                print("       ", compact(read(s)[0][0]))
+                print("       ", compact(read(s)))
 
 
 if __name__ == "__main__":

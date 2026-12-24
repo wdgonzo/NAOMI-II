@@ -9,6 +9,7 @@ that a word of the language file has only the meanings given there, and which sp
 from __future__ import annotations
 
 import json
+import math
 import os
 import signal
 import sys
@@ -171,6 +172,12 @@ def sense_candidates(token: str, lemma: str, wn_pos: Optional[str], pos: Optiona
             if idx < len(xs) and xs[idx] not in merged:
                 merged.append(xs[idx])
     return merged
+
+
+def firsts(tree: Tree):
+    """The links of the tree itself, out of all that its words may have."""
+    seen = set()
+    return [x for x in tree.open if not (x[0] in seen or seen.add(x[0]))]
 
 
 @lru_cache(maxsize=None)
@@ -392,7 +399,7 @@ class Reader:
     def read_encoder(self, sentence: str, sentence_index=None) -> ReadResult:
         """The learned encoder's reading, with the other ways it sees to read the sentence."""
         t0 = time.perf_counter()
-        key = f"te5{self.surface}{self.lang}{self._names_key()}|{sentence}"
+        key = f"te6{self.surface}{self.lang}{self._names_key()}|{sentence}"
         if key not in self._cache:
             try:
                 got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface)
@@ -403,7 +410,7 @@ class Reader:
         spent = time.perf_counter() - t0
         if not trees:
             return ReadResult(sentence=sentence, source=SOURCE_NONE, seconds=spent)
-        return ReadResult(sentence=sentence, tree=trees[0][0], source=trees[0][0].source, seconds=spent, sure=trees[0][1], others=trees[1:])
+        return ReadResult(sentence=sentence, tree=trees[0][0], source=trees[0][0].source, seconds=spent, sure=round(math.prod([p for i, _h, _r, p in firsts(trees[0][0])]), 4), others=trees[1:])
 
     def _certain_names(self, words) -> set:
         if not self._uses_case:
