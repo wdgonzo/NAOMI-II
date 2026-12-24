@@ -23,6 +23,8 @@ rule in code:
 - *Explaining*: how much of the reasoning behind an answer is told.
 - *Talkativeness*: how far it goes beyond the question: other possibilities, related things that it finds interesting. What is worth
   saying is learned; it is NOT worked out only from which thought contributed to the answer.
+  How (owner): a later training step, nearer to how transformers are trained: guess the question that somebody might ask. What is
+  guessed is an idea, a tree in memory's terms, not the next word.
 
 **Readings (owner, 2026-12-23).** The loop gets the list of possible readings of a sentence and chooses among them by what it knows from the
 context. It is trained to notice when a choice does not hold, to go back and choose again. It is not told when to do so.
