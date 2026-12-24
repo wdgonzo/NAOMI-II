@@ -5816,3 +5816,7 @@ T4 alone, `colab/loop_runs.sh`, `runs/round8_2026-12-23`; seed 0, one run each, 
 5. **Trained with the rest, honest chances work**: `once`, normal care, people's questions: claims 1%, guesses 40% (right .35), silent 59%; confident and wrong about 0.5% of all, wrong guesses about 26%. With only a quarter of the text it is much too sure on new stories (claims 10%, right .40): it remembers what it was trained on.
 
 Not comparable with .368 of `loop_2026-12-23b`, whose targets and tests had the faults listed above.
+
+### Is the reading good enough for more text? (2026-12-24)
+
+`scripts/check_fiction.py`, `trees_2026-12-23b`, GUM test part. Fiction (120 sentences): who takes part in what .89 found, .89 right when said; whole tree .47, among its six readings .64. All kinds (1,391): .87/.86, .36, .53. Sureness tells: from .9 up .98 of participants are right (one sentence in six), below .4 .83-.84 (half of them). Long sentences: over 25 words .84/.83, whole tree .04; a third of the sentences in the tales are that long. Modern fiction, and the encoder has trained on GUM's training part, so old books will be read somewhat worse; not measured.
