@@ -5874,3 +5874,31 @@ A second, small net sees the form only (parts of speech, endings, order, grammar
 **Set before it is trained: it passes** if, with at most 2.4 places a word on GUM test, it offers every way where a word hangs in at least 18 of the 22 sentences of `all_ways.tsv` and what a word is in at least 3 of 5, and the marked links stay at .977 or more. Without it, from .02: 14, 0, 2.00 places, .977. From .01 (just offering more): 15, 0, 2.37, .983.
 
 **Many grammars, counted (2026-12-24).** With two languages a net can learn both by heart and pass over the grammar file. `scripts/count_grammars.py` counts a table for each of sixteen more from its UD treebank (covers .98 to .995 of the links; only counts are kept here). The form net needs no dictionary, so it can train on them: 14 languages of 2,500 sentences beside English and Spanish. **Turkish and Welsh are kept apart**: read with their own table, and with the English one, which must do worse. Control: the same net trained on English and Spanish alone. Phrases that are no sentences are in the training set too (1,500 a file). An untrained form net "offers" every way in 21 of 22 sentences, by offering everything: the limit on places a word is part of the test.
+
+### The form net, first run: two of four marks passed (2026-12-24, morning)
+
+`runs/form_2026-12-24` (`many.pt`: 16 languages, `two.pt`: English and Spanish), T4, ten minutes side by side, 5 and 9 epochs: far from done (loss 2.06 and still falling). Beside the encoder in use, offered from .02:
+
+| | before | to pass | 16 languages | two |
+|---|---|---|---|---|
+| every way where a word hangs, of 22 | 14 | 18 | **18** | 17 |
+| every way what it is, of 5 | 0 | 3 | 1 | 1 |
+| places a word (GUM test) | 2.00 | 2.4 at most | 2.62 | 2.55 |
+| marked links offered | .977 | .977 | **.986** | .986 |
+| whole sentence offered / over 25 words | .80 / .56 | | .86 / .66 | .86 / .66 |
+| phrases with nothing unsaid added (400) | .935 | | .993 | .993 |
+
+By the marks set before the run it does not pass and is not in use. Part of the gain is only that more is offered: the old encoder alone has 18 of 22 at 3.15 places.
+
+**Does it follow a grammar it never met? Yes, partly, and more languages help.** Heads right (form net alone, first place):
+
+| | Turkish (apart) | Welsh (apart) | German | Japanese | Spanish |
+|---|---|---|---|---|---|
+| 16 languages, own table | .531 | .700 | .734 | .728 | .795 |
+| 16 languages, English table | .404 | .560 | .684 | .297 | .759 |
+| two languages, own table | .360 | .665 | .540 | .448 | .812 |
+| two languages, English table | .346 | .596 | .632 | .270 | .754 |
+
+(German and Japanese were in the training set of the first only.) The wrong table costs 13 to 14 points in the languages kept apart. Spanish loses only 4 to 6: much of it is still known by heart. The two-language net reads German worse with German's own table than with the English one: it cannot use a table unlike those it knows.
+
+**Why the rest is closed.** (1) What a word is: "man" has no verb in the word list at all; "duck" and "cooking" have, and the net gives it under .01, since in treebanks it never is one there. (2) "Peter said that Anna left yesterday": .97 low, because people nearly always meant that. How often is not whether. For "and" the remedy was to teach that both are open ("old men and women" .007 -> .105); the same can be done for a loose word at the end of a clause within a clause, and for what a word is wherever the grammar can finish the sentence that way.
