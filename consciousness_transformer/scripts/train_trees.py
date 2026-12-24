@@ -232,19 +232,23 @@ def forward(net, points, n_sub, its, grammar=None, predicted=False):
         pick = [np.array([it.x.where.get((i, int(a[b, i])), it.gold[i]) for i in range(it.x.n)]) for b, it in enumerate(its)]
     else:
         pick = [it.gold for it in its]
+    tb, ti, tg = to((tb, ti, tg))
     allowed, inp = bt.allowed(pick).to(dev), to(bt.inputs(pick))
     H, arc = net.arcs(inp, bt.lens, bt.node.to(dev), allowed)
     ub = torch.tensor([b for b, it in enumerate(its) for i in range(it.x.n) if it.unsaid[i] >= 0], dtype=torch.long)
     ui = torch.tensor([i for it in its for i in range(it.x.n) if it.unsaid[i] >= 0], dtype=torch.long)
+    ub, ui = to((ub, ui))
     unsaid = (net.implied(H, inp, ub, ui), torch.tensor([int(v) for it in its for v in it.unsaid if v >= 0], dtype=torch.long, device=dev), ub)
     how = []
     for c in range(3):
         at = [(b, i, int(it.how[i, c])) for b, it in enumerate(its) for i in range(it.x.n) if it.how[i, c] >= 0]
         hb, hi, want = (torch.tensor(v, dtype=torch.long) for v in (zip(*at) if at else ((), (), ())))
-        how.append((net.said(H, inp, hb, hi)[c], want.to(dev)))
+        hb, hi, want = to((hb, hi, want))
+        how.append((net.said(H, inp, hb, hi)[c], want))
     b = torch.tensor(np.concatenate([np.full(len(it.dep), k) for k, it in enumerate(its)]))
     d, h, r = (torch.from_numpy(np.concatenate([getattr(it, f) for it in its])) for f in ("dep", "head", "rel"))
-    return lp[tb, ti], tg.to(dev), arc, H, allowed, b, d, h, r.to(dev), unsaid, how
+    b, d, h, r = to((b, d, h, r))
+    return lp[tb, ti], tg, arc, H, allowed, b, d, h, r, unsaid, how
 
 
 def loss_of(net, points, n_sub, its):
