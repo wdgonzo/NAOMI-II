@@ -11,6 +11,7 @@ to what). The sentences themselves are licensed and stay out of the repository.
 from __future__ import annotations
 
 import argparse
+import ctypes
 import copy
 import re
 import zlib
@@ -35,7 +36,7 @@ warnings.filterwarnings("ignore")
 from naomi import treebank as TB  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
 from naomi.types import KIND_NAME, KIND_WORD  # noqa: E402
-from naomi.trees import (COUNTED, HINTS, Option, Word, FORCES, IMPLIED_ID, RELATIONS, TAG_ID, Batch, Numbers, Points, grammar_table, TreeEncoder, TreeNet, numbers, words_of)  # noqa: E402
+from naomi.trees import (COUNTED, HINTS, Option, Word, FORCES, IMPLIED_ID, RELATIONS, TAG_ID, Batch, Numbers, Points, counted_name, grammar_table, TreeEncoder, TreeNet, numbers, words_of)  # noqa: E402
 
 REL_ID = {r: i for i, r in enumerate(RELATIONS)}
 _TABLE = TB.load_table()
@@ -162,8 +163,11 @@ def load(specs, limit, cache, teach=(), short=0, part="", others=0):
 
 
 class Item:
-    def __init__(self, row, points, sub_id):
+    def __init__(self, row, points, sub_id, plain=False):
+        """``plain``: for the net that sees the form only, which goes by the counted grammar tables throughout"""
         self.lang, words, links, tags, unsaid, (force, passive, agent) = row
+        if plain:
+            self.lang = counted_name(self.lang)
         self.x = x = numbers(words, points, sub_id)
         first = {int(i): r for r, i in reversed(list(enumerate(x.word)))}
         self.gold = np.array([x.where.get((i, tags.get(i, -1)), first[i]) for i in range(x.n)])     # the reading people chose, if it is open to us
@@ -175,26 +179,87 @@ class Item:
         self.how = np.array([[FORCES.index(force[i]) if i in force else -1, int(passive.get(i, -1)), int(agent.get(i, -1))] for i in range(x.n)],
                             dtype=np.int64)
         self.rel = np.array([links[int(i)][1] if links[int(i)][0] else 0 for i in self.dep], dtype=np.int64)
-        self.both = joined_too(self)
+        self.both, self.may = also_open(self), may_be_too(self) if plain else []
 
 
-def joined_too(it):
-    """For every link of a word to the outermost of several joined by "and": the place of the "and", which it may belong to as well; else -1."""
+def also_open(it):
+    """For every link, another head that the form allows as well though treebanks nearly always mark this one; else -1.
+
+    1. "old men and women": a modifier of the outermost of several words joined by "and" may belong to them all.
+    2. "Peter said that Anna left yesterday": what stands loose at the end of a clause within a clause may belong to the outer one, and
+       the other way round. How often people mean it is one thing, whether it can be is another."""
+    n = it.x.n
     up = {int(d): (int(h) - 1, int(r)) for d, h, r in zip(it.dep, it.head, it.rel)}
-    of = {}
-    for d, (h, r) in up.items():
-        if r == REL_ID["COORDINATION"] and h >= 0:
-            of.setdefault(h, []).append(d)
+    tag = it.x.tag[it.gold]
+    kids = {}
+    for d, (h, _r) in up.items():
+        kids.setdefault(h, []).append(d)
+    last = {}
+
+    def end(k):                             # the last word of all that hangs on k
+        if k not in last:
+            last[k] = k                     # (should the links run in a ring, they are gone round once)
+            last[k] = max([k, *(end(c) for c in kids.get(k, ()))])
+        return last[k]
+    if kids.get(-1):
+        end(kids[-1][0])
+    g = it.lang if isinstance(it.lang, np.ndarray) else grammar_table(it.lang)
     out = np.full(len(it.dep), -1, dtype=np.int64)
-    for k, (d, h, r) in enumerate(zip(it.dep, it.head, it.rel)):
-        c = int(h) - 1
-        over, rel = up.get(c, (-1, 0))
-        if r in LOOSE and over in of and rel == REL_ID["COORDINATION"] and len(of[over]) > 1:
-            if (d < c and c == min(of[over])) or (d > c and c == max(of[over])):
+    for k, (d, h, r) in enumerate(zip(it.dep.tolist(), it.head.tolist(), it.rel.tolist())):
+        h -= 1
+        if r not in LOOSE or h < 0:
+            continue
+        over, rel = up.get(h, (-1, 0))
+        if rel == REL_ID["COORDINATION"] and over >= 0:
+            of = [c for c in kids[over] if up[c][1] == rel]
+            if len(of) > 1 and ((d < h and h == min(of)) or (d > h and h == max(of))):
                 out[k] = over + 1
+                continue
+        if d < h or tag[h] != TAG_ID["VERB"] or tag[d] not in AT_THE_END or any(c > d for c in kids[h]):
+            continue
+        # the next verb above whose words end here too
+        a = over
+        while a >= 0 and end(a) == end(d) and not (tag[a] == TAG_ID["VERB"] and a < d):
+            a = up.get(a, (-1, 0))[0]
+        if a >= 0 and end(a) == end(d) and g[tag[a], tag[d], 1].max() > 0:
+            out[k] = a + 1
+            continue
+        # or the last verb below, just before it
+        before = [c for c in kids[h] if h < c < d]
+        b = max(before, default=-1)
+        while b >= 0 and not (tag[b] == TAG_ID["VERB"] and b < d):
+            b = max([c for c in kids.get(b, ()) if c > b], default=-1)
+        if b >= 0 and end(b) < d and g[tag[b], tag[d], 1].max() > 0:
+            out[k] = b + 1
     return out
 
 
+def may_be_too(it):
+    """[(word, noun, verb, adjective or adverb)]: what else each word may be by its form. The grammar table must take it, as something usual, where the word
+    hangs, and it must take one reading of each word that hangs on it: "I saw her duck", with "her" as a noun's or as somebody."""
+    g = it.lang if isinstance(it.lang, np.ndarray) else grammar_table(it.lang)
+    tag, x = it.x.tag[it.gold], it.x
+    is_ = [[] for _ in range(x.n)]
+    for w, t in zip(x.word.tolist(), x.tag.tolist()):
+        is_[w].append(t)
+    kids, up = {}, {}
+    for d, h in zip(it.dep.tolist(), it.head.tolist()):
+        up[d] = h - 1
+        kids.setdefault(h - 1, []).append(d)
+    out = []
+    for i in range(x.n):
+        if not it.choice[i] or i not in up or tag[i] == TAG_ID["AUX"]:
+            continue
+        for t in is_[i]:
+            if t != tag[i] and t in OPEN_CLASS and (up[i] < 0 or g[tag[up[i]], t, int(i > up[i])].max() >= 1) and all(
+                    max(g[t, u, int(c > i)].max() for u in is_[c]) >= 1 for c in kids.get(i, ())):
+                out.append((i, t))
+    return out
+
+
+OPEN_CLASS = {TAG_ID[t] for t in ("NOUN", "VERB", "ADJ", "ADV")}
+AT_THE_END = {TAG_ID[t] for t in ("ADV", "ADP", "NOUN", "SCONJ")}
+OPEN = 0.2                      # what the other head is taught to have, beside the marked one
 LOOSE = {REL_ID[r] for r in ("DESCRIPTION", "MODIFICATION", "SPECIFICATION", "SUBORDINATION") if r in REL_ID}
 FIXED = {REL_ID[r] for r in ("ROOT", "COORDINATION", "APPOSITION")}
 
@@ -240,7 +305,7 @@ class OtherOrder:
         self.dep = np.array([at[int(d)] for d in it.dep])
         self.head = np.array([at[int(h) - 1] + 1 if h else 0 for h in it.head])
         self.rel = it.rel
-        self.both = joined_too(self)
+        self.both, self.may = also_open(self), may_be_too(self)
 
 
 def whole(it):
@@ -304,18 +369,36 @@ def forward(net, points, n_sub, its, grammar=None, predicted=False):
     return lp[tb, ti], tg, arc, H, allowed, b, d, h, r, unsaid, how
 
 
+def also_said(tl, tg, its):
+    """What moves OPEN of the weight of a word's part of speech to the others that it may be."""
+    row, at = {}, 0
+    for b, it in enumerate(its):
+        for i in range(it.x.n):
+            if it.choice[i]:
+                row[(b, i)] = at
+                at += 1
+    alt = [(row[(b, i)], t) for b, it in enumerate(its) for i, t in it.may]
+    if not alt:
+        return 0.0
+    r, t = torch.tensor(alt, device=tl.device).T
+    n = torch.zeros(len(tg), device=tl.device).index_add_(0, r, torch.ones(len(r), device=tl.device))
+    return OPEN * (tl[r, tg[r]] - tl[r, t]).div(n[r]).sum() / len(tg)
+
+
 def loss_of(net, points, n_sub, its):
     tl, tg, arc, H, allowed, b, d, h, r, (ul, ug, _b), how = forward(net, points, n_sub, its)
     lt = F.nll_loss(tl, tg) if len(tg) else 0.0
+    if net.plain and len(tg):
+        lt = lt + also_said(tl, tg, its)
     if len(how[0][1]):
         lt = lt + F.nll_loss(*how[0])
     for got, want in how[1:]:
         if len(want):
             lt = lt + F.binary_cross_entropy_with_logits(got, want.float())
     links = arc[b, d, h]
-    if net.plain:                   # "old men and women": treebanks hang "old" on the first by rule, whichever was meant. Both are open.
+    if net.plain:                   # what else is open, though treebanks mark but one
         two = torch.from_numpy(np.concatenate([it.both for it in its])).to(d.device)
-        links = torch.where(two >= 0, 0.5 * links + 0.5 * arc[b, d, two.clamp(min=0)], links)
+        links = torch.where(two >= 0, (1 - OPEN) * links + OPEN * arc[b, d, two.clamp(min=0)], links)
     return lt + (F.nll_loss(ul, ug) if len(ug) else 0.0) - links.mean() + F.nll_loss(net.rels(H, allowed, b, d, h), r)
 
 
@@ -400,7 +483,7 @@ def main():
     dev = load(a.dev, a.dev_limit, a.cache and a.cache + ".dev")
     if a.score:
         enc = TreeEncoder.load(a.score, usvs)
-        items = [Item(r, enc.points, enc.sub_id) for r in dev]
+        items = [Item(r, enc.points, enc.sub_id, enc.net.plain) for r in dev]
         print(json.dumps(score(enc.net, enc.points, len(enc.sub_id), items, a.grammar)))
         return
     train = load(a.train, a.limit, a.cache and a.cache + ".train", a.teach, a.short, a.part, a.others)
@@ -408,23 +491,29 @@ def main():
         train = [x for x in train if x[0] in a.languages]
     subs = Counter(s for _l, ws, *_ in train for w in ws for o in w.options for s in o.subtypes)
     sub_id = {s: i for i, s in enumerate(sorted(s for s, n in subs.items() if n >= 20))}
+    old = TreeEncoder.load(a.init, usvs) if a.init else None
+    if old:
+        sub_id = old.sub_id
     points = Points(usvs)
-    t0 = time.time()
-    T, D = [Item(r, points, sub_id) for r in train], [Item(r, points, sub_id) for r in dev]
+    t0, T = time.time(), []
+    random.Random(0).shuffle(train)
+    while train:                            # one gives its place to the other: a small machine has not the room for both
+        T.append(Item(train.pop(), points, sub_id, a.plain))
+    if sys.platform == "linux":
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    D = [Item(r, points, sub_id, a.plain) for r in dev]
     T = [it for it in T if len(it.dep)]
     del train, dev
     can = [whole(it) for it in T]
     print(f"{sum(can)} of {len(T)} sentences can be reordered", flush=True)
-    config = {"hidden": a.hidden, "layers": a.layers, "plain": a.plain}
+    config = old.meta.get("config", {}) if old else {"hidden": a.hidden, "layers": a.layers, "plain": a.plain}
     net = TreeNet(len(sub_id), len(usvs.axes), **config)
     with torch.no_grad():                       # an axis never met in training has no say
         seen = np.unique(np.concatenate(points.idx))
         off = torch.ones(len(usvs.axes), dtype=torch.bool)
         off[seen] = False
         net.meaning.weight[off] = 0.0
-    if a.init:
-        old = TreeEncoder.load(a.init, usvs)
-        assert set(old.sub_id) == set(sub_id), "another set of subtypes"
+    if old:
         net.load_state_dict(old.net.state_dict())
     net.to(a.device)
     small, big = [p for n, p in net.named_parameters() if n != "meaning.weight"], [net.meaning.weight]

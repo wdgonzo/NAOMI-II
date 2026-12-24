@@ -101,6 +101,13 @@ def words_of(sentence: str, lang: str = "en", known_names=()) -> List[Word]:
                 continue
             n = make_node(REL_UNATTACHED, w.text, i, t.name, None, names, lang, strict_pos=True)
             opts.append(Option(t.name, names, n.lemma, n.senses, n.kind))
+        # whatever else the wordnet knows the word as: "the old man the boat"
+        if opts[0].tag in _OPEN and opts[0].kind != KIND_NAME:
+            for t in _OPEN:
+                if all(o.tag != t for o in opts):
+                    n = make_node(REL_UNATTACHED, w.text, i, t, None, [], lang, strict_pos=True)
+                    if n.senses and not any(s.startswith(FN_PREFIX) for s in n.senses):
+                        opts.append(Option(t, [], n.lemma, n.senses, n.kind))
         said = suggests(w.text, lang) if opts[0].tag != _PUNCT_POS and opts[0].kind != KIND_NAME else {}
         out.append(Word(w.text.lower(), opts, np.array([said.get(k, {}).get(v, 0.0) for k, v in HINTS], dtype=np.float32)))
     return out
@@ -133,6 +140,14 @@ def counted_tables() -> Dict[str, np.ndarray]:
         for h, t, s, r, v in rows:
             g[TAG_ID[d["tags"][h]], TAG_ID[d["tags"][t]], s, RELATIONS.index(d["relations"][r])] = v
     return out
+
+
+def counted_name(lang: str) -> str:
+    """The name of the language's counted grammar table, for the net that sees the form only: a table counted from use has the links that
+    people really make, where the grammar file written by hand lacks some (it has .77 of the Spanish ones)."""
+    if lang.startswith(COUNTED):
+        return lang
+    return COUNTED + language(lang)["grammar"].split("_")[0]
 
 
 def order_facts(g: np.ndarray) -> np.ndarray:
@@ -181,6 +196,7 @@ def unspoken(lang: str, kind: str) -> Tuple[str, Tuple[str, ...]]:
 
 SPEAKER = "I"
 COUNTED = "x-"
+_OPEN = ("NOUN", "VERB", "ADJ", "ADV")
 POSSIBLE = 0.25                 # how much of a word's shares comes from the net that sees the form only
 OFFERED = 0.02                  # a head or a part of speech with less than this share is not offered to the loop
 
@@ -467,7 +483,7 @@ class TreeEncoder:
         if self.form is None:
             return x, bt, None
         f = self.form
-        return x, bt, Batch([numbers(words, f.points, f.sub_id)], f.points, len(f.sub_id), [lang])
+        return x, bt, Batch([numbers(words, f.points, f.sub_id)], f.points, len(f.sub_id), [counted_name(lang) if isinstance(lang, str) else lang])
 
     def _heads(self, pick, bt: Batch, other):
         """(states, what the grammar allows, shares of the heads, log-shares by the net that knows the words)"""
@@ -475,7 +491,7 @@ class TreeEncoder:
         H, arc = self.net.arcs(bt.inputs([pick]), bt.lens, bt.node, allowed)
         p = arc[0].exp()
         if other is not None:
-            p = (1 - POSSIBLE) * p + POSSIBLE * self.form.net.arcs(other.inputs([pick]), other.lens, other.node, allowed)[1][0].exp()
+            p = (1 - POSSIBLE) * p + POSSIBLE * self.form.net.arcs(other.inputs([pick]), other.lens, other.node, other.allowed([pick]))[1][0].exp()
         return H, allowed, p.numpy(), arc
 
     # ---- sentence -> trees

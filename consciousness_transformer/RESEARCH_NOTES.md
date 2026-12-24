@@ -5902,3 +5902,22 @@ By the marks set before the run it does not pass and is not in use. Part of the 
 (German and Japanese were in the training set of the first only.) The wrong table costs 13 to 14 points in the languages kept apart. Spanish loses only 4 to 6: much of it is still known by heart. The two-language net reads German worse with German's own table than with the English one: it cannot use a table unlike those it knows.
 
 **Why the rest is closed.** (1) What a word is: "man" has no verb in the word list at all; "duck" and "cooking" have, and the net gives it under .01, since in treebanks it never is one there. (2) "Peter said that Anna left yesterday": .97 low, because people nearly always meant that. How often is not whether. For "and" the remedy was to teach that both are open ("old men and women" .007 -> .105); the same can be done for a loose word at the end of a clause within a clause, and for what a word is wherever the grammar can finish the sentence that way.
+
+### Similar grammars cost little, unlike ones cost much (2026-12-24)
+
+**Correction:** that Spanish loses only a little with the English table was read above as "known by heart". It need not be: the two grammars are alike. Tested with `scripts/check_grammars.py` (the 16-language net, 300 sentences each, every language read with every other table). Heads lost in points:
+
+- Spanish (own .808): Italian 0.0, French 0.4, German 1.3, Russian 1.4, English 2.1, Hebrew 5, Arabic 11, Finnish 17, Chinese 18, Basque 27, Turkish 31, Hindi 35, Japanese 43.
+- Turkish (never trained, own .525): Hindi 0.0, Japanese 1.0, Korean 2.7, ... English 11, Italian 17, Arabic 22.
+- Welsh (never trained, own .699): Indonesian 1.8, Italian 2.3, Irish 2.4, ... English 14, Turkish 31, Japanese 46.
+
+Loss against the share of a language's links that the other table lacks: correlation .95 (Spanish), .64 (Turkish), .86 (Welsh). So the net goes by the table it is given. Our Spanish grammar file written by hand has .77 of the links people make, the Italian counted one .93, so **the form net now goes by counted tables throughout**, English and Spanish too (`trees.counted_name`).
+
+### The form net, second run: what is new, and the marks (set before it, 2026-12-24 10:20)
+
+1. **40 languages** (3,000 sentences each; 148,000 in all, before 74,000). Kept apart: Turkish, Welsh and, new, Tamil, which has no relative in the set.
+2. **A loose word at the end of a clause within a clause is taught as open** (.8 as marked, .2 the other verb), and so is a modifier beside "and" (.8/.2, before .5/.5). 4 to 5% of the links.
+3. **What else a word may be is taught as open** (.8/.2) if it is a noun, verb, adjective or adverb that the table takes, as something usual, in that place with those dependents.
+4. **English and Spanish words may be all that the wordnet knows them as** ("man" as a verb). The senses always came from the wordnet; the parts of speech came only from counted word lists. It costs the net that knows words .3 points of heads in English and none in Spanish, as it never saw them; so it trains on beside the form net.
+
+It passes if, joined to the net that knows words and offered from .02: every way where a word hangs in at least 18 of 22, every way what it is in at least 3 of 5, at most 2.4 places a word (GUM test) and at most 1.25 parts of speech a word, marked links at .977 or more. The encoder in use, with point 4: 14, 0, 2.01, 1.08, .976. The net that knows words is taken over only if it beats .8625 (English) and .8898 (Spanish) heads on 400 dev sentences each.
