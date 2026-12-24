@@ -327,6 +327,7 @@ def main():
     ap.add_argument("--batch", type=int, default=1200)
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--other-orders", type=float, default=0.5, help="share of the sentences put into a made-up word order each time")
+    ap.add_argument("--measure", type=float, default=3.0 if torch.cuda.is_available() else 0.0, help="minutes between two measurements on the dev files")
     ap.add_argument("--hidden", type=int, default=160)
     ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--part", default="", help="K/N: leave out every N-th document from the K-th on; they can then be read as text it never saw (scripts/marked.py)")
@@ -373,6 +374,7 @@ def main():
           f"parameters {sum(p.numel() for p in small) + len(seen) * net.meaning.weight.shape[1]}; ready in {time.time() - t0:.0f}s", flush=True)
     rng, best, t0, step = random.Random(0), 0.0, time.time(), 0
     net.train()
+    measured = 0.0
     for ep in range(1, a.epochs + 1):
         bl, tot, stop = batches(T, a.batch, rng), 0.0, False
         for k, ids in enumerate(bl):
@@ -391,6 +393,9 @@ def main():
             if left <= 0:
                 stop = True
                 break
+        if not stop and ep < a.epochs and time.time() - measured < 60 * a.measure:
+            continue                    # measuring is slow beside a GPU
+        measured = time.time()
         there = copy.deepcopy(net).cpu()        # measured, and kept, from a copy
         s = score(there, points, len(sub_id), D)
         m = float(np.mean([v["head_and_relation"] for v in s.values() if isinstance(v, dict) and "head_and_relation" in v]))
