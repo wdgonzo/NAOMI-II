@@ -5960,3 +5960,15 @@ SemCor before: SemCor: the meaning people marked reaches the loop for 0.9324 of 
 SemCor after: SemCor: the meaning people marked reaches the loop for 0.9900 of 1396 words; 0.963 of the 324 with a rarer meaning (213 words of the language file left out)
 
 Still closed: "can" as a verb and other words of our own language files ("have", "over"), for which the wordnet is not asked; "visiting" as an adjective, which the wordnet does not have. The loop in use was trained on four meanings a word and has not been trained on the longer lists.
+
+### The gate before the mind is trained: whole sentences with nothing missing (2026-12-24, afternoon)
+
+(The "loop" is called the **mind** from here on: `naomi/mind.py`, `scripts/train_mind.py`, `scripts/check_mind.py`.)
+
+**Mark, set by the owner: in at least 98 of 100 sentences the whole reading that people marked is among what is handed on.** `scripts/check_complete.py`: one word whose place, relation or part of speech is missing, and the sentence is missed. If the right reading is not there, the mind is trained to make one up.
+
+The earlier numbers (marked link .985, "whole sentence" .95) left out two things: only the likeliest **relation** of each link was handed on, and the part of speech people marked was often not in the word's list at all. Counted strictly the encoder of this morning had GUM test **.46**, AnCora dev **.28**.
+
+What was changed, without training: every relation of a link is handed on with its share; places and relations are worked out for each other part of speech that a word may be, not for the likeliest only; the lists hold all that a spelling was ever counted as, all that the wordnet has it as, a participle as an adjective or noun, a name where it has a capital, a number, a sign that stands for a word; words of our own language files have the wordnet's meanings beside ours, half the weight each. Meanings are told apart: of 118,058 only 278 share their point with another.
+
+Before training with the fuller lists, 250 sentences of each test file, from .0003 (parts of speech / all complete): GUM .972 / .788, EWT .960 / .863, AnCora .976 / .742, GSD .928 / .675. The nets never met words with so many options (4 a word, before 1.7), so they spread their weight wrongly; four tests of what the form adds fail for the same reason until they are trained again. All text of the four training files goes in this time (65,000 sentences), and 38 more languages for the form net.
