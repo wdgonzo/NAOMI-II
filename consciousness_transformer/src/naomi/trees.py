@@ -288,15 +288,15 @@ class Batch:
         rows = [np.arange(len(x.word)) if pick is None else pick[b] for b, x in enumerate(self.items)]
         for b, x in enumerate(self.items):
             tags[b, :x.n, -len(HINTS):] = x.hints
-        cut = (lambda what: np.concatenate([getattr(x, what)[r] for x, r in zip(self.items, rows)]))
-        b, i, t, point = np.repeat(np.arange(self.B), [len(r) for r in rows]), cut("word"), cut("tag"), cut("point")
+        cut = (lambda what: np.concatenate([what(x)[r] for x, r in zip(self.items, rows)]))
+        b, i, t, point = np.repeat(np.arange(self.B), [len(r) for r in rows]), cut(lambda x: x.word), cut(lambda x: x.tag), cut(lambda x: x.point)
         slot = b * self.T + i
         many = np.bincount(slot, minlength=self.B * self.T)[slot].astype(np.float32)
         tags[b, i, t] = 1.0
         if pick is None:
-            tags[b, i, len(TAGS) + t] = cut("first")
+            tags[b, i, len(TAGS) + t] = cut(lambda x: x.first)
         np.add.at(tags, (b, i, slice(2 * len(TAGS), 2 * len(TAGS) + FACTS)), np.stack(self.facts)[b, t] / many[:, None])
-        np.maximum.at(name, (b, i, 0), cut("name"))
+        np.maximum.at(name, (b, i, 0), cut(lambda x: x.name))
         if self.n_sub:
             for k, q in enumerate([x.subs[r] for x, rs in zip(self.items, rows) for r in rs]):
                 if q:
