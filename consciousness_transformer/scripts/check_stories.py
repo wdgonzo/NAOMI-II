@@ -28,7 +28,7 @@ def look(m, gs, points, steps, write, worth=None):
     """Per question: (answers, how sure, the word it points at)."""
     out = []
     for lo in range(0, len(gs), 12):
-        b = Batch(gs[lo:lo + 12], points)
+        b = Batch(gs[lo:lo + 12], points, next(m.parameters()).device)
         how, p, what, _stop = m.answers(m(b, steps, 4, write), worth)
         out += [(int(h), float(q) * float(w.exp().max() if w.max() <= 0 else w.max()), int(w.argmax())) for h, q, w in zip(how, p, what)]
     return out
@@ -46,12 +46,15 @@ def main():
     test, _easy, _pool, _tales, points = pickle.load(open(a.data, "rb"))
     points.usvs = u
     m, meta = Loop.load(a.model, u)
-    m.eval()
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    m.to(dev).eval()
     r, part = meta["args"], {REL_ID[x] for x in TAKES_PART}
     steps = 1 if r["one_step"] else a.steps or r["steps"]
-    for kind in ("people", "hidden"):
+    for kind in ("people", "hidden", "whole"):
+        if kind not in test:
+            continue
         gs = [g for _p, g in test[kind]][:a.n]
-        got = look(m, gs, points, steps, not r["no_writes"], worth_of(a.worth) if a.worth else None)
+        got = look(m, gs, points, steps, not r["no_writes"], worth_of(a.worth).to(dev) if a.worth else None)
         hit = [bool(g.what is not None and g.what[x[2]]) for g, x in zip(gs, got)]
         for name, h in (("claims it", YES), ("guesses ('maybe')", MAYBE), ("says it is not known", UNKNOWN)):
             at = [i for i, x in enumerate(got) if x[0] == h]
