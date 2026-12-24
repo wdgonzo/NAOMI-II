@@ -5938,3 +5938,25 @@ The net that knows words, 23 minutes on from the old one: heads .8703 (was .8625
 **Languages it never trained on**, heads by the form net alone, own table / English table: Turkish .588 / .453 (16 languages: .531 / .404), Welsh .717 / .586 (.700 / .560), Tamil .679 / .467 (first time; it has no relative in the set). More languages help, and the table does its work in a family it never met.
 
 Still closed: "Peter said that Anna left yesterday" (.005 on "said") and "Anna saw her duck" (verb .017): taught as open, but the example is of a kind the treebanks seldom have. The 27 sentences are few, and now that they guided two rounds they are no longer untouched: the next judgement needs new ones.
+
+### What reaches the loop: the cut on meanings is gone (2026-12-24, afternoon)
+
+The limits "2.4 places" and "1.25 parts of speech a word" in the marks above had no ground but what the old encoder offered. They are dropped. What a word may be is a matter of the wordnet, where it may hang a matter of the grammar; neither is a matter of a number we like.
+
+`scripts/check_delivered.py` looks at the trees that are handed on, not at what the encoder thinks inside. The checks before it did the latter and passed over three cuts on the way: parts of speech under .02 were left out; so was all that is not in the six likeliest combinations of a sentence; and **the loop kept only the four commonest meanings of a word** (`loop.MEANINGS`), though its notes said that nothing is left out. All three are gone. Meanings are a flat list with their weights, as places already were, so a word with forty costs forty and one with one costs one. Places are offered from .003.
+
+GUM test (400 sentences), SemCor (open-class words, meaning marked by people), hand-written sentences. `all_ways_2.tsv` (48 lines) was written before anything was measured on it.
+
+| reaches the loop | before | after |
+|---|---|---|
+| all the meanings that the wordnet has for a word | .405 (2.0 of 5.1) | **1.000** |
+| the marked meaning (SemCor) | see below | see below |
+| the marked link / all links of a sentence | .987 / .873 | **.995 / .950** |
+| places a word | 1.97 | 3.06 |
+| every place, new sentences / old ones | 23 of 25 / 20 of 22 | **25 of 25 / 22 of 22** |
+| every part of speech, new sentences / old ones | 10 of 23 / 2 of 5 | **21 of 23 / 5 of 5** |
+
+SemCor before: SemCor: the meaning people marked reaches the loop for 0.9324 of 1390 words; 0.750 of the 324 with a rarer meaning (213 words of the language file left out)
+SemCor after: SemCor: the meaning people marked reaches the loop for 0.9900 of 1396 words; 0.963 of the 324 with a rarer meaning (213 words of the language file left out)
+
+Still closed: "can" as a verb and other words of our own language files ("have", "over"), for which the wordnet is not asked; "visiting" as an adjective, which the wordnet does not have. The loop in use was trained on four meanings a word and has not been trained on the longer lists.

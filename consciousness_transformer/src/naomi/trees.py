@@ -198,7 +198,7 @@ SPEAKER = "I"
 COUNTED = "x-"
 _OPEN = ("NOUN", "VERB", "ADJ", "ADV")
 POSSIBLE = 0.25                 # how much of a word's shares comes from the net that sees the form only
-OFFERED = 0.02                  # a head or a part of speech with less than this share is not offered to the loop
+OFFERED = 0.003                 # a head with less than this share is not offered to the loop. What a word may BE is never left out: all that the wordnet has
 
 
 @lru_cache(maxsize=None)
@@ -510,7 +510,8 @@ class TreeEncoder:
         if not any(w.is_node for w in words):
             return []
         x, bt, other = self._batches(words, lang if grammar is None else grammar)
-        picks = self._choices(x, self._tags(x, bt, other), k)
+        lps = self._tags(x, bt, other)
+        picks = self._choices(x, lps, k)
         found: Dict[tuple, Tuple[float, dict, dict, np.ndarray]] = {}
         many = np.exp([lp for lp, _p in picks])
         many, heads_of, first = many / many.sum(), 0.0, None
@@ -536,12 +537,12 @@ class TreeEncoder:
                 infos.append(TokenInfo(w.token, o.tag, list(o.subtypes), o.kind, list(o.senses), o.lemma))
             tree = build_tree(sentence, infos, heads, rels)
             if not out:
-                self._open(tree, words, x, pick, picks, many, heads_of, heads, first)
+                self._open(tree, words, x, pick, np.exp(lps), heads_of, heads, first)
             self._finish(tree, x, pick, bt if other is None else other, lang, surface)
             out.append(Reading(tree, float(q)))
         return out
 
-    def _open(self, tree: Tree, words, x: Numbers, pick, picks, many, share, heads, states) -> None:
+    def _open(self, tree: Tree, words, x: Numbers, pick, kinds, share, heads, states) -> None:
         """What else every word may hang on, and what else it may be."""
         nodes = [int(i) for i in np.flatnonzero(x.node)]
         links = [(i, h) for i in nodes for h in [0, *(j + 1 for j in nodes)] if h != heads[i] and share[i, h] >= OFFERED]
@@ -553,16 +554,12 @@ class TreeEncoder:
         for i in nodes:
             here = [(h - 1, RELATIONS[r], float(share[i, h])) for (j, h), r in zip(links, rels) if j == i]
             total = float(share[i, heads[i]]) + sum(p for _h, _r, p in here)
-            tree.open.append((i, heads[i] - 1, own[i].rel, round(float(share[i, heads[i]]) / total, 3)))
-            tree.open += [(i, h, r, round(p / total, 3)) for h, r, p in sorted(here, key=lambda q: -q[2])]
-            other: Dict[int, float] = {}
-            for w, (_lp, rows) in zip(many, picks):
-                if rows[i] != pick[i]:
-                    other[int(x.tag[rows[i]])] = other.get(int(x.tag[rows[i]]), 0.0) + float(w)
-            for t, w in other.items():
-                o = next(o for o in words[i].options if TAG_ID[o.tag] == t)
-                if w >= OFFERED and list(o.senses) != list(own[i].senses):
-                    own[i].also.append((round(w, 3), o.lemma, list(o.senses)))
+            tree.open.append((i, heads[i] - 1, own[i].rel, round(float(share[i, heads[i]]) / total, 4)))
+            tree.open += [(i, h, r, round(p / total, 4)) for h, r, p in sorted(here, key=lambda q: -q[2])]
+            for o in words[i].options:
+                t = TAG_ID[o.tag]
+                if t != x.tag[pick[i]] and o.senses and list(o.senses) != list(own[i].senses):
+                    own[i].also.append((round(float(kinds[i, t]), 5), o.lemma, list(o.senses)))
 
     def _finish(self, tree: Tree, x: Numbers, pick, bt: Batch, lang: str, surface: bool) -> None:
         """What the form of the sentence says beyond its words: unspoken subjects, what each clause does, who acts in a passive."""

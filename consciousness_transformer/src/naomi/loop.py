@@ -23,7 +23,6 @@ from torch.utils.checkpoint import checkpoint
 from .tree import walk
 from .types import KIND_NAME, Node, Tree
 
-MEANINGS = 4                    # possible meanings of a word that are kept in view, the commonest
 LINKS = ("head", "dependent", "sibling", "same_statement", "same_word", "earlier", "later", "close", "within", "around")
 PARTS = 5                       # a thought: a head and up to four parts
 RELATIONS = ("ROOT", "SUBJECT", "OBJECT", "INDIRECT_OBJECT", "COMPLEMENT", "MODIFICATION", "DESCRIPTION", "SPECIFICATION", "PREPOSITION",
@@ -126,8 +125,9 @@ class Points:
 @dataclass
 class Graph:
     """What the loop has in reach, as arrays. Node 0 is the thinker itself; then the lexicon's answers; then the words."""
-    meanings: np.ndarray        # [N, MEANINGS] rows of Points
-    share: np.ndarray           # [N, MEANINGS] how common each is (sums to 1, or 0 for a name)
+    meanings: np.ndarray        # [all meanings of all words] rows of Points
+    share: np.ndarray           # how common each is (those of a word sum to 1)
+    whose: np.ndarray           # which word it is a meaning of
     mixed: np.ndarray           # [N] the row that stands for all of them together
     rel: np.ndarray
     name: np.ndarray            # [N] 1 for a name
@@ -156,28 +156,30 @@ class Grapher:
         self._open: Dict[tuple, tuple] = {}
 
     def meaning(self, n: Node) -> Tuple[tuple, tuple, int]:
+        """(everything the word may mean, how likely each is, the point between them all)"""
         if n.kind != KIND_NAME and not n.senses and n.form:         # a word nobody knows, in a form that says something
             r = self.points.compare(self.points.also(0, n.form))
-            return (r, *(0,) * (MEANINGS - 1)), (1.0, *(0.0,) * (MEANINGS - 1)), r
-        if n.kind == KIND_NAME or not n.senses:
-            return (0,) * MEANINGS, (0.0,) * MEANINGS, 0
-        key = (n.lemma, tuple(n.senses), tuple(sorted(n.form.items())), tuple((p, lemma, tuple(ss)) for p, lemma, ss in n.also))
+            return (r,), (1.0,), r
+        if (n.kind == KIND_NAME or not n.senses) and not n.also:
+            return (), (), 0
+        key = (n.kind == KIND_NAME, n.lemma, tuple(n.senses), tuple(sorted(n.form.items())), tuple((p, lemma, tuple(ss)) for p, lemma, ss in n.also))
         if key not in self._open:
             from .memory import usual
-            left = 1.0 - sum(p for p, _l, _s in key[3])
-            all_ = [(left * p, s) for p, s in zip(usual(n.lemma, key[1]), key[1])] + [(q * p, s) for q, lemma, ss in key[3] if ss for p, s in zip(usual(lemma, ss), ss)]
-            ps = sorted(all_, key=lambda x: -x[0])[:MEANINGS]
-            ps = [(p, self.points.also(self.points.row(s), n.form) if n.form else self.points.row(s)) for p, s in ps]
+            left = 1.0 - sum(p for p, _l, _s in key[4])
+            all_ = [(left * p, s) for p, s in zip(usual(n.lemma, key[2]), key[2])] * (n.kind != KIND_NAME) + [(q * p, s) for q, lemma, ss in key[4] if ss for p, s in zip(usual(lemma, ss), ss)]
+            ps = [(p, self.points.also(self.points.row(s), n.form) if n.form else self.points.row(s)) for p, s in sorted(all_, key=lambda x: -x[0])]
+            bare = n.kind == KIND_NAME or not n.senses          # most likely a name: that it has no meaning is one of the choices
+            if bare:
+                ps.insert(0, (left, 0))
             total = sum(p for p, _r in ps)
             rows, share = [r for _p, r in ps], [p / total for p, _r in ps]
-            pad = MEANINGS - len(rows)
-            self._open[key] = (*rows, *(0,) * pad), (*share, *(0.0,) * pad), self.points.compare(self.points.mix(rows, share))
+            self._open[key] = tuple(rows), tuple(share), 0 if bare else self.points.compare(self.points.mix(rows, share))
         return self._open[key]
 
     def __call__(self, story: Sequence[Tree], question: Tree) -> Graph:
-        rows = [((0,) * MEANINGS, (0.0,) * MEANINGS, 0, 0, 0, 0, -1, -1, -1, "")]
+        rows = [((), (), 0, 0, 0, 0, -1, -1, -1, "")]
         for w, r in self.answers:
-            rows.append(((r, 0, 0, 0)[:MEANINGS], (1.0, 0.0, 0.0, 0.0)[:MEANINGS], r, 0, 0, 0, -1, -1, -1, w))
+            rows.append(((r,), (1.0,), r, 0, 0, 0, -1, -1, -1, w))
         names: Dict[tuple, int] = {}
         edges, of, weight = [], [], []
         for s, t in enumerate([*story, question]):
@@ -213,7 +215,8 @@ class Grapher:
                     of.append(k)
                     weight.append(p / total)
         c = list(zip(*rows))
-        return Graph(np.array(c[0]), np.array(c[1], dtype=np.float32), *(np.array(x) for x in c[2:9]), list(c[9]),
+        return Graph(np.array([r for m in c[0] for r in m], dtype=np.int64), np.array([p for m in c[1] for p in m], dtype=np.float32),
+                     np.repeat(np.arange(len(rows)), [len(m) for m in c[0]]), *(np.array(x) for x in c[2:9]), list(c[9]),
                      edges=np.array(edges, dtype=np.int32), of=np.array(of, dtype=np.int32), weight=np.array(weight, dtype=np.float32))
 
 
@@ -229,11 +232,12 @@ class Batch:
             out = np.full((B, N, *getattr(gs[0], name).shape[1:]), fill, dtype=dtype)
             out[here] = np.concatenate([getattr(g, name) for g in gs])
             return out
-        meanings = pad("meanings")
+        meanings = np.concatenate([g.meanings for g in gs])
         used, inv = np.unique(meanings, return_inverse=True)
         self.axis, self.value = to(np.concatenate([points.idx[r] for r in used])), to(np.concatenate([points.val[r] for r in used]))
         self.start = to(np.concatenate([[0], np.cumsum([len(points.idx[r]) for r in used])[:-1]]).astype(np.int64))
-        self.meanings, self.share = to(inv.reshape(meanings.shape)), to(pad("share", 0.0, np.float32))
+        self.meanings, self.share = to(inv.reshape(-1).astype(np.int64)), to(np.concatenate([g.share for g in gs]))
+        self.whose = to(np.concatenate([g.whose + k * N for k, g in enumerate(gs)]).astype(np.int64))              # its word, numbered through the batch
         self.rel, self.name, self.asked = to(pad("rel")), to(pad("name")), to(pad("asked"))
         place = np.vectorize(points.compared.__getitem__, otypes=[np.int64])
         mixed, parent, stmt, ident = to(place(pad("mixed"))), to(pad("parent", -1)), to(pad("stmt", -1)), to(pad("ident", -1))
@@ -266,6 +270,13 @@ class Batch:
             if g.what is not None:
                 what[b, :len(g.words)] = g.what
         self.what = to(what)
+
+
+def among(x: torch.Tensor, of: torch.Tensor, n: int) -> torch.Tensor:
+    """Softmax among those that belong to the same one of ``n``."""
+    top = torch.full((n,), -1e9, device=x.device).scatter_reduce(0, of, x.detach(), "amax")
+    y = (x - top[of]).exp()
+    return y / torch.zeros(n, device=x.device).index_add(0, of, y)[of]
 
 
 def NEVER(x: torch.Tensor) -> float:
@@ -375,9 +386,10 @@ class Loop(nn.Module):
         dev = b.rel.device
         K = self.config["thoughts"]
         T = N + steps * K
-        each = self.point(b.axis, b.start, per_sample_weights=b.value)[b.meanings]          # [B, N, meanings, W]
+        each = self.point(b.axis, b.start, per_sample_weights=b.value)[b.meanings]          # [meanings, W]
+        whole = (lambda share: torch.zeros(B * N, each.shape[1], device=dev).index_add(0, b.whose, each.float() * share[:, None]).view(B, N, -1))
         frame = self.rel(b.rel) + self.name(b.name) + self.asked(b.asked)
-        first = frame + (each * b.share[..., None]).sum(2)
+        first = frame + whole(b.share)
         x0 = torch.cat([first, self.thought.expand(B, steps * K, -1)], 1)
         x0 = torch.cat([self.thinker.expand(B, 1, -1), x0[:, 1:]], 1)
         links = torch.zeros(B, len(LINKS) + 2 * PARTS, T, T, device=dev)
@@ -393,8 +405,8 @@ class Loop(nn.Module):
             z = self.norm(x)
             me = z[:, 0]
             if t == 0:                          # which meaning of each word: seen in context, weighed with how common it is
-                s = (self.which_q(z[:, :N])[:, :, None] * self.which_k(each)).sum(-1) / z.shape[-1] ** 0.5 + torch.log(b.share + 1e-6)
-                x0 = torch.cat([x0[:, :1], (frame + (each * (s.softmax(-1) * (b.share.sum(-1, keepdim=True) > 0))[..., None]).sum(2))[:, 1:], x0[:, N:]], 1)
+                s = (self.which_q(z[:, :N]).reshape(B * N, -1)[b.whose] * self.which_k(each)).sum(-1).float() / z.shape[-1] ** 0.5 + torch.log(b.share + 1e-6)
+                x0 = torch.cat([x0[:, :1], (frame + whole(among(s, b.whose, B * N)))[:, 1:], x0[:, N:]], 1)
             what = (self.what_q(me)[:, None] * self.what_k(z[:, :N])).sum(-1) / z.shape[-1] ** 0.5
             what = F.log_softmax(what.masked_fill(~words, NEVER(what)), -1)
             how = self.say(me, self.how_k(z[:, 1:1 + answers]), what)
@@ -447,13 +459,8 @@ class Loop(nn.Module):
         T, root = N + steps * K, self.norm.normalized_shape[0] ** 0.5
         each = self.point(b.axis, b.start, per_sample_weights=b.value)[b.meanings]
         plain, words = self.name(b.name) + self.asked(b.asked), b.here & (b.rel > 0)
-        known = (b.share.sum(-1, keepdim=True) > 0)
+        whole = (lambda share: torch.zeros(B * N, each.shape[1], device=dev).index_add(0, b.whose, each.float() * share[:, None]).view(B, N, -1))
         thinker = self.thinker.expand(B, 1, -1)
-
-        def group(x):                           # softmax among the ways of one word
-            top = torch.full((b.n_choices,), -1e9, device=dev).scatter_reduce(0, b.way_of, x.detach(), "amax")
-            y = (x - top[b.way_of]).exp()
-            return y / torch.zeros(b.n_choices, device=dev).index_add(0, b.way_of, y)[b.way_of]
 
         def read(way, share, thoughts, at, how_far):
             """Everything once more, thoughts included; after the first layer it chooses, by ``how_far`` of the way from what it had chosen."""
@@ -469,18 +476,17 @@ class Loop(nn.Module):
                     side[:, :PARTS, N:] = at[..., :N + R].transpose(1, 2)
                     side[:, PARTS:, :, N:] = at[..., :N + R].permute(0, 2, 3, 1)
                     links = torch.cat([links[:, :len(LINKS)], side], 1)
-                x = plain + rel + (each * share[..., None]).sum(2)
+                x = plain + rel + whole(share)
                 return links, torch.cat([thinker, x[:, 1:], thoughts], 1)
             links, x = lay(way, share)
             before, kept = x, []
             for i, layer in enumerate(self.layers):
                 if i == 1:                      # which meaning of each word, which reading of each statement: seen in context, weighed with how common it is
                     z = self.norm(x)
-                    s = (self.which_q(z[:, :N])[:, :, None] * self.which_k(each)).sum(-1).float() / root + torch.log(b.share + 1e-6)
-                    new = s.softmax(-1) * known
-                    share = share + how_far[:, None, None] * (new - share)
+                    s = (self.which_q(z[:, :N]).reshape(B * N, -1)[b.whose] * self.which_k(each)).sum(-1).float() / root + torch.log(b.share + 1e-6)
+                    share = share + how_far[b.whose // N] * (among(s, b.whose, B * N) - share)
                     if back:
-                        way = way + how_far[b.way_batch] * (group(torch.log(b.way_weight + 1e-6) + self.ways(z[:, :N], b)) - way)
+                        way = way + how_far[b.way_batch] * (among(torch.log(b.way_weight + 1e-6) + self.ways(z[:, :N], b), b.way_of, b.n_choices) - way)
                     links, now = lay(way, share)
                     x, before = x + now - before, now
                 kept.append(layer.keep(x))

@@ -1,0 +1,49 @@
+# written 2026-12-24 before anything was measured on them; see all_ways.tsv
+The girl kicked the dog with the boot.	with: kicked dog
+She photographed the tourist with the camera.	with: photographed tourist
+The teacher hid the book under the table.	under: hid book
+We met the actor on the train.	on: met actor
+He ate the cake on the table.	on: ate cake
+The guard chased the prisoner in the truck.	in: chased prisoner
+She cleaned the room with the big window.	with: cleaned room
+They discussed the trip in the kitchen.	in: discussed trip
+The boss fired the worker with the letter.	with: fired worker
+He drew the woman behind the fence.	behind: drew woman
+I heard the son of the baker from Paris.	from: heard son baker
+He read the story about the king in the garden.	in: read story king
+We saw the painting of the ship at the museum.	at: saw painting ship
+Young boys and girls sang.	young: boys and
+Hungry wolves and foxes arrived.	hungry: wolves and
+He said she called yesterday.	yesterday: said called
+The nurse said the doctor arrived today.	today: said arrived
+The lawyer claimed the witness lied on Friday.	on: claimed lied
+Mary thought that John sang in the car.	in: thought sang
+They agreed to meet on Tuesday.	on: agreed meet
+He refused to eat again.	again: refused eat
+The farmer promised to return soon.	soon: promised return
+The sister of the singer who called laughed.	called: sister singer
+She met the owner of the shop that Tom liked.	liked: owner shop
+The cover of the book that fell was red.	fell: cover book
+They can fish.	can = AUX VERB
+They can fish.	fish = VERB NOUN
+I saw her play.	play = NOUN VERB
+They are flying planes.	flying = VERB ADJ
+Visiting relatives can be boring.	visiting = VERB ADJ
+The complex houses married soldiers.	houses = VERB
+The complex houses married soldiers.	complex = NOUN
+The prime number few.	number = VERB
+The prime number few.	prime = NOUN
+Fat people eat accumulates.	fat = NOUN
+The young man the tents.	man = VERB
+I like her cooking.	cooking = NOUN VERB
+We saw her dress.	dress = NOUN VERB
+He watched her swim.	swim = VERB NOUN
+British left waffles on island.	left = NOUN VERB
+British left waffles on island.	waffles = VERB NOUN
+Squad helps dog bite victim.	bite = VERB NOUN
+Teacher strikes idle kids.	strikes = VERB NOUN
+Teacher strikes idle kids.	idle = ADJ VERB
+The sour drink from the ocean.	drink = VERB
+The sour drink from the ocean.	sour = NOUN
+The fast train the slow.	train = VERB
+They saw the man duck.	duck = VERB
