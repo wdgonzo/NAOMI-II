@@ -208,6 +208,8 @@ def main():
     ap.add_argument("--out", default="/tmp/stories.pkl")
     ap.add_argument("--part", nargs="*", default=["dev", "train"])
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--share", default="", help="K/N: only every N-th story from the K-th on, to read on several machines; put together with --join")
+    ap.add_argument("--join", nargs="*", default=[], help="files made with --share, in one")
     ap.add_argument("--helpers", type=int, default=2)
     ap.add_argument("--show", default="")
     a = ap.parse_args()
@@ -215,11 +217,15 @@ def main():
         t0, got = time.time(), {}
         with Pool(a.helpers) as pool:
             for part in a.part:
-                todo = list(jobs(Path(a.read), part))[:a.limit or None]
+                k, n = map(int, a.share.split("/")) if a.share else (0, 1)
+                todo = list(jobs(Path(a.read), part))[k::n][:a.limit or None]
                 got[part] = list(pool.imap_unordered(_read_story, todo))
                 print(part, len(got[part]), "stories", sum(len(s) for _n, x, _q in got[part] for s in x.values()), "statements",
                       sum(len(q) for _n, _x, q in got[part]), f"questions {time.time() - t0:.0f}s", flush=True)
         pickle.dump(got, open(a.out, "wb"), protocol=5)
+    if a.join:
+        parts = [pickle.load(open(f, "rb")) for f in a.join]
+        pickle.dump({k: sorted((x for p in parts for x in p[k]), key=lambda x: x[0]) for k in parts[0]}, open(a.out, "wb"), protocol=5)
     if a.show:
         from naomi.mind import Grapher, answers_of
         from naomi.reader import _sense_space
