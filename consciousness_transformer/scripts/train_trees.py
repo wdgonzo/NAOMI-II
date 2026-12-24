@@ -34,7 +34,8 @@ warnings.filterwarnings("ignore")
 
 from naomi import treebank as TB  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
-from naomi.trees import (FORCES, IMPLIED_ID, RELATIONS, TAG_ID, Batch, Numbers, Points, grammar_table, TreeEncoder, TreeNet, numbers, words_of)  # noqa: E402
+from naomi.types import KIND_NAME, KIND_WORD  # noqa: E402
+from naomi.trees import (COUNTED, HINTS, Option, Word, FORCES, IMPLIED_ID, RELATIONS, TAG_ID, Batch, Numbers, Points, grammar_table, TreeEncoder, TreeNet, numbers, words_of)  # noqa: E402
 
 REL_ID = {r: i for i, r in enumerate(RELATIONS)}
 _TABLE = TB.load_table()
@@ -43,8 +44,11 @@ _TABLE = TB.load_table()
 def one(job):
     """(language, treebank sentence) -> (language, words, {word: (head, relation)}, {word: part of speech}) or None."""
     lang, s = job
-    words = words_of(s.text, lang)
-    groups, _status = TB.align(s, [w.token for w in words])
+    if lang.startswith(COUNTED):
+        words, groups = words_as_marked(lang, s), [[t.id] for t in s.toks]
+    else:
+        words = words_of(s.text, lang)
+        groups, _status = TB.align(s, [w.token for w in words])
     conv = TB.convert(s, _TABLE)
     if groups is None or not conv.well_formed:
         return None
@@ -55,6 +59,24 @@ def one(job):
     unsaid = {word_at[i]: IMPLIED_ID[k] for i, k in TB.implied_subjects(s).items() if i in word_at}
     return lang, words, {p: (k.head + 1, REL_ID.get(k.label, REL_ID["MODIFICATION"])) for p, k in links.items()}, tags, unsaid, [
         {word_at[i]: v for i, v in d.items() if i in word_at} for d in TB.how_it_is_said(s)]
+
+
+_MAY_BE = {}            # language -> spelling -> the parts of speech it was marked as
+
+
+def words_as_marked(lang, s):
+    """The words of a language that we have no dictionary of, for the net that sees the form only: what people marked their form as, and
+    every part of speech that this spelling was marked as elsewhere."""
+    out = []
+    for t in s.toks:
+        tag = TB.tag_of(t, _TABLE)
+        tags = [tag, *(x for x in _MAY_BE.get(lang, {}).get(t.form.lower(), ()) if x != tag)]
+        f = dict(kv.split("=", 1) for kv in t.feats.split("|") if "=" in kv)
+        is_ = {("person", f.get("Person", "") + {"Sing": "s", "Plur": "p"}.get(f.get("Number", ""), "")), ("gender", f.get("Gender")), ("case", f.get("Case")),
+               ("form", {"Conv": "Ger"}.get(f.get("VerbForm"), f.get("VerbForm"))), ("mood", f.get("Mood")), ("tag", tag)}
+        out.append(Word(t.form.lower(), [Option(x, [], t.form.lower(), [], KIND_NAME if x in ("PROPN", "NUM", "PUNCT") else KIND_WORD) for x in tags if x in TAG_ID],
+                        np.array([float(h in is_) for h in HINTS], dtype=np.float32)))
+    return out
 
 
 _GRAMMAR = {}
@@ -92,18 +114,26 @@ def left_out(sent_id, part):
     return zlib.crc32(re.sub(r"-\d+$", "", sent_id).encode()) % n == k
 
 
-def load(specs, limit, cache, teach=(), short=0, part=""):
+def load(specs, limit, cache, teach=(), short=0, part="", others=0):
     if cache and Path(cache).exists():
         return pickle.load(open(cache, "rb"))
     jobs = []
     for sp in specs:
         lang, path = sp.split(":", 1)
         got = [(lang, s) for s in TB.read_conllu(path) if 2 <= len(s.toks) <= 60]
+        if lang.startswith(COUNTED):
+            seen = {}
+            for _l, s in got:
+                for t in s.toks:
+                    seen.setdefault(t.form.lower(), Counter())[TB.tag_of(t, _TABLE)] += 1
+            _MAY_BE[lang] = {w: [x for x, n in c.most_common(3) if n >= 2 and n >= 0.05 * sum(c.values())] for w, c in seen.items() if len(c) > 1}
+            got = [x for x in got if all(TB.tag_of(t, _TABLE) in TAG_ID for t in x[1].toks)]
         random.Random(0).shuffle(got)
-        got = got[:limit] if limit else got
+        most = others if others and lang.startswith(COUNTED) else limit
+        got = got[:most] if most else got
         got = [x for x in got if not left_out(x[1].sent_id, part)]
         jobs += got
-        if short:                       # and clauses of them as sentences of their own
+        if short and not lang.startswith(COUNTED):              # and clauses of them as sentences of their own
             how, rng, new = TB.ways([s for _l, s in got]), random.Random(1), []
             for _ in range(20 * short):
                 s = TB.shorter(rng.choice(got)[1], how, rng)
@@ -113,6 +143,9 @@ def load(specs, limit, cache, teach=(), short=0, part=""):
                         break
             print(f"{Path(path).name}: {how}, {len(new)} short ones, as", *(s.text for _l, s in new[:6]), sep="\n    ", flush=True)
             jobs += new
+            bits = [x for x in (TB.phrase(rng.choice(got)[1], rng) for _ in range(4 * short)) if x is not None][:short]
+            print(f"and {len(bits)} phrases, as", *(x.text for x in bits[:6]), sep="\n    ", flush=True)
+            jobs += [(lang, x) for x in bits]
     with Pool(2) as pool:
         rows = [r for r in pool.imap(one, jobs, chunksize=50) if r is not None]
     print(f"{len(rows)} of {len(jobs)} sentences lined up", dict(Counter(r[0] for r in rows)), flush=True)
@@ -142,8 +175,27 @@ class Item:
         self.how = np.array([[FORCES.index(force[i]) if i in force else -1, int(passive.get(i, -1)), int(agent.get(i, -1))] for i in range(x.n)],
                             dtype=np.int64)
         self.rel = np.array([links[int(i)][1] if links[int(i)][0] else 0 for i in self.dep], dtype=np.int64)
+        self.both = joined_too(self)
 
 
+def joined_too(it):
+    """For every link of a word to the outermost of several joined by "and": the place of the "and", which it may belong to as well; else -1."""
+    up = {int(d): (int(h) - 1, int(r)) for d, h, r in zip(it.dep, it.head, it.rel)}
+    of = {}
+    for d, (h, r) in up.items():
+        if r == REL_ID["COORDINATION"] and h >= 0:
+            of.setdefault(h, []).append(d)
+    out = np.full(len(it.dep), -1, dtype=np.int64)
+    for k, (d, h, r) in enumerate(zip(it.dep, it.head, it.rel)):
+        c = int(h) - 1
+        over, rel = up.get(c, (-1, 0))
+        if r in LOOSE and over in of and rel == REL_ID["COORDINATION"] and len(of[over]) > 1:
+            if (d < c and c == min(of[over])) or (d > c and c == max(of[over])):
+                out[k] = over + 1
+    return out
+
+
+LOOSE = {REL_ID[r] for r in ("DESCRIPTION", "MODIFICATION", "SPECIFICATION", "SUBORDINATION") if r in REL_ID}
 FIXED = {REL_ID[r] for r in ("ROOT", "COORDINATION", "APPOSITION")}
 
 
@@ -188,6 +240,7 @@ class OtherOrder:
         self.dep = np.array([at[int(d)] for d in it.dep])
         self.head = np.array([at[int(h) - 1] + 1 if h else 0 for h in it.head])
         self.rel = it.rel
+        self.both = joined_too(self)
 
 
 def whole(it):
@@ -259,7 +312,11 @@ def loss_of(net, points, n_sub, its):
     for got, want in how[1:]:
         if len(want):
             lt = lt + F.binary_cross_entropy_with_logits(got, want.float())
-    return lt + (F.nll_loss(ul, ug) if len(ug) else 0.0) - arc[b, d, h].mean() + F.nll_loss(net.rels(H, allowed, b, d, h), r)
+    links = arc[b, d, h]
+    if net.plain:                   # "old men and women": treebanks hang "old" on the first by rule, whichever was meant. Both are open.
+        two = torch.from_numpy(np.concatenate([it.both for it in its])).to(d.device)
+        links = torch.where(two >= 0, 0.5 * links + 0.5 * arc[b, d, two.clamp(min=0)], links)
+    return lt + (F.nll_loss(ul, ug) if len(ug) else 0.0) - links.mean() + F.nll_loss(net.rels(H, allowed, b, d, h), r)
 
 
 @torch.no_grad()
@@ -318,6 +375,8 @@ def main():
     ap.add_argument("--teach", nargs="*", default=[], help="LANG:FILE, one sentence a line: trees from the grammar file, where it places every word")
     ap.add_argument("--init", default="", help="go on from this checkpoint")
     ap.add_argument("--short", type=int, default=0, help="so many clauses of each file as short sentences of their own")
+    ap.add_argument("--languages", nargs="*", default=[], help="only these of what is loaded")
+    ap.add_argument("--others", type=int, default=0, help="at most this many sentences of each language that has a counted grammar")
     ap.add_argument("--limit", type=int, default=0, help="at most this many sentences per file")
     ap.add_argument("--dev-limit", type=int, default=0)
     ap.add_argument("--out", default="runs/trees")
@@ -330,6 +389,7 @@ def main():
     ap.add_argument("--measure", type=float, default=3.0 if torch.cuda.is_available() else 0.0, help="minutes between two measurements on the dev files")
     ap.add_argument("--hidden", type=int, default=160)
     ap.add_argument("--layers", type=int, default=2)
+    ap.add_argument("--plain", action="store_true", help="a net that sees the form only, to tell what is possible (TreeNet)")
     ap.add_argument("--part", default="", help="K/N: leave out every N-th document from the K-th on; they can then be read as text it never saw (scripts/marked.py)")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--score", default="")
@@ -343,7 +403,9 @@ def main():
         items = [Item(r, enc.points, enc.sub_id) for r in dev]
         print(json.dumps(score(enc.net, enc.points, len(enc.sub_id), items, a.grammar)))
         return
-    train = load(a.train, a.limit, a.cache and a.cache + ".train", a.teach, a.short, a.part)
+    train = load(a.train, a.limit, a.cache and a.cache + ".train", a.teach, a.short, a.part, a.others)
+    if a.languages:
+        train = [x for x in train if x[0] in a.languages]
     subs = Counter(s for _l, ws, *_ in train for w in ws for o in w.options for s in o.subtypes)
     sub_id = {s: i for i, s in enumerate(sorted(s for s, n in subs.items() if n >= 20))}
     points = Points(usvs)
@@ -353,7 +415,7 @@ def main():
     del train, dev
     can = [whole(it) for it in T]
     print(f"{sum(can)} of {len(T)} sentences can be reordered", flush=True)
-    config = {"hidden": a.hidden, "layers": a.layers}
+    config = {"hidden": a.hidden, "layers": a.layers, "plain": a.plain}
     net = TreeNet(len(sub_id), len(usvs.axes), **config)
     with torch.no_grad():                       # an axis never met in training has no say
         seen = np.unique(np.concatenate(points.idx))

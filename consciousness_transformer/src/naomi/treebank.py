@@ -174,6 +174,37 @@ def shorter(sent: Sent, how: dict, rng) -> Optional[Sent]:
     return Sent(sent.sent_id + "-short", " ".join(words), out, mwts)
 
 
+def phrase(sent: Sent, rng) -> Optional[Sent]:
+    """A piece of the sentence that is no sentence ("the old king", "in the garden", "very tired"), as people write them alone: with or
+    without a capital or a full stop. A net that has only met sentences takes "distress" for an order."""
+    kids: Dict[int, list] = {}
+    for t in sent.toks:
+        kids.setdefault(t.head, []).append(t)
+    tops = [t for t in sent.toks if t.upos in ("NOUN", "PROPN", "ADJ", "ADV", "PRON", "NUM") and base(t.deprel) not in ("root", "fixed", "flat", "compound", "goeswith")
+            and not any(base(k.deprel) in ("cop", "nsubj", "csubj") for k in kids.get(t.id, ()))]
+    if not tops:
+        return None
+    top, keep = rng.choice(tops), set()
+
+    def take(t, depth):
+        keep.add(t.id)
+        for k in kids.get(t.id, ()):
+            if not (depth == 0 and base(k.deprel) in _LOOSE) and k.upos != "PUNCT" and not (depth == 0 and base(k.deprel) == "case" and rng.random() < 0.5):
+                take(k, depth + 1)
+    take(top, 0)
+    toks = [t for t in sent.toks if t.id in keep]
+    if len(toks) > 8 or toks[-1].id - toks[0].id + 1 != len(toks) or any(a <= t.id <= b for t in toks for a, b, _f in sent.mwts):
+        return None                 # only what stands together, and no part of a joined word
+    new = {t.id: i + 1 for i, t in enumerate(toks)}
+    out = [Tok(new[t.id], t.form, t.lemma, t.upos, t.feats, 0 if t is top else new[t.head], "root" if t is top else t.deprel) for t in toks]
+    f = out[0]
+    if rng.random() < 0.5:
+        f.form = f.form[:1].upper() + f.form[1:]
+    if rng.random() < 0.5:
+        out.append(Tok(len(out) + 1, ".", ".", "PUNCT", "_", new[top.id], "punct"))
+    return Sent(sent.sent_id + "-phrase", " ".join(t.form for t in out), out, [], "frag")
+
+
 def tag_of(t: "Tok", table: dict) -> str:
     """The word's part of speech in the project's terms."""
     return next((r["tag"] for r in table["tags"] if t.upos == r["upos"] and t.deprel == r["ud"]), t.upos)

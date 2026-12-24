@@ -1,14 +1,14 @@
 #!/bin/bash
-# The encoder on the GPU. Two halves first, each trained without every second English document, so that it can read those as it would
-# read any text (scripts/marked.py: the loop learns to choose among readings from that). Then the encoder itself, larger, on everything.
+# The net that sees the form of a sentence only, on a small GPU: does it offer every way to read a sentence, does it follow a grammar table
+# it has never met, and do more languages help with that? The training set is made once (scripts/train_trees.py --cache) and brought along.
 cd "$(dirname "$0")/.."; export PYTHONPATH=.:src:scripts OMP_NUM_THREADS=1 PYTHONWARNINGS=ignore
-O=/content/out/enc; C=/content/ud; mkdir -p $O
-EN="en:$C/en_ewt-ud-train.conllu en:$C/en_gum-ud-train.conllu"; ES="es:$C/es_ancora-ud-train.conllu es:$C/es_gsd-ud-train.conllu"
-DEV="--dev en:$C/en_gum-ud-dev.conllu es:$C/es_ancora-ud-dev.conllu --dev-limit 700"
-run() { name=$1; shift; python -u scripts/train_trees.py $DEV --teach en:$C/q_train.txt --batch 4000 --lr 3e-3 --epochs 60 --out $O/$name "$@" > $O/$name.log 2>$O/$name.err; }
-run half0 --train $EN --short 2500 --part 0/2 --minutes 12 &
-run half1 --train $EN --short 2500 --part 1/2 --minutes 12 &
+O=/content/out/form; S=/content/encset; mkdir -p $O
+run() { name=$1; shift; python -u scripts/train_trees.py --cache $S/set --plain --hidden 200 --batch 4000 --lr 3e-3 --epochs 60 --measure 4 --out $O/$name "$@" > $O/$name.log 2>$O/$name.err; }
+run trial --minutes 0.7 --languages en --measure 0 || { tail -5 $O/trial.err; exit 1; }     # the whole way through, once, before anything long
+grep -q "^epoch" $O/trial.log || { echo "THE TRIAL DID NOT TRAIN"; tail -5 $O/trial.err; exit 1; }
+echo TRIAL FINE
+run many --minutes 10 &
+run two --minutes 10 --languages en es &
 wait
-run full --train $EN $ES --short 3500 --hidden 400 --layers 3 --minutes 30
-for f in $O/*.err; do grep -vi "warn\|nltk" $f | tail -n 3; done
+for m in many two; do for g in "" "--grammar en"; do echo "## $m $g"; python scripts/train_trees.py --cache $S/apart --device cpu --score $O/$m/best.pt $g 2>/dev/null; done; done > $O/apart.txt
 echo ALL DONE

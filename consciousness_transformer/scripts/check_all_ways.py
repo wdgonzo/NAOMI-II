@@ -6,31 +6,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 warnings.filterwarnings("ignore")
-from naomi.reader import DEFAULT_ENCODER_CKPT, _sense_space, normalize  # noqa: E402
-from naomi.trees import TAG_ID, TAGS, Batch, TreeEncoder, numbers, words_of  # noqa: E402
-import torch  # noqa: E402
+from naomi.reader import DEFAULT_ENCODER_CKPT, _sense_space  # noqa: E402
+from naomi.trees import TAG_ID, TreeEncoder, words_of  # noqa: E402
 
 
 def main():
     a = [x for x in sys.argv[1:] if x[0] != "-"]
     enc = TreeEncoder.load(a[0] if a else DEFAULT_ENCODER_CKPT, _sense_space())
-    n = {k: {"place": [0, 0, 0, 0], "kind": [0, 0, 0, 0]} for k in (.02, .003)}
+    n = {k: {"place": [0, 0, 0, 0], "kind": [0, 0, 0, 0]} for k in (.02, .01, .003)}
     for line in (ROOT / "data" / "reading" / "all_ways.tsv").read_text(encoding="utf-8").splitlines():
         if line[:1] in "#":
             continue
         text, want = line.split("\t")
         ws = words_of(text, "en")
         toks = [w.token for w in ws]
-        x = numbers(ws, enc.points, enc.sub_id)
-        b = Batch([x], enc.points, len(enc.sub_id), ["en"])
-        with torch.no_grad():
-            tags = enc.net.tags(b.inputs(), b.lens)[0].exp().numpy()
-            picks = enc._choices(x, enc.net.tags(b.inputs(), b.lens)[0].numpy(), 6)
-            w, arcs = 0.0, 0.0
-            for lp, p in picks:
-                q = 2.718281828 ** lp
-                arcs, w = arcs + q * enc.net.arcs(b.inputs([p]), b.lens, b.node, b.allowed([p]))[1][0].exp().numpy(), w + q
-        arcs = arcs / w
+        tags, arcs = enc.shares(ws)
         kind = "kind" if " = " in want else "place"
         word, ways = want.split(" = " if kind == "kind" else ": ")
         i = toks.index(word) if word in toks else [t.lower() for t in toks].index(word.lower())
