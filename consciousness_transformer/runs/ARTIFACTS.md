@@ -288,3 +288,9 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 - **`runs/loop_2026-12-23/best.pt`** (3.7 MB) - the reasoning. `Naomi("runs/loop_2026-12-23/best.pt")` in `naomi.ask`, or `Loop.load(path, usvs)`.
   `colab/loop_runs.sh` round 6 (42 min) on top of round 5 (25 min), T4, seed 0. `score.json`, `one_step_score.json` (control), `check.txt`, `swaps.txt`, `train.log`.
 - The old loops' checkpoints are in the history up to `79a7f77`.
+
+## Soft words and real stories (2026-12-23 evening, branch Claude_Redemption)
+
+- **`runs/trees_2026-12-23b/best.pt`** - the encoder in use (`naomi.reader.DEFAULT_ENCODER_CKPT`). From `trees_2026-12-23`, 55 + 45 min CPU, `scripts/train_trees.py --short 3500`.
+- **`runs/loop_2026-12-23b/best.pt`** - the loop to use. `colab/loop_runs.sh` round 7, T4, 90 min, from `loop_2026-12-23`. `score.json`, `one_step_score.json` (control), `stories.txt`, `check.txt`, `typed.txt`, `swaps.txt`, `train.log`.
+  Trained in part on FairytaleQA (research use only; not in the repository).

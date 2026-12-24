@@ -5736,3 +5736,31 @@ More steps than it was trained with help on order chains (60 puzzles each): 8 lo
 **Removed:** `statements, senses, referents, write_loop, lookup, mind, controlled_prose` and what stood on them (16,000 lines); the lists of what a form implies are now `data/usvs/unspoken.json`. Still in the package and not used by the three parts: `thought_loop, reading_loop, semantic_goal_loop`, the word-sense experiments, and `decoder, orderer` (language out).
 
 **Open:** the encoder's other readings are stored but the loop does not get them; rules it works out are not kept; certainty of what was read is not on MAYBE yet; thoughts can be printed (`naomi.ask`) but are not yet readable to a person.
+
+### Soft words, one tree in two languages, and real stories (2026-12-23 evening, branch Claude_Redemption)
+
+`runs/trees_2026-12-23b` (encoder), `runs/loop_2026-12-23b` (loop), `scripts/{stories,check_stories,check_same}.py`, `quantum_parser/scripts/build_soft_points.py`.
+
+**A word is a weighted set of soft points, and the weights are counted.** Pronouns, from who is meant by them in UD GUM and AnCora: "he" MALE .99; "it" SOMETHING .94; "lo" SOMEONE .40, SOMETHING .60, MALE .31; "su" MALE .40, FEMALE .38. What the form of a word says goes on its own point: "walked" BEFORE .93, "compra" NOW .38 and BEFORE .23, "kings" MUCH_MANY .46. Helper verbs ("did", "will", "can") go into the point of their verb, where Spanish has them.
+
+**One tree.** `check_same.py`: 14 of 32 pairs of short sentences had the same shape before, 19 of 30 after (two pairs were moved to "worded differently" on looking: "went home" / "fue a casa", "looking for" / "buscamos"); .81 -> .90 of the nodes shared. Causes that were errors of ours: "lo, la" never marked as object forms; "al, del, comprarlo" not split; "to" as head of "buy"; "le" not an indirect object; few short sentences in treebanks (now clauses are taken out as sentences of their own). Human trees, test sets: English .866/.846, Spanish .888/.857 (labels of a few relations changed, so not exactly comparable with .861/.842 and .873/.841). Left: very short sentences ("La vi ayer"), Spanish orders.
+
+**The pay-off: Spanish puzzles .70 -> .87 (n = 90), still without one Spanish example in training.** The encoder, the puzzles and the loop all changed, so this is not the effect of one of them alone.
+
+**Real stories.** 255 fairy tales (FairytaleQA, training and validation part; the test part has not been touched), read by the encoder. Questions that people asked whose answer is a word of the text, and statements with one participant hidden, to be found again from the rest; in three of ten the answer is not in reach. Half of the training was this, half puzzles. T4, 90 min, 5,259 steps; the one-look control saw about eight times as many examples in the same time.
+
+| stories never trained on | thinks in steps | one look | commonest participant |
+|---|---|---|---|
+| people's questions, answer in reach (n = 454): right word | .368 | .264 | .033 |
+| the same, the fifth it is surest of | .711 | .511 | |
+| people's questions, no answer in reach (246): says not known | .764 | .659 | |
+| hidden participant (374): right word | .353 | .278 | .110 |
+| hidden, no answer in reach (155): says not known | .413 | .542 | |
+
+It says that it knows in .91 of the people's questions and is then right in .39: far too sure, though how sure it is does order its answers.
+
+**Puzzles**, now with "it" and "him/her", two conditions, passives and their denial, who did it to whom: .987, new words .920, longer .913, chains 2/4/6/8 .977/.937/.893/.883 (one look .853, .680, .777, .727/.723/.763/.737). No thoughts written: .50. BEFORE and AFTER exchanged: 1.0 -> .125; NOT and MAYBE -> .56; ALL and SOME .975 -> .86. Sentences typed by hand: 36 of 42 (32 before); old story sets 84 of 130 with 23 wrong while saying yes or no (83 with 30 before).
+
+**Found on the way.** Colab ends a machine that no cell is running on after about ten minutes: a cell stays with the job now. The control overfits (new words .755 -> .680), the loop that must write does not.
+
+**Open:** saying "not known" on real stories; training text beyond 232 tales; the encoder is trained on CPU still; other closed-class words are typed in, not counted; the other readings of a sentence do not reach the loop.

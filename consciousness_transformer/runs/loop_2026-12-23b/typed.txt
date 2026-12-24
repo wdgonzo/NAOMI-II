@@ -1,0 +1,8 @@
+typed: 36 of 42 right; 1 wrong while saying yes or no
+stories_dev: 15 of 20 right; 2 wrong while saying yes or no
+stories_es: 6 of 8 right; 0 wrong while saying yes or no
+stories_final: 13 of 24 right; 6 wrong while saying yes or no
+stories_fresh: 16 of 30 right; 6 wrong while saying yes or no
+stories_heldout: 14 of 20 right; 3 wrong while saying yes or no
+stories_pronoun_dev: 10 of 12 right; 1 wrong while saying yes or no
+stories_pronoun_heldout: 10 of 16 right; 5 wrong while saying yes or no

@@ -1,0 +1,11 @@
+## written
+people: 454 with an answer in the story: says it knows 0.910, and is then right 0.392; its best word right 0.368 | any participant 0.013, the commonest 0.033 | 246 without: says it is not known 0.764
+    the fifth it is surest of: right 0.711
+hidden: 374 with an answer in the story: says it knows 0.848, and is then right 0.347; its best word right 0.353 | any participant 0.036, the commonest 0.110 | 155 without: says it is not known 0.413
+    the fifth it is surest of: right 0.608
+## one_step
+people: 454 with an answer in the story: says it knows 0.899, and is then right 0.275; its best word right 0.264 | any participant 0.013, the commonest 0.033 | 246 without: says it is not known 0.659
+    the fifth it is surest of: right 0.511
+hidden: 374 with an answer in the story: says it knows 0.765, and is then right 0.276; its best word right 0.278 | any participant 0.036, the commonest 0.110 | 155 without: says it is not known 0.542
+    the fifth it is surest of: right 0.432
+CHECKED
