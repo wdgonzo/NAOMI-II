@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import pickle
 import random
 import re
@@ -25,6 +26,7 @@ import sys
 import time
 import warnings
 from collections import Counter
+from functools import lru_cache
 from multiprocessing import Pool
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -194,12 +196,39 @@ class Stories:
 
 def usual_guess(g) -> int:
     """What a reader without understanding would say: the name or noun that takes part most often in the story."""
-    from naomi.mind import REL_ID
+    return guesses(g)["commonest"]
+
+
+@lru_cache(maxsize=None)
+def _content(word: str, name: bool) -> bool:
     from naomi.reader import sense_candidates
-    part = {REL_ID[r] for r in TAKES_PART}
-    c = Counter(int(i) for k, (i, r, s, a) in enumerate(zip(g.ident, g.rel, g.stmt, g.asked)) if s >= 0 and not a and r in part
-                and not any(x.startswith("fn.") for x in sense_candidates(g.words[k], g.words[k], None)))
-    return next((k for k, w in enumerate(g.ident) if c and w == c.most_common(1)[0][0]), 0)
+    return name or not any(x.startswith("fn.") for x in sense_candidates(word, word, None))
+
+
+def guesses(g) -> Dict[str, int]:
+    """Words that can be pointed at without understanding anything. "New": not a word of the question, for people seldom ask for what they
+    have just said. "Nearest": from the statement that shares most with the question, rare words counting more."""
+    from naomi.mind import REL_ID
+    part, n = {REL_ID[r] for r in TAKES_PART}, len(g.words)
+    told = [k for k in range(n) if g.stmt[k] >= 0 and not g.asked[k] and _content(g.words[k], bool(g.name[k]))]
+    asked = {int(g.ident[k]) for k in range(n) if g.asked[k] and _content(g.words[k], bool(g.name[k]))}
+    takes = [k for k in told if g.rel[k] in part]
+    where: Dict[int, set] = {}
+    for k in told:
+        where.setdefault(int(g.ident[k]), set()).add(int(g.stmt[k]))
+    much = Counter()
+    for i in asked & set(where):
+        for s in where[i]:
+            much[s] += math.log(1 + (1 + len(set(g.stmt.tolist()))) / len(where[i]))
+    near = max(much, key=lambda s: (much[s], -s), default=-2)
+
+    def most(ks):
+        c = Counter(int(g.ident[k]) for k in ks)
+        return next((k for k in ks if g.ident[k] == c.most_common(1)[0][0]), 0) if c else 0
+    new = (lambda ks: [k for k in ks if int(g.ident[k]) not in asked])
+    return {"commonest": most(takes), "commonest new": most(new(takes)), "commonest new name": most([k for k in new(takes) if g.name[k]]),
+            "first new": next(iter(new(told)), 0), "nearest new": next(iter(new([k for k in told if g.stmt[k] == near])), 0),
+            "nearest new, takes part": next(iter(new([k for k in takes if g.stmt[k] == near])), 0)}
 
 
 def main():
