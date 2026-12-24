@@ -5828,3 +5828,13 @@ Not comparable with .368 of `loop_2026-12-23b`, whose targets and tests had the 
 Two teachers: puzzles where something said before or after settles an unclear sentence (`unclear`: "Anna saw the man with the lamp. Anna never had the lamp. Who had the lamp?"), and documents in which people marked the right reading (`scripts/marked.py`).
 
 **First trial on marked documents: no gain.** Where the right reading is among several (676 statements of GUM dev), the encoder alone picks it in .654; after seven minutes on 5,827 sentences that the encoder had not seen, .61 to .67 from one measurement to the next. The loss on what it trains on kept falling: it learns the documents by heart. More marked text comes from training the encoder in halves that read each other's documents (`colab/encoder_runs.sh`).
+
+### The encoder on the GPU, larger: no better (2026-12-24)
+
+`colab/encoder_runs.sh`, T4. From nothing, 30 min, 400 units and three layers instead of 160 and two, all the text. Test sets, head / head and relation: English .864/.844 against .866/.846 of `trees_2026-12-23b`, Spanish .890/.860 against .886/.854; who takes part in fiction .895 against .892; over 25 words .839/.828 against .843/.828; one tree 20 of 30 both. **A tie. The old encoder stays, and by the owner's rule no run on books follows.** It was still gaining .1 to .2 of a point an epoch when time ended. Thirty minutes of GPU did what about three hours of CPU had done.
+
+**Size is not what is missing** (`scripts/check_two.py`, GUM test). The two agree on .917 of the words and are then right in .907. More than half of the errors of either are made by both. Together (sum of their scores) .872. One of the two is right in .898. The largest groups of errors: what a preposition belongs to (.12), what "and" joins (about .13), subordinate clauses (.07), parts of names (.07). Most of these are decided by meaning, not by form.
+
+**Where two encoders agree on a whole sentence** (half of the sentences) .932 of the heads are right, against .866 overall. That is a way to make training sentences out of text that nobody annotated.
+
+The two halves (12 min each, .80 on dev) came out too weak to read for the choosing loop: they measured themselves on the CPU after every epoch, which took most of their time. Fixed (`--measure`).
