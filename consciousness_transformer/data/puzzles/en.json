@@ -46,7 +46,7 @@
   "notgo": ["{A} is not in the {p}.", "{A} did not go to the {p}."],
   "takego": ["{A} found the {x} and went to the {p}.", "{A} took the {x} and walked to the {p}."],
   "goget": ["{A} went to the {p} and found the {x}."],
-  "q_have": ["Does {A} have the {x}?", "Is {A} holding the {x}?", "Is {A} carrying the {x}?"],
+  "q_have": ["Does {A} have the {x}?"],
   "q_whohas": ["Who has the {x}?"],
   "q_first": ["Who had the {x} first?"],
   "q_in": ["Is {A} in the {p}?"],

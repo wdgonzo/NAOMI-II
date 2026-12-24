@@ -168,3 +168,14 @@ def test_the_model_kept_is_not_the_most_silent():
     from train_mind import chosen
     silent, tries = ({"pick": {"right": .8, "word": .7}, "pick stories": {"right": r, "word": w}} for r, w in ((.33, .05), (.25, .30)))
     assert chosen(tries) > chosen(silent)
+
+
+def test_a_story_says_the_same_of_a_thing_all_through():
+    from puzzles import Words, data, make, text_of
+    rng, w, likes = random.Random(2), Words(), "|".join(data()["dress"]["nouns"]["x"])
+    for _ in range(1500):
+        said = [text_of(s) for s in make(rng, w).story]
+        like = {}
+        for a, x in re.findall(rf"\b({likes}) (\w+)", " ".join(said)):
+            assert like.setdefault(x, a) == a, said
+        assert not any(re.match(r"((Then|Later|Afterwards|After that) )?(her|him)\b", s, re.I) for s in said), said

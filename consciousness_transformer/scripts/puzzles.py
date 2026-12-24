@@ -87,7 +87,7 @@ class Draw:
     """Words for one story, none of them twice."""
 
     def __init__(self, words: Words, rng: random.Random):
-        self.w, self.rng, self.used = words, rng, set()
+        self.w, self.rng, self.used, self.like = words, rng, set(), {}
 
     def one(self, xs, key=lambda x: x):
         for _ in range(200):
@@ -110,17 +110,18 @@ class Draw:
 
 
 def say(draw: Draw, key: str, /, **fill) -> Said:
-    return Said(dressed(draw, key, draw.frame(key)), tuple(fill.items()))
+    return Said(dressed(draw, key, draw.frame(key), fill), tuple(fill.items()))
 
 
-def dressed(draw: Draw, key: str, frame: str) -> str:
-    """The same said a little differently: when, how, and what the thing is like. Nothing that changes an answer."""
+def dressed(draw: Draw, key: str, frame: str, fill: dict) -> str:
+    """The same said a little differently: when, how, and what the thing is like. Nothing that changes an answer: a thing is like one
+    thing all through a story ("the golden lamp" and "the red lamp" would be two)."""
     how, rng = draw.w.dress, draw.rng
     if not how or key.startswith("q_"):
         return frame
     for slot, likes in how["nouns"].items():
         if "the {%s}" % slot in frame and rng.random() < 0.12:
-            frame = frame.replace("the {%s}" % slot, "the %s {%s}" % (rng.choice(likes), slot), 1)
+            frame = frame.replace("the {%s}" % slot, "the %s {%s}" % (draw.like.setdefault(fill[slot], rng.choice(likes)), slot), 1)
     if key in how["keys"] and rng.random() < 0.3:
         if rng.random() < 0.5 and frame[0] == "{":
             frame = rng.choice(how["before"]) + frame
@@ -274,7 +275,8 @@ def kinds_and_rules(d: Draw, n: int):
             chain += 1
     also = []
     if not can and "ifhe" in d.w.frames and rng.random() < 0.3:     # what is so of one makes it so of another
-        c, i, j = d.who(), d.one(d.w.states), rng.choice(js[:n + 1])
+        c = Who(d.one(d.w.names), True) if how == "above" else d.who()          # "every animal ...": it would be so of the rabbit as well
+        i, j = d.one(d.w.states), rng.choice(js[:n + 1])
         out.append(tell("ifhe", A=a, j=j, B=c, i=i))
         also = [(tell("q_j", A=c, j=i), YES if holds.get((a, j)) else MAYBE, js.index(j) + 2)] * 2 + [(tell("q_j", A=c, j=j), MAYBE, 1)]
     fake = []
@@ -511,11 +513,11 @@ def pronouns(story: List[Said], rng: random.Random, things: Sequence[str] = ()) 
             before, frame = story[i - 1], s.frame
             had, now = dict(before.fill), dict(story[i].fill)
             x, b = now.get("x"), now.get("B")
-            if (x in things and had.get("x") == x and re.search(r"\bthe (\w+ )?\{x\}", before.frame, re.I) and "{p}" not in before.frame and "the {x}" in frame.lower()
+            if (x in things and had.get("x") == x and re.search(r"\bthe (\w+ )?\{x\}", before.frame, re.I) and "{p}" not in before.frame and "the {x}" in frame.lower() and "{B} the {x}" not in frame
                     and not [w for w in had.values() if w != x and (w in things or isinstance(w, Who) and not w.gender and not w.name)]
                     and rng.random() < 0.5):
                 frame = frame.replace("the {x}", "it").replace("The {x}", "It")
-            if isinstance(b, Who) and b.gender and not frame.startswith("{B}") and "{B}" in frame and b in had.values() and rng.random() < 0.5:
+            if isinstance(b, Who) and b.gender and "{B}" in frame and frame[frame.index("{"):][:3] != "{B}" and b in had.values() and rng.random() < 0.5:
                 if not [w for w in had.values() if isinstance(w, Who) and w != b and w.gender in ("", b.gender)] and dict(s.fill).get("A") != b:
                     frame = frame.replace("{B}", {"he": "him", "she": "her"}[b.gender], 1)
             s = Said(frame, s.fill)
