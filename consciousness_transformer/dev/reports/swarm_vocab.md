@@ -13,7 +13,8 @@ words to that place by statements like any other. What decides to add them, the 
 | how usual a meaning is | `memory.usual` (wordnet counts) | `Words.count` |
 
 **Still beside it:** splitting text into words (`corpus_text`: which spellings are one word, Spanish verbs with pronouns); points of our own function
-words (`USVS.extend` reads `en.json`, `es.json`); degree, helpers and answers in the same files; the decoder; the grammar parser, which is only a teacher.
+words (`USVS.extend` reads `en.json`, `es.json`); degree, helpers and answers in the same files; the new decoder, which goes from a meaning to words and
+still asks the wordnet and `<lang>_paradigms.json.gz` (the store has both directions in it, so it can be moved over); the grammar parser, which is only a teacher.
 
 ## 2. The store
 `data/words/<lang>.txt.gz`: a line for each spelling, parsed when the word is met. A form points to its base form; the base form has the meanings with their

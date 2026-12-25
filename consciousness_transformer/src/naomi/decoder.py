@@ -1,528 +1,520 @@
-"""USVS-aware NAOMI decoder: Tree (+ optional USVS vectors) -> linear surface text.
+"""One decoder for every language: a meaning tree -> the sentences that say it, each with a weight. The encoder (``naomi.trees``) backwards.
 
-Combines structural ordering (:class:`~naomi.orderer.Orderer`, optionally tie-broken
-by :class:`~naomi.grammar.OrderTable`) with language-neutral lexical realization:
-- ``KIND_NAME`` nodes (and ``preserve_tokens=True``) emit their surface token directly.
-- Closed-class nodes (``fn.*`` sense or Block-A-only vector) resolve deterministically
-  from ``quantum_parser/lexicons/<lang>.json`` by nearest reading dims + POS/subtypes.
-- Open-class nodes resolve lemma via USVS (``sense_lemmas`` or nearest Block-B/C synset)
-  and pick an unambiguous inflected form from ``quantum_parser/data/en_lexicon.json.gz``
-  matching ``(lemma, pos, subtypes)`` (or Block-A inflection dims when subtypes are empty),
-  falling back cleanly to the base lemma.
+The network knows no language. It is given what the language's own files say: its grammar table and how usual each order is (counted), and
+for each node of the tree the forms that the word can take, with what each form says ("walked": past, "roja": feminine). It answers
+three things for a node: on which side of its head it stands and how near to it; which of its forms it takes; and, for a somebody that the
+form of a verb implies, whether it is said at all ("quiero", "I want"). A sentence is put together from these; no next word is ever guessed.
 
-Zero hardcoded word lists or suffix rules live here.
+Its last layers begin at nothing, so an untrained network says exactly what the counts say, and training moves it from there.
+
+Words come from the files read backwards: a meaning -> the words of the language that have it (the wordnet, or for a function word the entries
+whose point lies near), a base form -> its forms (``lexicons/<lang>_paradigms.json.gz``). A base form that was never counted takes the endings
+that base forms with its ending take. All are kept, with weights.
 """
 from __future__ import annotations
 
 import gzip
 import json
-import warnings
-from dataclasses import dataclass
-from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+import math
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from functools import lru_cache
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
-from scipy import sparse
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
 
-from nsm_ct.ground.axes import DEFAULT_LEXICON_DIR, MORPHOLOGY_SUBTYPE_DIMS, morphology_dims_for
-
-from .encoder import default_grammar_table
-from .orderer import Orderer, grammar_side
-from .reader import FN_PREFIX, _WN_POS, _sense_space
+from .reader import CT_DIR, FN_PREFIX, _WN_POS, _form_points, _sense_space
 from .tree import walk
+from .trees import FACTS, FORCES, GRADED, PRONOUN, R_MODIFIES, R_SPECIFIES, R_SUBJECT, RELATIONS, TAG_ID, TAGS, VERBAL, REPO, _as_helper, counted_name, grammar_table, language, meaning_of, order_facts
 from .types import KIND_NAME, Node, Tree
 
-CT_DIR = Path(__file__).resolve().parents[2]
-REPO_DIR = CT_DIR.parent
-DEFAULT_ORDERER_CKPT = CT_DIR / "runs" / "naomi_orderer" / "usvs3_best.pt"
-DEFAULT_OPEN_LEXICON = REPO_DIR / "quantum_parser" / "data" / "en_lexicon.json.gz"
-
-_OPEN_AXIS_PREFIXES = ("lex:", "anc:", "attr:", "mero:", "cause:", "ent:", "scale:", "prop:", "id:")
-_MORPH_AXES = ("BEFORE", "NOW", "MUCH_MANY", "ONE", "MORE")
-
-# JSON schema keys for quantum_parser/lexicons/<lang>.json (uppercase avoids no-literals false positives)
-_K_ENTRIES = "ENTRIES".lower()
-_K_READINGS = "READINGS".lower()
-_K_DIMS = "DIMS".lower()
-_K_SUBTYPE = "SUBTYPE".lower()
-_K_TAG = "TAG".lower()
-_K_SOURCE_ORDER = "SOURCE_ORDER".lower()
-
-_CLOSED_CACHE: Dict[str, List[Tuple[str, int, str, Tuple[str, ...], Tuple[str, ...], Dict[str, float]]]] = {}
-_OPEN_INDEX_CACHE: Dict[str, Dict[Tuple[str, str], List[Tuple[str, Tuple[str, ...]]]]] = {}
-_OPEN_MATRIX_CACHE: Dict[int, Tuple[sparse.csr_matrix, List[int], np.ndarray]] = {}
-_EXC_CACHE: Dict[str, Dict[str, Tuple[str, ...]]] = {}
+# What a form can say, in the terms of Universal Dependencies.
+SAYS = ([("Person", k) for k in "123"] + [("Number", k) for k in ("Sing", "Plur", "Dual")] + [("Gender", k) for k in ("Masc", "Fem", "Neut", "Com")]
+        + [("Case", k) for k in ("Nom", "Acc", "Dat", "Gen", "Loc", "Abl", "Ins", "Ess", "Ine", "Ill", "Ela", "All", "Ade", "Par", "Voc", "Erg", "Abs", "Com")]
+        + [("VerbForm", k) for k in ("Fin", "Inf", "Part", "Ger", "Conv", "Vnoun")] + [("Mood", k) for k in ("Ind", "Imp", "Sub", "Cnd", "Opt")]
+        + [("Tense", k) for k in ("Past", "Pres", "Fut", "Imp")] + [("Degree", k) for k in ("Cmp", "Sup")] + [("Definite", k) for k in ("Def", "Ind")] + [("Poss", "Yes")])
+SAYS_ID = {f"{k}={v}": i for i, (k, v) in enumerate(SAYS)}
+FINITE, DEGREES = SAYS_ID["VerbForm=Fin"], [SAYS_ID["Degree=Cmp"], SAYS_ID["Degree=Sup"]]
+MEANT = [i for i, (k, _v) in enumerate(SAYS) if k in ("Person", "Number", "Gender")]        # of a pronoun these are its meaning, not its form
+FORM_DIMS = sorted({d for p in _form_points().values() for d in p})
+OF_DIM = np.zeros((len(SAYS), len(FORM_DIMS)), dtype=np.float32)                            # what a form says -> the USVS dimensions it lies on
+for _v, _p in _form_points().items():
+    for _k, _on in ((SAYS_ID.get("Tense=" + _v), _p), (SAYS_ID.get("Number=" + _v), _p)):
+        for _d, _w in (_on.items() if _k is not None else ()):
+            OF_DIM[_k, FORM_DIMS.index(_d)] = _w
+SAID = len(FORM_DIMS) + len(DEGREES) + len(FORCES)
+WIDTH = len(TAGS) + len(RELATIONS) + FACTS + 5 + SAID + 2 * len(SAYS) + 3
+MOST = 24                       # forms of one word that the network looks at
+CLOSED = [TAG_ID[t] for t in ("DET", "PRON", "AUX", "ADP", "CCONJ", "SCONJ", "PART")]
 
 
+def said_by(says: np.ndarray, tag: int) -> np.ndarray:
+    """What a form says on the USVS dimensions, as ``reader.form_of`` has it: number for a noun, time for a finite verb."""
+    if tag == TAG_ID["NOUN"]:
+        return says @ OF_DIM * (OF_DIM[SAYS_ID["Number=Plur"]] > 0)
+    if TAGS[tag] in VERBAL:
+        return says[..., [FINITE]] * ((says * TIME) @ OF_DIM)
+    return np.zeros((*says.shape[:-1], len(FORM_DIMS)), dtype=np.float32)
+
+
+TIME = np.array([k == "Tense" for k, _v in SAYS], dtype=np.float32)
+
+
+# --------------------------------------------------------------------------- words: the files backwards
 @dataclass
-class DecodedText:
-    """Linear realization of a decoded tree."""
-
-    text: str
-    tokens: List[str]
-    nodes: List[Node]
-
-
-def _load_closed_readings(lexicon_dir: Path, lang: str) -> List[Tuple[str, int, str, Tuple[str, ...], Tuple[str, ...], Dict[str, float]]]:
-    """Load closed-class readings from ``<lexicon_dir>/<lang>.json`` in entry order."""
-    path = lexicon_dir / f"{lang}.json"
-    key = str(path.resolve())
-    if key not in _CLOSED_CACHE:
-        rows: List[Tuple[str, int, str, Tuple[str, ...], Tuple[str, ...], Dict[str, float]]] = []
-        if path.exists():
-            data = json.loads(path.read_text(encoding="utf-8"))
-            for idx, (word, entry) in enumerate(data.get(_K_ENTRIES, {}).items()):
-                tag = entry.get(_K_TAG, "")
-                subtypes = tuple(entry.get(_K_SUBTYPE, ()))
-                for r in entry.get(_K_READINGS, ()):
-                    dims = {ax: float(v) for ax, v in r.get(_K_DIMS, {}).items()}
-                    if dims:
-                        rows.append((word, idx, tag, tuple(r.get("pos", ())), subtypes, dims))
-        _CLOSED_CACHE[key] = rows
-    return _CLOSED_CACHE[key]
+class Forms:
+    """The forms one word can take: spelling, how often it was met, what it says."""
+    words: List[str]
+    count: np.ndarray           # [forms]
+    says: np.ndarray            # [forms, SAYS]
 
 
-def _load_open_reverse_index(path: Optional[Path]) -> Dict[Tuple[str, str], List[Tuple[str, Tuple[str, ...]]]]:
-    """Map ``(lemma, UPOS) -> [(surface_word, tuple(subtypes)), ...]`` via WordNet morphy."""
-    if path is None or not path.exists():
-        return {}
-    key = str(path.resolve())
-    if key in _OPEN_INDEX_CACHE:
-        return _OPEN_INDEX_CACHE[key]
-    raw = json.loads(gzip.decompress(path.read_bytes()).decode("utf-8"))
-    idx: Dict[Tuple[str, str], List[Tuple[str, Tuple[str, ...]]]] = {}
-    try:
+def paradigms_of(files, tag_of=None) -> Dict[str, Dict[str, list]]:
+    """part of speech -> base form -> [[spelling, count, {what it says: share}]], counted from annotated sentences."""
+    from . import treebank as TB
+    table = TB.load_table()
+    met = defaultdict(lambda: defaultdict(lambda: defaultdict(Counter)))
+    for sents in files:
+        for s in sents:
+            for t in s.toks:
+                c = met[TB.tag_of(t, table)][t.lemma.lower()][t.form.lower()]
+                c[""] += 1
+                for kv in t.feats.split("|"):
+                    k, _, vs = kv.partition("=")
+                    for v in vs.split(","):
+                        if f"{k}={v}" in SAYS_ID:
+                            c[f"{k}={v}"] += 1
+    return {tag: {lemma: [[w, c[""], {k: round(n / c[""], 2) for k, n in c.items() if k}] for w, c in ws.items()] for lemma, ws in sorted(ls.items())} for tag, ls in met.items()
+            if tag in TAG_ID and tag != "PUNCT"}
+
+
+class Paradigms:
+    def __init__(self, words: Dict[str, Dict[str, list]]):
+        self.words, self.known, self._endings, self.asked = words, {}, {}, {}
+        self.base: Dict[Tuple[str, str], List[Tuple[str, int]]] = defaultdict(list)      # (part of speech, spelling) -> its base forms
+        for tag, ls in words.items():
+            for lemma, ws in ls.items():
+                for w, n, _s in ws:
+                    self.base[tag, w].append((lemma, n))
+
+    @staticmethod
+    def _as(rows) -> Forms:
+        says = np.zeros((len(rows), len(SAYS)), dtype=np.float32)
+        for i, (_w, _n, s) in enumerate(rows):
+            for k, v in s.items():
+                says[i, SAYS_ID[k]] = v
+        return Forms([r[0] for r in rows], np.array([r[1] for r in rows], dtype=np.float32), says)
+
+    def endings(self, tag: str) -> dict:
+        """end of a base form -> what takes its place in the other forms: [(cut off, put on, how many words, what it says)], counted."""
+        if tag not in self._endings:
+            by = defaultdict(lambda: defaultdict(lambda: [0, 0, Counter()]))
+            for lemma, ws in self.words.get(tag, {}).items():
+                for w, n, s in ws:
+                    k = next((i for i, (a, b) in enumerate(zip(lemma, w)) if a != b), min(len(lemma), len(w)))
+                    if k < 2:
+                        continue
+                    for m in range(max(k - 3, 1), k + 1):
+                        r = by[lemma[m:]][len(lemma) - k, w[k:]]
+                        r[0] += 1
+                        r[1] += min(n, 5)
+                        r[2].update({f: v for f, v in s.items()})
+            self._endings[tag] = {end: [(cut, put, n, {f: round(v / k, 2) for f, v in s.items()}) for (cut, put), (k, n, s) in rs.items() if k >= 2] for end, rs in by.items()}
+        return self._endings[tag]
+
+    def forms(self, tag: str, lemma: str) -> Optional[Forms]:
+        """The forms of a base form: those met, and with little weight those that base forms with the same ending have."""
+        if (tag, lemma) not in self.known:
+            rows = {w: [w, float(n), s] for w, n, s in self.words.get(tag, {}).get(lemma, ())}
+            if TAG_ID[tag] not in CLOSED and tag not in ("PROPN", "NUM", "SYM", "X", "INTJ"):
+                ends = self.endings(tag)
+                end = next((lemma[m:] for m in range(1, len(lemma) + 1) if sum(r[2] for r in ends.get(lemma[m:], ())) >= 20), None)
+                rules = ends.get(end, [])
+                total = sum(r[2] for r in rules) + 1e-9
+                for cut, put, n, s in rules:
+                    w = lemma[:len(lemma) - cut] + put
+                    if w not in rows:
+                        rows[w] = [w, 0.5 * n / total, s]
+            self.known[tag, lemma] = self._as(list(rows.values())) if rows else None
+        return self.known[tag, lemma]
+
+
+@lru_cache(maxsize=None)
+def _wordnet_of(lang: str) -> str:
+    """Which wordnet has this language's words (its meanings are the same points: they are the same synsets)."""
+    return json.loads((REPO / "quantum_parser" / "lexicons" / f"{lang}.json").read_text(encoding="utf-8")).get("wordnet", "eng")
+
+
+@lru_cache(maxsize=None)
+def paradigms(lang: str) -> Paradigms:
+    with gzip.open(REPO / "quantum_parser" / "lexicons" / f"{lang}_paradigms.json.gz", "rt", encoding="utf-8") as f:
+        return Paradigms(json.load(f)["words"])
+
+
+@lru_cache(maxsize=None)
+def _function_words(lang: str) -> List[Tuple[str, frozenset, Dict[str, float]]]:
+    """(word, its parts of speech, its point) for every entry of the language file that is spoken: those in brackets are not."""
+    u = _sense_space()
+    return [(w, frozenset(pos), u.sense_signature(sid)) for (l, w), rs in u._fn_index.items() if l == lang and "(" not in w for pos, sid in rs]
+
+
+def _point(lang: str, word: str) -> Dict[str, float]:
+    return next((sig for w, _pos, sig in _function_words(lang) if w == word), {})
+
+
+def _apart(a: Dict[str, float], b: Dict[str, float]) -> float:
+    return sum((a.get(k, 0.0) - b.get(k, 0.0)) ** 2 for k in {*a, *b})
+
+
+def _alike(a: Dict[str, float], b: Dict[str, float]) -> float:
+    return sum(v * b.get(k, 0.0) for k, v in a.items()) / math.sqrt(sum(v * v for v in a.values()) * sum(v * v for v in b.values()) + 1e-9)
+
+
+HALF = 0.5
+NEAR_POINT = 0.05               # squared distance at which a point counts e times less
+
+
+class Lexicon:
+    """What a node can be called in a language."""
+
+    def __init__(self, lang: str):
+        self.lang, self.p = lang, paradigms(lang)
+
+    def by_point(self, point: Dict[str, float], tag: str) -> Forms:
+        """Function words, by how near their point lies to this one. One that points elsewhere (less alike than HALF) would say something else ("no" for "to")."""
+        rows = []
+        for w, pos, sig in _function_words(self.lang):
+            if tag in pos and (_alike(point, sig) > HALF or point == sig):
+                met = [(n, f) for lemma, n in self.p.base.get((tag, w), ()) for f in [self.p.forms(tag, lemma)]]
+                says = np.mean([f.says[f.words.index(w)] for _n, f in met], axis=0) if met else np.zeros(len(SAYS), dtype=np.float32)
+                rows.append((w, (sum(n for n, _f in met) + 0.5) * math.exp(-min(_apart(point, sig) / NEAR_POINT, 50)), says))
+        rows = sorted(rows, key=lambda r: -r[1])
+        return Forms([r[0] for r in rows], np.array([r[1] for r in rows], dtype=np.float32), np.array([r[2] for r in rows], dtype=np.float32).reshape(len(rows), len(SAYS)))
+
+    def bases(self, senses: Sequence[str], tag: str) -> Dict[str, float]:
+        """base form -> weight, for a word of an open class: the words that the language's wordnet has for these meanings, the first meanings most."""
         from nltk.corpus import wordnet as wn
-    except Exception:
-        wn = None
-    for word, entries in raw.items():
-        for tag, subs in entries:
-            if not subs:
-                continue
-            wn_pos = _WN_POS.get(tag)
-            lem = wn.morphy(word, wn_pos) if (wn is not None and wn_pos) else None
-            if lem:
-                idx.setdefault((lem, tag), []).append((word, tuple(subs)))
-    _OPEN_INDEX_CACHE[key] = idx
-    return idx
+        out: Dict[str, float] = {}
+        for k, s in enumerate(x for x in senses if not x.startswith(FN_PREFIX)):
+            for i, l in enumerate(wn.synset(s).lemma_names(_wordnet_of(self.lang))):
+                l = l.lower().replace("_", " ")
+                f = self.p.words.get(tag, {}).get(l)
+                out[l] = out.get(l, 0.0) + (1 + math.log1p(sum(n for _w, n, _s in f) if f else 0)) / (1 + k) / (1 + i)
+        total = sum(out.values()) or 1.0
+        return {l: v / total for l, v in sorted(out.items(), key=lambda x: -x[1])}
+
+    def forms(self, n: Node, of: str) -> Forms:
+        """All that the node can be called. ``of``: the language it was read in; its base form counts only there."""
+        tag = n.originally or n.pos
+        if n.kind == KIND_NAME:
+            return Forms([n.token], np.ones(1, dtype=np.float32), np.zeros((1, len(SAYS)), dtype=np.float32))
+        ours = [s for s in n.senses if s.startswith(FN_PREFIX)]
+        if of == self.lang and n.lemma and n.implied is None:
+            met = self.p.base.get((tag, n.token), ()) if ours else [(n.lemma, 1)]
+            bases = {lemma: k / sum(m for _l, m in met) for lemma, k in met}
+        elif ours:
+            f = self.by_point(_sense_space().sense_signature(ours[0]), tag)
+            if len(f.words):
+                return f
+            bases = self.bases(n.senses, tag)
+        else:
+            bases = self.bases(n.senses, tag)
+        got = [(v, f) for l, v in list(bases.items())[:MOST] for f in [self.p.forms(tag, l)] if f is not None]
+        if not got:                             # nothing is known of it: it is said as it is
+            words = list(bases)[:1] or [n.token if of == self.lang else "" if ours else n.lemma]        # or this language has no word for it
+            return Forms(words, np.ones(1, dtype=np.float32), np.zeros((1, len(SAYS)), dtype=np.float32))
+        f = Forms([w for _v, f in got for w in f.words], np.concatenate([v * f.count / f.count.sum() for v, f in got]), np.concatenate([f.says for _v, f in got]))
+        if tag == PRONOUN and of == self.lang and n.token in f.words:
+            return _pick(f, meant_alike(f.says, f.says[f.words.index(n.token)]))
+        return f
 
 
-def _wn_exceptions(wn_pos: Optional[str]) -> Dict[str, Tuple[str, ...]]:
-    """Cached WordNet irregular exception map ``surface -> tuple(base_lemmas)``."""
-    if not wn_pos:
-        return {}
-    if wn_pos not in _EXC_CACHE:
-        try:
-            from nltk.corpus import wordnet as wn
-            raw = wn._exception_map.get(wn_pos, {})
-            _EXC_CACHE[wn_pos] = {k.lower(): tuple(b.lower() for b in v) for k, v in raw.items()}
-        except Exception:
-            _EXC_CACHE[wn_pos] = {}
-    return _EXC_CACHE[wn_pos]
+def _pick(f: Forms, at) -> Forms:
+    return Forms([f.words[i] for i in at], f.count[at], f.says[at])
 
 
-def _open_synset_matrix(usvs) -> Optional[Tuple[sparse.csr_matrix, List[int], np.ndarray]]:
-    """Normalized Block-B/C CSR matrix for open-class synsets in ``usvs``."""
-    uid = id(usvs)
-    cached = _OPEN_MATRIX_CACHE.get(uid)
-    if cached is not None:
-        return cached
-    try:
-        sense_indptr = usvs.sense_indptr
-        sense_axis_idx = usvs.sense_axis_idx
-        sense_axis_val = usvs.sense_axis_val
-        sense_ids = usvs.sense_ids
-        axes = usvs.axes
-    except AttributeError:
-        return None
-    open_cols = np.array([i for i, a in enumerate(axes) if a.startswith(_OPEN_AXIS_PREFIXES)], dtype=np.int32)
-    if len(open_cols) == 0:
-        return None
-    col_map = np.full(len(axes), -1, dtype=np.int32)
-    col_map[open_cols] = np.arange(len(open_cols), dtype=np.int32)
+def meant_alike(says: np.ndarray, one: np.ndarray) -> np.ndarray:
+    """The forms of a pronoun that mean the same somebody as this one: "he", "him", but not "she"."""
+    return np.flatnonzero(np.abs(says[:, MEANT] - one[MEANT]).max(1) < 0.5)
 
-    row_sids: List[int] = []
-    indptr = [0]
-    indices: List[int] = []
-    vals: List[float] = []
-    for s_idx, sid in enumerate(sense_ids):
-        if sid.startswith(FN_PREFIX):
-            continue
-        lo, hi = int(sense_indptr[s_idx]), int(sense_indptr[s_idx + 1])
-        ax_i = sense_axis_idx[lo:hi]
-        ax_v = sense_axis_val[lo:hi]
-        mapped = col_map[ax_i]
-        keep = mapped >= 0
-        if not np.any(keep):
-            continue
-        k_idx = mapped[keep]
-        k_val = ax_v[keep].astype(np.float32)
-        norm = float(np.linalg.norm(k_val))
-        if norm <= 1e-8:
-            continue
-        row_sids.append(s_idx)
-        indices.extend(k_idx.tolist())
-        vals.extend((k_val / norm).tolist())
-        indptr.append(len(indices))
 
-    mat = sparse.csr_matrix(
-        (np.asarray(vals, dtype=np.float32), np.asarray(indices, dtype=np.int32), np.asarray(indptr, dtype=np.int64)),
-        shape=(len(row_sids), len(open_cols)),
-    )
-    out = (mat, row_sids, open_cols)
-    _OPEN_MATRIX_CACHE[uid] = out
+# --------------------------------------------------------------------------- order: the counts
+@lru_cache(maxsize=None)
+def counted_orders() -> Dict[str, Tuple[np.ndarray, float]]:
+    """language -> ([head, dependent, relation, (how much rather after than before, how near before, how near after)], how much rather a pronoun that is
+    subject is said than left to the form of the verb), as log-odds; 0 if unmet."""
+    with gzip.open(CT_DIR / "data" / "treebank" / "counted_orders.json.gz", "rt") as f:
+        d = json.load(f)
+    out = {}
+    for name, of in d["languages"].items():
+        g = np.zeros((len(TAGS), len(TAGS), len(RELATIONS), 3), dtype=np.float32)
+        out[name] = g, math.log(of["named"] / (1 - of["named"]))
+        for h, t, r, _n, *p in of["links"]:
+            p = np.clip(np.array(p), 0.01, 0.99)
+            g[TAG_ID[d["tags"][h]], TAG_ID[d["tags"][t]], RELATIONS.index(d["relations"][r])] = np.log(p / (1 - p))
     return out
 
 
-def _grammar_order_nodes(tree: Tree, table) -> List[Node]:
-    """Fallback recursive tree ordering driven solely by ``OrderTable`` + ``token_index``."""
-    out: List[Node] = []
-
-    def visit(n: Node) -> None:
-        kids = list(n.children)
-        before, after = [], []
-        for c in kids:
-            side = grammar_side(table, n.pos, c.pos, c.rel)
-            if side < 0:
-                before.append(c)
-            elif side > 0:
-                after.append(c)
-            elif c.token_index is not None and n.token_index is not None and c.token_index < n.token_index:
-                before.append(c)
-            else:
-                after.append(c)
-        for c in before:
-            visit(c)
-        if n.token_index is not None:
-            out.append(n)
-        for c in after:
-            visit(c)
-
-    visit(tree.root)
-    return out
+@lru_cache(maxsize=None)
+def tables_of(lang: str) -> Tuple[np.ndarray, np.ndarray, float]:
+    name = counted_name(lang)
+    return grammar_table(name), *counted_orders()[name.split("-", 1)[1]]
 
 
-class NaomiDecoder:
-    """USVS-aware tree decoder (ordering + closed/open-class lexical realization)."""
+# --------------------------------------------------------------------------- numbers for the network
+@dataclass
+class Sentence:
+    """A tree as arrays, one row a node; where they stood in the sentence is for training only."""
+    tag: np.ndarray
+    rel: np.ndarray
+    up: np.ndarray                              # row of the head, -1 at the top
+    said: np.ndarray                            # [n, SAID] what is to be said beside the meaning
+    name: np.ndarray
+    forms: List[Optional[Forms]]
+    lang: object                                # a name, or its tables (see ``tables_of``)
+    unsaid: np.ndarray                          # 1: a somebody that nobody named; it may be said or not
+    pos: Optional[np.ndarray] = None            # where it stood; -1 if not said
+    gold: Optional[np.ndarray] = None           # which of its forms it had, -1 if there is no choice
+    seen: bool = False                          # its words are among those that the forms were counted from
 
-    def __init__(
-        self,
-        orderer: Optional[Orderer] = None,
-        usvs=None,
-        grammar=None,
-        lang: str = "en",
-        lexicon_dir: Optional[Path] = DEFAULT_LEXICON_DIR,
-        open_lexicon_path: Optional[Path] = DEFAULT_OPEN_LEXICON,
-    ):
-        self.orderer = orderer
-        self._usvs = usvs if usvs is not None else (orderer.builder.usvs if orderer is not None else None)
-        self.grammar = default_grammar_table() if grammar is None else (None if grammar is False else grammar)
-        self.lang = lang
-        self.lexicon_dir = Path(lexicon_dir) if lexicon_dir is not None else None
-        self.open_lexicon_path = Path(open_lexicon_path) if open_lexicon_path is not None else None
-        self._open_idx: Optional[Dict[Tuple[str, str], List[Tuple[str, Tuple[str, ...]]]]] = None
 
-    @property
-    def usvs(self):
-        if self._usvs is None:
-            self._usvs = _sense_space()
-        return self._usvs
+class Batch:
+    def __init__(self, sents: Sequence[Sentence]):
+        off = np.cumsum([0] + [len(s.tag) for s in sents])
+        self.off, self.sents = off, sents
+        self.up = np.concatenate([np.where(s.up >= 0, s.up + o, -1) for s, o in zip(sents, off)])
+        x, order = [], []
+        for s in sents:
+            g, o, named = tables_of(s.lang) if isinstance(s.lang, str) else s.lang
+            head = s.tag[np.maximum(s.up, 0)]
+            top = (s.up < 0)[:, None]
+            odds = np.where(top, 0.0, o[head, s.tag, s.rel])
+            cells = np.where(top, 0.0, g[head, s.tag, :, s.rel])
+            own, vary = np.zeros((2, len(s.tag), len(SAYS)), dtype=np.float32)
+            for i, f in enumerate(s.forms):
+                if f is not None and len(f.words):
+                    p = f.count / f.count.sum()
+                    own[i] = p @ f.says
+                    vary[i] = f.says.max(0) - f.says.min(0)
+            x.append(np.concatenate([np.eye(len(TAGS))[s.tag], np.eye(len(RELATIONS))[s.rel], order_facts(g)[s.tag], cells, odds / 4, s.said, own, vary, s.name[:, None], s.unsaid[:, None], named / 4 * s.unsaid[:, None]], 1))
+            order.append(np.concatenate([odds, named * s.unsaid[:, None]], 1))
+        self.x, self.odds = (torch.from_numpy(np.concatenate(v).astype(np.float32)) for v in (x, order))
+        # the forms of all words, one after another
+        self.of, says, prior, off_by = [], [], [], []
+        self.start = np.zeros(off[-1], dtype=np.int64)
+        for s, o in zip(sents, off):
+            for i, f in enumerate(s.forms):
+                self.start[o + i] = len(self.of)
+                if f is not None and len(f.words) > 1:
+                    self.of += [o + i] * len(f.words)
+                    says.append(f.says)
+                    n = np.maximum(f.count - 1, 0.5) if s.seen else f.count          # each once less, or the one asked for gives itself away
+                    prior.append(np.log(n / n.sum() + 1e-4))
+                    off_by.append(((said_by(f.says, int(s.tag[i])) - s.said[i, :len(FORM_DIMS)]) ** 2).sum(1) + ((f.says[:, DEGREES] - s.said[i, len(FORM_DIMS):][:len(DEGREES)]) ** 2).sum(1))
+        cat = (lambda v, shape: torch.from_numpy(np.concatenate(v).astype(np.float32)) if v else torch.zeros(shape))
+        self.of, self.says, self.prior, self.off_by = torch.tensor(self.of, dtype=torch.long), cat(says, (0, len(SAYS))), cat(prior, 0), cat(off_by, 0)
+        self.up = torch.from_numpy(self.up)
+
+    def to(self, dev) -> "Batch":
+        for k in ("up", "x", "odds", "of", "says", "prior", "off_by"):
+            setattr(self, k, getattr(self, k).to(dev, non_blocking=True))
+        return self
+
+
+# --------------------------------------------------------------------------- the network
+class SayNet(nn.Module):
+    def __init__(self, hidden: int = 192, rounds: int = 3, forms: int = 64, drop: float = 0.1, counts: bool = True):
+        """``counts``: it is shown how usual each order is; without, only the grammar table that the encoder has."""
+        super().__init__()
+        self.counts, self.drop = counts, nn.Dropout(drop)
+        self.inp = nn.Linear(WIDTH, hidden)
+        self.near = nn.ModuleList(nn.Linear(3 * hidden, hidden) for _ in range(rounds))         # itself, its head, all that hangs on it
+        self.norm = nn.ModuleList(nn.LayerNorm(hidden) for _ in range(rounds))
+        self.place = nn.Sequential(nn.Linear(2 * hidden, hidden), nn.ReLU(), nn.Linear(hidden, 3))
+        self.ask, self.form = nn.Linear(hidden, forms), nn.Sequential(nn.Linear(len(SAYS), forms), nn.ReLU(), nn.Linear(forms, forms))
+        self.spoken = nn.Linear(hidden, 1)
+        self.by_count = nn.Parameter(torch.ones(4) * float(counts))             # how much the counts weigh for side, nearness, and being said
+        self.by_form = nn.Parameter(torch.tensor([1.0, 8.0]))                   # how much being usual, and saying what is meant
+        for m in (self.place[2], self.ask, self.spoken):
+            nn.init.zeros_(m.weight)
+            nn.init.zeros_(m.bias)
+
+    def forward(self, b: Batch):
+        """-> [nodes, (log-odds of standing after its head, nearness if before, nearness if after)], [forms] scores, [nodes] log-odds of being said"""
+        x, odds = b.x, b.odds
+        if not self.counts:
+            at = len(TAGS) + len(RELATIONS) + FACTS + 2
+            x, odds = torch.cat([x[:, :at], torch.zeros_like(x[:, at:at + 3]), x[:, at + 3:-1], torch.zeros_like(x[:, -1:])], 1), torch.zeros_like(odds)
+        h, has = F.relu(self.inp(x)), (b.up >= 0)
+        kid, head = torch.nonzero(has)[:, 0], b.up[has]
+        for lin, norm in zip(self.near, self.norm):
+            under = torch.zeros_like(h).index_add_(0, head, h[kid])
+            over = torch.zeros_like(h).index_add_(0, kid, h[head])
+            h = norm(h + self.drop(F.relu(lin(torch.cat([h, over, under], 1)))))
+        over = torch.zeros_like(h).index_add_(0, kid, h[head])
+        odds = self.by_count * odds
+        place = self.place(torch.cat([h, over], 1)) + odds[:, :3]
+        forms = (self.ask(h)[b.of] * self.form(b.says)).sum(1) / 8 + self.by_form[0] * b.prior - self.by_form[1] * b.off_by
+        return place, forms, self.spoken(h)[:, 0] + odds[:, 3]
+
+
+# --------------------------------------------------------------------------- tree -> sentence
+@dataclass
+class Said:
+    text: str
+    weight: float               # share of the ways looked at
+    words: List[str] = field(default_factory=list)
+    nodes: List[Node] = field(default_factory=list)
+
+
+def _helper(lang: str, want: Dict[str, float]) -> Optional[Dict[str, float]]:
+    """The point of the helper verb of the language that says most of what is wanted, or none if none says any of it."""
+    ways = [sig for w, pos, sig in _function_words(lang) if VERBAL[1] in pos] + list(_as_helper(lang).values())
+    best = min(ways, key=lambda sig: _apart(want, sig), default=None)
+    return best if best is not None and _apart(want, best) < _apart(want, {}) else None
+
+
+class Decoder:
+    def __init__(self, net: Optional[SayNet] = None):
+        self.net = (SayNet() if net is None else net).eval()
 
     @classmethod
-    def load(
-        cls,
-        orderer_ckpt: Optional[str | Path] = None,
-        usvs=None,
-        grammar=None,
-        lang: str = "en",
-        lexicon_dir: Optional[Path] = DEFAULT_LEXICON_DIR,
-        open_lexicon_path: Optional[Path] = DEFAULT_OPEN_LEXICON,
-    ) -> "NaomiDecoder":
-        if usvs is None:
-            usvs = _sense_space()
-        ckpt = Path(orderer_ckpt) if orderer_ckpt is not None else DEFAULT_ORDERER_CKPT
-        ord_obj = Orderer.load(str(ckpt), usvs=usvs) if ckpt.exists() else None
-        if ord_obj is None:
-            warnings.warn(f"No trained orderer at {ckpt}: composed answers use grammar order only, "
-                          "which scrambles longer answers.", RuntimeWarning, stacklevel=2)
-        return cls(
-            orderer=ord_obj,
-            usvs=usvs,
-            grammar=grammar,
-            lang=lang,
-            lexicon_dir=lexicon_dir,
-            open_lexicon_path=open_lexicon_path,
-        )
+    def load(cls, path) -> "Decoder":
+        ck = torch.load(path, map_location="cpu", weights_only=False)
+        net = SayNet(**ck["config"])
+        net.load_state_dict(ck["state"])
+        return cls(net)
 
-    def _open_index(self) -> Dict[Tuple[str, str], List[Tuple[str, Tuple[str, ...]]]]:
-        if self._open_idx is None:
-            self._open_idx = _load_open_reverse_index(self.open_lexicon_path)
-        return self._open_idx
+    def spoken(self, tree: Tree, lang: str, of: str) -> Tuple[Sentence, List[Node]]:
+        """What of the tree is to be said, and how far its form says it: undoes ``TreeEncoder._finish``, which put into the form of a word what
+        helper verbs say, and beside it what no word says."""
+        lex, nodes, rows, degrees = Lexicon(lang), [], [], list(language(lang)["degree"].values())
+        forces = {meaning_of(f)[1]: k for k, f in enumerate(FORCES) if f}
 
-    def _axis_index(self) -> Dict[str, int]:
-        u = self.usvs
-        idx = getattr(u, "_axis_index", None)
-        if idx is None:
-            idx = {a: i for i, a in enumerate(u.axes)}
-        return idx
-
-    def _dims_from_vector(self, vec: np.ndarray) -> Dict[str, float]:
-        axes = self.usvs.axes
-        nz = np.flatnonzero(vec)
-        return {axes[int(i)]: float(vec[int(i)]) for i in nz if not axes[int(i)].startswith(_OPEN_AXIS_PREFIXES)}
-
-    def _morph_dims_from_vector(self, vec: np.ndarray) -> Dict[str, float]:
-        ai = self._axis_index()
-        out: Dict[str, float] = {}
-        for ax in _MORPH_AXES:
-            j = ai.get(ax)
-            if j is not None:
-                v = float(vec[j])
-                if v > 0.0:
-                    out[ax] = v
-        return out
-
-    def _is_open_vector(self, vec: np.ndarray) -> bool:
-        axes = self.usvs.axes
-        for i in np.flatnonzero(vec):
-            if axes[int(i)].startswith(_OPEN_AXIS_PREFIXES):
-                return True
-        return False
-
-    def _sense_dims(self, sid: str) -> Dict[str, float]:
-        u = self.usvs
-        try:
-            sig = u.sense_signature(sid)
-            if sig:
-                return sig
-        except AttributeError:
-            pass
-        try:
-            d = u.sense_dense(sid)
-        except AttributeError:
-            d = None
-        if d is not None:
-            return {u.axes[int(i)]: float(d[int(i)]) for i in np.flatnonzero(d)}
-        return {}
-
-    def _sense_lemmas_for(self, sid: str) -> List[str]:
-        u = self.usvs
-        try:
-            sidx = u._sense_index
-            lemmas_tbl = u.sense_lemmas
-        except AttributeError:
-            return []
-        if sidx is not None and lemmas_tbl is not None and sid in sidx:
-            return list(lemmas_tbl[sidx[sid]])
-        return []
-
-    def _realize_closed_class(
-        self,
-        target_dims: Dict[str, float],
-        pos: str,
-        subtypes: Sequence[str],
-        sense_id: Optional[str] = None,
-    ) -> Optional[str]:
-        if self.lexicon_dir is None or not target_dims:
-            return None
-        readings = _load_closed_readings(self.lexicon_dir, self.lang)
-        if not readings:
-            return None
-        fn_lemmas = set(self._sense_lemmas_for(sense_id)) if sense_id else set()
-        sub_set = set(subtypes)
-
-        best_key = None
-        best_word = None
-        for word, entry_idx, tag, rpos, rsubs, rdims in readings:
-            all_ax = set(target_dims) | set(rdims)
-            dist2 = sum((target_dims.get(ax, 0.0) - rdims.get(ax, 0.0)) ** 2 for ax in all_ax)
-            pos_miss = 0 if (not pos or pos in rpos or pos == tag) else 1
-            sub_overlap = -len(sub_set & set(rsubs))
-            lem_miss = 0 if (fn_lemmas and word in fn_lemmas) else 1
-            key = (pos_miss, round(dist2, 6), sub_overlap, lem_miss, entry_idx)
-            if best_key is None or key < best_key:
-                best_key = key
-                best_word = word
-        return best_word
-
-    def _nearest_open_sense(
-        self,
-        vec: np.ndarray,
-        pos: str,
-        exclude_senses: Sequence[str] = (),
-    ) -> Optional[str]:
-        u = self.usvs
-        built = _open_synset_matrix(u)
-        if built is None:
-            return None
-        mat, row_sids, open_cols = built
-        q = vec[open_cols].astype(np.float32)
-        qn = float(np.linalg.norm(q))
-        if qn <= 1e-8:
-            return None
-        scores = mat @ (q / qn)
-        excl = set(exclude_senses)
-        wn_pos = _WN_POS.get(pos)
-        if wn_pos:
-            allowed_p = ("a", "s") if wn_pos == "a" else (wn_pos,)
-            best_i = -1
-            best_s = -2.0
-            for k in np.argsort(-scores, kind="stable")[:64]:
-                sid = u.sense_ids[row_sids[int(k)]]
-                if sid in excl:
+        def go(n: Node, up: int, rel: str, force: int) -> None:
+            silent = [c for c in n.children if c.implied is not None]
+            if n.implied is not None and tuple(n.senses) in forces and any(c.implied is None for c in n.children):      # (I want) you open the door
+                for c in n.children:
+                    if c.implied is None:
+                        go(c, up, rel, forces[tuple(n.senses)])
+                return
+            said = np.zeros(SAID, dtype=np.float32)
+            tag, f = TAG_ID.get(n.originally or n.pos, TAG_ID["X"]), lex.forms(n, of)
+            ours = [x for x in n.senses if x.startswith(FN_PREFIX)]
+            for d, v in (_sense_space().sense_signature(ours[0]) if ours and TAGS[tag] in VERBAL else n.form).items():     # "was" has its time on its own point
+                if d in FORM_DIMS:
+                    said[FORM_DIMS.index(d)] = v
+            extra = None
+            if TAGS[tag] in VERBAL and n.form and not ours:
+                got = said_by(f.says, tag)
+                best = got[int(((got - said[:len(FORM_DIMS)]) ** 2).sum(1).argmin())]
+                left = {d: v for d, v in n.form.items() if d not in FORM_DIMS or abs(best[FORM_DIMS.index(d)] - v) > SHORT}
+                extra = _helper(lang, left) if left else None
+                if extra:                       # the helper says it, not the verb
+                    said[:len(FORM_DIMS)] = 0.0
+            more = {}
+            for c in silent:
+                if c.rel == R_SPECIFIES and TAGS[tag] in GRADED:        # "taller" is "tall" and "more"
+                    word = min(degrees, key=lambda w: _apart(_sense_space().sense_signature(c.senses[0]), _point(lang, w)))
+                    d = degrees.index(word)
+                    if f.says[:, DEGREES[d]].max() > SHORT:
+                        said[len(FORM_DIMS) + d] = 1.0
+                    else:                       # "más alto"
+                        more[id(c)] = word
+                elif tuple(c.senses) in forces:
+                    force = forces[tuple(c.senses)]
+            said[len(FORM_DIMS) + len(DEGREES) + force] = 1.0
+            me = len(rows)
+            nodes.append(n)
+            rows.append((tag, RELATIONS.index(rel) if rel in RELATIONS else 0, up, said, n.kind == KIND_NAME, f, n.implied is not None))
+            if extra:
+                go(Node(R_MODIFIES, "", None, "", VERBAL[1], senses=[]), me, R_MODIFIES, 0)
+                rows[-1] = (*rows[-1][:5], lex.by_point(extra, VERBAL[1]), rows[-1][6])
+            for c in n.children:
+                if tuple(c.senses) in forces and c.implied is not None:
                     continue
-                parts = sid.rsplit(".", 2)
-                if len(parts) == 3 and parts[1] in allowed_p:
-                    return sid
-                if best_i < 0:
-                    best_i = int(k)
-                    best_s = float(scores[k])
-            return u.sense_ids[row_sids[best_i]] if best_i >= 0 and best_s > -1.0 else None
-        for k in np.argsort(-scores, kind="stable")[:64]:
-            sid = u.sense_ids[row_sids[int(k)]]
-            if sid not in excl:
-                return sid
-        top = int(np.argmax(scores))
-        return u.sense_ids[row_sids[top]]
+                if c.implied is not None and c.rel != R_SUBJECT and id(c) not in more:
+                    continue
+                go(c, me, c.rel, 0)
+                if id(c) in more:
+                    rows[-1] = (*rows[-1][:5], Forms([more[id(c)]], np.ones(1, dtype=np.float32), np.zeros((1, len(SAYS)), dtype=np.float32)), False)
+        go(tree.root, -1, RELATIONS[0], 0)
+        tag, rel, up, said, name, forms, unsaid = zip(*rows)
+        return Sentence(np.array(tag), np.array(rel), np.array(up), np.stack(said), np.array(name, dtype=np.float32), list(forms), lang, np.array(unsaid, dtype=np.float32)), nodes
 
-    def _lemma_for_sense(self, sid: str, hint: str = "") -> str:
-        lemmas = [l.lower() for l in self._sense_lemmas_for(sid)]
-        if hint and hint.lower() in lemmas:
-            return hint.lower()
-        head = sid.rsplit(".", 2)[0].lower() if "." in sid else sid.lower()
-        if lemmas:
-            singles = [l for l in lemmas if "_" not in l]
-            if head in singles:
-                return head
-            if singles:
-                return singles[0]
-            return lemmas[0].replace("_", " ")
-        return hint.lower() if hint else head.replace("_", " ")
+    @torch.no_grad()
+    def say(self, tree: Tree, lang: str = "en", of: Optional[str] = None, k: int = 1) -> List[Said]:
+        """The likeliest sentences for the tree in ``lang``, best first: the best, and it with one thing said otherwise. ``of``: the language that the
+        tree was read in."""
+        s, nodes = self.spoken(tree, lang, lang if of is None else of)
+        b = Batch([s])
+        place, form, spoken = (v.numpy() for v in self.net(b))
+        after, near = place[:, 0] > 0, place[:, 1:]
+        pick, ways = np.zeros(len(nodes), dtype=int), []
+        for i, f in enumerate(s.forms):
+            if len(f.words) > 1:
+                sc = form[b.start[i]:b.start[i] + len(f.words)]
+                top = np.argsort(-sc, kind="stable")
+                pick[i] = top[0]
+                ways += [(float(sc[top[0]] - sc[j]), "form", i, int(j)) for j in top[1:k]]
+        ways += [(abs(float(place[i, 0])), "side", i, not after[i]) for i in range(len(nodes)) if s.up[i] >= 0]
+        silent = s.unsaid.astype(bool) & (spoken < 0)
+        ways += [(abs(float(spoken[i])), "said", i, not silent[i]) for i in np.flatnonzero(s.unsaid)]
+        out: Dict[str, Said] = {}
+        for cost, what, i, v in [(0.0, "", 0, 0), *sorted(ways, key=lambda w: w[0])]:
+            a, p, q = after.copy(), pick.copy(), silent.copy()
+            if what:
+                {"form": p, "side": a, "said": q}[what][i] = v
+            order = [j for j in put_in_order(s.up, a, near) if not q[j]]
+            words = [s.forms[j].words[p[j]] for j in order]
+            text = written(words, lang)
+            out.setdefault(text, Said(text, math.exp(-cost), words, [nodes[j] for j in order]))
+            if len(out) >= k:
+                break
+        total = sum(x.weight for x in out.values())
+        for x in out.values():
+            x.weight = round(x.weight / total, 4)
+        return list(out.values())
 
-    def _inflect(
-        self,
-        lemma: str,
-        pos: str,
-        target_morph: Dict[str, float],
-        morph_subs: Sequence[str],
-    ) -> str:
-        if not target_morph:
-            return lemma
-        cands = list(self._open_index().get((lemma, pos), ()))
-        if not cands:
-            return lemma
-        morph_set = set(morph_subs)
-        best_score = None
-        best_words: List[str] = []
-        for word, subs in cands + [(lemma, ())]:
-            cdims = morphology_dims_for(subs)
-            all_ax = set(target_morph) | set(cdims)
-            dist2 = sum((target_morph.get(ax, 0.0) - cdims.get(ax, 0.0)) ** 2 for ax in all_ax)
-            exact_miss = 0 if (morph_set and set(subs) == morph_set) else 1
-            sc = (round(dist2, 6), exact_miss)
-            if best_score is None or sc < best_score:
-                best_score = sc
-                best_words = [word]
-            elif sc == best_score and word not in best_words:
-                best_words.append(word)
 
-        if best_score is not None and best_score[0] > 0.25:
-            return lemma
-        if len(best_words) > 1:
-            exc = _wn_exceptions(_WN_POS.get(pos))
-            irreg = [w for w in best_words if lemma in exc.get(w, ())]
-            if irreg:
-                best_words = irreg
-        if len(best_words) == 1:
-            return best_words[0]
-        return lemma
+SHORT = 0.3                     # what a form leaves unsaid of what is meant, before a helper says it
 
-    def realize_node(
-        self,
-        node: Node,
-        *,
-        preserve_tokens: bool = False,
-        vector: Optional[np.ndarray] = None,
-        exclude_senses: Sequence[str] = (),
-    ) -> str:
-        """Realize a single ``Node`` as a surface word without hardcoded word lists."""
-        if preserve_tokens or node.kind == KIND_NAME:
-            return node.token
 
-        if vector is not None:
-            vec = vector
+def put_in_order(up: np.ndarray, after: np.ndarray, near: np.ndarray) -> List[int]:
+    kids = defaultdict(list)
+    for i, h in enumerate(up.tolist()):
+        kids[h].append(i)
+    out: List[int] = []
+
+    def go(i: int) -> None:
+        for side in (False, True):
+            ks = sorted((c for c in kids[i] if bool(after[c]) == side), key=lambda c: near[c, int(side)], reverse=side)
+            if side:
+                out.append(i)
+            for c in ks:
+                go(c)
+    go(kids[-1][0])
+    return out
+
+
+@lru_cache(maxsize=None)
+def _writing(lang: str) -> dict:
+    with open(REPO / "quantum_parser" / "lexicons" / f"{lang}.json", encoding="utf-8") as f:
+        w = json.load(f).get("writing", {})
+    return {"together": {tuple(v): k for k, v in w.get("written_together", {}).items()}, "endings": set(w.get("endings", ()))}
+
+
+def written(words: Sequence[str], lang: str) -> str:
+    """As the language is written: "de el" as "del", "did n't" as "didn't"."""
+    w, out = _writing(lang), []
+    for x in filter(None, words):
+        if out and (out[-1], x) in w["together"]:
+            out[-1] = w["together"][out[-1], x]
+        elif out and x in w["endings"]:
+            out[-1] += x
         else:
-            try:
-                vec = node.vector
-            except AttributeError:
-                vec = None
-        sid = node.sense or (node.senses[0] if node.senses else None)
-
-        # 1. Closed-class sense ("fn.*") or pure Block-A vector
-        closed_pos = node.originally or node.pos
-        if sid is not None and sid.startswith(FN_PREFIX):
-            dims = self._dims_from_vector(vec) if vec is not None else self._sense_dims(sid)
-            word = self._realize_closed_class(dims, closed_pos, node.subtypes, sense_id=sid)
-            if word is not None:
-                return word
-            lemmas = self._sense_lemmas_for(sid)
-            if lemmas:
-                return lemmas[0]
-        if sid is None and vec is not None and not self._is_open_vector(vec):
-            dims = self._dims_from_vector(vec)
-            word = self._realize_closed_class(dims, closed_pos, node.subtypes)
-            if word is not None:
-                return word
-
-        # 2. Open-class WordNet sense or Block-B/C vector
-        if sid is None and vec is not None:
-            sid = self._nearest_open_sense(vec, node.pos, exclude_senses=exclude_senses)
-
-        lemma = self._lemma_for_sense(sid, hint=node.lemma) if sid is not None else (node.lemma or node.token)
-        if not lemma:
-            return node.token
-
-        morph_subs = [s for s in node.subtypes if s in MORPHOLOGY_SUBTYPE_DIMS]
-        if morph_subs:
-            target_morph = morphology_dims_for(morph_subs)
-        elif vec is not None:
-            target_morph = self._morph_dims_from_vector(vec)
-        else:
-            target_morph = {}
-
-        return self._inflect(lemma, node.pos, target_morph, morph_subs)
-
-    def decode_tree(
-        self,
-        tree: Tree,
-        *,
-        preserve_tokens: bool = False,
-        node_vectors: Optional[Dict[int, np.ndarray]] = None,
-        exclude_senses: Sequence[str] = (),
-    ) -> DecodedText:
-        """Order ``tree`` and realize its surface tokens into :class:`DecodedText`."""
-        real = [n for n, _, _ in walk(tree.root) if n.token_index is not None]
-        if any(d.get(_K_SOURCE_ORDER) for d in tree.diagnostics):
-            # Copied from one sentence: its order and word forms are already right.
-            ordered = sorted(real, key=lambda n: n.token_index)
-            preserve_tokens = True
-        elif len(real) <= 1:
-            ordered = real
-        elif self.orderer is not None:
-            ordered = self.orderer.order_tree(tree, table=self.grammar)
-        elif self.grammar is not None:
-            ordered = _grammar_order_nodes(tree, self.grammar)
-        else:
-            ordered = sorted(real, key=lambda n: (n.token_index is None, n.token_index))
-
-        tokens: List[str] = []
-        for n in ordered:
-            vec = None
-            if node_vectors is not None:
-                vec = node_vectors.get(id(n))
-                if vec is None and n.token_index is not None:
-                    vec = node_vectors.get(n.token_index)
-            tok = self.realize_node(n, preserve_tokens=preserve_tokens, vector=vec, exclude_senses=exclude_senses)
-            if tok:
-                tokens.append(tok)
-        return DecodedText(text=" ".join(tokens), tokens=tokens, nodes=ordered)
+            out.append(x)
+    return " ".join(out)

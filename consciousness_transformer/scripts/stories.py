@@ -264,6 +264,7 @@ def main():
     ap.add_argument("--part", nargs="*", default=["dev", "train"])
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--share", default="", help="K/N: only every N-th story from the K-th on, to read on several machines; put together with --join")
+    ap.add_argument("--backwards", action="store_true", help="from the last story on: so two machines can meet in the middle")
     ap.add_argument("--join", nargs="*", default=[], help="the .part files made with --share, in one")
     ap.add_argument("--helpers", type=int, default=2)
     ap.add_argument("--show", default="")
@@ -275,6 +276,8 @@ def main():
             for part in a.part:
                 k, n = map(int, a.share.split("/")) if a.share else (0, 1)
                 todo = list(jobs(Path(a.read), part))[k::n][:a.limit or None]
+                if a.backwards:
+                    todo.reverse()
                 got[part] = [x for p, x in done if p == part]
                 had = {x[0] for x in got[part]}
                 for x in pool.imap_unordered(_read_story, [j for j in todo if j[0] not in had]):
