@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import pickle
 import random
 import re
@@ -25,6 +26,7 @@ import sys
 import time
 import warnings
 from collections import Counter
+from functools import lru_cache
 from multiprocessing import Pool
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -97,6 +99,13 @@ def _top(n):
     return ""                       # nothing to look for in the story
 
 
+def not_said(q: Tree, words: Sequence[str]) -> List[str]:
+    """The words that answer, without those that the question says itself: "What did the queen pretend to be?" "The queen pretended to be
+    ill": ill, not pretended. Where nothing is left there is no word to point at (one question in thirty-five)."""
+    said = {n.lemma for n, _d, _p in walk(q.root)}
+    return [w for w in words if w not in said]
+
+
 def jobs(folder: Path, part: str, least: int = 0):
     base = folder / "data-by-train-split"
     for f in sorted((base / "section-stories" / PARTS[part]).glob("*.csv")):
@@ -149,6 +158,7 @@ class Stories:
         """Every question people asked; some of them asked of a part of the story that does not have the answer."""
         _name, sections, qs = story
         for (q, _s), where, words in qs:
+            words = not_said(q, words)          # none left: no tree has one of none, and it is left out below
             trees = [t for w in where for t in sections[w]]
             if not any(n.lemma in words for t in trees for n, _d, _p in walk(t[0].root)):
                 continue                        # the answer is not a word of the story: nothing to point at
@@ -162,6 +172,7 @@ class Stories:
         _name, sections, qs = story
         trees = [t for s in sections.values() for t in s]
         for (q, _s), _where, words in qs:
+            words = not_said(q, words)
             if any(n.lemma in words for t in trees for n, _d, _p in walk(t[0].root)):
                 yield self.make(trees, q, words), q, words
 
@@ -194,12 +205,56 @@ class Stories:
 
 def usual_guess(g) -> int:
     """What a reader without understanding would say: the name or noun that takes part most often in the story."""
-    from naomi.mind import REL_ID
+    return guesses(g)["commonest"]
+
+
+@lru_cache(maxsize=None)
+def _content(word: str, name: bool) -> bool:
     from naomi.words import GIVEN
-    part = {REL_ID[r] for r in TAKES_PART}
-    c = Counter(int(i) for k, (i, r, s, a) in enumerate(zip(g.ident, g.rel, g.stmt, g.asked)) if s >= 0 and not a and r in part
-                and "f" not in GIVEN.of("en").entry(g.words[k]))
-    return next((k for k, w in enumerate(g.ident) if c and w == c.most_common(1)[0][0]), 0)
+    return name or "f" not in GIVEN.of("en").entry(word)
+
+
+def guesses(g) -> Dict[str, int]:
+    """Words that can be pointed at without understanding anything. "New": not a word of the question, for people seldom ask for what they
+    have just said. "Nearest": from the statement that shares most with the question, rare words counting more."""
+    from naomi.mind import REL_ID
+    part, n = {REL_ID[r] for r in TAKES_PART}, len(g.words)
+    told = [k for k in range(n) if g.stmt[k] >= 0 and not g.asked[k] and _content(g.words[k], bool(g.name[k]))]
+    asked = {int(g.ident[k]) for k in range(n) if g.asked[k] and _content(g.words[k], bool(g.name[k]))}
+    takes = [k for k in told if g.rel[k] in part]
+    where: Dict[int, set] = {}
+    for k in told:
+        where.setdefault(int(g.ident[k]), set()).add(int(g.stmt[k]))
+    much = Counter()
+    for i in asked & set(where):
+        for s in where[i]:
+            much[s] += math.log(1 + (1 + len(set(g.stmt.tolist()))) / len(where[i]))
+    near = max(much, key=lambda s: (much[s], -s), default=-2)
+
+    def most(ks):
+        c = Counter(int(g.ident[k]) for k in ks)
+        return next((k for k in ks if g.ident[k] == c.most_common(1)[0][0]), 0) if c else 0
+    new = (lambda ks: [k for k in ks if int(g.ident[k]) not in asked])
+    return {"commonest": most(takes), "commonest new": most(new(takes)), "commonest new name": most([k for k in new(takes) if g.name[k]]),
+            "first new": next(iter(new(told)), 0), "nearest new": next(iter(new([k for k in told if g.stmt[k] == near])), 0),
+            "nearest new, takes part": next(iter(new([k for k in takes if g.stmt[k] == near])), 0)}
+
+
+def stories_read(path: str, mend: bool = False) -> list:
+    """[(part, story)] of a file that is written story by story; one that broke off in the middle of a story gives those before it.
+    ``mend``: the broken end is cut off, for what is written after it could not be read again."""
+    out, good = [], 0
+    if Path(path).exists():
+        with open(path, "r+b" if mend else "rb") as f:
+            while True:
+                try:
+                    out.append(pickle.load(f))
+                    good = f.tell()
+                except (EOFError, pickle.UnpicklingError):
+                    break
+            if mend:
+                f.truncate(good)
+    return out
 
 
 def main():
@@ -208,18 +263,30 @@ def main():
     ap.add_argument("--out", default="/tmp/stories.pkl")
     ap.add_argument("--part", nargs="*", default=["dev", "train"])
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--share", default="", help="K/N: only every N-th story from the K-th on, to read on several machines; put together with --join")
+    ap.add_argument("--join", nargs="*", default=[], help="the .part files made with --share, in one")
     ap.add_argument("--helpers", type=int, default=2)
     ap.add_argument("--show", default="")
     a = ap.parse_args()
     if a.read:
-        t0, got = time.time(), {}
+        t0, got, done = time.time(), {}, stories_read(a.out + ".part", mend=True)
+        safe = open(a.out + ".part", "ab")
         with Pool(a.helpers) as pool:
             for part in a.part:
-                todo = list(jobs(Path(a.read), part))[:a.limit or None]
-                got[part] = list(pool.imap_unordered(_read_story, todo))
+                k, n = map(int, a.share.split("/")) if a.share else (0, 1)
+                todo = list(jobs(Path(a.read), part))[k::n][:a.limit or None]
+                got[part] = [x for p, x in done if p == part]
+                had = {x[0] for x in got[part]}
+                for x in pool.imap_unordered(_read_story, [j for j in todo if j[0] not in had]):
+                    got[part].append(x)
+                    pickle.dump((part, x), safe, protocol=5), safe.flush()          # a story that is read stays read, whatever happens
                 print(part, len(got[part]), "stories", sum(len(s) for _n, x, _q in got[part] for s in x.values()), "statements",
                       sum(len(q) for _n, _x, q in got[part]), f"questions {time.time() - t0:.0f}s", flush=True)
         pickle.dump(got, open(a.out, "wb"), protocol=5)
+    if a.join:
+        all_ = {(p, x[0]): x for f in a.join for p, x in stories_read(f)}
+        pickle.dump({k: [x for (p, _n), x in sorted(all_.items()) if p == k] for k in a.part}, open(a.out, "wb"), protocol=5)
+        print(len(all_), "stories")
     if a.show:
         from naomi.mind import Grapher, answers_of
         from naomi.reader import _sense_space

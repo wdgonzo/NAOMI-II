@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import gzip
 import re
-import unicodedata
 import json
 import math
 from dataclasses import dataclass, field
@@ -93,7 +92,6 @@ class Word:
         return self.options[0].tag != _PUNCT_POS
 
 
-_ROMAN = re.compile("M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")
 
 
 def _signs(lang: str) -> Dict[str, str]:
@@ -269,10 +267,8 @@ COUNTED = "x-"
 _OPEN = ("NOUN", "VERB", "ADJ", "ADV")
 _NAME, _NUMBER = "PROPN", "NUM"
 _ANYTHING = (*_OPEN, "INTJ", "X")        # what a word that nobody knows may be; X: a word of another language
-_SIGNS = "&+=%$€£@#<>~°§×÷−"
-_ALSO = {"DET": ("PRON", "NUM"), "PRON": ("DET",), "AUX": ("VERB",), "ADP": ("ADV", "SCONJ"), "SCONJ": ("ADV", "ADP", "CCONJ", "INTJ"), "ADV": ("ADJ", "INTJ"),
-         "CCONJ": ("ADV", "SCONJ", "ADP", "INTJ"), "PROPN": ("INTJ",), "PART": ("ADP", "SCONJ")}     # words of a closed class that stand alone or not
-_DASHES = "\u2013\u2014--\u2015\u2022\u00b7|/\u2026"
+_CLASSES = json.loads((CT_DIR / "data" / "word_classes.json").read_text(encoding="utf-8"))
+_SIGNS, _DASHES, _ALSO, _ROMAN = frozenset(_CLASSES["signs"]), frozenset(_CLASSES["dashes"]), _CLASSES["also"], re.compile(_CLASSES["roman"])
 POSSIBLE = 0.25                 # how much of a word's shares comes from the net that sees the form only
 OFFERED = 0.00003                 # a head with less than this share is not offered to the mind. What a word may BE is never left out: all that the wordnet has
 
@@ -346,7 +342,8 @@ class Batch:
     """``pick``: per sentence the option row chosen for each word, or None for all of them at once. ``langs``: per sentence the
     language whose grammar file counts, or a grammar table (training makes up word orders, see scripts/train_trees.py)."""
 
-    def __init__(self, items: Sequence[Numbers], points: Points, n_sub: int, langs: Sequence, meanings: bool = True):
+    def __init__(self, items: Sequence[Numbers], points: Points, n_sub: int, langs: Sequence, meanings: bool = True, device="cpu"):
+        self.device = device
         self.meanings = meanings                # a net that sees the form only has no use for them
         self.B, self.T = len(items), max(x.n for x in items)
         self.items, self.points, self.n_sub = items, points, n_sub
@@ -356,6 +353,7 @@ class Batch:
         self.node = torch.zeros(self.B, self.T, dtype=torch.bool)
         for b, x in enumerate(items):
             self.node[b, :x.n] = torch.from_numpy(x.node)
+        self.node = self.node.to(device)
 
     def inputs(self, pick: Optional[Sequence[np.ndarray]] = None):
         """-> tags [B,T,2*tags + order facts], subtypes [B,T,S], name [B,T,1], and the sparse meaning (word slot, axis, value)."""
@@ -387,8 +385,8 @@ class Batch:
                 off[slot[k]] += len(self.points.idx[p])
         starts = np.concatenate([[0], np.cumsum(off)[:-1]])
         cat = (lambda xs, t: torch.from_numpy(np.concatenate(xs)) if xs else torch.zeros(0, dtype=t))
-        return (torch.from_numpy(tags), torch.from_numpy(subs), torch.from_numpy(name), cat(ax, torch.long),
-                torch.from_numpy(starts), cat(val, torch.float32))
+        return tuple(x.to(self.device) for x in (torch.from_numpy(tags), torch.from_numpy(subs), torch.from_numpy(name), cat(ax, torch.long),
+                                                 torch.from_numpy(starts), cat(val, torch.float32)))
 
     def allowed(self, pick: Sequence[np.ndarray]) -> torch.Tensor:
         """[B, T dependent, T head, relations] as the grammar of each sentence's language has it."""
@@ -400,7 +398,7 @@ class Batch:
         out = np.empty((self.B, self.T, self.T, len(RELATIONS)), dtype=np.float32)
         for b, g in enumerate(self.tables):
             out[b] = g[head[b], dep[b], side[0]]
-        return torch.from_numpy(out)
+        return torch.from_numpy(out).to(self.device)
 
 
 def gap_ids(T: int) -> torch.Tensor:
@@ -506,7 +504,15 @@ class Reading:
 class TreeEncoder:
     def __init__(self, net: TreeNet, sub_id: Dict[str, int], usvs, meta: Optional[dict] = None):
         self.net, self.sub_id, self.points, self.meta = net.eval(), sub_id, Points(usvs), meta or {}
+        self.device = "cpu"
         self.form: Optional["TreeEncoder"] = None       # a net that sees the form only: what is possible, beside what is likely
+
+    def to(self, device) -> "TreeEncoder":
+        self.device = device
+        self.net.to(device)
+        if self.form is not None:
+            self.form.to(device)
+        return self
 
     # ---- files: axes are saved by name, so a rebuilt USVS keeps what was learned on the axes it still has
     def save(self, path) -> None:
@@ -549,7 +555,7 @@ class TreeEncoder:
         lp = self.net.tags(bt.inputs(), bt.lens)[0]
         if other is not None:
             lp = torch.logaddexp(lp + math.log(1 - POSSIBLE), self.form.net.tags(other.inputs(), other.lens)[0] + math.log(POSSIBLE))
-        return lp.numpy()
+        return lp.cpu().numpy()
 
     @torch.no_grad()
     def shares(self, words: List[Word], lang: str = "en"):
@@ -568,26 +574,26 @@ class TreeEncoder:
                 p = pick.copy()
                 p[i] = r
                 picks.append(p), w.append(float(np.exp(lp[i, x.tag[r]] - lp[i, x.tag[pick[i]]])))
-        w = torch.tensor(w) / sum(w)
-        out, n = torch.zeros(x.n, 1 + x.n, len(RELATIONS)), len(picks)
+        w = torch.tensor(w, device=self.device) / sum(w)
+        out, n = torch.zeros(x.n, 1 + x.n, len(RELATIONS), device=self.device), len(picks)
         for net, f, part, name in [(self.net, self, 1.0 if self.form is None else 1 - POSSIBLE, lang)] + (
                 [] if self.form is None else [(self.form.net, self.form, POSSIBLE, counted_name(lang) if isinstance(lang, str) else lang)]):
             y = x if f is self else numbers(words, f.points, f.sub_id)
-            bt = Batch([y] * n, f.points, len(f.sub_id), [name] * n, not net.plain)
+            bt = Batch([y] * n, f.points, len(f.sub_id), [name] * n, not net.plain, self.device)
             allowed = bt.allowed(picks)
             H, arc = net.arcs(bt.inputs(picks), bt.lens, bt.node, allowed)
             p = arc.exp() * w[:, None, None]
             b, d, h = torch.nonzero((p > OFFERED / 100) & bt.node[:, :, None], as_tuple=True)
             out.index_put_((d, h), part * p[b, d, h][:, None] * net.rels(H, allowed, b, d, h).exp(), accumulate=True)
-        return out.numpy()
+        return out.cpu().numpy()
 
     def _batches(self, words, lang):
         x = numbers(words, self.points, self.sub_id)
-        bt = Batch([x], self.points, len(self.sub_id), [lang])
+        bt = Batch([x], self.points, len(self.sub_id), [lang], device=self.device)
         if self.form is None:
             return x, bt, None
         f = self.form
-        return x, bt, Batch([numbers(words, f.points, f.sub_id)], f.points, len(f.sub_id), [counted_name(lang) if isinstance(lang, str) else lang])
+        return x, bt, Batch([numbers(words, f.points, f.sub_id)], f.points, len(f.sub_id), [counted_name(lang) if isinstance(lang, str) else lang], device=self.device)
 
     def _heads(self, pick, bt: Batch, other):
         """(states, what the grammar allows, shares of the heads, log-shares by the net that knows the words)"""
@@ -596,7 +602,7 @@ class TreeEncoder:
         p = arc[0].exp()
         if other is not None:
             p = (1 - POSSIBLE) * p + POSSIBLE * self.form.net.arcs(other.inputs([pick]), other.lens, other.node, other.allowed([pick]))[1][0].exp()
-        return H, allowed, p.numpy(), arc
+        return H, allowed, p.cpu().numpy(), arc.cpu()
 
     # ---- sentence -> trees
     @torch.no_grad()
@@ -617,7 +623,7 @@ class TreeEncoder:
             H, allowed, offered, arc = self._heads(pick, bt, other)
             for heads in self._k_best(arc[0].numpy(), np.flatnonzero(x.node), k):
                 dep = sorted(heads)
-                r = self.net.rels(H, allowed, torch.zeros(len(dep), dtype=torch.long), torch.tensor(dep), torch.tensor([heads[i] for i in dep]))
+                r = self.net.rels(H, allowed, *(torch.tensor(q, device=self.device) for q in ([0] * len(dep), dep, [heads[i] for i in dep]))).cpu()
                 best, at = r.max(-1)
                 rels = {i: RELATIONS[int(a)] for i, a in zip(dep, at)}
                 score = lp + sum(float(arc[0, i, heads[i]]) for i in dep) + float(best.sum())
@@ -651,7 +657,8 @@ class TreeEncoder:
             for o in words[i].options:
                 t = TAG_ID[o.tag]
                 senses = book.held(o, words[i], lang)
-                if t != x.tag[pick[i]] and senses != list(own[i].senses) and (senses or o.tag == _NAME and not words[i].known):
+                a_name = o.kind == KIND_NAME != own[i].kind and o.tag != _PUNCT_POS        # that it is a name, without meanings, is a way to read it too
+                if t != x.tag[pick[i]] and (a_name or senses and senses != list(own[i].senses)):
                     own[i].also.append((round(float(kinds[i, t]), 5), o.lemma, senses))
 
     def _finish(self, tree: Tree, x: Numbers, pick, bt: Batch, lang: str, surface: bool) -> None:
@@ -661,9 +668,9 @@ class TreeEncoder:
         net = self.net if self.form is None else self.form.net          # what the form adds is asked of the net that sees the form only
         inp = bt.inputs([pick])
         H, _arc = net.arcs(inp, bt.lens, bt.node, bt.allowed([pick]))
-        zero = torch.zeros(x.n, dtype=torch.long)
-        kinds = net.implied(H, inp, zero, torch.arange(x.n)).exp().numpy()
-        force, passive, agent = net.said(H, inp, zero, torch.arange(x.n))
+        zero, each = torch.zeros(x.n, dtype=torch.long, device=self.device), torch.arange(x.n, device=self.device)
+        kinds = net.implied(H, inp, zero, each).exp().cpu().numpy()
+        force, passive, agent = (q.cpu() for q in net.said(H, inp, zero, each))
         force, passive, agent = force.exp().numpy(), torch.sigmoid(passive).numpy(), torch.sigmoid(agent).numpy()
         free = [x.n]                                            # the next number for a node that is not a word
 

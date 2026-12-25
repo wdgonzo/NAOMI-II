@@ -84,7 +84,7 @@ ALLOWED = {
     # naomi.mind / naomi.ask / naomi.memory: names of links, array and checkpoint keys, options of a run
     'args', 'no_writes', 'one_step', 'meanings', 'share', 'asked', 'mixed', 'own', 'thoughts', 'carry', 'around', 'close', 'dependent',
     'earlier', 'later', 'same_statement', 'same_word', 'sibling', 'tone', 'point', 'answers', 'lexicon', 'others', 'degree', 'sure', 'within',
-    'subjects', 'clauses', 'words', 'once', 'as_helper', 'back', 'also', 'open', 'compound', 'fixed', 'flat', 'frag', 'goeswith', 'languages', 'relations',
+    'dashes', 'roman', 'subjects', 'clauses', 'words', 'once', 'as_helper', 'back', 'also', 'open', 'compound', 'fixed', 'flat', 'frag', 'goeswith', 'languages', 'relations',
     # naomi.words: keys of the word files
     'bases', 'bases_again', 'bases_for_all', 'capitals', 'joint', 'looks_at', 'marks', 'new', 'participle',
     # 2026-12-23: relation names of the Universal Dependencies scheme, fields of a node, keys of the tables and of the checkpoint

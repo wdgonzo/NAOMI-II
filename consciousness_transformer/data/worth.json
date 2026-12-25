@@ -1,5 +1,6 @@
 {
- "_doc": "What an answer is worth: a row for what is said, a column for what is so, both in the order of the language files' answers (yes, no, maybe, not known). The loop learns how likely each is; this table says when that is enough to claim it, to guess, or to say that it does not know. A right claim is worth 1. normal: claims from .73, guesses from .29. careful: claims from .84, guesses from .51.",
+ "_doc": "What an answer is worth: a row for what is said, a column for what is so, both in the order of the language files' answers (yes, no, maybe, not known). The loop learns how likely each is; this table says when that is enough to claim it, to guess, or to say that it does not know. A right claim is worth 1. normal: claims from .73, guesses from .29. careful: claims from .84, guesses from .51. bold: claims from .45, else guesses. A mind with dials is trained on all between bold (0) and careful (1); the tables are then only what it is paid while it learns.",
  "normal": [[1, -1.5, -1.5, -1.5], [-1.5, 1, -1.5, -1.5], [0.5, -0.2, 1, -0.2], [0, 0, 0, 0]],
+ "bold": [[1, -0.3, -0.3, -0.3], [-0.3, 1, -0.3, -0.3], [0.5, 0.1, 1, 0.1], [0, 0, 0, 0]],
  "careful": [[1, -3, -3, -3], [-3, 1, -3, -3], [0.5, -0.5, 1, -0.5], [0, 0, 0, 0]]
 }

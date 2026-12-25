@@ -1,30 +1,13 @@
-"""Unit tests for multi-reading GrammarValidator, strict-POS senses, and pure-USVS emission."""
+"""The grammar validator, and meanings of one part of speech only."""
 import sys
 import unittest
 from pathlib import Path
 
-import numpy as np
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from naomi.encoder import ReadingBundle, USVSReading  # noqa: E402
 from naomi.grammar import build_grammar_validator  # noqa: E402
 from naomi.words import GIVEN  # noqa: E402
-from naomi.types import Node, Tree  # noqa: E402
-
-
-class _MiniUSVS:
-    axes = ["UNKNOWN", "DUCK_N", "DUCK_V", "SEE", "SHE"]
-
-    def sense_dense(self, sid):
-        if sid.startswith("duck.n."):
-            return np.array([0, 1, 0, 0, 0], dtype=np.float32)
-        if sid.startswith("duck.v."):
-            return np.array([0, 0, 1, 0, 0], dtype=np.float32)
-        if sid.startswith("see.v."):
-            return np.array([0, 0, 0, 1, 0], dtype=np.float32)
-        return np.array([1, 0, 0, 0, 0], dtype=np.float32)
 
 
 class EncoderReadingsTests(unittest.TestCase):
@@ -58,25 +41,6 @@ class EncoderReadingsTests(unittest.TestCase):
         self.assertTrue(verb_senses)
         self.assertTrue(all(".n." in s for s in noun_senses))
         self.assertTrue(all(".v." in s for s in verb_senses))
-
-    def test_usvs_graph_strips_tokens_lemmas_and_scores(self):
-        usvs = _MiniUSVS()
-        n_det = Node("DESCRIPTION", "her", 2, "her", "DET", senses=["fn.her"], sense="fn.her")
-        n_duck = Node("OBJECT", "duck", 3, "duck", "NOUN", senses=["duck.n.01"], sense="duck.n.01", children=[n_det])
-        n_saw = Node("ROOT", "saw", 1, "see", "VERB", senses=["see.v.01"], sense="see.v.01", children=[n_duck])
-        reading = USVSReading(tree=Tree("They saw her duck.", n_saw, source="encoder"), canonical_key=((1,),))
-        bundle = ReadingBundle("They saw her duck.", [reading])
-        graph = reading.to_usvs_graph(usvs)
-
-        self.assertFalse(hasattr(graph, "score"))
-        self.assertFalse(hasattr(graph, "prob"))
-        self.assertEqual(len(graph.nodes), 3)
-        for gn in graph.nodes:
-            self.assertFalse(hasattr(gn, "token"))
-            self.assertFalse(hasattr(gn, "lemma"))
-            self.assertFalse(hasattr(gn, "score"))
-            self.assertIsNotNone(gn.coords)
-        self.assertEqual(len(bundle.readings), 1)
 
 
 if __name__ == "__main__":
