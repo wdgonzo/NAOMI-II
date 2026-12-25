@@ -165,7 +165,7 @@ def test_a_word_of_many_shares_is_compared_as_few_points():
     noun, verb = (make_node("OBJECT", "watch", 1, p, strict_pos=True) for p in ("NOUN", "VERB"))
     seen = set()
     for k in range(200):
-        noun.also = [(0.001 + 0.002 * k, verb.lemma, list(verb.senses))]
+        noun.also = [(0.001 + 0.002 * k, verb.lemma, list(verb.senses), {})]
         rows, share, mixed = g.meaning(noun)
         assert len(rows) == len(noun.senses) + len(verb.senses) and abs(sum(share) - 1) < 1e-6
         assert abs(sum(share[len(noun.senses):]) - noun.also[0][0]) < 1e-6          # what it is given to choose from is exact

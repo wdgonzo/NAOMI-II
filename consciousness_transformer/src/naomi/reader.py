@@ -8,6 +8,7 @@ that a word of the language file has only the meanings given there, and which sp
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import math
@@ -90,12 +91,34 @@ def _bases(lang: str) -> dict:
         return json.load(f).get("base_forms", {})
 
 
+@lru_cache(maxsize=None)
+def _endings_of_bases(lang: str) -> dict:
+    path = CT_DIR.parent / _PARSER_DIR / _LEXICON_DIR / f"{lang}_bases.json.gz"
+    if not path.exists():
+        return {}
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return {_WN_POS[t]: d for t, d in json.load(f).items()}
+
+
+def _bases_by_ending(token: str, pos: str, lang: str) -> List[str]:
+    """Base forms of a word that was never counted: those that words with its ending have (the longest that gives one with a meaning), with at
+    least a tenth of the weight of the commonest."""
+    ends = _endings_of_bases(lang).get(pos, {})
+    for i in range(1, len(token) + 1):
+        got = [(n, token[:i] + e) for e, n in ends.get(token[i:], {}).items() if _wn_senses(token[:i] + e, pos, True, lang)]
+        if got:
+            return [w for n, w in sorted(got, key=lambda x: -x[0]) if n >= 0.1 * max(got)[0]]
+    return []
+
+
 @lru_cache(maxsize=50000)
 def _wn_lemmas(token: str, pos: Optional[str], lang: str = "en") -> Tuple[str, ...]:
     if _wordnet_of(lang) != "eng":
         tagger(lang)
         from src.parser.pos_tagger import forms
         found = [lem for t, lem, _n in forms(lang).get(token, ()) if pos in (None, _WN_POS.get(t), "v" if t == "AUX" else None)]
+        if pos and not any(_wn_senses(lem, pos, True, lang) for lem in found):
+            found += _bases_by_ending(token, pos, lang)
         return tuple(dict.fromkeys(found)) or (token,)
     try:
         from nltk.corpus import wordnet as wn
@@ -408,7 +431,7 @@ class Reader:
     def read_encoder(self, sentence: str, sentence_index=None) -> ReadResult:
         """The learned encoder's reading, with the other ways it sees to read the sentence."""
         t0 = time.perf_counter()
-        key = f"te7{self._which_encoder()}{self.surface}{self.lang}{self._names_key()}|{sentence}"
+        key = f"te8{self._which_encoder()}{self.surface}{self.lang}{self._names_key()}|{sentence}"
         if key not in self._cache:
             got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface)
             self._cache_put(key, {"trees": [[tree_to_dict(r.tree), r.prob] for r in got]})
