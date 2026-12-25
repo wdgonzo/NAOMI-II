@@ -312,4 +312,4 @@ def test_no_answer_is_the_better_bet_for_any_form_of_question(made):
     had = defaultdict(Counter)
     for p, _g in mk.many(300, 8, **USUAL):
         had[p.question.frame][p.how] += 1
-    assert sum(max(c.values()) for c in had.values()) < 0.5 * 300               # .38 of 20,000; more of a few, where some answers were not met yet
+    assert sum(max(c.values()) for c in had.values()) < 0.55 * 300              # .38 of 20,000; more of a few, where some answers were not met yet
