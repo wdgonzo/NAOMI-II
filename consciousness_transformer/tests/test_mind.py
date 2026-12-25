@@ -158,7 +158,7 @@ def test_stories_read_after_a_break_are_found_again(tmp_path):
 
 
 def test_a_word_of_many_shares_is_compared_as_few_points():
-    """All points are compared with all: the exact shares of its parts of speech must not make every single word of a story its own."""
+    """The exact shares of its parts of speech must not make every single word of a story a point of its own."""
     from naomi.mind import Grapher, answers_of
     from naomi.reader import make_node
     g = Grapher(_sense_space(), answers_of("en"))

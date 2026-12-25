@@ -259,13 +259,13 @@ def main():
             helpers.terminate()
             mine, tales = pickle.load(open(aside, "rb"))
             test.update(mine), aside.unlink()
-            points.usvs, points._pairs, points._there = None, None, None
+            points.usvs = None
             pickle.dump((test, easy, pool, tales, points), open(a.data, "wb"), protocol=5)
             print(f"{len(pool)} puzzles made in {time.time() - t0:.0f}s", flush=True)
             return
     tales = tales[:int(len(tales) * a.of_stories)]          # whole stories, in the order they were read
     coming = []
-    print(f"{len(tales)} questions about real stories, {len(points.compared)} words", flush=True)
+    print(f"{len(tales)} questions about real stories", flush=True)
     print(f"{len(pool)} puzzles, {sum(len(g.words) for g in pool) / len(pool):.0f} words each, {len(points.idx)} points; {time.time() - t0:.0f}s", flush=True)
     m = Mind(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only, once=a.once, back=a.back, dials=a.dials).to(a.device)
     if a.init:

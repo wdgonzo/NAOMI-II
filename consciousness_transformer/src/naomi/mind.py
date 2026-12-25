@@ -39,9 +39,6 @@ class Points:
         self.usvs, self.at = usvs, {None: 0}
         self.idx, self.val = [np.zeros(0, dtype=np.int64)], [np.zeros(0, dtype=np.float32)]
         self.sense: List[Optional[str]] = [None]    # the meaning that a row is the point of, in whatever form
-        self.compared = {0: 0}                      # row -> its place in ``pairs``, for the rows that whole words have
-        self._pairs: Optional[Tuple[np.ndarray, np.ndarray]] = None
-        self._there: Optional[tuple] = None         # the same on the device in use
         n = len(usvs.sense_ids)
         df = np.bincount(usvs.sense_axis_idx, minlength=len(usvs.axes)).astype(np.float64)
         self.weight = np.log((n + 1.0) / (df + 1.0)).astype(np.float32)         # an axis that few meanings lie on says more
@@ -85,43 +82,26 @@ class Points:
             self._new(key, np.array([a for a, _ in axes], dtype=np.int64), np.array([v for _, v in axes], dtype=np.float32))
         return self.at[key]
 
-    def compare(self, row: int) -> int:
-        self.compared.setdefault(row, len(self.compared))
-        return row
-
     def _new(self, key, idx, val) -> None:
         self.at[key] = len(self.idx)
         self.sense.append(key if isinstance(key, str) else self.sense[key[0]] if isinstance(key[0], int) else None)
         self.idx.append(np.asarray(idx, dtype=np.int64))
         self.val.append(np.asarray(val, dtype=np.float32))
 
-    def pairs(self) -> Tuple[np.ndarray, np.ndarray]:
-        """(closeness [R, R], share of the column's point that lies within the row's [R, R]) for all words known by now."""
-        n, old = len(self.compared), 0 if self._pairs is None else len(self._pairs[0])
-        if old < n:
-            from scipy import sparse
-            rows = list(self.compared)
-            ptr = np.concatenate([[0], np.cumsum([len(self.idx[r]) for r in rows])])
-            m = sparse.csr_matrix((np.concatenate([self.val[r] for r in rows]), np.concatenate([self.idx[r] for r in rows]), ptr), shape=(n, len(self.weight)))
-            w = m @ sparse.diags(self.weight)
-            size = np.sqrt(np.asarray(w.multiply(w).sum(1)).ravel()) + 1e-9
-            pos = w.maximum(0).tocsr()
-            on, whole = (m > 0).astype(np.float32).tocsr(), (np.asarray(pos.sum(1)).ravel() + 1e-9).astype(np.float32)
-            size, w, wt, pt = size.astype(np.float32), w.tocsr(), w.T.tocsr(), pos.T.tocsr()
-            close, within = np.empty((n, n), dtype=np.float16), np.empty((n, n), dtype=np.float16)       # half the room: there are as many words as in the stories
-            for lo in range(0, n, 1000):
-                hi = min(n, lo + 1000)
-                close[lo:hi] = (w[lo:hi] @ wt).toarray() / size[lo:hi, None] / size[None, :]
-                within[lo:hi] = (on[lo:hi] @ pt).toarray() / whole[None, :]
-            self._pairs = close, within
-        return self._pairs
-
-
-    def pairs_on(self, device) -> Tuple[torch.Tensor, torch.Tensor]:
-        now = self.pairs()
-        if self._there is None or self._there[0] is not now or self._there[1] != str(device):
-            self._there = now, str(device), tuple(torch.from_numpy(x).to(device) for x in now)
-        return self._there[2]
+    def alike(self, rows: Sequence[int], device="cpu") -> Tuple[torch.Tensor, torch.Tensor]:
+        """(closeness [R, R], share of the column's point that lies within the row's [R, R]) of these. Worked out when they are met: a table of
+        all with all would grow with the square of the vocabulary."""
+        size = np.array([len(self.idx[r]) for r in rows])
+        axes, at = np.unique(np.concatenate([self.idx[r] for r in rows]), return_inverse=True)
+        m = torch.zeros(len(rows), max(1, len(axes)), device=device)
+        m[torch.from_numpy(np.repeat(np.arange(len(rows)), size)).to(device), torch.from_numpy(at.reshape(-1)).to(device)] = torch.from_numpy(np.concatenate([self.val[r] for r in rows])).to(device)
+        with torch.autocast(torch.device(device).type, enabled=False):
+            on = (m > 0).float()
+            m[:, :len(axes)] *= torch.from_numpy(self.weight[axes]).to(device)
+            pos = m.clamp(min=0)
+            within = on @ pos.T / (pos.sum(1) + 1e-9)
+            m = m / (m.norm(dim=1, keepdim=True) + 1e-9)
+            return m @ m.T, within
 
 
 @dataclass
@@ -156,7 +136,7 @@ class Grapher:
 
     def __init__(self, usvs, answers: Sequence[Tuple[str, Dict[str, float]]]):
         self.points = Points(usvs)
-        self.answers = [(w, self.points.compare(self.points.lexicon(w, d))) for w, d in answers]
+        self.answers = [(w, self.points.lexicon(w, d)) for w, d in answers]
         self._open: Dict[tuple, tuple] = {}
 
     def part(self, lemma: str, senses: tuple, form: tuple) -> Tuple[tuple, tuple]:
@@ -182,12 +162,12 @@ class Grapher:
         if name or not n.senses and not form:           # most likely a name: like nothing, for all we know
             return rows, share, 0
         # For how like two words are, the parts of speech count in quarters: exact shares would make every single word of a story a point
-        # of its own, and all points are compared with all others.
+        # of its own, and there are tens of thousands of stories.
         rough = [(round(4 * q / total), p) for q, p in parts]
         if not any(q for q, _p in rough):
             rough = [(1, max(parts, key=lambda x: x[0])[1])]
         near = [(r, q * x) for q, (rs, ps) in rough if q for r, x in zip(rs, ps)]
-        return rows, share, self.points.compare(near[0][0] if len(near) == 1 else self.points.mix([r for r, _x in near], [x / sum(q for q, _p in rough) for _r, x in near]))
+        return rows, share, near[0][0] if len(near) == 1 else self.points.mix([r for r, _x in near], [x / sum(q for q, _p in rough) for _r, x in near])
 
     def __call__(self, story: Sequence[Tree], question: Tree) -> Graph:
         rows, nodes = [((), (), 0, 0, 0, 0, -1, -1, -1, "")], [None] * (1 + len(self.answers))
@@ -256,8 +236,8 @@ class Batch:
         self.meanings, self.share = to(inv.reshape(-1).astype(np.int64)), to(np.concatenate([g.share for g in gs]).astype(np.float32))
         self.whose = to(np.concatenate([g.whose.astype(np.int64) + k * N for k, g in enumerate(gs)]).astype(np.int64))              # its word, numbered through the batch
         self.rel, self.name, self.asked = to(pad("rel")), to(pad("name")), to(pad("asked"))
-        place = np.vectorize(points.compared.__getitem__, otypes=[np.int64])
-        mixed, parent, stmt, ident = to(place(pad("mixed"))), to(pad("parent", -1)), to(pad("stmt", -1)), to(pad("ident", -1))
+        met, mixed = np.unique(np.append(pad("mixed"), 0), return_inverse=True)            # the first is 0: a word like nothing
+        mixed, parent, stmt, ident = to(mixed.reshape(-1)[:-1].reshape(B, N).astype(np.int64)), to(pad("parent", -1)), to(pad("stmt", -1)), to(pad("ident", -1))
         # readings, numbered through the batch; edges with the place of their child and parent
         first = np.cumsum([0, *(len(g.of) for g in gs)])
         e = np.concatenate([np.concatenate([np.full((len(g.edges), 1), k), g.edges[:, :3], g.edges[:, 3:].astype(np.int64) + first[k]], 1) for k, g in enumerate(gs)]).astype(np.int64)
@@ -274,7 +254,7 @@ class Batch:
         up = parent[:, :, None] == torch.arange(N, device=device)
         some = (stmt[:, :, None] >= 0) & (stmt[:, None, :] >= 0)
         same = (lambda x: (x[:, :, None] == x[:, None, :]) & (x[:, :, None] >= 0))
-        close, within = points.pairs_on(device)
+        close, within = points.alike(met.tolist(), device)
         real = (mixed[:, :, None] > 0) & (mixed[:, None, :] > 0)
         pick = (mixed[:, :, None], mixed[:, None, :])
         near, inside = close[pick].float() * real, within[pick].float() * real

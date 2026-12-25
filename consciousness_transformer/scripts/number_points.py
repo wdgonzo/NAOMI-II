@@ -45,9 +45,7 @@ def main():
     names = [next(s.name() for s in wn.synsets(str(v), "n") if s.lexname() == "noun.quantity") if v not in (100, 1000, 10 ** 6, 10 ** 9) else {100: "hundred.n.01", 1000: "thousand.n.01", 10 ** 6: "million.n.01", 10 ** 9: "billion.n.01"}[v] for v in values]
 
     def close(rows):
-        at = [p.compared[p.compare(r)] for r in rows]
-        c, w = p.pairs()
-        return c[np.ix_(at, at)].astype(float), w[np.ix_(at, at)].astype(float)
+        return tuple(x.numpy().astype(float) for x in p.alike(rows))
     now, _ = close([p.row(s) for s in names])
     new, _ = close([p.lexicon("n", hill(v)) for v in values])
     i, j = np.triu_indices(len(values), 1)
