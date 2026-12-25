@@ -100,6 +100,15 @@ def told(path, graph, each, seed=0):
     return test, train
 
 
+def marked(path, graph):
+    """Paragraphs in which people marked how each word is to be read (scripts/marked.py --read train): to learn choosing from, nothing is asked."""
+    from marked import graphs
+    out = [g for docs in pickle.load(open(path, "rb"))["train"].values() for _d, g, _c in graphs(docs, graph)]
+    for g in out:
+        g.how = -1
+    return out
+
+
 MAKER = None
 
 
@@ -177,6 +186,7 @@ def main():
     ap.add_argument("--warm", type=int, default=20000)
     ap.add_argument("--keep-pool", action="store_true", help="no new puzzles while training")
     ap.add_argument("--stories", default="", help="real stories, read (scripts/stories.py --read): questions about them are mixed in")
+    ap.add_argument("--marked", default="", help="paragraphs with their readings marked (scripts/marked.py --read train), mixed in with the stories")
     ap.add_argument("--each", type=int, default=6, help="statements of a story part with something hidden")
     ap.add_argument("--of-stories", type=float, default=1.0, help="use only this part of the story questions: does more text help?")
     ap.add_argument("--share", type=float, default=0.4, help="how much of what it trains on is about real stories")
@@ -207,6 +217,7 @@ def main():
     else:
         test = panels(mk, a.test_size)
         mine, tales = told(a.stories, mk.graph, a.each) if a.stories else ({}, [])
+        tales += marked(a.marked, mk.graph) if a.marked else []
         mk.many(a.warm, 999, **USUAL)                   # every frame read once, every point known, before the helpers are copied
         if a.no_story:
             test = {k: [(p, mk.graph_of(p, [])) for p, _g in v] for k, v in test.items()}
@@ -284,7 +295,7 @@ def main():
             b = Batch(gs, points, a.device, torch.rand(len(gs), 2) if a.dials else None)
             with torch.autocast(a.device, dtype=torch.bfloat16 if half else torch.float16, enabled=a.device != "cpu"):
                 o = m(b, steps, answers, write)
-            loss, _each = m.loss(Out(*(x.float() for x in (o.how, o.what, o.stop, o.parts, o.tone)), ways=o.ways, redone=o.redone, says=o.says), b, a.thrift, honest=(YES, UNKNOWN) if a.honest else None, worth=worth)
+            loss, _each = m.loss(Out(*(x.float() for x in (o.how, o.what, o.stop, o.parts, o.tone)), ways=o.ways, means=o.means, redone=o.redone, says=o.says), b, a.thrift, honest=(YES, UNKNOWN) if a.honest else None, worth=worth)
             opt.zero_grad()
             fp16.scale(loss).backward()
             fp16.unscale_(opt)

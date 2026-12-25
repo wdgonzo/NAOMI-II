@@ -165,7 +165,7 @@ def test_a_word_of_many_shares_is_compared_as_few_points():
     noun, verb = (make_node("OBJECT", "watch", 1, p, strict_pos=True) for p in ("NOUN", "VERB"))
     seen = set()
     for k in range(200):
-        noun.also = [(0.001 + 0.002 * k, verb.lemma, list(verb.senses))]
+        noun.also = [(0.001 + 0.002 * k, verb.lemma, list(verb.senses), {})]
         rows, share, mixed = g.meaning(noun)
         assert len(rows) == len(noun.senses) + len(verb.senses) and abs(sum(share) - 1) < 1e-6
         assert abs(sum(share[len(noun.senses):]) - noun.also[0][0]) < 1e-6          # what it is given to choose from is exact
@@ -249,3 +249,30 @@ def test_dials_are_told_to_it_and_can_be_learned(made):
         belief, said = says(p, torch.full((49,), 0.8))
         pay = torch.einsum("as,bs->ba", W[0] + 0.8 * (W[1] - W[0]), belief)
         assert float((pay.max(-1).values - pay.gather(1, said.argmax(-1, keepdim=True))[:, 0]).mean()) < 0.05        # nearly what a table would do
+
+
+def test_what_people_marked_is_found_among_the_choices():
+    """Places, relations, parts of speech and meanings: the marked one is right, its share is the sum of what stands for it, and it can be learned."""
+    import marked as K
+    from naomi.mind import Grapher, answers_of, function_axes
+    from naomi.reader import Reader
+    from naomi.trees import words_of
+    from naomi.tree import token_nodes
+    u, text = _sense_space(), "Anna saw the man with the telescope."
+    tree = Reader()._get_encoder().readings(text, "en")[0].tree
+    words, nodes = words_of(text, "en"), {n.token_index: n for n in token_nodes(tree) if n.implied is None}
+    at = {w.token.lower(): i for i, w in enumerate(words)}
+    gold = {at["with"]: {"place": at["man"]}, at["saw"]: {"part of speech": "VERB", "meaning": "see.v.01"}, at["man"]: {"relation": (at["saw"], "OBJECT")}}
+    g = Grapher(u, answers_of("en"))
+    (_d, x, found), = K.graphs([[(tree, gold, {i: K.kinds_of(n, words[i].options) for i, n in nodes.items()})]], g)
+    assert len(found) == 4 and all(any(o in ok for o, _i in opts) for _w, opts, ok in found)
+    for what, opts, _ok in found:
+        assert abs(sum(float((x.weight if what in ("place", "relation") else x.share)[i]) for _o, i in opts) - 1) < 0.01
+    assert dict((w, K.best(o, x.weight if w in ("place", "relation") else x.share)[0]) for w, o, _k in found)["part of speech"].count("VERB") == 1
+    x.how = -1
+    b = Batch([x], g.points)
+    m = Mind(len(u.axes), function_axes(u), width=32, heads=4, thoughts=2, carry=False, once=True, back=2)
+    o = m(b, 4, 4)
+    assert len(o.means) == len(o.ways) == 2 and bool(b.told.any()) and bool(b.marked.any())
+    m.loss(o, b)[0].backward()
+    assert m.way_c.weight.grad.abs().sum() > 0 and m.which_q.weight.grad.abs().sum() > 0

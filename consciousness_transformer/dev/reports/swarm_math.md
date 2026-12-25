@@ -35,8 +35,6 @@ So it goes by a table it never met, and by nothing else can it know the signs: f
 
 **Meeting.** "Three plus four is seven" and "5 plus 1 is 6" come out as the right tree. Of the 12 English and Spanish sentences those 2 have it first; all 12 have it among what is offered, for "times, por, over, entre" with next to no weight (.00005 to .0006). None of the 6 formulas has it first, all have it offered. "seven", "siete" and "7" are now one name (`base_forms` of the language files), so a fact told in one language is found from the other. "Twenty-one" is not yet a number.
 
-**A fault found on the way:** "3.5" was cut into 3 and 5, and "1,000,000" into three numbers, in every language. Fixed.
-
 ## 2. Numbers in USVS
 
 Now: a numeral has no point (it is a name). The wordnet nouns lie by what their definitions say: closeness against distance, rank correlation .59; for 3 of 32 numbers the closest one is a neighbour.

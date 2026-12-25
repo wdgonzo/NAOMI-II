@@ -41,8 +41,8 @@ def test_that_a_word_may_be_a_name_reaches_the_mind():
     """"Did Anna see Will?": a helper verb by its likeliest reading, and perhaps somebody."""
     g = Grapher(_sense_space(), answers_of("en"))
     n = make_node("ROOT", "will", 0, "AUX", None, [], "en")
-    n.also = [(0.13, "will", []), (0.05, "will", ["testament.n.01"])]
+    n.also = [(0.13, "will", [], {}), (0.05, "will", ["testament.n.01"], {})]
     rows, share, mixed = g.meaning(n)
     assert dict(zip(rows, share))[0] == pytest.approx(0.13) and sum(share) == pytest.approx(1) and len(rows) == 3 and mixed
-    a = Node("ROOT", "will", 0, "will", "PROPN", KIND_NAME, also=[(0.4, "will", ["testament.n.01"])])
+    a = Node("ROOT", "will", 0, "will", "PROPN", KIND_NAME, also=[(0.4, "will", ["testament.n.01"], {})])
     assert dict(zip(*g.meaning(a)[:2]))[0] == pytest.approx(0.6) and g.meaning(a)[2] == 0

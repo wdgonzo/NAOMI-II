@@ -56,6 +56,8 @@ ALLOWED = {
     'next_node', 'prev_node', 'rcount', 'rstart', 'roots_l', 'move', 'in2', 'sv', 'start_v', 'value', 'find', 'steps', 'exhausted', 'path',
     # naomi.mind_v5: tensor / result-dict keys (non-linguistic identifiers)
     'abstain', 'acc', 'hq', 'hsent', 'isq', 'isroot', 'j_logits', 'keep', 'kq', 'nper', 'p_abs', 'parpad', 'qm', 'qper', 'seq', 'tg', 'valid',
+    # naomi.trees: a key of data/word_classes.json; naomi.mind: a key of its settings
+    'also_beside', 'dials',
     # naomi.mind_loop: tree-form tensor keys (non-linguistic identifiers)
     'has', 'idc', 'idm', 'key', 'pos_logit', 'rel_logit', 'tix',
     # naomi.mind_loop_v2: counterfactual-memory result-dict keys (non-linguistic identifiers)
