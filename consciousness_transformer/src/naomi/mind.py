@@ -391,7 +391,7 @@ class Mind(nn.Module):
             nn.init.constant_(self.redo.bias, 1.0)
         self.dial: Optional[nn.Linear] = None
         if dials:
-            assert once, "dials need once"
+            assert once                 # the other way of working through a story has none
             self.dial = nn.Linear(2, width)
             self.dare = nn.Sequential(nn.Linear(2 * width + 2, width), nn.GELU(), nn.Linear(width, width))      # from what it holds to be so to what it says
             nn.init.zeros_(self.dare[2].weight), nn.init.zeros_(self.dare[2].bias)      # it begins by saying what is likeliest
