@@ -59,11 +59,10 @@ def whether(s):
 
 
 class Words:
-    """Letters that are names; a quarter of them is met only in tests."""
+    """Letters that are names; the Greek ones are met only in tests."""
 
     def __init__(self, part: str = "train", lang: str = "math"):
-        xs = "defghijklmnopqrstuvwxyz"                  # a, b, c stand for anything
-        self.names = [x for i, x in enumerate(xs) if (i % 4 == 3) == (part == "new")]
+        self.names = list("defghijklmnopqrstuvwxyz" if part == "train" else "αβγδεζηθικλμνξοπρστυφχψω")       # a, b, c stand for anything
         self.things, self.dress, self.frames = [], None, {}
 
 
