@@ -11,6 +11,7 @@ A language's words and their forms are those of its own training file, each coun
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import pickle
 import random
@@ -29,7 +30,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 warnings.filterwarnings("ignore")
 
 from naomi import treebank as TB  # noqa: E402
-from naomi.decoder import (DEGREES, FORM_DIMS, MOST, SAID, SAYS, SAYS_ID, Batch, Forms, Paradigms, SayNet, Sentence, _pick, meant_alike, paradigms_of, put_in_order, said_by,  # noqa: E402
+from naomi.decoder import (DEGREES, FORM_DIMS, MEANT, MOST, SAID, SAYS, SAYS_ID, Batch, Forms, Paradigms, SayNet, Sentence, _pick, meant_alike, paradigms_of, put_in_order, said_by,  # noqa: E402
                            tables_of)
 from naomi.trees import COUNTED, FORCES, RELATIONS, TAG_ID  # noqa: E402
 
@@ -45,6 +46,15 @@ def somebody(kind):
         if name.split("=")[0] in ("Person", "Number", "Gender") and name.split("=")[1] in SOMEBODY[kind]:
             says[0, k] = 1
     return says
+
+
+def asked(p, tag, lemma, f, says):
+    """The forms that the network looks at; the same object for the same word, so that a big training set stays small."""
+    key = (tag, lemma, tuple(says[MEANT] >= 0.5) if tag == "PRON" else None)
+    if key not in p.asked:
+        at = meant_alike(f.says, says) if tag == "PRON" else np.arange(len(f.words))
+        p.asked[key] = _pick(f, np.sort(at[np.argsort(-f.count[at], kind="stable")][:MOST]))
+    return p.asked[key]
 
 
 def sentence_of(s, lang, p: Paradigms, seen: bool):
@@ -78,16 +88,9 @@ def sentence_of(s, lang, p: Paradigms, seen: bool):
         w, f = t.form.lower(), None if tags[i] in ("PROPN", "NUM", "SYM", "X") else p.forms(tags[i], t.lemma.lower())
         g = -1
         if f is not None and w in f.words:
-            g = f.words.index(w)
-            at = meant_alike(f.says, f.says[g]) if tags[i] == "PRON" else np.arange(len(f.words))
-            says = f.says[g]
-            if len(at) > MOST:
-                at = np.sort(np.concatenate([[g], [a for a in at[np.argsort(-f.count[at], kind="stable")] if a != g][:MOST - 1]]))
-            f = _pick(f, at)
-            g = f.words.index(w)
-            if seen:
-                f.count = f.count.copy()
-                f.count[g] = max(f.count[g] - 1, 0.1)
+            says = f.says[f.words.index(w)]
+            f = asked(p, tags[i], t.lemma.lower(), f, says)
+            g = f.words.index(w) if w in f.words else -1
             said[r, :len(FORM_DIMS)] = said_by(says, tag[r])
             said[r, len(FORM_DIMS):len(FORM_DIMS) + len(DEGREES)] = says[DEGREES]
             g = g if len(f.words) > 1 else -1
@@ -102,19 +105,19 @@ def sentence_of(s, lang, p: Paradigms, seen: bool):
             forms.append(Forms([""], np.ones(1, dtype=np.float32), somebody(kind)))
             said = np.concatenate([said, np.eye(SAID, dtype=np.float32)[[len(FORM_DIMS) + len(DEGREES)]]])
     return Sentence(np.array(tag), np.array(rel), np.array(up), said, np.isin(tag, [TAG_ID[t] for t in ("PROPN", "NUM")]).astype(np.float32), forms, COUNTED + lang,
-                    np.array(unsaid, dtype=np.float32), np.array(pos), np.array(gold))
+                    np.array(unsaid, dtype=np.float32), np.array(pos), np.array(gold), seen)
 
 
-def load(specs, limit, words_from=None, seed=0):
-    """[Sentence]; the words of a language come from the file that ``words_from`` names for it."""
-    out = []
+def load(specs, limit, words, more=(), most=0, seed=0):
+    """[Sentence]. ``words``: language -> the files that its words are counted from. ``limit`` sentences of a language, ``most`` of those in ``more``."""
+    out, of = [], {}
     for sp in specs:
         lang, path = sp.split("=", 1)
+        if lang not in of:
+            of = {lang: Paradigms(paradigms_of(TB.read_conllu(p) for p in words[lang]))}
         sents = [s for s in TB.read_conllu(path) if 2 <= len(s.toks) <= 60]
-        source = (words_from or {}).get(lang, path)
-        p = Paradigms(paradigms_of([sents if source == path else TB.read_conllu(source)]))
         random.Random(seed).shuffle(sents)
-        got = [x for x in (sentence_of(s, lang, p, source == path) for s in sents[:limit or None]) if x is not None]
+        got = [x for x in (sentence_of(s, lang, of[lang], path in words[lang]) for s in sents[:(most if lang in more else limit) or None]) if x is not None]
         print(f"{lang}: {len(got)} of {len(sents)}", flush=True)
         out += got
     return out
@@ -138,7 +141,7 @@ def other_order(s: Sentence, rng) -> Sentence:
     order = [i for i in put_in_order(s.up, after, np.repeat((np.abs(apart) if back else -np.abs(apart))[:, None], 2, 1)) if spoken[i]]
     pos = np.full(len(s.pos), -1)
     pos[order] = np.arange(len(order))
-    return Sentence(s.tag, s.rel, s.up, s.said, s.name, s.forms, (g, o, named), s.unsaid, pos, s.gold)
+    return Sentence(s.tag, s.rel, s.up, s.said, s.name, s.forms, (g, o, named), s.unsaid, pos, s.gold, s.seen)
 
 
 def targets(b: Batch):
@@ -224,7 +227,9 @@ def main():
     ap.add_argument("--dev", nargs="*", default=[])
     ap.add_argument("--words", nargs="*", default=[], help="NAME=TRAIN.conllu: where the words of the dev languages come from")
     ap.add_argument("--limit", type=int, default=3000, help="at most this many sentences of each language")
-    ap.add_argument("--more", nargs="*", default=["english", "spanish"], help="languages that --limit does not hold for")
+    ap.add_argument("--more", nargs="*", default=["english", "spanish"], help="languages of which --most sentences a file are taken")
+    ap.add_argument("--most", type=int, default=8000)
+    ap.add_argument("--build", action="store_true", help="only make the --cache files")
     ap.add_argument("--dev-limit", type=int, default=300)
     ap.add_argument("--cache", default="", help="FILE.train and FILE.dev: what was read, kept for the next time")
     ap.add_argument("--out", default="runs/decoder")
@@ -243,12 +248,16 @@ def main():
     def cached(name, make):
         path = Path(f"{a.cache}.{name}")
         if a.cache and path.exists():
-            return pickle.load(open(path, "rb"))
+            with gzip.open(path, "rb") as f:
+                return pickle.load(f)
         got = make()
         if a.cache:
-            pickle.dump(got, open(path, "wb"), protocol=4)
+            with gzip.open(path, "wb", compresslevel=3) as f:
+                pickle.dump(got, f, protocol=4)
         return got
-    words = dict(x.split("=", 1) for x in (*a.train, *a.words))
+    words = defaultdict(list)
+    for x in (*a.train, *a.words):
+        words[x.split("=", 1)[0]].append(x.split("=", 1)[1])
     dev = cached("dev", lambda: load(a.dev, a.dev_limit, words))
     config = {"counts": not a.no_counts}
     net = SayNet(**config)
@@ -260,7 +269,9 @@ def main():
         for k, v in score(net, dev, a.grammar).items():
             print(k, json.dumps(v))
         return
-    train = cached("train", lambda: load([x for x in a.train if x.split("=")[0] not in a.more], a.limit) + load([x for x in a.train if x.split("=")[0] in a.more], 0))
+    train = cached("train", lambda: load(a.train, a.limit, words, a.more, a.most))
+    if a.build:
+        return
     net.to(a.device).train()
     opt = torch.optim.Adam(net.parameters(), lr=a.lr, betas=(0.9, 0.95))
     out = ROOT / a.out
@@ -268,12 +279,14 @@ def main():
     print(f"{len(train)} sentences, {sum(len(s.tag) for s in train)} words; {sum(p.numel() for p in net.parameters())} parameters", flush=True)
     rng, toss, t0, step, best = random.Random(0), np.random.default_rng(0), time.time(), 0, 0.0
 
+    met = {s.lang for s in train}
+
     def measure(ep, tot):
         nonlocal best
         cpu = SayNet(**config)
         cpu.load_state_dict({k: v.cpu() for k, v in net.state_dict().items()})
         got = score(cpu, dev)
-        mean = float(np.mean([v["neighbours"] + v["form"] for v in got.values()])) / 2
+        mean = float(np.mean([v["neighbours"] + v["form"] for k, v in got.items() if k in met])) / 2       # languages kept apart do not choose the net
         print(f"pass {ep:.2f} step {step} {(time.time() - t0) / 60:.1f} min loss {tot:.3f} mean {mean:.4f} " + json.dumps(got), flush=True)
         if mean > best:
             best = mean

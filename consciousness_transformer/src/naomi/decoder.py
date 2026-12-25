@@ -93,7 +93,7 @@ def paradigms_of(files, tag_of=None) -> Dict[str, Dict[str, list]]:
 
 class Paradigms:
     def __init__(self, words: Dict[str, Dict[str, list]]):
-        self.words, self.known, self._endings = words, {}, {}
+        self.words, self.known, self._endings, self.asked = words, {}, {}, {}
         self.base: Dict[Tuple[str, str], List[Tuple[str, int]]] = defaultdict(list)      # (part of speech, spelling) -> its base forms
         for tag, ls in words.items():
             for lemma, ws in ls.items():
@@ -163,6 +163,11 @@ def _apart(a: Dict[str, float], b: Dict[str, float]) -> float:
     return sum((a.get(k, 0.0) - b.get(k, 0.0)) ** 2 for k in {*a, *b})
 
 
+def _alike(a: Dict[str, float], b: Dict[str, float]) -> float:
+    return sum(v * b.get(k, 0.0) for k, v in a.items()) / math.sqrt(sum(v * v for v in a.values()) * sum(v * v for v in b.values()) + 1e-9)
+
+
+HALF = 0.5
 NEAR_POINT = 0.05               # squared distance at which a point counts e times less
 
 
@@ -173,10 +178,10 @@ class Lexicon:
         self.lang, self.p = lang, paradigms(lang)
 
     def by_point(self, point: Dict[str, float], tag: str) -> Forms:
-        """Function words, by how near their point lies to this one."""
+        """Function words, by how near their point lies to this one. One that points elsewhere (less alike than HALF) would say something else ("no" for "to")."""
         rows = []
         for w, pos, sig in _function_words(self.lang):
-            if tag in pos:
+            if tag in pos and (_alike(point, sig) > HALF or point == sig):
                 met = [(n, f) for lemma, n in self.p.base.get((tag, w), ()) for f in [self.p.forms(tag, lemma)]]
                 says = np.mean([f.says[f.words.index(w)] for _n, f in met], axis=0) if met else np.zeros(len(SAYS), dtype=np.float32)
                 rows.append((w, (sum(n for n, _f in met) + 0.5) * math.exp(-min(_apart(point, sig) / NEAR_POINT, 50)), says))
@@ -213,7 +218,7 @@ class Lexicon:
             bases = self.bases(n.senses, tag)
         got = [(v, f) for l, v in list(bases.items())[:MOST] for f in [self.p.forms(tag, l)] if f is not None]
         if not got:                             # nothing is known of it: it is said as it is
-            words = list(bases)[:1] or [n.lemma if of != self.lang else n.token]
+            words = list(bases)[:1] or [n.token if of == self.lang else "" if ours else n.lemma]        # or this language has no word for it
             return Forms(words, np.ones(1, dtype=np.float32), np.zeros((1, len(SAYS)), dtype=np.float32))
         f = Forms([w for _v, f in got for w in f.words], np.concatenate([v * f.count / f.count.sum() for v, f in got]), np.concatenate([f.says for _v, f in got]))
         if tag == PRONOUN and of == self.lang and n.token in f.words:
@@ -267,6 +272,7 @@ class Sentence:
     unsaid: np.ndarray                          # 1: a somebody that nobody named; it may be said or not
     pos: Optional[np.ndarray] = None            # where it stood; -1 if not said
     gold: Optional[np.ndarray] = None           # which of its forms it had, -1 if there is no choice
+    seen: bool = False                          # its words are among those that the forms were counted from
 
 
 class Batch:
@@ -299,7 +305,8 @@ class Batch:
                 if f is not None and len(f.words) > 1:
                     self.of += [o + i] * len(f.words)
                     says.append(f.says)
-                    prior.append(np.log(f.count / f.count.sum() + 1e-4))
+                    n = np.maximum(f.count - 1, 0.5) if s.seen else f.count          # each once less, or the one asked for gives itself away
+                    prior.append(np.log(n / n.sum() + 1e-4))
                     off_by.append(((said_by(f.says, int(s.tag[i])) - s.said[i, :len(FORM_DIMS)]) ** 2).sum(1) + ((f.says[:, DEGREES] - s.said[i, len(FORM_DIMS):][:len(DEGREES)]) ** 2).sum(1))
         cat = (lambda v, shape: torch.from_numpy(np.concatenate(v).astype(np.float32)) if v else torch.zeros(shape))
         self.of, self.says, self.prior, self.off_by = torch.tensor(self.of, dtype=torch.long), cat(says, (0, len(SAYS))), cat(prior, 0), cat(off_by, 0)
@@ -497,7 +504,7 @@ def _writing(lang: str) -> dict:
 def written(words: Sequence[str], lang: str) -> str:
     """As the language is written: "de el" as "del", "did n't" as "didn't"."""
     w, out = _writing(lang), []
-    for x in words:
+    for x in filter(None, words):
         if out and (out[-1], x) in w["together"]:
             out[-1] = w["together"][out[-1], x]
         elif out and x in w["endings"]:
