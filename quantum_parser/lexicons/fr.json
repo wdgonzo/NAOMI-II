@@ -1,0 +1,874 @@
+{
+ "lang": "fr",
+ "schema": "lexicon-1",
+ "extends_usvs": "e0daef638b640dd5",
+ "doc": "French closed-class words, modelled on es.json: points on named USVS dimensions; j=true marks a judgment call (all pronoun shares here are judgments, none is counted). Open-class words are not listed: counted forms and the French wordnet have them.",
+ "structural_classes": {},
+ "grammar": "x-french",
+ "wordnet": "fra",
+ "base_forms": {
+  "suis": {
+   "VERB": [
+    "être",
+    "suivre"
+   ]
+  }
+ },
+ "as_helper": {
+  "suis": {
+   "NOW": 0.5
+  },
+  "es": {
+   "NOW": 0.5
+  },
+  "est": {
+   "NOW": 0.5
+  },
+  "sommes": {
+   "NOW": 0.5
+  },
+  "êtes": {
+   "NOW": 0.5
+  },
+  "sont": {
+   "NOW": 0.5
+  },
+  "étais": {
+   "BEFORE": 1.0
+  },
+  "était": {
+   "BEFORE": 1.0
+  },
+  "étions": {
+   "BEFORE": 1.0
+  },
+  "étiez": {
+   "BEFORE": 1.0
+  },
+  "étaient": {
+   "BEFORE": 1.0
+  },
+  "fus": {
+   "BEFORE": 1.0
+  },
+  "fut": {
+   "BEFORE": 1.0
+  },
+  "fûmes": {
+   "BEFORE": 1.0
+  },
+  "furent": {
+   "BEFORE": 1.0
+  },
+  "été": {
+   "BEFORE": 1.0
+  },
+  "serai": {
+   "AFTER": 1.0
+  },
+  "seras": {
+   "AFTER": 1.0
+  },
+  "sera": {
+   "AFTER": 1.0
+  },
+  "serons": {
+   "AFTER": 1.0
+  },
+  "serez": {
+   "AFTER": 1.0
+  },
+  "seront": {
+   "AFTER": 1.0
+  },
+  "serais": {
+   "AFTER": 0.5,
+   "IF": 0.5
+  },
+  "serait": {
+   "AFTER": 0.5,
+   "IF": 0.5
+  },
+  "serions": {
+   "AFTER": 0.5,
+   "IF": 0.5
+  },
+  "seriez": {
+   "AFTER": 0.5,
+   "IF": 0.5
+  },
+  "seraient": {
+   "AFTER": 0.5,
+   "IF": 0.5
+  },
+  "être": {},
+  "sois": {},
+  "soit": {},
+  "soyons": {},
+  "soyez": {},
+  "soient": {},
+  "étant": {},
+  "ai": {
+   "BEFORE": 1.0
+  },
+  "as": {
+   "BEFORE": 1.0
+  },
+  "a": {
+   "BEFORE": 1.0
+  },
+  "avons": {
+   "BEFORE": 1.0
+  },
+  "avez": {
+   "BEFORE": 1.0
+  },
+  "ont": {
+   "BEFORE": 1.0
+  },
+  "avais": {
+   "BEFORE": 1.0
+  },
+  "avait": {
+   "BEFORE": 1.0
+  },
+  "avions": {
+   "BEFORE": 1.0
+  },
+  "aviez": {
+   "BEFORE": 1.0
+  },
+  "avaient": {
+   "BEFORE": 1.0
+  },
+  "eus": {
+   "BEFORE": 1.0
+  },
+  "eut": {
+   "BEFORE": 1.0
+  },
+  "eurent": {
+   "BEFORE": 1.0
+  },
+  "aurai": {
+   "BEFORE": 0.5,
+   "AFTER": 0.5
+  },
+  "auras": {
+   "BEFORE": 0.5,
+   "AFTER": 0.5
+  },
+  "aura": {
+   "BEFORE": 0.5,
+   "AFTER": 0.5
+  },
+  "aurons": {
+   "BEFORE": 0.5,
+   "AFTER": 0.5
+  },
+  "aurez": {
+   "BEFORE": 0.5,
+   "AFTER": 0.5
+  },
+  "auront": {
+   "BEFORE": 0.5,
+   "AFTER": 0.5
+  },
+  "aurais": {
+   "AFTER": 0.5,
+   "IF": 0.5
+  },
+  "aurait": {
+   "AFTER": 0.5,
+   "IF": 0.5
+  },
+  "aurions": {
+   "AFTER": 0.5,
+   "IF": 0.5
+  },
+  "auriez": {
+   "AFTER": 0.5,
+   "IF": 0.5
+  },
+  "auraient": {
+   "AFTER": 0.5,
+   "IF": 0.5
+  },
+  "avoir": {
+   "BEFORE": 0.5
+  },
+  "ayant": {
+   "BEFORE": 0.5
+  },
+  "aie": {
+   "BEFORE": 0.5
+  },
+  "ait": {
+   "BEFORE": 0.5
+  },
+  "ayons": {
+   "BEFORE": 0.5
+  },
+  "ayez": {
+   "BEFORE": 0.5
+  },
+  "aient": {
+   "BEFORE": 0.5
+  },
+  "peux": {
+   "CAN": 1.0
+  },
+  "peut": {
+   "CAN": 1.0
+  },
+  "pouvons": {
+   "CAN": 1.0
+  },
+  "pouvez": {
+   "CAN": 1.0
+  },
+  "peuvent": {
+   "CAN": 1.0
+  },
+  "pouvoir": {
+   "CAN": 1.0
+  },
+  "puisse": {
+   "CAN": 1.0
+  },
+  "puissent": {
+   "CAN": 1.0
+  },
+  "pouvant": {
+   "CAN": 1.0
+  },
+  "pouvais": {
+   "CAN": 1.0,
+   "BEFORE": 0.5
+  },
+  "pouvait": {
+   "CAN": 1.0,
+   "BEFORE": 0.5
+  },
+  "pouvaient": {
+   "CAN": 1.0,
+   "BEFORE": 0.5
+  },
+  "pu": {
+   "CAN": 1.0,
+   "BEFORE": 0.5
+  },
+  "put": {
+   "CAN": 1.0,
+   "BEFORE": 0.5
+  },
+  "purent": {
+   "CAN": 1.0,
+   "BEFORE": 0.5
+  },
+  "pourra": {
+   "CAN": 1.0,
+   "AFTER": 0.5
+  },
+  "pourront": {
+   "CAN": 1.0,
+   "AFTER": 0.5
+  },
+  "pourrai": {
+   "CAN": 1.0,
+   "AFTER": 0.5
+  },
+  "pourrais": {
+   "CAN": 1.0,
+   "IF": 0.5
+  },
+  "pourrait": {
+   "CAN": 1.0,
+   "IF": 0.5
+  },
+  "pourraient": {
+   "CAN": 1.0,
+   "IF": 0.5
+  },
+  "dois": {
+   "CAN": 0.6,
+   "VERY": 0.4
+  },
+  "doit": {
+   "CAN": 0.6,
+   "VERY": 0.4
+  },
+  "devons": {
+   "CAN": 0.6,
+   "VERY": 0.4
+  },
+  "devez": {
+   "CAN": 0.6,
+   "VERY": 0.4
+  },
+  "doivent": {
+   "CAN": 0.6,
+   "VERY": 0.4
+  },
+  "devoir": {
+   "CAN": 0.6,
+   "VERY": 0.4
+  },
+  "devais": {
+   "CAN": 0.6,
+   "VERY": 0.4,
+   "BEFORE": 0.5
+  },
+  "devait": {
+   "CAN": 0.6,
+   "VERY": 0.4,
+   "BEFORE": 0.5
+  },
+  "devaient": {
+   "CAN": 0.6,
+   "VERY": 0.4,
+   "BEFORE": 0.5
+  },
+  "dû": {
+   "CAN": 0.6,
+   "VERY": 0.4,
+   "BEFORE": 0.5
+  },
+  "devra": {
+   "CAN": 0.6,
+   "VERY": 0.4,
+   "AFTER": 0.5
+  },
+  "devront": {
+   "CAN": 0.6,
+   "VERY": 0.4,
+   "AFTER": 0.5
+  },
+  "devrait": {
+   "CAN": 0.4,
+   "GOOD": 0.6
+  },
+  "devraient": {
+   "CAN": 0.4,
+   "GOOD": 0.6
+  },
+  "vais": {
+   "AFTER": 1.0
+  },
+  "vas": {
+   "AFTER": 1.0
+  },
+  "va": {
+   "AFTER": 1.0
+  },
+  "allons": {
+   "AFTER": 1.0
+  },
+  "allez": {
+   "AFTER": 1.0
+  },
+  "vont": {
+   "AFTER": 1.0
+  }
+ },
+ "writing": {
+  "_doc": "How this language is written; see en.json. beginnings: elided words split off the front. des stays one word: it is the article as often as de + les.",
+  "signs": {
+   "&": "et",
+   "+": "et"
+  },
+  "written_together": {
+   "des": [
+    "des"
+   ],
+   "au": [
+    "à",
+    "le"
+   ],
+   "aux": [
+    "à",
+    "les"
+   ],
+   "du": [
+    "de",
+    "le"
+   ],
+   "auquel": [
+    "à",
+    "lequel"
+   ],
+   "auxquels": [
+    "à",
+    "lesquels"
+   ],
+   "auxquelles": [
+    "à",
+    "lesquelles"
+   ],
+   "duquel": [
+    "de",
+    "lequel"
+   ],
+   "desquels": [
+    "de",
+    "lesquels"
+   ],
+   "desquelles": [
+    "de",
+    "lesquelles"
+   ]
+  },
+  "endings": [
+   "-t-elles",
+   "-t-ils",
+   "-t-elle",
+   "-t-il",
+   "-t-on",
+   "-elles",
+   "-elle",
+   "-vous",
+   "-nous",
+   "-ils",
+   "-moi",
+   "-toi",
+   "-lui",
+   "-leur",
+   "-les",
+   "-eux",
+   "-il",
+   "-je",
+   "-tu",
+   "-on",
+   "-ce",
+   "-ci",
+   "-là",
+   "-la",
+   "-le",
+   "-y",
+   "-en"
+  ],
+  "beginnings": [
+   "jusqu'",
+   "lorsqu'",
+   "puisqu'",
+   "quoiqu'",
+   "qu'",
+   "l'",
+   "d'",
+   "j'",
+   "n'",
+   "s'",
+   "c'",
+   "m'",
+   "t'"
+  ],
+  "begin_with_apostrophe": [
+   "c'est-à-dire",
+   "cas-ci",
+   "celle-ci",
+   "celle-là",
+   "celles-ci",
+   "celles-là",
+   "celui-ci",
+   "celui-là",
+   "ceux-ci",
+   "ceux-là",
+   "jusque-là",
+   "l'ancien",
+   "l'isloise",
+   "l'on",
+   "l'orcher",
+   "l'étang",
+   "m'sieur",
+   "m'tioua",
+   "n'dour",
+   "n'zalat",
+   "quelqu'un",
+   "quelqu'une",
+   "rendez-vous",
+   "shangri-la",
+   "t-il"
+  ],
+  "abbreviations": [
+   "m",
+   "mm",
+   "mme",
+   "mlle",
+   "dr",
+   "pr",
+   "st",
+   "ste",
+   "etc",
+   "av",
+   "env",
+   "cf",
+   "p",
+   "éd",
+   "vol",
+   "no"
+  ]
+ },
+ "degree": {
+  "_doc": "What a changed form of an adjective or adverb adds: the meaning of this word (taller = tall + more).",
+  "Cmp": "plus",
+  "Sup": "plus"
+ },
+ "answers": [
+  [
+   "oui",
+   {
+    "TRUE": 1
+   }
+  ],
+  [
+   "non",
+   {
+    "NOT": 1
+   }
+  ],
+  [
+   "peut-être",
+   {
+    "MAYBE": 1
+   }
+  ],
+  [
+   "on ne sait pas",
+   {
+    "UNKNOWN": 1
+   }
+  ]
+ ],
+ "entries": {
+  ".": {"subtype": ["TERMINAL"]},
+  "?": {"subtype": ["TERMINAL", "MARKS_QUESTION"]},
+  "!": {"subtype": ["TERMINAL", "MARKS_EXCLAMATION"]},
+  "\"": {"subtype": ["QUOTE_MARK"]},
+  "«": {"subtype": ["QUOTE_OPEN"]},
+  "»": {"subtype": ["QUOTE_CLOSE"]},
+  ",": {"subtype": ["COMMA"]},
+  ":": {"subtype": ["COLON"]},
+  ";": {"subtype": ["SEMICOLON"]},
+  "le": {"tag": "DET", "subtype": ["MASCULINE", "SINGULAR"], "ambiguous": ["DET", "PRON"], "readings": [{"pos": ["DET"], "dims": {"KNOWN": 1.0}}, {"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.4, "SOMETHING": 0.6, "MALE": 0.35}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "MALE"]}]},
+  "la": {"tag": "DET", "subtype": ["FEMININE", "SINGULAR"], "ambiguous": ["DET", "PRON"], "readings": [{"pos": ["DET"], "dims": {"KNOWN": 1.0}}, {"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.45, "SOMETHING": 0.55, "FEMALE": 0.5}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "FEMALE"]}]},
+  "l'": {"tag": "DET", "subtype": ["SINGULAR"], "ambiguous": ["DET", "PRON"], "readings": [{"pos": ["DET"], "dims": {"KNOWN": 1.0}}, {"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.45, "SOMETHING": 0.55}, "j": true, "j_dims": ["SOMEONE", "SOMETHING"]}]},
+  "les": {"tag": "DET", "subtype": ["PLURAL"], "ambiguous": ["DET", "PRON"], "readings": [{"pos": ["DET"], "dims": {"KNOWN": 1.0}}, {"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.5, "SOMETHING": 0.5}, "j": true, "j_dims": ["PEOPLE", "SOMETHING"]}]},
+  "un": {"tag": "DET", "subtype": ["MASCULINE", "SINGULAR"], "ambiguous": ["DET", "PRON", "NUM"], "readings": [{"pos": ["DET"], "dims": {"ONE": 0.5, "SOME": 0.5}, "j": true, "j_dims": ["ONE", "SOME"]}]},
+  "une": {"tag": "DET", "subtype": ["FEMININE", "SINGULAR"], "ambiguous": ["DET", "PRON", "NUM"], "readings": [{"pos": ["DET"], "dims": {"ONE": 0.5, "SOME": 0.5}, "j": true, "j_dims": ["ONE", "SOME"]}]},
+  "des": {"tag": "DET", "subtype": ["PLURAL"], "ambiguous": ["DET", "ADP"], "readings": [{"pos": ["DET"], "dims": {"SOME": 1}, "j": true, "j_dims": ["SOME"], "note": "plural indefinite, or de + les left whole: it is both"}, {"pos": ["ADP"], "dims": {"PART": 0.6, "SOURCE": 0.6, "KNOWN": 1}, "j": true, "j_dims": ["PART", "SOURCE"], "note": "de + les"}]},
+  "ce": {"tag": "DET", "subtype": ["MASCULINE", "SINGULAR"], "readings": [{"pos": ["DET"], "dims": {"THIS": 0.8, "KNOWN": 0.8}, "j": true, "j_dims": ["THIS", "KNOWN"], "note": "French does not say near or far here"}, {"pos": ["PRON"], "dims": {"THIS": 0.8, "SOMETHING": 1}, "j": true, "j_dims": ["THIS"]}]},
+  "cet": {"tag": "DET", "subtype": ["MASCULINE", "SINGULAR"], "readings": [{"pos": ["DET"], "dims": {"THIS": 0.8, "KNOWN": 0.8}, "j": true, "j_dims": ["THIS", "KNOWN"], "note": "French does not say near or far here"}]},
+  "cette": {"tag": "DET", "subtype": ["FEMININE", "SINGULAR"], "readings": [{"pos": ["DET"], "dims": {"THIS": 0.8, "KNOWN": 0.8}, "j": true, "j_dims": ["THIS", "KNOWN"], "note": "French does not say near or far here"}]},
+  "ces": {"tag": "DET", "subtype": ["PLURAL"], "readings": [{"pos": ["DET"], "dims": {"THIS": 0.8, "KNOWN": 0.8, "MUCH_MANY": 0.3}, "j": true, "j_dims": ["THIS", "KNOWN"], "note": "French does not say near or far here"}]},
+  "c'": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"THIS": 0.8, "SOMETHING": 1}, "j": true, "j_dims": ["THIS"]}]},
+  "ça": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"THIS": 0.5, "FAR": 0.3, "SOMETHING": 1}, "j": true, "j_dims": ["THIS", "FAR"]}]},
+  "cela": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"THIS": 0.5, "FAR": 0.3, "SOMETHING": 1}, "j": true, "j_dims": ["THIS", "FAR"]}]},
+  "ceci": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"THIS": 1, "SOMETHING": 1}}]},
+  "celui": {"tag": "PRON", "subtype": ["MASCULINE", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.5, "SOMETHING": 0.5, "MALE": 0.4}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "MALE"]}]},
+  "celui-ci": {"tag": "PRON", "subtype": ["MASCULINE", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "THIS": 1, "SOMEONE": 0.5, "SOMETHING": 0.5, "MALE": 0.4}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "MALE"]}]},
+  "celui-là": {"tag": "PRON", "subtype": ["MASCULINE", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "FAR": 0.6, "SOMEONE": 0.5, "SOMETHING": 0.5, "MALE": 0.4}, "j": true, "j_dims": ["FAR", "SOMEONE", "SOMETHING", "MALE"]}]},
+  "celle": {"tag": "PRON", "subtype": ["FEMININE", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.5, "SOMETHING": 0.5, "FEMALE": 0.4}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "FEMALE"]}]},
+  "celle-ci": {"tag": "PRON", "subtype": ["FEMININE", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "THIS": 1, "SOMEONE": 0.5, "SOMETHING": 0.5, "FEMALE": 0.4}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "FEMALE"]}]},
+  "celle-là": {"tag": "PRON", "subtype": ["FEMININE", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "FAR": 0.6, "SOMEONE": 0.5, "SOMETHING": 0.5, "FEMALE": 0.4}, "j": true, "j_dims": ["FAR", "SOMEONE", "SOMETHING", "FEMALE"]}]},
+  "ceux": {"tag": "PRON", "subtype": ["MASCULINE", "PLURAL"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.6, "SOMETHING": 0.4}, "j": true, "j_dims": ["PEOPLE", "SOMETHING"]}]},
+  "ceux-ci": {"tag": "PRON", "subtype": ["MASCULINE", "PLURAL"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "THIS": 1, "PEOPLE": 0.6, "SOMETHING": 0.4}, "j": true, "j_dims": ["PEOPLE", "SOMETHING"]}]},
+  "ceux-là": {"tag": "PRON", "subtype": ["MASCULINE", "PLURAL"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "FAR": 0.6, "PEOPLE": 0.6, "SOMETHING": 0.4}, "j": true, "j_dims": ["FAR", "PEOPLE", "SOMETHING"]}]},
+  "celles": {"tag": "PRON", "subtype": ["FEMININE", "PLURAL"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.4, "SOMETHING": 0.6}, "j": true, "j_dims": ["PEOPLE", "SOMETHING"]}]},
+  "celles-ci": {"tag": "PRON", "subtype": ["FEMININE", "PLURAL"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "THIS": 1, "PEOPLE": 0.4, "SOMETHING": 0.6}, "j": true, "j_dims": ["PEOPLE", "SOMETHING"]}]},
+  "celles-là": {"tag": "PRON", "subtype": ["FEMININE", "PLURAL"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "FAR": 0.6, "PEOPLE": 0.4, "SOMETHING": 0.6}, "j": true, "j_dims": ["FAR", "PEOPLE", "SOMETHING"]}]},
+  "-ci": {"tag": "PART", "readings": [{"pos": ["PART"], "dims": {"THIS": 1, "NEAR": 0.5}, "j": true, "j_dims": ["NEAR"]}]},
+  "-là": {"tag": "PART", "readings": [{"pos": ["PART"], "dims": {"THIS": 0.3, "FAR": 0.6}, "j": true, "j_dims": ["THIS", "FAR"]}]},
+  "mon": {"tag": "DET", "subtype": ["SINGULAR"], "readings": [{"pos": ["DET"], "dims": {"I": 1, "MINE": 1}}]},
+  "ma": {"tag": "DET", "subtype": ["SINGULAR"], "readings": [{"pos": ["DET"], "dims": {"I": 1, "MINE": 1}}]},
+  "mes": {"tag": "DET", "subtype": ["PLURAL"], "readings": [{"pos": ["DET"], "dims": {"I": 1, "MINE": 1}}]},
+  "ton": {"tag": "DET", "subtype": ["SINGULAR"], "ambiguous": ["DET", "NOUN"], "readings": [{"pos": ["DET"], "dims": {"YOU": 1, "MINE": 1}}]},
+  "ta": {"tag": "DET", "subtype": ["SINGULAR"], "readings": [{"pos": ["DET"], "dims": {"YOU": 1, "MINE": 1}}]},
+  "tes": {"tag": "DET", "subtype": ["PLURAL"], "readings": [{"pos": ["DET"], "dims": {"YOU": 1, "MINE": 1}}]},
+  "son": {"tag": "DET", "subtype": ["SINGULAR"], "ambiguous": ["DET", "NOUN"], "readings": [{"pos": ["DET"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.75, "PEOPLE": 0.1, "SOMETHING": 0.15, "MALE": 0.4, "FEMALE": 0.3, "MINE": 1}, "j": true, "j_dims": ["SOMEONE"]}]},
+  "sa": {"tag": "DET", "subtype": ["SINGULAR"], "readings": [{"pos": ["DET"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.75, "PEOPLE": 0.1, "SOMETHING": 0.15, "MALE": 0.4, "FEMALE": 0.3, "MINE": 1}, "j": true, "j_dims": ["SOMEONE"]}]},
+  "ses": {"tag": "DET", "subtype": ["PLURAL"], "readings": [{"pos": ["DET"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.75, "PEOPLE": 0.1, "SOMETHING": 0.15, "MALE": 0.4, "FEMALE": 0.3, "MINE": 1}, "j": true, "j_dims": ["SOMEONE"]}]},
+  "notre": {"tag": "DET", "subtype": ["SINGULAR"], "readings": [{"pos": ["DET"], "dims": {"I": 1, "PEOPLE": 1, "MINE": 1}}]},
+  "nos": {"tag": "DET", "subtype": ["PLURAL"], "readings": [{"pos": ["DET"], "dims": {"I": 1, "PEOPLE": 1, "MINE": 1}}]},
+  "votre": {"tag": "DET", "subtype": ["SINGULAR"], "readings": [{"pos": ["DET"], "dims": {"YOU": 1, "PEOPLE": 0.5, "MINE": 1}}]},
+  "vos": {"tag": "DET", "subtype": ["PLURAL"], "readings": [{"pos": ["DET"], "dims": {"YOU": 1, "PEOPLE": 0.5, "MINE": 1}}]},
+  "leur": {"tag": "DET", "subtype": ["SINGULAR"], "readings": [{"pos": ["DET"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.8, "SOMETHING": 0.2, "MINE": 1}}, {"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.9, "SOMETHING": 0.1}, "j": true, "j_dims": ["PEOPLE"], "note": "to them"}], "ambiguous": ["DET", "PRON"]},
+  "leurs": {"tag": "DET", "subtype": ["PLURAL"], "readings": [{"pos": ["DET"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.8, "SOMETHING": 0.2, "MINE": 1}}]},
+  "je": {"tag": "PRON", "subtype": ["FIRST_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"I": 1}}]},
+  "j'": {"tag": "PRON", "subtype": ["FIRST_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"I": 1}}]},
+  "-je": {"tag": "PRON", "subtype": ["FIRST_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"I": 1}}]},
+  "me": {"tag": "PRON", "subtype": ["FIRST_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"I": 1, "THE_SAME": 0.4}, "j": true, "j_dims": ["THE_SAME"]}]},
+  "m'": {"tag": "PRON", "subtype": ["FIRST_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"I": 1, "THE_SAME": 0.4}, "j": true, "j_dims": ["THE_SAME"]}]},
+  "moi": {"tag": "PRON", "subtype": ["FIRST_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"I": 1}}]},
+  "-moi": {"tag": "PRON", "subtype": ["FIRST_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"I": 1}}]},
+  "tu": {"tag": "PRON", "subtype": ["SECOND_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"YOU": 1}}]},
+  "-tu": {"tag": "PRON", "subtype": ["SECOND_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"YOU": 1}}]},
+  "te": {"tag": "PRON", "subtype": ["SECOND_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"YOU": 1, "THE_SAME": 0.5}, "j": true, "j_dims": ["THE_SAME"]}]},
+  "t'": {"tag": "PRON", "subtype": ["SECOND_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"YOU": 1, "THE_SAME": 0.5}, "j": true, "j_dims": ["THE_SAME"]}]},
+  "toi": {"tag": "PRON", "subtype": ["SECOND_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"YOU": 1}}]},
+  "-toi": {"tag": "PRON", "subtype": ["SECOND_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"YOU": 1}}]},
+  "il": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR", "MASCULINE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.6, "SOMETHING": 0.4, "MALE": 0.6}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "MALE"]}]},
+  "-il": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR", "MASCULINE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.6, "SOMETHING": 0.4, "MALE": 0.6}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "MALE"]}]},
+  "-t-il": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR", "MASCULINE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.6, "SOMETHING": 0.4, "MALE": 0.6}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "MALE"]}]},
+  "elle": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR", "FEMININE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.7, "SOMETHING": 0.3, "FEMALE": 0.75}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "FEMALE"]}]},
+  "-elle": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR", "FEMININE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.7, "SOMETHING": 0.3, "FEMALE": 0.75}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "FEMALE"]}]},
+  "-t-elle": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR", "FEMININE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.7, "SOMETHING": 0.3, "FEMALE": 0.75}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "FEMALE"]}]},
+  "ils": {"tag": "PRON", "subtype": ["THIRD_PERSON", "PLURAL", "MASCULINE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.75, "SOMETHING": 0.25}, "j": true, "j_dims": ["PEOPLE", "SOMETHING"]}]},
+  "-ils": {"tag": "PRON", "subtype": ["THIRD_PERSON", "PLURAL", "MASCULINE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.75, "SOMETHING": 0.25}, "j": true, "j_dims": ["PEOPLE", "SOMETHING"]}]},
+  "-t-ils": {"tag": "PRON", "subtype": ["THIRD_PERSON", "PLURAL", "MASCULINE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.75, "SOMETHING": 0.25}, "j": true, "j_dims": ["PEOPLE", "SOMETHING"]}]},
+  "elles": {"tag": "PRON", "subtype": ["THIRD_PERSON", "PLURAL", "FEMININE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.5, "SOMETHING": 0.5, "FEMALE": 0.4}, "j": true, "j_dims": ["PEOPLE", "SOMETHING", "FEMALE"]}]},
+  "-elles": {"tag": "PRON", "subtype": ["THIRD_PERSON", "PLURAL", "FEMININE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.5, "SOMETHING": 0.5, "FEMALE": 0.4}, "j": true, "j_dims": ["PEOPLE", "SOMETHING", "FEMALE"]}]},
+  "-t-elles": {"tag": "PRON", "subtype": ["THIRD_PERSON", "PLURAL", "FEMININE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.5, "SOMETHING": 0.5, "FEMALE": 0.4}, "j": true, "j_dims": ["PEOPLE", "SOMETHING", "FEMALE"]}]},
+  "lui": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.9, "SOMETHING": 0.1, "MALE": 0.7}, "j": true, "j_dims": ["SOMEONE", "MALE"]}]},
+  "-lui": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.9, "SOMETHING": 0.1, "MALE": 0.7}, "j": true, "j_dims": ["SOMEONE", "MALE"]}]},
+  "eux": {"tag": "PRON", "subtype": ["THIRD_PERSON", "PLURAL", "MASCULINE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 1}}]},
+  "-eux": {"tag": "PRON", "subtype": ["THIRD_PERSON", "PLURAL", "MASCULINE"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 1}}]},
+  "on": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"SOMEONE": 0.8, "PEOPLE": 0.5, "I": 0.3}, "j": true, "j_dims": ["SOMEONE", "PEOPLE", "I"]}]},
+  "-on": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"SOMEONE": 0.8, "PEOPLE": 0.5, "I": 0.3}, "j": true, "j_dims": ["SOMEONE", "PEOPLE", "I"]}]},
+  "-t-on": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"SOMEONE": 0.8, "PEOPLE": 0.5, "I": 0.3}, "j": true, "j_dims": ["SOMEONE", "PEOPLE", "I"]}]},
+  "l'on": {"tag": "PRON", "subtype": ["THIRD_PERSON", "SINGULAR"], "readings": [{"pos": ["PRON"], "dims": {"SOMEONE": 0.8, "PEOPLE": 0.5, "I": 0.3}, "j": true, "j_dims": ["SOMEONE", "PEOPLE", "I"]}]},
+  "se": {"tag": "PRON", "subtype": ["THIRD_PERSON"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.6, "PEOPLE": 0.25, "SOMETHING": 0.15, "THE_SAME": 1}, "j": true, "j_dims": ["SOMEONE", "PEOPLE", "SOMETHING"]}]},
+  "s'": {"tag": "PRON", "subtype": ["THIRD_PERSON"], "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.6, "PEOPLE": 0.25, "SOMETHING": 0.15, "THE_SAME": 1}, "j": true, "j_dims": ["SOMEONE", "PEOPLE", "SOMETHING"]}, {"pos": ["SCONJ"], "dims": {"IF": 1}}], "ambiguous": ["PRON", "SCONJ"]},
+  "soi": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"SOMEONE": 1, "THE_SAME": 1}}]},
+  "nous": {"tag": "PRON", "subtype": ["FIRST_PERSON", "PLURAL"], "readings": [{"pos": ["PRON"], "dims": {"I": 1, "PEOPLE": 1}}]},
+  "-nous": {"tag": "PRON", "subtype": ["FIRST_PERSON", "PLURAL"], "readings": [{"pos": ["PRON"], "dims": {"I": 1, "PEOPLE": 1}}]},
+  "vous": {"tag": "PRON", "subtype": ["SECOND_PERSON", "PLURAL"], "readings": [{"pos": ["PRON"], "dims": {"YOU": 1, "PEOPLE": 0.5}, "j": true, "j_dims": ["PEOPLE"]}]},
+  "-vous": {"tag": "PRON", "subtype": ["SECOND_PERSON", "PLURAL"], "readings": [{"pos": ["PRON"], "dims": {"YOU": 1, "PEOPLE": 0.5}, "j": true, "j_dims": ["PEOPLE"]}]},
+  "moi-même": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"I": 1, "THE_SAME": 1}, "j": true, "j_dims": ["I"]}]},
+  "toi-même": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"YOU": 1, "THE_SAME": 1}, "j": true, "j_dims": ["YOU"]}]},
+  "lui-même": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"SOMEONE": 0.6, "SOMETHING": 0.4, "MALE": 0.6, "THE_SAME": 1}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "MALE"]}]},
+  "elle-même": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"SOMEONE": 0.6, "SOMETHING": 0.4, "FEMALE": 0.6, "THE_SAME": 1}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "FEMALE"]}]},
+  "eux-mêmes": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"PEOPLE": 1, "THE_SAME": 1}, "j": true, "j_dims": ["PEOPLE"]}]},
+  "elles-mêmes": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"PEOPLE": 0.5, "SOMETHING": 0.5, "FEMALE": 0.4, "THE_SAME": 1}, "j": true, "j_dims": ["PEOPLE", "SOMETHING", "FEMALE"]}]},
+  "y": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"SOMETHING": 0.5, "WHERE": 0.6, "KNOWN": 1}, "j": true, "j_dims": ["SOMETHING", "WHERE"], "note": "there, to it"}]},
+  "-y": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"SOMETHING": 0.5, "WHERE": 0.6, "KNOWN": 1}, "j": true, "j_dims": ["SOMETHING", "WHERE"], "note": "there, to it"}]},
+  "en": {"tag": "ADP", "ambiguous": ["ADP", "PRON"], "readings": [{"pos": ["ADP"], "dims": {"INSIDE": 0.6, "TOUCH": 0.2, "GOAL": 0.2}, "j": true, "j_dims": ["INSIDE", "TOUCH", "GOAL"]}, {"pos": ["PRON"], "dims": {"SOMETHING": 0.7, "PART": 0.6, "KNOWN": 1}, "j": true, "j_dims": ["SOMETHING", "PART"], "note": "of it, some of it"}]},
+  "qui": {"tag": "PRON", "subtype": ["FRONT_LINKER"], "readings": [{"pos": ["PRON"], "dims": {"SOMEONE": 0.6, "SOMETHING": 0.4}, "j": true, "j_dims": ["SOMEONE", "SOMETHING"], "note": "who, which"}, {"pos": ["PRON"], "dims": {"SOMEONE": 1, "UNKNOWN": 1}}]},
+  "que": {"tag": "SCONJ", "subtype": ["FRONT_LINKER"], "ambiguous": ["SCONJ", "PRON", "ADV"], "readings": [{"pos": ["SCONJ"], "dims": {"THIS": 0.3}, "j": true, "j_dims": ["THIS"]}, {"pos": ["PRON"], "dims": {"SOMETHING": 1, "UNKNOWN": 1}, "j": true, "j_dims": ["UNKNOWN"]}, {"pos": ["ADV"], "dims": {"OTHER": 0.5, "MORE": 0.5}, "j": true, "j_dims": ["OTHER", "MORE"], "note": "than; only (ne ... que)"}]},
+  "qu'": {"tag": "SCONJ", "subtype": ["FRONT_LINKER"], "ambiguous": ["SCONJ", "PRON", "ADV"], "readings": [{"pos": ["SCONJ"], "dims": {"THIS": 0.3}, "j": true, "j_dims": ["THIS"]}, {"pos": ["PRON"], "dims": {"SOMETHING": 1, "UNKNOWN": 1}, "j": true, "j_dims": ["UNKNOWN"]}, {"pos": ["ADV"], "dims": {"OTHER": 0.5, "MORE": 0.5}, "j": true, "j_dims": ["OTHER", "MORE"], "note": "than; only (ne ... que)"}]},
+  "quoi": {"tag": "PRON", "subtype": ["FRONT_LINKER"], "readings": [{"pos": ["PRON"], "dims": {"SOMETHING": 1, "UNKNOWN": 1}}]},
+  "dont": {"tag": "PRON", "subtype": ["FRONT_LINKER"], "readings": [{"pos": ["PRON"], "dims": {"PART": 0.6, "SOURCE": 0.4}, "j": true, "j_dims": ["PART", "SOURCE"]}]},
+  "où": {"tag": "ADV", "subtype": ["FRONT_LINKER"], "ambiguous": ["ADV", "PRON"], "readings": [{"pos": ["ADV"], "dims": {"WHERE": 1}}, {"pos": ["PRON"], "dims": {"WHERE": 1, "UNKNOWN": 1}}]},
+  "lequel": {"tag": "PRON", "subtype": ["FRONT_LINKER"], "readings": [{"pos": ["PRON"], "dims": {"SOMETHING": 0.5, "UNKNOWN": 0.5, "ONE": 0.5}, "j": true, "j_dims": ["SOMETHING", "UNKNOWN", "ONE"]}]},
+  "laquelle": {"tag": "PRON", "subtype": ["FRONT_LINKER"], "readings": [{"pos": ["PRON"], "dims": {"SOMETHING": 0.5, "UNKNOWN": 0.5, "ONE": 0.5, "FEMALE": 0.3}, "j": true, "j_dims": ["SOMETHING", "UNKNOWN", "ONE", "FEMALE"]}]},
+  "lesquels": {"tag": "PRON", "subtype": ["FRONT_LINKER"], "readings": [{"pos": ["PRON"], "dims": {"SOMETHING": 0.5, "UNKNOWN": 0.5, "MUCH_MANY": 0.3}, "j": true, "j_dims": ["SOMETHING", "UNKNOWN", "MUCH_MANY"]}]},
+  "lesquelles": {"tag": "PRON", "subtype": ["FRONT_LINKER"], "readings": [{"pos": ["PRON"], "dims": {"SOMETHING": 0.5, "UNKNOWN": 0.5, "MUCH_MANY": 0.3}, "j": true, "j_dims": ["SOMETHING", "UNKNOWN", "MUCH_MANY"]}]},
+  "quel": {"tag": "DET", "subtype": ["ASKS_WHICH"], "readings": [{"pos": ["DET"], "dims": {"UNKNOWN": 1, "SOMETHING": 0.5}, "j": true, "j_dims": ["SOMETHING"]}]},
+  "quelle": {"tag": "DET", "subtype": ["ASKS_WHICH"], "readings": [{"pos": ["DET"], "dims": {"UNKNOWN": 1, "SOMETHING": 0.5}, "j": true, "j_dims": ["SOMETHING"]}]},
+  "quels": {"tag": "DET", "subtype": ["ASKS_WHICH"], "readings": [{"pos": ["DET"], "dims": {"UNKNOWN": 1, "SOMETHING": 0.5}, "j": true, "j_dims": ["SOMETHING"]}]},
+  "quelles": {"tag": "DET", "subtype": ["ASKS_WHICH"], "readings": [{"pos": ["DET"], "dims": {"UNKNOWN": 1, "SOMETHING": 0.5}, "j": true, "j_dims": ["SOMETHING"]}]},
+  "comment": {"tag": "ADV", "subtype": ["FRONT_LINKER"], "readings": [{"pos": ["ADV"], "dims": {"LIKE": 1, "UNKNOWN": 1}, "j": true, "j_dims": ["LIKE"]}]},
+  "quand": {"tag": "SCONJ", "ambiguous": ["SCONJ", "ADV"], "readings": [{"pos": ["SCONJ"], "dims": {"WHEN": 1}}, {"pos": ["ADV"], "dims": {"WHEN": 1, "UNKNOWN": 1}}]},
+  "pourquoi": {"tag": "ADV", "subtype": ["FRONT_LINKER"], "readings": [{"pos": ["ADV"], "dims": {"BECAUSE": 1, "UNKNOWN": 1}}]},
+  "combien": {"tag": "ADV", "subtype": ["FRONT_LINKER"], "readings": [{"pos": ["ADV"], "dims": {"MUCH_MANY": 1, "UNKNOWN": 1}}]},
+  "tout": {"tag": "DET", "ambiguous": ["DET", "PRON", "ADV", "ADJ"], "readings": [{"pos": ["DET"], "dims": {"ALL": 1}}, {"pos": ["PRON", "ADV", "ADJ"], "dims": {"ALL": 1}}]},
+  "toute": {"tag": "DET", "ambiguous": ["DET", "PRON", "ADV", "ADJ"], "readings": [{"pos": ["DET"], "dims": {"ALL": 1}}, {"pos": ["PRON", "ADV", "ADJ"], "dims": {"ALL": 1}}]},
+  "tous": {"tag": "DET", "ambiguous": ["DET", "PRON", "ADV", "ADJ"], "readings": [{"pos": ["DET"], "dims": {"ALL": 1}}, {"pos": ["PRON", "ADV", "ADJ"], "dims": {"ALL": 1}}]},
+  "toutes": {"tag": "DET", "ambiguous": ["DET", "PRON", "ADV", "ADJ"], "readings": [{"pos": ["DET"], "dims": {"ALL": 1}}, {"pos": ["PRON", "ADV", "ADJ"], "dims": {"ALL": 1}}]},
+  "chaque": {"tag": "DET", "readings": [{"pos": ["DET"], "dims": {"ALL": 1, "ONE": 0.7}}]},
+  "chacun": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"ALL": 1, "ONE": 0.7}}]},
+  "chacune": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"ALL": 1, "ONE": 0.7}}]},
+  "quelque": {"tag": "DET", "readings": [{"pos": ["DET"], "dims": {"SOME": 1}}]},
+  "quelques": {"tag": "DET", "readings": [{"pos": ["DET"], "dims": {"SOME": 1}}]},
+  "quelqu'un": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"SOMEONE": 1, "SOME": 1}}]},
+  "certains": {"tag": "DET", "readings": [{"pos": ["DET", "PRON"], "dims": {"SOME": 1}}]},
+  "certaines": {"tag": "DET", "readings": [{"pos": ["DET", "PRON"], "dims": {"SOME": 1}}]},
+  "plusieurs": {"tag": "DET", "readings": [{"pos": ["DET", "PRON"], "dims": {"MUCH_MANY": 0.6, "SOME": 0.6}, "j": true, "j_dims": ["MUCH_MANY", "SOME"]}]},
+  "aucun": {"tag": "DET", "readings": [{"pos": ["DET", "PRON"], "dims": {"NOT": 1, "SOME": 1}}]},
+  "aucune": {"tag": "DET", "readings": [{"pos": ["DET", "PRON"], "dims": {"NOT": 1, "SOME": 1}}]},
+  "nul": {"tag": "DET", "readings": [{"pos": ["DET", "PRON"], "dims": {"NOT": 1, "SOME": 1}}]},
+  "nulle": {"tag": "DET", "readings": [{"pos": ["DET", "PRON"], "dims": {"NOT": 1, "SOME": 1}}]},
+  "rien": {"tag": "PRON", "ambiguous": ["PRON", "NOUN"], "readings": [{"pos": ["PRON"], "dims": {"SOMETHING": 1, "SOME": 1, "NOT": 1}}]},
+  "personne": {"ambiguous": ["NOUN", "PRON"], "readings": [{"pos": ["PRON"], "dims": {"SOMEONE": 1, "SOME": 1, "NOT": 1}}]},
+  "autre": {"tag": "ADJ", "readings": [{"pos": ["ADJ", "DET", "PRON"], "dims": {"OTHER": 1}}]},
+  "autres": {"tag": "ADJ", "readings": [{"pos": ["ADJ", "DET", "PRON"], "dims": {"OTHER": 1}}]},
+  "même": {"tag": "ADJ", "ambiguous": ["ADV", "ADJ", "PRON"], "readings": [{"pos": ["ADJ", "PRON"], "dims": {"THE_SAME": 1}}, {"pos": ["ADV"], "dims": {"MORE": 0.5, "VERY": 0.3}, "j": true, "j_dims": ["MORE", "VERY"], "note": "even"}]},
+  "mêmes": {"tag": "ADJ", "ambiguous": ["ADV", "ADJ", "PRON"], "readings": [{"pos": ["ADJ", "PRON"], "dims": {"THE_SAME": 1}}]},
+  "beaucoup": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"MUCH_MANY": 1}}]},
+  "peu": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"LITTLE_FEW": 1}}]},
+  "plus": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"MORE": 1}}]},
+  "moins": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"MORE": 1, "NOT": 1}, "j": true, "j_dims": ["NOT"]}]},
+  "très": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"VERY": 0.4}, "j": true, "j_dims": ["VERY"]}]},
+  "trop": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"VERY": 0.6, "MORE": 0.4}, "j": true, "j_dims": ["VERY", "MORE"]}]},
+  "assez": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"MUCH_MANY": 0.3, "VERY": 0.2}, "j": true, "j_dims": ["MUCH_MANY", "VERY"]}]},
+  "aussi": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"MORE": 1}}]},
+  "également": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"MORE": 1, "THE_SAME": 0.5}, "j": true, "j_dims": ["THE_SAME"]}]},
+  "ne": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"NOT": 0.5}, "j": true, "j_dims": ["NOT"], "note": "half of ne ... pas"}]},
+  "n'": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"NOT": 0.5}, "j": true, "j_dims": ["NOT"], "note": "half of ne ... pas"}]},
+  "pas": {"tag": "ADV", "ambiguous": ["ADV", "NOUN"], "readings": [{"pos": ["ADV"], "dims": {"NOT": 1}}]},
+  "non": {"tag": "ADV", "readings": [{"pos": ["ADV", "INTJ"], "dims": {"NOT": 1}}]},
+  "jamais": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"NOT": 1, "WHEN": 1, "ALL": 1}, "j": true, "j_dims": ["ALL"]}]},
+  "toujours": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"ALL": 1, "WHEN": 1}}]},
+  "souvent": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"WHEN": 0.5, "MUCH_MANY": 1}, "j": true, "j_dims": ["WHEN"]}]},
+  "encore": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"MORE": 0.6, "NOW": 0.4}, "j": true, "j_dims": ["MORE", "NOW"]}]},
+  "déjà": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"NOW": 0.7, "BEFORE": 0.3}, "j": true, "j_dims": ["NOW", "BEFORE"]}]},
+  "maintenant": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"NOW": 1}}]},
+  "aujourd'hui": {"tag": "ADV", "readings": [{"pos": ["ADV", "NOUN"], "dims": {"NOW": 1}}]},
+  "avant": {"tag": "ADP", "readings": [{"pos": ["ADP", "ADV"], "dims": {"BEFORE": 1}}]},
+  "auparavant": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"BEFORE": 1}}]},
+  "après": {"tag": "ADP", "readings": [{"pos": ["ADP", "ADV"], "dims": {"AFTER": 1}}]},
+  "puis": {"tag": "ADV", "readings": [{"pos": ["ADV", "CCONJ"], "dims": {"AFTER": 1}}]},
+  "ensuite": {"tag": "ADV", "readings": [{"pos": ["ADV", "CCONJ"], "dims": {"AFTER": 1}}]},
+  "ici": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"HERE": 1}}]},
+  "là": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"WHERE": 0.6, "FAR": 0.4}, "j": true, "j_dims": ["WHERE", "FAR"]}]},
+  "peut-être": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"MAYBE": 1}}]},
+  "probablement": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"MAYBE": 0.5}}]},
+  "vraiment": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"VERY": 0.6}, "j": true, "j_dims": ["VERY"]}]},
+  "oui": {"tag": "INTJ", "readings": [{"pos": ["INTJ"], "dims": {"KNOWN": 0.3}, "j": true, "j_dims": ["KNOWN"]}]},
+  "seulement": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"ONE": 0.5, "NOT": 0.3}, "j": true, "j_dims": ["ONE", "NOT"]}]},
+  "de": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"PART": 0.6, "SOURCE": 0.6}, "j": true, "j_dims": ["PART", "SOURCE"]}, {"pos": ["DET"], "dims": {"SOME": 0.5}, "j": true, "j_dims": ["SOME"], "note": "'pas de', 'de grands'"}], "ambiguous": ["ADP", "DET"]},
+  "d'": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"PART": 0.6, "SOURCE": 0.6}, "j": true, "j_dims": ["PART", "SOURCE"]}, {"pos": ["DET"], "dims": {"SOME": 0.5}, "j": true, "j_dims": ["SOME"], "note": "'pas de', 'de grands'"}], "ambiguous": ["ADP", "DET"]},
+  "à": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"GOAL": 0.6, "NEAR": 0.4}, "j": true, "j_dims": ["GOAL", "NEAR"]}]},
+  "dans": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"INSIDE": 1}, "j": true, "j_dims": ["INSIDE"]}]},
+  "pour": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"GOAL": 1}, "j": true, "j_dims": ["GOAL"]}]},
+  "par": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"BECAUSE": 0.5, "NEAR": 0.3}, "j": true, "j_dims": ["BECAUSE", "NEAR"]}]},
+  "sur": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"ABOVE": 1, "TOUCH": 0.3}, "j": true, "j_dims": ["ABOVE", "TOUCH"]}]},
+  "sous": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"BELOW": 1}, "j": true, "j_dims": ["BELOW"]}]},
+  "avec": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"NEAR": 0.6, "TOUCH": 0.3}, "j": true, "j_dims": ["NEAR", "TOUCH"]}]},
+  "sans": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"NOT": 1, "NEAR": 0.6, "TOUCH": 0.3}, "j": true, "j_dims": ["NOT", "NEAR", "TOUCH"]}]},
+  "entre": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"TWO": 0.5, "INSIDE": 0.5}, "j": true, "j_dims": ["TWO", "INSIDE"]}]},
+  "depuis": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"SOURCE": 1, "BEFORE": 0.3}, "j": true, "j_dims": ["SOURCE", "BEFORE"]}]},
+  "jusque": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"GOAL": 1}, "j": true, "j_dims": ["GOAL"]}]},
+  "jusqu'": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"GOAL": 1}, "j": true, "j_dims": ["GOAL"]}]},
+  "vers": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"GOAL": 0.7, "NEAR": 0.5}, "j": true, "j_dims": ["GOAL", "NEAR"]}]},
+  "contre": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"TOUCH": 0.7, "NOT": 0.3}, "j": true, "j_dims": ["TOUCH", "NOT"]}]},
+  "chez": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"INSIDE": 0.4, "NEAR": 0.7}, "j": true, "j_dims": ["INSIDE", "NEAR"]}]},
+  "pendant": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"WHEN": 1, "INSIDE": 0.5}, "j": true, "j_dims": ["WHEN", "INSIDE"]}]},
+  "durant": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"WHEN": 1, "INSIDE": 0.5}, "j": true, "j_dims": ["WHEN", "INSIDE"]}]},
+  "devant": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"SIDE": 0.6, "NEAR": 0.3}, "j": true, "j_dims": ["SIDE", "NEAR"]}]},
+  "derrière": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"SIDE": 0.6, "FAR": 0.2}, "j": true, "j_dims": ["SIDE", "FAR"]}]},
+  "parmi": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"INSIDE": 0.5, "MUCH_MANY": 0.4}, "j": true, "j_dims": ["INSIDE", "MUCH_MANY"]}]},
+  "selon": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"THINK": 0.4, "LIKE": 0.4}, "j": true, "j_dims": ["THINK", "LIKE"]}]},
+  "malgré": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"NOT": 0.4}, "j": true, "j_dims": ["NOT"]}]},
+  "dès": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"SOURCE": 0.6, "WHEN": 0.5}, "j": true, "j_dims": ["SOURCE", "WHEN"]}]},
+  "envers": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"GOAL": 0.5}, "j": true, "j_dims": ["GOAL"]}]},
+  "sauf": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"NOT": 0.6, "PART": 0.4}, "j": true, "j_dims": ["NOT", "PART"]}]},
+  "du": {"tag": "DET", "ambiguous": ["DET", "ADP"], "readings": [{"pos": ["DET"], "dims": {"SOME": 0.6, "PART": 0.4}, "j": true, "j_dims": ["SOME", "PART"]}]},
+  "au": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"GOAL": 0.6, "NEAR": 0.4, "KNOWN": 1}, "j": true, "j_dims": ["GOAL", "NEAR"], "note": "à + le(s)"}]},
+  "aux": {"tag": "ADP", "readings": [{"pos": ["ADP"], "dims": {"GOAL": 0.6, "NEAR": 0.4, "KNOWN": 1}, "j": true, "j_dims": ["GOAL", "NEAR"], "note": "à + le(s)"}]},
+  "comme": {"tag": "SCONJ", "readings": [{"pos": ["SCONJ", "ADP", "ADV"], "dims": {"LIKE": 1}}]},
+  "et": {"tag": "CCONJ", "readings": [{"pos": ["CCONJ"], "dims": {"AND": 1}}]},
+  "ou": {"tag": "CCONJ", "readings": [{"pos": ["CCONJ"], "dims": {"MAYBE": 1}}]},
+  "mais": {"tag": "CCONJ", "readings": [{"pos": ["CCONJ"], "dims": {"AND": 1, "NOT": 0.5}, "j": true, "j_dims": ["NOT"]}]},
+  "car": {"tag": "CCONJ", "ambiguous": ["CCONJ", "NOUN"], "readings": [{"pos": ["CCONJ"], "dims": {"BECAUSE": 1}}]},
+  "donc": {"tag": "CCONJ", "readings": [{"pos": ["CCONJ", "ADV"], "dims": {"BECAUSE": 0.5}, "j": true, "j_dims": ["BECAUSE"]}]},
+  "or": {"tag": "CCONJ", "ambiguous": ["CCONJ", "NOUN"], "readings": [{"pos": ["CCONJ"], "dims": {"AND": 0.5, "NOT": 0.3}, "j": true, "j_dims": ["AND", "NOT"]}]},
+  "ni": {"tag": "CCONJ", "readings": [{"pos": ["CCONJ"], "dims": {"NOT": 1, "AND": 1}}]},
+  "si": {"tag": "SCONJ", "readings": [{"pos": ["SCONJ"], "dims": {"IF": 1}}, {"pos": ["ADV"], "dims": {"VERY": 0.5}, "j": true, "j_dims": ["VERY"]}], "ambiguous": ["SCONJ", "ADV"]},
+  "parce": {"tag": "SCONJ", "readings": [{"pos": ["SCONJ", "ADV"], "dims": {"BECAUSE": 1}}]},
+  "puisque": {"tag": "SCONJ", "readings": [{"pos": ["SCONJ"], "dims": {"BECAUSE": 1}}]},
+  "puisqu'": {"tag": "SCONJ", "readings": [{"pos": ["SCONJ"], "dims": {"BECAUSE": 1}}]},
+  "lorsque": {"tag": "SCONJ", "readings": [{"pos": ["SCONJ"], "dims": {"WHEN": 1}}]},
+  "lorsqu'": {"tag": "SCONJ", "readings": [{"pos": ["SCONJ"], "dims": {"WHEN": 1}}]},
+  "quoique": {"tag": "SCONJ", "readings": [{"pos": ["SCONJ"], "dims": {"AND": 0.5, "NOT": 0.5}, "j": true, "j_dims": ["AND", "NOT"]}]},
+  "quoiqu'": {"tag": "SCONJ", "readings": [{"pos": ["SCONJ"], "dims": {"AND": 0.5, "NOT": 0.5}, "j": true, "j_dims": ["AND", "NOT"]}]},
+  "suis": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "NOW": 0.5}}], "ambiguous": ["AUX", "VERB"]},
+  "es": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "NOW": 0.5}}], "ambiguous": ["AUX", "VERB"]},
+  "est": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "NOW": 0.5}}], "ambiguous": ["AUX", "VERB", "NOUN"]},
+  "sommes": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "NOW": 0.5}}]},
+  "êtes": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "NOW": 0.5}}]},
+  "sont": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "NOW": 0.5}}], "ambiguous": ["AUX", "VERB"]},
+  "étais": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0}}]},
+  "était": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0}}]},
+  "étions": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0}}]},
+  "étiez": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0}}]},
+  "étaient": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0}}]},
+  "fus": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0}}]},
+  "fut": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0}}]},
+  "fûmes": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0}}]},
+  "furent": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0}}]},
+  "été": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0}}], "ambiguous": ["AUX", "VERB", "NOUN"]},
+  "serai": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "AFTER": 1.0}}]},
+  "seras": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "AFTER": 1.0}}]},
+  "sera": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "AFTER": 1.0}}]},
+  "serons": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "AFTER": 1.0}}]},
+  "serez": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "AFTER": 1.0}}]},
+  "seront": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "AFTER": 1.0}}]},
+  "serais": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["AFTER", "IF"]}]},
+  "serait": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["AFTER", "IF"]}]},
+  "serions": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["AFTER", "IF"]}]},
+  "seriez": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["AFTER", "IF"]}]},
+  "seraient": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["AFTER", "IF"]}]},
+  "être": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0}}]},
+  "sois": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0}}]},
+  "soit": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0}}]},
+  "soyons": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0}}]},
+  "soyez": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0}}]},
+  "soient": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0}}]},
+  "étant": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0}}]},
+  "ai": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5, "NOW": 0.5}, "j": true, "j_dims": ["BEFORE", "NOW"], "note": "avoir as a helper: it happened"}], "ambiguous": ["AUX", "VERB"]},
+  "as": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5, "NOW": 0.5}, "j": true, "j_dims": ["BEFORE", "NOW"], "note": "avoir as a helper: it happened"}], "ambiguous": ["AUX", "VERB", "NOUN"]},
+  "a": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5, "NOW": 0.5}, "j": true, "j_dims": ["BEFORE", "NOW"], "note": "avoir as a helper: it happened"}], "ambiguous": ["AUX", "VERB"]},
+  "avons": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5, "NOW": 0.5}, "j": true, "j_dims": ["BEFORE", "NOW"], "note": "avoir as a helper: it happened"}]},
+  "avez": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5, "NOW": 0.5}, "j": true, "j_dims": ["BEFORE", "NOW"], "note": "avoir as a helper: it happened"}]},
+  "ont": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5, "NOW": 0.5}, "j": true, "j_dims": ["BEFORE", "NOW"], "note": "avoir as a helper: it happened"}]},
+  "avais": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 1.0}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "avait": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 1.0}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "avions": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 1.0}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "aviez": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 1.0}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "avaient": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 1.0}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "eus": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 1.0}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "eut": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 1.0}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "eurent": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 1.0}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "aurai": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5, "AFTER": 0.5}, "j": true, "j_dims": ["BEFORE", "AFTER"], "note": "avoir as a helper: it happened"}]},
+  "auras": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5, "AFTER": 0.5}, "j": true, "j_dims": ["BEFORE", "AFTER"], "note": "avoir as a helper: it happened"}]},
+  "aura": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5, "AFTER": 0.5}, "j": true, "j_dims": ["BEFORE", "AFTER"], "note": "avoir as a helper: it happened"}]},
+  "aurons": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5, "AFTER": 0.5}, "j": true, "j_dims": ["BEFORE", "AFTER"], "note": "avoir as a helper: it happened"}]},
+  "aurez": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5, "AFTER": 0.5}, "j": true, "j_dims": ["BEFORE", "AFTER"], "note": "avoir as a helper: it happened"}]},
+  "auront": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5, "AFTER": 0.5}, "j": true, "j_dims": ["BEFORE", "AFTER"], "note": "avoir as a helper: it happened"}]},
+  "aurais": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["AFTER", "IF"], "note": "avoir as a helper: it happened"}]},
+  "aurait": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["AFTER", "IF"], "note": "avoir as a helper: it happened"}]},
+  "aurions": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["AFTER", "IF"], "note": "avoir as a helper: it happened"}]},
+  "auriez": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["AFTER", "IF"], "note": "avoir as a helper: it happened"}]},
+  "auraient": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["AFTER", "IF"], "note": "avoir as a helper: it happened"}]},
+  "avoir": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "ayant": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "aie": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "ait": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "ayons": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "ayez": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "aient": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"BEFORE": 0.5}, "j": true, "j_dims": ["BEFORE"], "note": "avoir as a helper: it happened"}]},
+  "peux": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0}, "j": true, "j_dims": ["CAN"]}]},
+  "peut": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0}, "j": true, "j_dims": ["CAN"]}]},
+  "pouvons": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0}, "j": true, "j_dims": ["CAN"]}]},
+  "pouvez": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0}, "j": true, "j_dims": ["CAN"]}]},
+  "peuvent": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0}, "j": true, "j_dims": ["CAN"]}]},
+  "pouvoir": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0}, "j": true, "j_dims": ["CAN"]}]},
+  "puisse": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0}, "j": true, "j_dims": ["CAN"]}]},
+  "puissent": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0}, "j": true, "j_dims": ["CAN"]}]},
+  "pouvant": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0}, "j": true, "j_dims": ["CAN"]}]},
+  "pouvais": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0, "BEFORE": 0.5}, "j": true, "j_dims": ["CAN", "BEFORE"]}]},
+  "pouvait": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0, "BEFORE": 0.5}, "j": true, "j_dims": ["CAN", "BEFORE"]}]},
+  "pouvaient": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0, "BEFORE": 0.5}, "j": true, "j_dims": ["CAN", "BEFORE"]}]},
+  "pu": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0, "BEFORE": 0.5}, "j": true, "j_dims": ["CAN", "BEFORE"]}]},
+  "put": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0, "BEFORE": 0.5}, "j": true, "j_dims": ["CAN", "BEFORE"]}]},
+  "purent": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0, "BEFORE": 0.5}, "j": true, "j_dims": ["CAN", "BEFORE"]}]},
+  "pourra": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0, "AFTER": 0.5}, "j": true, "j_dims": ["CAN", "AFTER"]}]},
+  "pourront": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0, "AFTER": 0.5}, "j": true, "j_dims": ["CAN", "AFTER"]}]},
+  "pourrai": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0, "AFTER": 0.5}, "j": true, "j_dims": ["CAN", "AFTER"]}]},
+  "pourrais": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0, "AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["CAN", "AFTER", "IF"]}]},
+  "pourrait": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0, "AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["CAN", "AFTER", "IF"]}]},
+  "pourraient": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 1.0, "AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["CAN", "AFTER", "IF"]}]},
+  "dois": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.6, "VERY": 0.4}, "j": true, "j_dims": ["CAN", "VERY"]}]},
+  "doit": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.6, "VERY": 0.4}, "j": true, "j_dims": ["CAN", "VERY"]}]},
+  "devons": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.6, "VERY": 0.4}, "j": true, "j_dims": ["CAN", "VERY"]}]},
+  "devez": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.6, "VERY": 0.4}, "j": true, "j_dims": ["CAN", "VERY"]}]},
+  "doivent": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.6, "VERY": 0.4}, "j": true, "j_dims": ["CAN", "VERY"]}]},
+  "devoir": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.6, "VERY": 0.4}, "j": true, "j_dims": ["CAN", "VERY"]}]},
+  "devais": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.6, "VERY": 0.4, "BEFORE": 0.5}, "j": true, "j_dims": ["CAN", "VERY", "BEFORE"]}]},
+  "devait": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.6, "VERY": 0.4, "BEFORE": 0.5}, "j": true, "j_dims": ["CAN", "VERY", "BEFORE"]}]},
+  "devaient": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.6, "VERY": 0.4, "BEFORE": 0.5}, "j": true, "j_dims": ["CAN", "VERY", "BEFORE"]}]},
+  "dû": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.6, "VERY": 0.4, "BEFORE": 0.5}, "j": true, "j_dims": ["CAN", "VERY", "BEFORE"]}]},
+  "devra": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.6, "VERY": 0.4, "AFTER": 0.5}, "j": true, "j_dims": ["CAN", "VERY", "AFTER"]}]},
+  "devront": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.6, "VERY": 0.4, "AFTER": 0.5}, "j": true, "j_dims": ["CAN", "VERY", "AFTER"]}]},
+  "devrait": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.4, "GOOD": 0.6}, "j": true, "j_dims": ["CAN", "GOOD"]}]},
+  "devraient": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"CAN": 0.4, "GOOD": 0.6}, "j": true, "j_dims": ["CAN", "GOOD"]}]},
+  "vais": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"AFTER": 0.7}, "j": true, "j_dims": ["AFTER"], "note": "aller before an infinitive"}]},
+  "vas": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"AFTER": 0.7}, "j": true, "j_dims": ["AFTER"], "note": "aller before an infinitive"}]},
+  "va": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"AFTER": 0.7}, "j": true, "j_dims": ["AFTER"], "note": "aller before an infinitive"}]},
+  "allons": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"AFTER": 0.7}, "j": true, "j_dims": ["AFTER"], "note": "aller before an infinitive"}]},
+  "allez": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"AFTER": 0.7}, "j": true, "j_dims": ["AFTER"], "note": "aller before an infinitive"}]},
+  "vont": {"tag": "AUX", "readings": [{"pos": ["AUX"], "dims": {"AFTER": 0.7}, "j": true, "j_dims": ["AFTER"], "note": "aller before an infinitive"}]},
+  "(one)": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "SOMEONE": 0.85, "SOMETHING": 0.15, "MALE": 0.45, "FEMALE": 0.4}, "j": true, "j_dims": ["SOMEONE", "SOMETHING", "MALE", "FEMALE"]}]},
+  "(many)": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.7, "SOMETHING": 0.3}, "j": true, "j_dims": ["PEOPLE", "SOMETHING"]}]}
+ }
+}

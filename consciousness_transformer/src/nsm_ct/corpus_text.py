@@ -27,7 +27,7 @@ def writing(lang: str = "en") -> dict:
         w = json.load(f).get("writing", {})
     more = _LEXICONS / f"{lang}_together.json"                  # counted (consciousness_transformer/scripts/count_kinds.py)
     counted = json.loads(more.read_text(encoding="utf-8")) if more.exists() else {}
-    return {**{k: frozenset(w.get(k, ())) for k in ("endings", "begin_with_apostrophe", "abbreviations")},
+    return {**{k: frozenset(w.get(k, ())) for k in ("endings", "beginnings", "begin_with_apostrophe", "abbreviations")},
             "written_together": {**counted, **w.get("written_together", {})}, "joined": w.get("joined"), "bare_ending": w.get("bare_ending"), "words": w.get("words")}
 
 
@@ -106,7 +106,11 @@ def _marks_apart(chunk: str, lang: str) -> List[str]:
         return re.findall(writing(lang)["words"], chunk)
     if len(chunk) < 2 or chunk.isalnum() or _is_one_word(chunk.lower(), lang):
         return [chunk]
-    end = next((e for e in writing(lang)["endings"] if chunk.lower().endswith(e) and len(chunk) > len(e)), None)
+    start = max((b for b in writing(lang)["beginnings"] if chunk.lower().startswith(b) and len(chunk) > len(b)), key=len, default=None)
+    if start and chunk.lower() not in writing(lang)["begin_with_apostrophe"]:      # an elided word written onto the next one: split off later
+        got = _marks_apart(chunk[len(start):], lang)
+        return [chunk[:len(start)] + got[0], *got[1:]]
+    end = max((e for e in writing(lang)["endings"] if chunk.lower().endswith(e) and len(chunk) > len(e)), key=len, default=None)
     if end:                                                 # split off later
         got = _marks_apart(chunk[:-len(end)], lang)
         return [*got[:-1], got[-1] + chunk[-len(end):]]
@@ -206,16 +210,22 @@ def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang="en") -> Li
         if bare and len(word) > 2 and word.lower().endswith(bare["after"] + "'"):    # "the parents' house"
             word, tail = word[:-1], [bare["is"]]
         while True:                                             # "wouldn't've"
-            end = next((e for e in how["endings"] if word.lower().endswith(e) and len(word) > len(e)), None)
-            if end is None:
+            end = max((e for e in how["endings"] if word.lower().endswith(e) and len(word) > len(e)), key=len, default=None)
+            if end is None or word.lower() in how["begin_with_apostrophe"]:
                 break
             word, tail = word[:-len(end)], [word[-len(end):]] + tail
+        head: List[str] = []
+        while word.lower() not in how["begin_with_apostrophe"]:  # elided words written onto the next one
+            start = max((b for b in how["beginnings"] if word.lower().startswith(b) and len(word) > len(b)), key=len, default=None)
+            if start is None:
+                break
+            word, head = word[len(start):], head + [word[:len(start)]]
         parts = _apart(word.lower(), lang)
         if len(parts) == 1:
             parts = [word]
         elif word[:1].isupper():
             parts = [parts[0][:1].upper() + parts[0][1:], *parts[1:]]
-        out += [*parts, *tail] + (["'"] if closes else [])
+        out += [*head, *parts, *tail] + (["'"] if closes else [])
     return out
 
 

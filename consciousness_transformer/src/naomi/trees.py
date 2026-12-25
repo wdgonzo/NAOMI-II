@@ -287,13 +287,12 @@ def _read_word(text, tag, marks, maybe, lang, book) -> Tuple[List[Option], np.nd
 @lru_cache(maxsize=None)
 def grammar_table(lang: str) -> np.ndarray:
     """[head tag, dependent tag, side, relation]: 1 where the grammar file of the language allows it, 0.5 where it does so for
-    some subtypes only, 0 where it has no such rule. A language without a grammar file of ours ("x-turkish") has a table counted from its
-    treebank (scripts/count_grammars.py)."""
-    if not lang.startswith(COUNTED) and language(lang)["grammar"].startswith(COUNTED):
-        lang = language(lang)["grammar"]
-    if lang.startswith(COUNTED):
-        return counted_tables()[lang[len(COUNTED):]]
-    v = build_grammar_validator(load_grammar(REPO / "quantum_parser" / "grammars" / f"{language(lang)['grammar']}.json"))
+    some subtypes only, 0 where it has no such rule. A language without a grammar file of ours ("x-turkish", or one whose language file
+    names such a table) has a table counted from its treebank (scripts/count_grammars.py)."""
+    name = lang if lang.startswith(COUNTED) else language(lang)["grammar"]
+    if name.startswith(COUNTED):
+        return counted_tables()[name[len(COUNTED):]]
+    v = build_grammar_validator(load_grammar(REPO / "quantum_parser" / "grammars" / f"{name}.json"))
     g = np.zeros((len(TAGS), len(TAGS), 2, len(RELATIONS)), dtype=np.float32)
     side, rel = {BEFORE: 0, AFTER: 1}, {r: i for i, r in enumerate(RELATIONS)}
     for edges, value in ((v.subtyped_edges, 0.5), (v.allowed_edges, 1.0)):
@@ -322,9 +321,7 @@ def counted_name(lang):
     people really make, where the grammar file written by hand lacks some (it has .77 of the Spanish ones)."""
     if not isinstance(lang, str):
         return lang if isinstance(lang, np.ndarray) else tuple(map(counted_name, lang))
-    if lang.startswith(COUNTED):
-        return lang
-    name = language(lang)["grammar"]
+    name = lang if lang.startswith(COUNTED) else language(lang)["grammar"]
     return name if name.startswith(COUNTED) else COUNTED + name.split("_")[0]
 
 
