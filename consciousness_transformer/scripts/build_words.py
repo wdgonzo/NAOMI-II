@@ -109,6 +109,8 @@ def build(lang):
             for t, _l, n in forms.get(w, ()):
                 c[t] += n
             e["n"] = {t: max(c[t], kinds.get(w, {}).get(t, 0)) for t in dict.fromkeys(seen)}
+        if w in kinds:
+            e["w"] = sum(kinds[w].values())
         if accents.get(w, [w]) != [w]:
             e["a"] = accents[w]
         if base.get(w):

@@ -137,8 +137,9 @@ def _plain_quotes(text: str) -> str:
     return text.translate(_QUOTES)
 
 
-def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
-    """Deterministic sentence splitter over raw (un-tokenized) prose."""
+def _split_raw_sentences(text: str, lang="en") -> List[str]:
+    """Deterministic sentence splitter over raw (un-tokenized) prose, in one language or several."""
+    short = {a for n in ([lang] if isinstance(lang, str) else lang) for a in writing(n)["abbreviations"]}
     normalized = " ".join(_plain_quotes(text).split())
     if not normalized:
         return []
@@ -160,7 +161,7 @@ def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
             last_word = word.rstrip(_SENT_END_CHARS + _CLOSING).split(" ")[-1].lower()
             at_end = i >= n
             next_is_space = i < n and normalized[i] == " "
-            if stop == "." and last_word in writing(lang)["abbreviations"] and not at_end:
+            if stop == "." and last_word in short and not at_end:
                 continue
             if next_is_space and word[-1] in _CLOSING and normalized[i + 1:i + 2].islower():        # "Who?" he said: what is said belongs to it
                 continue
@@ -176,15 +177,16 @@ def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
     return [p for p in parts if p]
 
 
-def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang: str = "en") -> List[str]:
-    """Lowercase (unless ``keep_case``) + split off contractions/punctuation/quotation marks as their own tokens."""
+def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang="en") -> List[str]:
+    """Lowercase (unless ``keep_case``) + split off contractions/punctuation/quotation marks as their own tokens. ``lang``: the language, or a
+    function that gives each written word its own, for a sentence in several: every word is taken apart as its language writes."""
     text = raw_sentence if keep_case else raw_sentence.lower()
     text = _plain_quotes(text)
     text = text.replace("--", " -- ")
-    text = " ".join(x for chunk in text.split() for x in _marks_apart(chunk, lang))
-    how, out, quoted = writing(lang), [], False
-    for word in text.split():
-        low = word.lower()
+    out, quoted, chunks = [], False, text.split()
+    of = [lang] * len(chunks) if isinstance(lang, str) else lang(chunks)
+    for word, lang in [(x, n) for chunk, n in zip(chunks, of) for x in _marks_apart(chunk, n)]:
+        how, low = writing(lang), word.lower()
         if low in how["endings"] or low in how["begin_with_apostrophe"]:
             out.append(word)
             continue

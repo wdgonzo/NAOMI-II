@@ -2,6 +2,7 @@
 
   python scripts/train_trees.py --train en:EWT_TRAIN.conllu en:GUM_TRAIN.conllu es:ANCORA_TRAIN.conllu \
                                 --dev en:GUM_DEV.conllu es:ANCORA_DEV.conllu --out runs/trees_2026-12-22 --minutes 60
+  --train en+es:FILE ...  reads the file with both languages at once, as a sentence is read when nobody says which it is in
   python scripts/train_trees.py --score runs/trees_2026-12-22/best.pt --dev es:TEST.conllu [--grammar en]
 
 One network for all languages; it is never told which language a sentence is in. The language comes in through its files:
@@ -36,16 +37,21 @@ warnings.filterwarnings("ignore")
 from naomi import treebank as TB  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
 from naomi.types import KIND_NAME, KIND_WORD  # noqa: E402
-from naomi.trees import (COUNTED, HINTS, Option, Word, FORCES, IMPLIED_ID, RELATIONS, TAG_ID, Batch, Numbers, Points, counted_name, grammar_table, TreeEncoder, TreeNet, numbers, words_of)  # noqa: E402
+from naomi.trees import (COUNTED, HINTS, Option, Word, FORCES, IMPLIED_ID, RELATIONS, TAG_ID, Batch, Numbers, Points, counted_name, grammar_table, languages, _stays, TreeEncoder, TreeNet, numbers, words_of)  # noqa: E402
 
 REL_ID = {r: i for i, r in enumerate(RELATIONS)}
 _TABLE = TB.load_table()
 
 
+def by_form(lang):
+    """Whether it is a language that we have a counted grammar of and no words."""
+    return languages(lang)[0].startswith(COUNTED)
+
+
 def one(job):
     """(language, treebank sentence) -> (language, words, {word: (head, relation)}, {word: part of speech}) or None."""
     lang, s = job
-    if lang.startswith(COUNTED):
+    if by_form(lang):
         words, groups = words_as_marked(lang, s), [[t.id] for t in s.toks]
     else:
         words = words_of(s.text, lang)
@@ -107,12 +113,17 @@ def taught(job):
     return lang, words, {i: (h, REL_ID[r]) for i, (h, r) in enumerate(zip(sv.head, sv.rel)) if r}, tags, {}, [{}, {}, {}]
 
 
+def document(sent_id):
+    """The document a sentence belongs to: its name without the number of the sentence ("-12", or "-s12" in the Spanish ones)."""
+    return re.sub(r"-s?\d+$", "", sent_id)
+
+
 def left_out(sent_id, part):
     """Whether a sentence's document is one of those kept back, ``part`` = "K/N"."""
     if not part:
         return False
     k, n = map(int, part.split("/"))
-    return zlib.crc32(re.sub(r"-\d+$", "", sent_id).encode()) % n == k
+    return zlib.crc32(document(sent_id).encode()) % n == k
 
 
 def in_parts(path):
@@ -128,8 +139,9 @@ def load(specs, limit, cache, teach=(), short=0, part="", others=0):
     jobs = []
     for sp in specs:
         lang, path = sp.split(":", 1)
+        lang = tuple(lang.split("+")) if "+" in lang else lang          # "en+es": read with both
         got = [(lang, s) for s in TB.read_conllu(path) if 2 <= len(s.toks) <= 60]
-        if lang.startswith(COUNTED):
+        if by_form(lang):
             seen = {}
             for _l, s in got:
                 for t in s.toks:
@@ -137,11 +149,11 @@ def load(specs, limit, cache, teach=(), short=0, part="", others=0):
             _MAY_BE[lang] = {w: [x for x, n in c.most_common(3) if n >= 2 and n >= 0.05 * sum(c.values())] for w, c in seen.items() if len(c) > 1}
             got = [x for x in got if all(TB.tag_of(t, _TABLE) in TAG_ID for t in x[1].toks)]
         random.Random(0).shuffle(got)
-        most = others if others and lang.startswith(COUNTED) else limit
+        most = others if others and by_form(lang) else limit
         got = got[:most] if most else got
         got = [x for x in got if not left_out(x[1].sent_id, part)]
         jobs += got
-        if short and not lang.startswith(COUNTED):              # and clauses of them as sentences of their own
+        if short and not by_form(lang):              # and clauses of them as sentences of their own
             how, rng, new = TB.ways([s for _l, s in got]), random.Random(1), []
             for _ in range(20 * short):
                 s = TB.shorter(rng.choice(got)[1], how, rng)
@@ -189,6 +201,12 @@ class Item:
         self.both, self.may = also_open(self), may_be_too(self) if plain else []
 
 
+def table_of(it):
+    """word -> the grammar table of the language that it is read in"""
+    gs = [g if isinstance(g, np.ndarray) else grammar_table(g) for g in languages(it.lang)]
+    return lambda i: gs[it.x.of[it.gold[i]]]
+
+
 def also_open(it):
     """For every link, another head that the form allows as well though treebanks nearly always mark this one; else -1.
 
@@ -210,7 +228,7 @@ def also_open(it):
         return last[k]
     if kids.get(-1):
         end(kids[-1][0])
-    g = it.lang if isinstance(it.lang, np.ndarray) else grammar_table(it.lang)
+    g = table_of(it)
     out = np.full(len(it.dep), -1, dtype=np.int64)
     for k, (d, h, r) in enumerate(zip(it.dep.tolist(), it.head.tolist(), it.rel.tolist())):
         h -= 1
@@ -228,7 +246,7 @@ def also_open(it):
         a = over
         while a >= 0 and end(a) == end(d) and not (tag[a] == TAG_ID["VERB"] and a < d):
             a = up.get(a, (-1, 0))[0]
-        if a >= 0 and end(a) == end(d) and g[tag[a], tag[d], 1].max() > 0:
+        if a >= 0 and end(a) == end(d) and g(a)[tag[a], tag[d], 1].max() > 0:
             out[k] = a + 1
             continue
         # or the last verb below, just before it
@@ -236,7 +254,7 @@ def also_open(it):
         b = max(before, default=-1)
         while b >= 0 and not (tag[b] == TAG_ID["VERB"] and b < d):
             b = max([c for c in kids.get(b, ()) if c > b], default=-1)
-        if b >= 0 and end(b) < d and g[tag[b], tag[d], 1].max() > 0:
+        if b >= 0 and end(b) < d and g(b)[tag[b], tag[d], 1].max() > 0:
             out[k] = b + 1
     return out
 
@@ -244,11 +262,12 @@ def also_open(it):
 def may_be_too(it):
     """[(word, noun, verb, adjective or adverb)]: what else each word may be by its form. The grammar table must take it, as something usual, where the word
     hangs, and it must take one reading of each word that hangs on it: "I saw her duck", with "her" as a noun's or as somebody."""
-    g = it.lang if isinstance(it.lang, np.ndarray) else grammar_table(it.lang)
+    g = table_of(it)
     tag, x = it.x.tag[it.gold], it.x
     is_ = [[] for _ in range(x.n)]
-    for w, t in zip(x.word.tolist(), x.tag.tolist()):
-        is_[w].append(t)
+    for w, t, of in zip(x.word.tolist(), x.tag.tolist(), x.of.tolist()):
+        if of == x.of[it.gold[w]]:
+            is_[w].append(t)
     kids, up = {}, {}
     for d, h in zip(it.dep.tolist(), it.head.tolist()):
         up[d] = h - 1
@@ -258,8 +277,8 @@ def may_be_too(it):
         if not it.choice[i] or i not in up or tag[i] == TAG_ID["AUX"]:
             continue
         for t in is_[i]:
-            if t != tag[i] and t in OPEN_CLASS and (up[i] < 0 or g[tag[up[i]], t, int(i > up[i])].max() >= 1) and all(
-                    max(g[t, u, int(c > i)].max() for u in is_[c]) >= 1 for c in kids.get(i, ())):
+            if t != tag[i] and t in OPEN_CLASS and (up[i] < 0 or g(up[i])[tag[up[i]], t, int(i > up[i])].max() >= 1) and all(
+                    max(g(i)[t, u, int(c > i)].max() for u in is_[c]) >= 1 for c in kids.get(i, ())):
                 out.append((i, t))
     return out
 
@@ -274,18 +293,32 @@ FIXED = {REL_ID[r] for r in ("ROOT", "COORDINATION", "APPOSITION")}
 class OtherOrder:
     """The same sentence in a language that does not exist: some kinds of dependents stand on the other side of their head, and
     the grammar table says so. With only a few real languages to learn from, a network remembers their word orders and ignores
-    the grammar file (measured: Spanish read with the English file came out the same). Here only the table can tell."""
+    the grammar file (measured: Spanish read with the English file came out the same). Here only the table can tell.
 
-    def __init__(self, it, rng):
-        x = it.x
-        toss, shape = np.random.default_rng(rng.getrandbits(32)).random, (len(TAG_ID), len(RELATIONS))
-        flip = np.where(toss(shape) < 0.7, toss(shape[1]) < 0.5, toss(shape) < 0.5)     # most kinds go to one side with every word class
-        flip[:, list(FIXED)] = False
-        g = grammar_table(it.lang).copy()
-        g = np.where(flip[None, :, None, :], g[:, :, ::-1, :], g)
-        kids, tag = {}, x.tag[it.gold]
+    ``mixed``: in two languages that do not exist, each with its own table. A part of the sentence changes language as often as people do
+    who mix two, and what stands around a word follows the language of that word."""
+
+    def __init__(self, it, rng, mixed=False):
+        x, luck = it.x, np.random.default_rng(rng.getrandbits(32))
+        toss, shape = luck.random, (len(TAG_ID), len(RELATIONS))
+        names, tag, gold = languages(it.lang), x.tag[it.gold], it.gold
+        two = mixed and len(names) == 1
+        of, kids = x.of[gold].copy(), {}
         for d, h, r in zip(it.dep, it.head, it.rel):
-            kids.setdefault(int(h) - 1, []).append((int(d), bool(d > h - 1) != bool(flip[tag[d], r])))
+            kids.setdefault(int(h) - 1, []).append((int(d), bool(d > h - 1), r))
+        if two:
+            below = [(kids[-1][0][0], int(toss() < 0.5))]
+            while below:
+                i, of[i] = below.pop()
+                below += [(d, of[i] if toss() < _stays() else 1 - of[i]) for d, _a, _r in kids.get(i, ())]
+        flips, tables = [], []
+        for name in names * (2 if two else 1):
+            if mixed or not flips:
+                flip = np.where(toss(shape) < 0.7, toss(shape[1]) < 0.5, toss(shape) < 0.5)     # most kinds go to one side with every word class
+                flip[:, list(FIXED)] = False
+            g = grammar_table(name)
+            flips.append(flip), tables.append(np.where(flip[None, :, None, :], g[:, :, ::-1, :], g))
+        kids = {h: [(d, after != bool(flips[of[h] if h >= 0 else 0][tag[d], r])) for d, after, r in ds] for h, ds in kids.items()}
         order = []
 
         def put(i):
@@ -298,21 +331,40 @@ class OtherOrder:
                 if after:
                     put(d)
         put(kids[-1][0][0])
-        self.lang, at = g, {old: new for new, old in enumerate(order)}
+        self.lang, at = tuple(tables), {old: new for new, old in enumerate(order)}
         rows = [r for old in order for r in np.flatnonzero(x.word == old)]
         new = {r: k for k, r in enumerate(rows)}
         rows = np.array(rows)
         word = np.array([at[int(x.word[r])] for r in rows])
         self.x = Numbers(len(order), np.ones(len(order), dtype=bool), word, x.tag[rows], x.first[rows], x.point[rows], x.name[rows],
-                         [x.subs[r] for r in rows], {(int(w), int(t)): k for k, (w, t) in enumerate(zip(word, x.tag[rows]))}, x.hints[np.array(order)])
+                         [x.subs[r] for r in rows], {(int(w), int(t)): k for k, (w, t) in reversed(list(enumerate(zip(word, x.tag[rows]))))}, x.hints[np.array(order)],
+                         x.of[rows], x.share[rows])
         old = np.array(order)
         self.unsaid, self.how = it.unsaid[old], it.how[old]
         self.how[:, 0] = -1             # the end marks are gone, and with them what tells a question
         self.gold, self.tag, self.choice = np.array([new[r] for r in it.gold[old]]), it.tag[old], it.choice[old]
+        if two:
+            self.in_both(of[old], luck)
         self.dep = np.array([at[int(d)] for d in it.dep])
         self.head = np.array([at[int(h) - 1] + 1 if h else 0 for h in it.head])
         self.rel = it.rel
         self.both, self.may = also_open(self), may_be_too(self)
+
+
+    def in_both(self, of, luck):
+        """Every word is given, beside all that it may be in its own language, what some other word may be, as the same spelling in the other
+        language, and how likely it is of each: mostly right, sometimes not."""
+        x = self.x
+        sure = 1 / (1 + np.exp(-luck.normal(5.0, 3.0, x.n)))
+        like = luck.integers(x.n, size=x.n)
+        extra = [(i, r) for i in range(x.n) for r in np.flatnonzero(x.word == like[i])]
+        i, r = np.array(extra).T
+        rows = np.concatenate([np.arange(len(x.word)), r])
+        word = np.concatenate([x.word, i])
+        self.x = Numbers(x.n, x.node, word, x.tag[rows], x.first[rows], x.point[rows], x.name[rows], [x.subs[k] for k in rows], x.where,
+                         (sure[:, None] * x.hints + (1 - sure[:, None]) * x.hints[like]).astype(np.float32), np.concatenate([of[x.word], 1 - of[i]]),
+                         np.concatenate([sure[x.word], 1 - sure[i]]).clip(1e-9).astype(np.float32))
+        self.choice = self.tag >= 0
 
 
 def whole(it):
@@ -348,7 +400,7 @@ def forward(net, points, n_sub, its, grammar=None, predicted=False):
     bt = Batch([it.x for it in its], points, n_sub, [it.lang if grammar is None else grammar for it in its], not net.plain)
     dev = net.root.device
     to = (lambda xs: tuple(x.to(dev, non_blocking=True) for x in xs))
-    lp = net.tags(to(bt.inputs()), bt.lens)
+    lp = net.tags(to(bt.inputs()), bt.lens, bt.kinds().to(dev)).logsumexp(1)
     tb = torch.tensor([b for b, it in enumerate(its) for i in range(it.x.n) if it.choice[i]], dtype=torch.long)
     ti = torch.tensor([i for it in its for i in range(it.x.n) if it.choice[i]], dtype=torch.long)
     tg = torch.tensor([int(it.tag[i]) for it in its for i in range(it.x.n) if it.choice[i]], dtype=torch.long)
@@ -434,8 +486,9 @@ def score(net, points, n_sub, items, grammar=None):
         right, both = (gh == h).numpy(), ((gh == h) & (rr == r)).numpy()
         for k, it in enumerate(its):
             m = bb == k
-            t[it.lang] += [m.sum(), right[m].sum(), both[m].sum(), 0, 0, bool(m.any() and right[m].all())]
-            t[it.lang + "_n"][0] += 1
+            name = "+".join(languages(it.lang))
+            t[name] += [m.sum(), right[m].sum(), both[m].sum(), 0, 0, bool(m.any() and right[m].all())]
+            t[name + "_n"][0] += 1
         did, want = how[0][0].argmax(-1).numpy(), how[0][1].numpy()
         for f in range(len(FORCES)):
             t["force " + (FORCES[f] or "nothing")][:3] += [(want == f).sum(), ((want == f) & (did == f)).sum(), (did == f).sum()]
@@ -476,6 +529,7 @@ def main():
     ap.add_argument("--batch", type=int, default=1200)
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--other-orders", type=float, default=0.5, help="share of the sentences put into a made-up word order each time")
+    ap.add_argument("--mixed", type=float, default=0.0, help="share of the made-up word orders that are of two languages in one sentence")
     ap.add_argument("--measure", type=float, default=3.0 if torch.cuda.is_available() else 0.0, help="minutes between two measurements on the dev files")
     ap.add_argument("--hidden", type=int, default=160)
     ap.add_argument("--layers", type=int, default=2)
@@ -542,7 +596,7 @@ def main():
             left = max(1 - max((ep - 1 + k / len(bl)) / a.epochs, (time.time() - t0) / 60 / a.minutes), 0.0)
             for o, base in ((opt, a.lr), (opt2, a.lr / 2)):
                 o.param_groups[0]["lr"] = base * min(1.0, step / 200) * max(left, 0.02)
-            loss = loss_of(net, points, len(sub_id), [OtherOrder(T[i], rng) if can[i] and rng.random() < a.other_orders else T[i] for i in ids])
+            loss = loss_of(net, points, len(sub_id), [OtherOrder(T[i], rng, rng.random() < a.mixed) if can[i] and rng.random() < a.other_orders else T[i] for i in ids])
             opt.zero_grad()
             opt2.zero_grad()
             loss.backward()

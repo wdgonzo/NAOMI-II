@@ -5,7 +5,7 @@ Two layers. *Given*: ``data/words/<lang>.txt.gz``, filled once from the language
 told of one word: its spelling, part of speech, and a point or known meanings, with how sure that is. A learned meaning is the sum of all that was
 told, on top of what the class of word is like in general; nothing given is ever changed, and what is forgotten is gone.
 
-An entry: ``u`` usual part of speech; ``k`` known to the word lists; ``g`` what it may be, with its marks; ``n`` how often it was seen as what;
+An entry: ``u`` usual part of speech; ``k`` known to the word lists; ``g`` what it may be, with its marks; ``n`` how often it was seen as what, ``w`` in all;
 ``l`` base forms; ``m`` meanings with their counts, for a base form; ``f`` meanings of the language's own file; ``h``, ``y`` what this form says.
 How a base form is got from one that is not listed (``about.bases``) and what an ending says are in the same file.
 """
@@ -79,6 +79,10 @@ class Given:
             line = self._lines.get(word)
             e = self._read[word] = json.loads(line) if line else {}
         return e
+
+    def in_text(self) -> Dict[str, int]:
+        """How often each spelling was met in the counted texts."""
+        return {w: int(x[1].split(",", 1)[0].rstrip("}")) for w, line in self._lines.items() for x in [line.split('"w":', 1)] if len(x) == 2}
 
     def ending(self, key: str) -> Optional[dict]:
         if key not in self._told:

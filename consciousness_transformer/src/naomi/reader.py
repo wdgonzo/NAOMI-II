@@ -48,7 +48,13 @@ class _ParserTimeout(Exception):
     pass
 
 
-def normalize(text: str, keep_case: bool = False, lang: str = "en") -> str:
+def languages(lang) -> tuple:
+    """The languages a sentence is read with: one (its code, or a grammar table), several, or several with how likely each is before
+    anything is read."""
+    return tuple(lang) if isinstance(lang, (tuple, list, dict)) else (lang,)
+
+
+def normalize(text: str, keep_case: bool = False, lang="en") -> str:
     """Lowercase + whitespace/punctuation tokenisation, exactly the corpus pipeline's. ``keep_case`` keeps capitals,
     which the tagger needs to tell names from words."""
     from nsm_ct.corpus_text import _tokenize_words
@@ -111,7 +117,7 @@ def synthetic_root() -> Node:
 
 
 class Reader:
-    def __init__(self, lang: str = "en", encoder_ckpt: str = DEFAULT_ENCODER_CKPT,
+    def __init__(self, lang="en", encoder_ckpt: str = DEFAULT_ENCODER_CKPT,
                  parser_seconds: Optional[float] = None, cache_path: Optional[str] = None,
                  use_parser: bool = True, use_encoder: bool = True, surface: bool = False, words: Words = GIVEN):
         self.lang, self.surface, self.words = lang, surface, words          # surface: only the spoken words, as in a treebank
@@ -205,7 +211,7 @@ class Reader:
     @property
     def _uses_case(self) -> bool:
         """Capitals count only where the language has counted them (scripts/build_words.py)."""
-        return GIVEN.of(self.lang).about["looks_at"]
+        return all(GIVEN.of(n).about["looks_at"] for n in languages(self.lang))
 
     # ---- parser path -------------------------------------------------------
     def _raw_graph(self, norm: str) -> dict:
@@ -301,7 +307,7 @@ class Reader:
     def _certain_names(self, words) -> set:
         if not self._uses_case:
             return set()
-        return {w for w in words if GIVEN.always_a_name(w, self.lang)}
+        return {w for w in words if all(GIVEN.always_a_name(w, n) for n in languages(self.lang))}
 
     def _names_key(self) -> str:
         return "|" + ",".join(self._names) if self._names else ""
@@ -312,7 +318,7 @@ class Reader:
         ``use_encoder=False`` the grammar reads by itself, to teach or to compare. ``known_names``: words already met as names
         (``Memory.names()``, or the rest of the text), which settles a capital at the start of the sentence."""
         if self.use_parser:
-            here = set(normalize(sentence, lang=self.lang).split())
+            here = {w for n in languages(self.lang) for w in normalize(sentence, lang=n).split()}
             self._names = tuple(sorted((here & {n.lower() for n in known_names}) | self._certain_names(here)))
         if self.use_encoder:
             return self.read_encoder(sentence, sentence_index)

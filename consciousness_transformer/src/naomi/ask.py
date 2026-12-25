@@ -12,7 +12,7 @@ import torch
 
 from .mind import RELATIONS, Batch, Grapher, Mind, answers_of, worth_of
 from .memory import Memory
-from .reader import Reader, _sense_space
+from .reader import Reader, _sense_space, languages
 from .types import LAYERS
 
 
@@ -26,14 +26,15 @@ class Said:
 
 
 class Naomi:
-    def __init__(self, model: str, lang: str = "en", care: str = "normal", dials: Tuple[float, float] = (0.5, 0.5)):
+    def __init__(self, model: str, lang="en", care: str = "normal", dials: Tuple[float, float] = (0.5, 0.5)):
         """``care``: what a mistake costs, a table of data/worth.json; "" says whatever is likeliest. ``dials``: how careful and how much time,
-        0 to 1, for a mind that has learned what to make of them; ``care`` says nothing to that one."""
+        0 to 1, for a mind that has learned what to make of them; ``care`` says nothing to that one.
+        ``lang``: a language, or several that are all understood at once; it answers in the first."""
         self.usvs, self.lang = _sense_space(), lang
         self.mind, self.meta = Mind.load(model, self.usvs)
         self.dials = torch.tensor([dials])
         self.memory, self.worth = Memory(), worth_of(care) if care else None
-        self.reader, self.graph = Reader(lang=lang, words=self.memory.words), Grapher(self.usvs, answers_of(lang))
+        self.reader, self.graph = Reader(lang=lang, words=self.memory.words), Grapher(self.usvs, answers_of(languages(lang)[0]))
 
     def tell(self, text: str, layer: str = LAYERS[0]) -> None:
         from nsm_ct.corpus_text import _split_raw_sentences
