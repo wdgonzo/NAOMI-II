@@ -90,7 +90,7 @@ ALLOWED = {
     'earlier', 'later', 'same_statement', 'same_word', 'sibling', 'tone', 'point', 'answers', 'lexicon', 'others', 'degree', 'sure', 'within',
     'dashes', 'roman', 'subjects', 'clauses', 'words', 'once', 'as_helper', 'back', 'also', 'open', 'compound', 'fixed', 'flat', 'frag', 'goeswith', 'languages', 'relations',
     # naomi.words: keys of the word files
-    'bases', 'capitals', 'joint', 'looks_at', 'marks', 'new', 'participle',
+    'bases', 'capitals', 'every_noun_has_a_capital', 'joint', 'looks_at', 'marks', 'new', 'participle',
     # 2026-12-23: relation names of the Universal Dependencies scheme, fields of a node, keys of the tables and of the checkpoint
     'acl', 'advcl', 'advmod', 'amod', 'appos', 'base_forms', 'cc', 'ccomp', 'discourse', 'dislocated', 'forms', 'helpers', 'hints', 'iobj', 'list', 'mark', 'nmod', 'not_if', 'not_upos', 'nummod', 'obj', 'obl', 'opens', 'orphan', 'reparandum', 'unsaid', 'vocative', 'xcomp',
 }

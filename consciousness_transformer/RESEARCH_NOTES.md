@@ -6025,3 +6025,21 @@ What the first tries lost, and where it was put right:
 - German: every noun has a capital, so a capital says nothing of names (`capital_is_name`); its wordnet (OdeNet, CC BY-SA 4.0) stands beside its file, since NLTK has none.
 
 What is left for German and Dutch are places that the nets give less than 3 in 100,000 ("Gute Preise und astreiner Service!"), not words or grammar: the net that sees words has to be trained on more than English and Spanish.
+
+### The decoder, trained (T4, 25 minutes, 100,189 sentences of 42 languages; `runs/decoder_2026-12-25`)
+
+Marks were set before (`dev/reports/swarm_decoder.md`). `counts` knows how usual each order is, `table` only what the grammar allows.
+
+| | before training | counts | table | mark | |
+|---|---|---|---|---|---|
+| English: whole order / neighbours | .323 / .693 | .472 / .795 | .489 / .798 | .50 / .82 | missed |
+| Spanish | .087 / .707 | .144 / .791 | .164 / .791 | .25 / .80 | missed |
+| spelling in English / Spanish | .894 / .761 | .956 / .948 | .959 / .947 | .93 / .88 | met |
+| neighbours, never met: Turkish, Welsh, Tamil | .603 .743 .652 | .632 .758 .614 | .516 .675 .611 | +.03 on average | missed (+.002) |
+| the same with the English table | | .266 .501 .183 | | loses .15 | met |
+| counts over table, those three | | +.067 | | +.03 | met: the counted orders stay |
+| links kept, text to tree to text to tree, English / Spanish | .693 / .715 | .734 / .808 | | .77 / .82 | missed |
+
+(The text itself, without points, gives .843 / .915 for the last line: nothing can do better with this encoder.) It learned to spell and to agree ("las manzanas rojas"), and orders the languages it trained on better; what an order is in a language that it never met it still has from the counts alone. "Whole order right" asks for the very order of the text, though others are right as well.
+
+It speaks French, Italian, Portuguese, Dutch, German and Indonesian too, by their files and counted inflections (`count_orders.py forms`). Read "The children did not eat the red apples.": *i bambini non avevano mangiato le mele rosse*; *los hijos no habían comido las manzanas rojas*; French *les enfants pas avaient mangé les pommes violentes*, where the word for "red" is chosen badly; German and Dutch put the verb wrong. At first the French sentence had lost its "not": the decoder looked for a word of the same class, and "not" is a particle, "pas" an adverb. The nearest meaning now goes before the class; and of two words of which one says all that the other says ("ne", "pas"), the smaller one is not said in another language.
