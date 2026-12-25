@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 
 from naomi import words as W
-from naomi.memory import Memory, usual
-from naomi.mind import Grapher, answers_of, entry_of
+from naomi.memory import Memory, entry_of, usual
+from naomi.mind import Grapher, answers_of
 from naomi.reader import Reader, _sense_space
 from naomi.tree import walk
 from naomi.words import GIVEN, NEW, class_of

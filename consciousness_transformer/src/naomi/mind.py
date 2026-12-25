@@ -22,7 +22,6 @@ from torch.utils.checkpoint import checkpoint
 
 from .tree import walk
 from .types import KIND_NAME, Node, Tree
-from .words import class_of
 
 LINKS = ("head", "dependent", "sibling", "same_statement", "same_word", "earlier", "later", "close", "within", "around")
 PARTS = 5                       # a thought: a head and up to four parts
@@ -221,27 +220,6 @@ class Grapher:
         return Graph(np.array([r for m in c[0] for r in m], dtype=np.int64), np.array([p for m in c[1] for p in m], dtype=np.float32),
                      np.repeat(np.arange(len(rows)), [len(m) for m in c[0]]), *(np.array(x) for x in c[2:9]), list(c[9]), nodes,
                      edges=np.array(edges, dtype=np.int32), of=np.array(of, dtype=np.int32), weight=np.array(weight, dtype=np.float32))
-
-
-def entry_of(g: Graph, points: Points, at: np.ndarray, tone: Dict[int, float], share: Optional[np.ndarray] = None, before: Sequence[Dict[int, float]] = ()):
-    """A thought as an entry about a word: (the word it points at first, the part of speech that it takes it as, the point that the rest of
-    the thought has), for ``Memory.learn``. ``at`` [PARTS, N + earlier thoughts]: where its parts point; ``tone``: its own values; ``share``: how far
-    it chose each meaning of each word by then; ``before``: the points of earlier thoughts. Only bookkeeping: that a thought is one to be
-    kept is for the mind to say."""
-    n, share = len(g.words), g.share if share is None else share
-    k = int(at[0, :n].argmax())
-    node, mine = g.nodes[k], np.flatnonzero(g.whose == k)
-    if node is None or not node.token:
-        return None
-    chosen = points.sense[g.meanings[mine[share[mine].argmax()]]] if len(mine) else None
-    point = dict(tone)
-    for j in np.flatnonzero(at[1:].sum(0) > 0.01):
-        w = float(at[1:, j].sum())
-        theirs = [(1.0, before[j - n])] if j >= n else [(float(share[i]), dict(zip(points.idx[g.meanings[i]].tolist(), points.val[g.meanings[i]].tolist()))) for i in np.flatnonzero(g.whose == j)]
-        for q, p in theirs:
-            for a, v in p.items():
-                point[a] = point.get(a, 0.0) + w * q * v
-    return node, class_of(chosen) or node.pos, {points.usvs.axes[a]: v for a, v in point.items()}
 
 
 class Batch:

@@ -17,9 +17,11 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
+import numpy as np
+
 from .tree import tree_from_dict, tree_to_dict, walk
 from .types import KIND_NAME, KIND_WORD, LAYERS, REL_ROOT, Node, Tree
-from .words import GIVEN, NEW, OWN, Words
+from .words import GIVEN, NEW, OWN, Words, class_of
 
 
 @lru_cache(maxsize=None)
@@ -223,3 +225,24 @@ class Memory:
                 m.add(tree_from_dict(d["tree"]), d["layer"], d["source"], d["sure"], d.get("word", ""))
         m._settle()
         return m
+
+
+def entry_of(g, points, at: np.ndarray, tone: Dict[int, float], share: Optional[np.ndarray] = None, before: Sequence[Dict[int, float]] = ()):
+    """A thought of the mind (over its ``Graph`` and ``Points``) as an entry about a word: (the word it points at first, the part of speech that it takes it as, the point that the rest of
+    the thought has), for ``Memory.learn``. ``at`` [PARTS, N + earlier thoughts]: where its parts point; ``tone``: its own values; ``share``: how far
+    it chose each meaning of each word by then; ``before``: the points of earlier thoughts. Only bookkeeping: that a thought is one to be
+    kept is for the mind to say."""
+    n, share = len(g.words), g.share if share is None else share
+    k = int(at[0, :n].argmax())
+    node, mine = g.nodes[k], np.flatnonzero(g.whose == k)
+    if node is None or not node.token:
+        return None
+    chosen = points.sense[g.meanings[mine[share[mine].argmax()]]] if len(mine) else None
+    point = dict(tone)
+    for j in np.flatnonzero(at[1:].sum(0) > 0.01):
+        w = float(at[1:, j].sum())
+        theirs = [(1.0, before[j - n])] if j >= n else [(float(share[i]), dict(zip(points.idx[g.meanings[i]].tolist(), points.val[g.meanings[i]].tolist()))) for i in np.flatnonzero(g.whose == j)]
+        for q, p in theirs:
+            for a, v in p.items():
+                point[a] = point.get(a, 0.0) + w * q * v
+    return node, class_of(chosen) or node.pos, {points.usvs.axes[a]: v for a, v in point.items()}
