@@ -107,12 +107,17 @@ def taught(job):
     return lang, words, {i: (h, REL_ID[r]) for i, (h, r) in enumerate(zip(sv.head, sv.rel)) if r}, tags, {}, [{}, {}, {}]
 
 
+def document(sent_id):
+    """The document a sentence belongs to: its name without the number of the sentence ("-12", or "-s12" in the Spanish ones)."""
+    return re.sub(r"-s?\d+$", "", sent_id)
+
+
 def left_out(sent_id, part):
     """Whether a sentence's document is one of those kept back, ``part`` = "K/N"."""
     if not part:
         return False
     k, n = map(int, part.split("/"))
-    return zlib.crc32(re.sub(r"-\d+$", "", sent_id).encode()) % n == k
+    return zlib.crc32(document(sent_id).encode()) % n == k
 
 
 def in_parts(path):
