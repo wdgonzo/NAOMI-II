@@ -87,4 +87,4 @@ More languages only add to the lists, so a gap in one may be closed by another b
 - Spanish "come" has no "comer" (nor its meaning): the counted forms have it as a name once. A gap of the Spanish list, not of mixing.
 - `known_names` from counted capitals is used only if every language given has a `_casing` file (Spanish has none).
 - `ask.Naomi` answers yes and no in the first language given. `Reader(use_encoder=False)` still takes one language.
-- Two tests fail here with or without this branch: `data/usvs/usvs_meta.json` in git says usvs-3, the code usvs-4.
+- After merging Claude_Redemption (names among the readings, GPU reading): mixed .904 of 73 and English .975 of 80, as before.
