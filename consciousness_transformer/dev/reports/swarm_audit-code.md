@@ -3,7 +3,7 @@
 ## 1. What is on the path
 Live: `ask`, `reader`, `trees`, `memory`, `mind`, `tree`, `types`, `grammar`; of the old `encoder.py` only `build_tree`, `decode_heads`, `tree_score`, `TokenInfo`; `nsm_ct/ground`, `corpus_text`; `pos_tagger.py`. Training only: `treebank`, `train_trees`, `puzzles`, `stories`, `marked`, `train_mind`.
 
-Deleted (about 10,200 lines): 12 modules (thought_loop, reading_loop, semantic_goal_loop, the word-sense experiments, typed_fact_bank, prose_bridge), 23 scripts, 6 test files, 7 notebooks (six call scripts that no longer exist), `data/thought_loop`, `configs`, `logs`, the readings half of `encoder.py` (870 lines), the spaCy tagger, unused types. RESEARCH_NOTES still names them.
+Deleted (about 10,900 lines): 12 modules (thought_loop, reading_loop, semantic_goal_loop, the word-sense experiments, typed_fact_bank, prose_bridge), 23 scripts, 6 test files, 7 notebooks (six call scripts that no longer exist), `data/thought_loop`, `configs`, `logs`, the readings half of `encoder.py` (870 lines), the spaCy tagger, unused types. RESEARCH_NOTES still names them.
 
 Not sure, left:
 - `decoder, orderer, referee, roundtrip, score`, the rest of `encoder.py`, `train_naomi_*`, `eval_naomi_*`, `build_gold_v7`, `build_treebank_gold`: one group. It goes when the new decoder is in use.
@@ -31,7 +31,7 @@ Typed stories, mind of round 8, the 172 questions: 97 right before, 96 after. Th
 3. **Yes-or-no cuts at .5** in `_finish`: unsaid subject, order/question, passive, agent. The mind does not get `Node.sure`. For the passive, 41 of 631 Spanish verbs (English 12 of 764) lie between .1 and .9. Hand on both links in `Tree.open` with their weights, and what is added as an edge with its weight.
 4. **Scores of the languages without a dictionary use people's parts of speech and features**: `train_trees.words_as_marked` puts the marked tag first and into `HINTS`. "Turkish .588, Welsh .717, Tamil .679" are with these given. The notes do not say so.
 5. **Spanish meanings have no counts**: `memory.usual` compares Spanish lemmas with English ones, so all counts are 0 and only the order of the wordnet file decides ("banco": bank.n.09 first, .37). Count per synset, as data.
-6. Puzzles: `ReadPuzzles` empties `also` for every exchanged word, so people and things in puzzles have one part of speech, in real text several.
+6. (Puzzle words had one part of speech only: fixed on swarm/audit-mind, merged here.)
 7. The model kept by `train_trees` is still chosen by first guesses, though the gate is completeness.
 8. `Memory.words` finds by the likeliest reading only.
 9. The committed `usvs_meta.json` (20 MB) is of an older USVS than the vectors: two tests fail in a fresh checkout and pass with the right file. Take it out of git, or build it.

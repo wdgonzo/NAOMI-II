@@ -155,16 +155,12 @@ class Grapher:
         self.answers = [(w, self.points.compare(self.points.lexicon(w, d))) for w, d in answers]
         self._open: Dict[tuple, tuple] = {}
 
-    def meaning(self, n: Node) -> Tuple[tuple, tuple, int]:
-        """(everything the word may mean, how likely each is, the point between them all)"""
-        if n.kind != KIND_NAME and not n.senses and n.form:         # a word nobody knows, in a form that says something
-            r = self.points.compare(self.points.also(0, n.form))
-            return (r,), (1.0,), r
-        if (n.kind == KIND_NAME or not n.senses) and not n.also:
-            return (), (), 0
-        key = (n.kind == KIND_NAME, n.lemma, tuple(n.senses), tuple(sorted(n.form.items())), tuple((p, lemma, tuple(ss)) for p, lemma, ss in n.also))
+    def part(self, lemma: str, senses: tuple, form: tuple) -> Tuple[tuple, tuple]:
+        """(what a word may mean as one part of speech, in its form; how common each is). Without a meaning, what the form says is all there is."""
+        key = lemma, senses, form
         if key not in self._open:
             from .memory import usual
+<<<<<<< HEAD
             left = 1.0 - sum(p for p, _l, _s in key[4])
             all_ = [(left * p, s) for p, s in zip(usual(n.lemma, key[2]), key[2])] * (n.kind != KIND_NAME) + [(q * p, s) for q, lemma, ss in key[4] if ss for p, s in zip(usual(lemma, ss), ss)]
             ps = [(p, self.points.also(self.points.row(s), n.form) if n.form else self.points.row(s)) for p, s in sorted(all_, key=lambda x: -x[0])]
@@ -175,7 +171,28 @@ class Grapher:
                 ps.insert(0, (name, 0))
             total = sum(p for p, _r in ps)
             self._open[key] = tuple(r for _p, r in ps), tuple(p / total for p, _r in ps), mixed
+=======
+            rows = [self.points.row(s) for s in senses] or [0]
+            self._open[key] = tuple(self.points.also(r, dict(form)) if form else r for r in rows), usual(lemma, senses) if senses else (1.0,)
+>>>>>>> Claude_Redemption
         return self._open[key]
+
+    def meaning(self, n: Node) -> Tuple[list, list, int]:
+        """(everything the word may mean, how likely each is, the point between them all)"""
+        name, form = n.kind == KIND_NAME, tuple(sorted(n.form.items()))
+        if (name or not n.senses and not form) and not n.also:
+            return [], [], 0
+        parts = [(1.0 - sum(x[0] for x in n.also), self.part(n.lemma, () if name else tuple(n.senses), () if name else form)),
+                 *((x[0], self.part(x[1], tuple(x[2]), form)) for x in n.also if x[2])]
+        total = sum(q for q, _p in parts)
+        rows, share = [r for _q, (rs, _s) in parts for r in rs], [q * p / total for q, (_r, ps) in parts for p in ps]
+        if name or not n.senses and not form:           # most likely a name: like nothing, for all we know
+            return rows, share, 0
+        # For how like two words are, the parts of speech count in quarters: exact shares would make every single word of a story a point
+        # of its own, and all points are compared with all others.
+        rough = [(round(4 * q / total), p) for q, p in parts]
+        near = [(r, q * x) for q, (rs, ps) in rough if q for r, x in zip(rs, ps)]
+        return rows, share, self.points.compare(near[0][0] if len(near) == 1 else self.points.mix([r for r, _x in near], [x / sum(q for q, _p in rough) for _r, x in near]))
 
     def __call__(self, story: Sequence[Tree], question: Tree) -> Graph:
         rows = [((), (), 0, 0, 0, 0, -1, -1, -1, "")]

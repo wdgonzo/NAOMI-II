@@ -91,7 +91,7 @@ def test_worlds_are_right():
             v, x = p.question.get("v"), p.question.get("x")
             told = [s for s in p.story if dict(s.fill).get("v") == v and dict(s.fill).get("x") == x]
             assert len(told) == 1 and (p.how == YES) == (told[0].frame in w.frames["act"] + w.frames["pas"])
-    assert {k for k, _h in seen} == {"things", "rules", "order", "acts", "deeds", "whom", "unclear"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
+    assert {k for k, _h in seen} == {"things", "rules", "order", "acts", "deeds", "whom", "unclear", "settled"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
 
 
 def test_new_words_are_new():
@@ -146,6 +146,7 @@ def test_every_reading_reaches_the_loop_and_it_can_choose():
         assert torch.allclose(torch.zeros(b.n_choices).index_add(0, b.way_of, w)[b.way_of], torch.ones(len(w)), atol=1e-4)        # every word hangs somewhere, once
 
 
+<<<<<<< HEAD
 def test_stories_read_after_a_break_are_found_again(tmp_path):
     import pickle
     from stories import stories_read
@@ -155,3 +156,56 @@ def test_stories_read_after_a_break_are_found_again(tmp_path):
     with open(f, "ab") as g:
         pickle.dump(("train", ("two",)), g, protocol=5)
     assert [x[0] for _p, x in stories_read(str(f))] == ["one", "two"]
+=======
+def test_a_word_of_many_shares_is_compared_as_few_points():
+    """All points are compared with all: the exact shares of its parts of speech must not make every single word of a story its own."""
+    from naomi.mind import Grapher, answers_of
+    from naomi.reader import make_node
+    g = Grapher(_sense_space(), answers_of("en"))
+    noun, verb = (make_node("OBJECT", "watch", 1, p, strict_pos=True) for p in ("NOUN", "VERB"))
+    seen = set()
+    for k in range(200):
+        noun.also = [(0.001 + 0.002 * k, verb.lemma, list(verb.senses))]
+        rows, share, mixed = g.meaning(noun)
+        assert len(rows) == len(noun.senses) + len(verb.senses) and abs(sum(share) - 1) < 1e-6
+        assert abs(sum(share[len(noun.senses):]) - noun.also[0][0]) < 1e-6          # what it is given to choose from is exact
+        seen.add(mixed)
+    assert len(seen) == 3 and 0 not in seen
+    noun.senses, noun.form = [], {"BEFORE": 1.0}        # unknown as a noun, in a form that says something: what else it may be stays
+    assert len(g.meaning(noun)[0]) == 1 + len(verb.senses)
+
+
+def test_the_model_kept_is_not_the_most_silent():
+    from train_mind import chosen
+    silent, tries = ({"pick": {"right": .8, "word": .7}, "pick stories": {"right": r, "word": w}} for r, w in ((.33, .05), (.25, .30)))
+    assert chosen(tries) > chosen(silent)
+
+
+def test_a_story_says_the_same_of_a_thing_all_through():
+    from puzzles import Words, data, make, text_of
+    rng, w, likes = random.Random(2), Words(), "|".join(data()["dress"]["nouns"]["x"])
+    for _ in range(1500):
+        said = [text_of(s) for s in make(rng, w).story]
+        like = {}
+        for a, x in re.findall(rf"\b({likes}) (\w+)", " ".join(said)):
+            assert like.setdefault(x, a) == a, said
+        assert not any(re.match(r"((Then|Later|Afterwards|After that) )?(her|him)\b", s, re.I) for s in said), said
+
+
+def test_what_the_question_says_is_no_answer():
+    from naomi.reader import make_node
+    from naomi.types import Tree
+    from stories import not_said
+    q = make_node("ROOT", "pretended", 0, "VERB")
+    q.children = [make_node("SUBJECT", "queen", 1, "NOUN")]
+    assert not_said(Tree("", q), ["pretend", "ill"]) == ["ill"] and not_said(Tree("", q), ["queen"]) == []
+
+
+def test_a_word_of_a_puzzle_may_be_all_that_it_may_be(made):
+    from naomi.tree import walk
+    from puzzles import Who, say, Draw
+    mk, _items = made
+    t = mk.read(say(Draw(mk.words["train"], random.Random(1)), "alsodoes", A=Who("Anna", True), r="paints", z="hammer"))
+    it = next(n for n, _d, _p in walk(t.root) if n.lemma == "hammer")
+    assert it.also and sum(p for p, *_ in it.also) < 0.5
+>>>>>>> Claude_Redemption
