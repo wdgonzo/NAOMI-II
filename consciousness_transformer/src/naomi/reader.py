@@ -294,7 +294,7 @@ class Reader:
             from .trees import TreeEncoder
             if not self.encoder_ckpt.exists():
                 raise FileNotFoundError(f"no encoder checkpoint at {self.encoder_ckpt}")
-            self._enc = TreeEncoder.load(str(self.encoder_ckpt), usvs=_sense_space())
+            self._enc = TreeEncoder.load(str(self.encoder_ckpt), usvs=_sense_space()).to(os.environ.get("NAOMI_DEVICE", "cpu"))
         return self._enc
 
     def tag_full(self, norm: str) -> Tuple[List[str], List[str], List[List[str]]]:
