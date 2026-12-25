@@ -1,9 +1,0 @@
-{
-  "entities":{"key":"object","coin":"object","book":"object","box":"container","cabinet":"container","bag":"container","study":"room","kitchen":"room","bedroom":"room"},
-  "fact_templates":["The {source} is in the {target}.","The {target} contains the {source}."],
-  "touch_templates":["The {source} touches the {target}."],
-  "query_templates":["Which {kind} contains the {source}?","In which {kind} is the {source}?"],
-  "heldout_fact_template":"The {source} is inside the {target}.",
-  "kind_names":["object","container","room"],
-  "relation_names":["contained_in","touches"]
-}

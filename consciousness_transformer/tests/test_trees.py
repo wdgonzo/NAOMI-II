@@ -113,3 +113,10 @@ def test_the_language_comes_in_through_its_files(enc):
 def test_an_unlisted_spelling_changes_nothing(enc):
     a, b = ([(n.token_index, n.rel) for n in token_nodes(enc.readings(f"{name} saw the dog.")[0].tree)] for name in ("Zorblat", "Quixnar"))
     assert a == b
+
+
+def test_a_name_that_is_not_the_likeliest_reading_is_handed_on(enc):
+    words = T.words_of("Did Anna see Will?")
+    tree = enc.readings("", words=words)[0].tree
+    (will,) = [n for n in token_nodes(tree) if n.token == "will"]
+    assert will.kind == "name" or any(not senses for _p, _l, senses in will.also)
