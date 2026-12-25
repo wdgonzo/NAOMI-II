@@ -671,7 +671,8 @@ class TreeEncoder:
             tree.open += [(i, h - 1, RELATIONS[r], round(float(share[i, h, r]) / total, 6)) for h, r in sorted(here, key=lambda q: -share[i][q])]
             for o in words[i].options:
                 t = TAG_ID[o.tag]
-                if t != x.tag[pick[i]] and o.senses and list(o.senses) != list(own[i].senses):
+                a_name = o.kind == KIND_NAME != own[i].kind and o.tag != _PUNCT_POS        # that it is a name, without meanings, is a way to read it too
+                if t != x.tag[pick[i]] and (a_name or o.senses and list(o.senses) != list(own[i].senses)):
                     own[i].also.append((round(float(kinds[i, t]), 5), o.lemma, list(o.senses)))
 
     def _finish(self, tree: Tree, x: Numbers, pick, bt: Batch, lang: str, surface: bool) -> None:

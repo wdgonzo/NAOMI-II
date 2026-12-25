@@ -168,12 +168,13 @@ class Grapher:
             left = 1.0 - sum(p for p, _l, _s in key[4])
             all_ = [(left * p, s) for p, s in zip(usual(n.lemma, key[2]), key[2])] * (n.kind != KIND_NAME) + [(q * p, s) for q, lemma, ss in key[4] if ss for p, s in zip(usual(lemma, ss), ss)]
             ps = [(p, self.points.also(self.points.row(s), n.form) if n.form else self.points.row(s)) for p, s in sorted(all_, key=lambda x: -x[0])]
-            bare = n.kind == KIND_NAME or not n.senses          # most likely a name: that it has no meaning is one of the choices
-            if bare:
-                ps.insert(0, (left, 0))
+            bare = n.kind == KIND_NAME or not n.senses          # most likely a name
+            mixed = 0 if bare else self.points.compare(self.points.mix([r for _p, r in ps], [p / sum(q for q, _r in ps) for p, _r in ps]))
+            name = left * bare + sum(q for q, _l, ss in key[4] if not ss)
+            if name:                    # that it has no meaning is one of the choices
+                ps.insert(0, (name, 0))
             total = sum(p for p, _r in ps)
-            rows, share = [r for _p, r in ps], [p / total for p, _r in ps]
-            self._open[key] = tuple(rows), tuple(share), 0 if bare else self.points.compare(self.points.mix(rows, share))
+            self._open[key] = tuple(r for _p, r in ps), tuple(p / total for p, _r in ps), mixed
         return self._open[key]
 
     def __call__(self, story: Sequence[Tree], question: Tree) -> Graph:
