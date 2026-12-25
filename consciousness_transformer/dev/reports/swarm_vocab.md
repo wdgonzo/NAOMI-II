@@ -23,27 +23,30 @@ counts. Endings and the rules for base forms are in the same file. `scripts/buil
 | | English | Spanish |
 |---|---|---|
 | spellings | 177,289 | 145,853 |
-| file | 1.96 MB | 1.43 MB |
+| file | 1.99 MB | 1.47 MB |
 | load | 0.39 s | 0.30 s |
 | one gz json: load | 1.18 s | 0.73 s |
 | sqlite: size | 20.1 MB | 15.0 MB |
 | first look-up, ours / sqlite | 5 / 15 µs | 9 / 14 µs |
 
-**The same options as before.** Old code (swarm/coverage, 7af6f37) against new: same first reading, parts of speech, marks, base forms, meanings and hints.
+**The same options as before.** Old code (Claude_Redemption at 59ca3cb) against new: same first reading, parts of speech, marks, base forms, meanings and hints.
 
 | | English | Spanish |
 |---|---|---|
 | 500 sentences of dev files (7,848 and 14,251 words) | 0 differ | 0 differ |
 | 200 of them with known names | 0 | 0 |
-| 6,000 spellings, each in four places (24,000) | 0 | 0 |
+| 6,000 spellings, each in four places (24,000; against swarm/coverage, 7af6f37; 1,000 of them again against 59ca3cb) | 0 | 0 |
 | 75 odd ones (unknown words, numbers, signs) | 0 | 0 |
 
 Two things are not compared: the order of the options after the first, and repeats. The old way listed each adjective's meanings twice (7% of all meanings
-handed on in English); now once. Before coverage was merged, `check_complete.py` gave the same figures old and new (250 sentences: GUM test .976, AnCora test
-.972).
+handed on in English); now once. Read with both languages at once, 200 of
+the sentences: the same, but for hints that differ by .00001 in ten.
 
-**Speed**, words per second for the word lists alone, sentences seen for the first time: English 1,847 -> 2,483, Spanish 1,672 -> 3,176, other jobs running
-beside it (first version on a quieter machine: 1,805 -> 8,023 and 2,066 -> 6,072). The nets take most of the time of reading; reading as a whole was not timed.
+`check_complete.py`, 150 sentences each, old and new the same: GUM test .940 (every word asked: .907), AnCora test .993 (.953). `check_complete.py` and `marked.py`
+had to learn that an open meaning stands for a part of speech; `marked.py` was also broken on Claude_Redemption by the merge before (a reading now has its form as a fourth part).
+
+**Speed**, words per second for the word lists alone, sentences seen for the first time, one run after the other with other jobs beside them: English 3,553 -> 4,319,
+Spanish 3,798 -> 5,858. The nets take most of the time of reading; reading as a whole was not timed.
 
 **Found:** 15% of the words in Spanish text (1,064 of 7,103, GSD dev) have no meaning at all, "que" and "finalmente" among them; in English 2.6%. Old oddities that
 were kept so that nothing changes: a capital "Well", "Right", "Open" at the start of a sentence is first taken for a name; Spanish does not look
