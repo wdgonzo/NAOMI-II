@@ -6095,4 +6095,4 @@ All that a reading needs is in what the mind gets, 150 dev sentences each (befor
 |---|---|---|---|---|---|---|---|---|
 | .960 to **.980** | .960 to .953 | .953 to .940 | .900 to .907 | .940 to **.967** | .980 | .973 | .987 to .993 | .933 to .947 |
 
-Fewer places and relations are needed for it: from a share of .001 on, German has .80 (before .71), Dutch .89, Indonesian .88. Heads right in English and Spanish are as before (.868, .891). It is the encoder in use. 98 of 100 is met by four of nine; Spanish and English EWT are not there, German is furthest.
+Fewer places and relations are needed for it: from a share of .001 on, German has .80 (before .71), Dutch .89, Indonesian .88. Heads right in English and Spanish are as before (.868, .891). It is the encoder in use. 98 of 100 is met by three of nine (GUM, Italian, French); Portuguese and Dutch are near; Spanish and English EWT are not there, German is furthest.
