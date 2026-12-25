@@ -6155,3 +6155,12 @@ Still wrong, and it is the thinking, for the trees are right:
 - Choosing among readings: level with the encoder's first choice on places and relations, worse on meanings (.44 to .52; it was .39).
 
 Two faults on the way: the table of how close all words are to all others grew with the square of the vocabulary and no longer fitted (words are now compared when they meet, `Points.alike`); the data builder gave each helper a copy of everything.
+
+### Is it the examples or the design? Marks for a short trial (2026-12-25, evening)
+
+Only two worlds: `order` (who came before whom; now in a third of the cases just one pair) and `facts` (new: what a kind does and what is of that kind, both told in general, up to three steps; half of the words are made up, so nothing but what was told can help). Every answer equally often. Three minds from nothing on a T4: as it is (rereads after every second step, 12 min), rereading after every step (12 min), the old way in which words see the thoughts at every step (18 min; it is slower). Read off on words that were never shown (400 puzzles).
+
+- Learned means .80, in each of the two worlds; betting by the form gives about .38.
+- As it is reaches it: it was the examples. One long run with them.
+- Only another one does, or is better by .10: it is the design.
+- None does: something is missing. The layer for rules comes first.

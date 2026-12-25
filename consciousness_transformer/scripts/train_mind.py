@@ -184,6 +184,7 @@ def main():
     ap.add_argument("--out", default="runs/mind")
     ap.add_argument("--minutes", type=float, default=60)
     ap.add_argument("--puzzles", default="puzzles", help="whose worlds: puzzles, or sums (formulas)")
+    ap.add_argument("--among", nargs="*", default=[], help="only these worlds")
     ap.add_argument("--pool", type=int, default=20000)
     ap.add_argument("--steps", type=int, default=6)
     ap.add_argument("--width", type=int, default=128)
@@ -218,6 +219,10 @@ def main():
     assert not (a.no_story and a.data), "a data file has its stories in it: make one with --no-story instead"
     torch.manual_seed(a.seed)
     use(a.puzzles)
+    if a.among:                             # a short trial of one ability
+        for kw in (USUAL, EASY, LONG):
+            kw["among"] = tuple(a.among)
+        DEEP.clear()
     usvs = _sense_space()
     mk = Maker(usvs) if not (a.data and Path(a.data).exists()) else None
     answers = len(answers_of("en"))

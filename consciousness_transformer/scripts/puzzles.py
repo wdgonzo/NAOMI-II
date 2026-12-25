@@ -78,7 +78,7 @@ class Words:
         self.beings = [Who(w, gender=g) for g, ws in d["people"].items() for w in cut(ws)] + [Who(w) for w in cut(d["animals"])]
         self.things, self.places, self.states = cut(d["things"]), cut(d["places"]), cut(d["states"])
         self.kinds, self.acts, self.doings, self.compare = cut(d["kinds"]), cut(d["acts"]), cut(d["doings"]), cut(d["compare"])
-        self.deeds = cut(d.get("deeds", []))
+        self.deeds, self.made_up = cut(d.get("deeds", [])), cut(d.get("made_up", []))
         there = ROOT / "data" / "puzzles" / f"meant_{lang}.json"           # words tied by nothing but what they mean (scripts/build_meant.py)
         tied = json.loads(there.read_text(encoding="utf-8")) if there.exists() else {"kinds": {}, "same": [], "opposite": []}
         old, names = set(sum((x[i::4] for x in [sorted(tied["kinds"])] for i in range(3)), [])), sorted(tied["kinds"])
@@ -379,10 +379,58 @@ def meant(d: Draw, n: int):
     return out, qs
 
 
+def facts(d: Draw, n: int):
+    """Two things told in general, and what they come to together: a glorp is a bird, every bird sings; does a glorp sing? What is a kind of
+    what is told, up to ``n`` steps, or left to what the words mean; words that mean nothing have to be told."""
+    rng, w = d.rng, d.w
+    if not w.under or not w.made_up:
+        return None
+    k, l = rng.sample(list(w.under), 2)
+    if is_kind_of(k, l) or is_kind_of(l, k):
+        return None
+
+    def under(top):
+        """(a word for a kind of ``top``, what has to be told for it)"""
+        if rng.random() < 0.3:                          # its own meaning says it; perhaps it is told as well
+            x = d.one(w.under[top])
+            return x, [say(d, "isk", n=x, k=top)] if rng.random() < 0.6 else [], 1
+        told, up, steps = [], top, rng.randint(1, max(1, min(n, 3)))
+        for i in range(steps):
+            x = d.one(w.under[top]) if i == 0 and steps > 1 and rng.random() < 0.5 else d.one(w.made_up)
+            told.append(say(d, "isk", n=x, k=up))
+            up = x
+        return x, told, steps
+    (x, tell_x, far), (y, tell_y, _f) = under(k), under(l)
+    out, qs, a, b = tell_x + tell_y, [], Who(d.one(w.names), True), Who(d.one(w.names), True)
+    named = rng.random() < 0.4
+    if named:                                           # and somebody is one
+        out += [say(d, "isa", A=a, k=x), say(d, "isa", A=b, k=y)]
+        far += 1
+    how, does = rng.choice(["every", "every", "no", "no", "some"]), rng.random() < 0.5
+    so = {"every": YES, "no": NO, "some": MAYBE}[how]
+    s, u = d.one(w.deeds, lambda q: q[0]) if does else ("", "")
+    j, i = (d.one(w.things), d.one(w.things)) if does else (d.one(w.states), d.one(w.states))
+    rule = (lambda how, top, what: say(d, how + "does", k=top, s=s, x=what) if does else say(d, how, k=top, j=what))
+    ask = (lambda one, who, what: (say(d, "q_does", A=who, u=u, x=what) if does else say(d, "q_j", A=who, j=what)) if named else
+           say(d, "q_ndoes", n=one, u=u, x=what) if does else say(d, "q_nj", n=one, j=what))
+    out.append(rule(how, k, j))
+    other = rng.random() < 0.5
+    if other:                                           # the same is said of the others, but the other way or of something else
+        out.append(rule(rng.choice(["every", "no"]), l, i))
+    if sum(is_kind_of(y, t) for t in (k,) if y not in w.made_up):
+        return None
+    qs += [(ask(x, a, j), so, far + 1)] * 2 + [(ask(y, b, j), MAYBE, 1), (ask(x, a, i), MAYBE, 1)]
+    if not named:
+        qs += [(say(d, "q_nk", n=x, k=k), YES, far)] + [(say(d, "q_nk", n=y, k=k), MAYBE, 1)]
+    rng.shuffle(out)
+    return out, qs
+
+
 def order(d: Draw, n: int):
     """What came before what, or who is more than whom, told in pieces. Two chains of the same length, joined or not: who stands at
     an end, or was told of once, does not give the answer away."""
     rng = d.rng
+    n = 0 if rng.random() < 0.35 else n                 # often just two: nothing to go by but what "before" says
     ps = [d.who() for _ in range(n + 2)]
     rival = [d.who() for _ in range(n + 2)] if rng.random() < 0.7 else []
     joined = rival and rng.random() < 0.35                  # the last of one before the first of the other
@@ -596,7 +644,7 @@ def answer(a) -> Tuple[int, Tuple[str, ...]]:
     return how, tuple(sorted(w.word if isinstance(w, Who) else w for w in what))
 
 
-WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds, "whom": whom, "unclear": unclear, "settled": settled, "meant": meant}
+WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds, "whom": whom, "unclear": unclear, "settled": settled, "meant": meant, "facts": facts}
 OFTEN = [*WORLDS, "meant", "meant", "order"]         # so that meaning is worth knowing; and before and after had been forgotten
 
 
@@ -630,7 +678,7 @@ def pronouns(story: List[Said], rng: random.Random, things: Sequence[str] = ()) 
     return out
 
 
-def make(rng: random.Random, words: Words, size: Tuple[int, int] = (1, 4), worlds: Tuple[int, int] = (1, 3), only: str = "", deep: float = 0.0,
+def make(rng: random.Random, words: Words, size: Tuple[int, int] = (1, 4), worlds: Tuple[int, int] = (1, 3), only: str = "", among: Sequence[str] = (), deep: float = 0.0,
          untold: float = 0.0) -> Puzzle:
     """One story of several worlds and a question about one of them. ``deep``: how often one of the questions that need the longest
     chain is asked; ``untold``: how often what it is about was never told."""
@@ -638,7 +686,7 @@ def make(rng: random.Random, words: Words, size: Tuple[int, int] = (1, 4), world
         try:
             d = Draw(words, rng)
             names = [only] if only else []
-            names += [rng.choice(OFTEN) for _ in range(rng.randint(*worlds) - len(names))]
+            names += [rng.choice(among or OFTEN) for _ in range(rng.randint(*worlds) - len(names))]
             got = []
             for w in names:
                 n = rng.randint(*size)
@@ -683,9 +731,10 @@ def text_of(s: Said, lang: str = "en") -> str:
         if isinstance(v, Who):
             v, form = sp.get(v.word, v.word), "" if v.name or v.word in ("he", "she") else "the"
         return plural(v, lang) if form == "s" else f"{sp[form][v in sp['fem']]} {v}" if form else v
-    t = re.sub(r"\{([\w:]+)\}", put, s.frame)
+    t = " " + re.sub(r"\{([\w:]+)\}", put, s.frame)          # "an owl" at the beginning as well
     for x, y in sp["join"]:
         t = t.replace(x, y)
+    t = t[1:]
     i = 1 if t[0] == "¿" else 0
     return t[:i] + t[i].upper() + t[i + 1:]
 
