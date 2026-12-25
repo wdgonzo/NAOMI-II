@@ -185,10 +185,11 @@ class Lexicon:
         self.lang, self.p = lang, paradigms(lang)
 
     def by_point(self, point: Dict[str, float], tag: str) -> Forms:
-        """Function words, by how near their point lies to this one. One that points elsewhere (less alike than HALF) would say something else ("no" for "to")."""
-        rows = []
-        for w, pos, sig in _function_words(self.lang):
-            if tag in pos and (_alike(point, sig) > HALF or point == sig):
+        """Function words, by how near their point lies to this one. One that points elsewhere (less alike than HALF) would say something else ("no" for "to").
+        Which class such a word is put in is each language's own custom ("not" is a particle, "pas" an adverb): with none of this class, any that means it."""
+        rows, near = [], [(w, pos, sig) for w, pos, sig in _function_words(self.lang) if _alike(point, sig) > HALF or point == sig]
+        for w, pos, sig in [x for x in near if tag in x[1]] or near:
+            for tag in [tag if tag in pos else min(pos)]:
                 met = [(n, f) for lemma, n in self.p.base.get((tag, w), ()) for f in [self.p.forms(tag, lemma)]]
                 says = np.mean([f.says[f.words.index(w)] for _n, f in met], axis=0) if met else np.zeros(len(SAYS), dtype=np.float32)
                 rows.append((w, (sum(n for n, _f in met) + 0.5) * math.exp(-min(_apart(point, sig) / NEAR_POINT, 50)), says))

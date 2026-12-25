@@ -120,8 +120,8 @@ def fresh(job):
 
 
 def right(m, o, b):
-    """Per puzzle: (both parts of the answer right, the word right wherever one is right and whatever it says of it, steps)"""
-    how, _p, what, stop = m.answers(o)
+    """Per puzzle: (both parts of the answer right, by what it holds to be so; the word right wherever one is right and whatever it says of it, steps)"""
+    how, _p, what, stop = m.answers(o, believed=True)
     word = what.argmax(-1)
     asks, hit = b.what.any(-1), b.what[torch.arange(len(word), device=word.device), word]
     return ((how == b.how) & (~asks | hit)).cpu(), hit[asks].cpu(), stop.cpu()

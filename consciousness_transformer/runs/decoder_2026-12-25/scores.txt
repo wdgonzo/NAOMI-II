@@ -1,0 +1,28 @@
+## counts 
+x-english {"n": 282, "order_right": 0.472, "neighbours": 0.795, "side": 0.938, "form": 0.956, "said_or_not": 1.0, "order_and_forms": 0.372}
+x-spanish {"n": 299, "order_right": 0.144, "neighbours": 0.791, "side": 0.926, "form": 0.948, "said_or_not": 1.0, "order_and_forms": 0.09}
+x-german {"n": 300, "order_right": 0.157, "neighbours": 0.648, "side": 0.883, "form": 0.841, "said_or_not": 1.0, "order_and_forms": 0.057}
+x-turkish {"n": 283, "order_right": 0.353, "neighbours": 0.632, "side": 0.877, "form": 0.543, "said_or_not": 0.971, "order_and_forms": 0.11}
+x-welsh {"n": 300, "order_right": 0.267, "neighbours": 0.758, "side": 0.912, "form": 0.704, "said_or_not": 0.742, "order_and_forms": 0.037}
+x-tamil {"n": 80, "order_right": 0.1, "neighbours": 0.614, "side": 0.946, "form": 0.629, "said_or_not": 1.0, "order_and_forms": 0.025}
+## counts --grammar english
+x-english {"n": 282, "order_right": 0.472, "neighbours": 0.795, "side": 0.938, "form": 0.956, "said_or_not": 1.0, "order_and_forms": 0.372}
+x-spanish {"n": 299, "order_right": 0.08, "neighbours": 0.653, "side": 0.864, "form": 0.944, "said_or_not": 1.0, "order_and_forms": 0.064}
+x-german {"n": 300, "order_right": 0.093, "neighbours": 0.552, "side": 0.796, "form": 0.824, "said_or_not": 1.0, "order_and_forms": 0.037}
+x-turkish {"n": 283, "order_right": 0.127, "neighbours": 0.266, "side": 0.492, "form": 0.514, "said_or_not": 0.971, "order_and_forms": 0.046}
+x-welsh {"n": 300, "order_right": 0.017, "neighbours": 0.501, "side": 0.768, "form": 0.702, "said_or_not": 0.733, "order_and_forms": 0.003}
+x-tamil {"n": 80, "order_right": 0.012, "neighbours": 0.183, "side": 0.385, "form": 0.622, "said_or_not": 1.0, "order_and_forms": 0.012}
+## table 
+x-english {"n": 282, "order_right": 0.489, "neighbours": 0.798, "side": 0.942, "form": 0.959, "said_or_not": 1.0, "order_and_forms": 0.394}
+x-spanish {"n": 299, "order_right": 0.164, "neighbours": 0.791, "side": 0.927, "form": 0.947, "said_or_not": 1.0, "order_and_forms": 0.104}
+x-german {"n": 300, "order_right": 0.173, "neighbours": 0.648, "side": 0.885, "form": 0.834, "said_or_not": 1.0, "order_and_forms": 0.073}
+x-turkish {"n": 283, "order_right": 0.29, "neighbours": 0.516, "side": 0.811, "form": 0.524, "said_or_not": 0.971, "order_and_forms": 0.11}
+x-welsh {"n": 300, "order_right": 0.08, "neighbours": 0.675, "side": 0.874, "form": 0.701, "said_or_not": 0.781, "order_and_forms": 0.01}
+x-tamil {"n": 80, "order_right": 0.15, "neighbours": 0.611, "side": 0.947, "form": 0.568, "said_or_not": 1.0, "order_and_forms": 0.025}
+## table --grammar english
+x-english {"n": 282, "order_right": 0.489, "neighbours": 0.798, "side": 0.942, "form": 0.959, "said_or_not": 1.0, "order_and_forms": 0.394}
+x-spanish {"n": 299, "order_right": 0.094, "neighbours": 0.663, "side": 0.868, "form": 0.941, "said_or_not": 1.0, "order_and_forms": 0.064}
+x-german {"n": 300, "order_right": 0.087, "neighbours": 0.559, "side": 0.806, "form": 0.831, "said_or_not": 1.0, "order_and_forms": 0.037}
+x-turkish {"n": 283, "order_right": 0.11, "neighbours": 0.275, "side": 0.488, "form": 0.502, "said_or_not": 0.971, "order_and_forms": 0.046}
+x-welsh {"n": 300, "order_right": 0.017, "neighbours": 0.536, "side": 0.796, "form": 0.696, "said_or_not": 0.718, "order_and_forms": 0.003}
+x-tamil {"n": 80, "order_right": 0.025, "neighbours": 0.188, "side": 0.332, "form": 0.596, "said_or_not": 1.0, "order_and_forms": 0.012}

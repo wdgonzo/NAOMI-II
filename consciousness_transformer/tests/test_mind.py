@@ -222,7 +222,7 @@ def test_dials_are_told_to_it_and_can_be_learned(made):
         g.guess = g.how == 3 or g.how == 0 and g.what is not None
     b = Batch(gs, mk.graph.points, dials=torch.rand(len(gs), 2))
     o = m(b, 4, 4)
-    assert torch.allclose(o.says.exp(), o.how.exp(), atol=1e-4)
+    assert torch.allclose(o.says, o.how.exp(), atol=1e-4)
     m.loss(o, b, honest=(0, 3), worth=W)[0].backward()
     assert m.dial.weight.grad.abs().sum() > 0 and m.dare[2].weight.grad.abs().sum() > 0
     m.eval()
@@ -234,12 +234,12 @@ def test_dials_are_told_to_it_and_can_be_learned(made):
     def says(p, care):
         from types import SimpleNamespace
         n, belief = len(p), torch.stack([p, torch.zeros_like(p), torch.zeros_like(p), 1 - p], -1)
-        return belief, m.dares(me.expand(n, -1), keys.expand(n, -1, -1), torch.log(belief + 1e-4), SimpleNamespace(dials=torch.stack([care, care * 0], -1))).exp()
+        return belief, m.dares(me.expand(n, -1), keys.expand(n, -1, -1), torch.log(belief + 1e-4), SimpleNamespace(dials=torch.stack([care, care * 0], -1)))
     for _ in range(300):
         p, c = torch.rand(512), torch.rand(512)
         belief, said = says(p, c)
-        pay = torch.einsum("bas,bs->ba", W[0] + c[:, None, None] * (W[1] - W[0]), belief)
-        loss = -(said * pay).sum(-1).mean()
+        so = torch.where(torch.rand(512) < p, 0, 3)                 # what turns out to be so
+        loss = (said - (W[0] + c[:, None, None] * (W[1] - W[0]))[torch.arange(512), :, so]).square().mean()
         opt.zero_grad(), loss.backward(), opt.step()
     p = torch.linspace(0.02, 0.98, 49)
     speaks = [float((says(p, torch.full((49,), c))[1].argmax(-1) != 3).float().mean()) for c in (0.0, 0.5, 1.0)]

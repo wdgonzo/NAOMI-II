@@ -358,7 +358,7 @@ class Out:
     ways: Sequence = ()         # after each time it read: how far it chose each reading [readings]
     means: Sequence = ()        # the same for what each word means [all meanings]
     redone: Sequence = ()       # how far it went back, each time that it could [B]
-    says: Optional[torch.Tensor] = None     # [T, B, answers] what it says, given what it holds to be so and the dials: log-probability
+    says: Optional[torch.Tensor] = None     # [T, B, answers] what it thinks each answer is worth to say, given what it holds to be so and the dials
 
 
 class Mind(nn.Module):
@@ -466,10 +466,11 @@ class Mind(nn.Module):
         return F.log_softmax((q[:, None] * how_k).sum(-1) / me.shape[-1] ** 0.5, -1)
 
     def dares(self, me, how_k, how, b: Batch) -> torch.Tensor:
-        """What it says: what it holds to be so, moved by the dials. It cannot make itself surer by it: that is learned elsewhere (``loss``)."""
-        now = how.detach()
-        q = self.dare(torch.cat([me, now.exp().to(me.dtype).unsqueeze(1).bmm(how_k)[:, 0], b.dials.to(me.dtype)], -1))
-        return F.log_softmax(now + (q[:, None] * how_k).sum(-1).float() / me.shape[-1] ** 0.5, -1)
+        """What each answer would be worth to say, by what it holds to be so and the dials; it says the one worth most. It is learned beside
+        the thinking and changes nothing of it: a mind paid for hedging while it still knows little learns to hedge and never leaves it (rounds 9, 10)."""
+        now, me, how_k = how.detach().exp(), me.detach(), how_k.detach()
+        q = self.dare(torch.cat([me, now.to(me.dtype).unsqueeze(1).bmm(how_k)[:, 0], b.dials.to(me.dtype)], -1))
+        return now + (q[:, None] * how_k).sum(-1).float() / me.shape[-1] ** 0.5
 
     def ways(self, z, b: Batch) -> torch.Tensor:
         """How well each place that a word may have fits what is known by now [ways]."""
@@ -581,9 +582,9 @@ class Mind(nn.Module):
         """Right answers, wherever it stops; a small price for not stopping about where most puzzles need.
         ``honest`` (the answer that claims, the answer that does not): for questions that ask for a word (``b.guess``) it learns how likely the
         word it points at is right, whatever word that is. To be sure and wrong costs most. What to do with that chance is settled
-        by what a mistake costs. ``worth`` [2, said, so]: with dials, what an answer is worth at either end of the first; what it says costs as
-        much as the best thing to say would have been worth more. A step costs ``haste`` at the one end of the second and nothing at the other.
-        ``dialled``: how much the dials count by now. With a price on time from the first moment it learned never to think (round 9)."""
+        by what a mistake costs. ``worth`` [2, said, so]: with dials, what an answer is worth at either end of the first; it learns what
+        each would have earned. A step costs ``haste`` at the one end of the second and nothing at the other.
+        ``dialled``: how much the price of time counts by now. With a price on time from the first moment it learned never to think (round 9)."""
         how = -o.how.gather(2, b.how.clamp(min=0)[None, :, None].expand(len(o.how), -1, 1))[..., 0]
         asks = b.what.any(-1)
         what = -torch.logsumexp(o.what.masked_fill(~b.what[None], -1e9), -1).masked_fill(~asks[None], 0.0)
@@ -596,7 +597,7 @@ class Mind(nn.Module):
                 so = torch.where(b.guess[None], torch.where(hit, honest[0], honest[1]), so)
             table = (worth[0] + b.dials[:, 0, None, None] * (worth[1] - worth[0])).transpose(1, 2)        # [B, so, said]
             gain = table[torch.arange(len(b.how), device=so.device)[None], so]
-            how = how + dialled * (gain.max(-1).values - (o.says.exp() * gain).sum(-1))
+            how = how + (o.says - gain).square().mean(-1)
         t = torch.arange(len(o.stop), device=o.stop.device)
         prior = usual_stop * (1 - usual_stop) ** t
         prior = prior / prior.sum()
@@ -612,12 +613,13 @@ class Mind(nn.Module):
         return ((how + what) * o.stop).sum(0)[b.how >= 0].sum() / max(1, len(b.how)) + extra, (how + what).mean(1).detach()
 
     @torch.no_grad()
-    def answers(self, o: Out, worth: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    def answers(self, o: Out, worth: Optional[torch.Tensor] = None, believed: bool = False) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """(how [B], its probability, word [B], step it most likely stopped at). ``worth`` [said, so]: say what is worth most, given how
-        likely each answer is, instead of the likeliest (``data/worth.json``). One that has dials has learned what to say, and is not asked again."""
+        likely each answer is, instead of the likeliest (``data/worth.json``). One that has dials has learned what to say, and is not asked again.
+        ``believed``: what it holds to be so, whatever it would say."""
         how = (o.how.exp() * o.stop[..., None]).sum(0)
         what = (o.what.exp() * o.stop[..., None]).sum(0)
-        i = ((o.says.exp() * o.stop[..., None]).sum(0) if o.says is not None else how if worth is None else how @ worth.t()).argmax(-1)
+        i = ((o.says * o.stop[..., None]).sum(0) if o.says is not None and not believed else how if worth is None else how @ worth.t()).argmax(-1)
         return i, how.gather(1, i[:, None])[:, 0], what, o.stop.argmax(0)
 
     # ---- files: axes by name, so a rebuilt USVS keeps what was learned
