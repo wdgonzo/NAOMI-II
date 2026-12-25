@@ -48,7 +48,7 @@ class Statement:
 
 
 def _tells(n: Node) -> bool:
-    return n.kind == KIND_NAME or not any(s.startswith(OWN) for s in n.senses)
+    return n.kind == KIND_NAME or bool(n.senses) and not any(s.startswith(OWN) for s in n.senses)
 
 
 def words(tree: Tree) -> Set[str]:
@@ -78,7 +78,7 @@ class Statement:
 
 
 def _tells(n: Node) -> bool:
-    return n.kind == KIND_NAME or not any(s.startswith(OWN) for s in n.senses)
+    return n.kind == KIND_NAME or bool(n.senses) and not any(s.startswith(OWN) for s in n.senses)
 
 
 def words(tree: Tree) -> Set[str]:
@@ -156,7 +156,7 @@ class Memory:
     def told(tree: Tree, node: Node) -> Tuple[Dict[str, float], float]:
         """(point, how many words tell it): what a statement tells of the meaning of one of its words, by plain arithmetic: the middle of the points of
         all its other words that have a meaning of their own. Weighing them by the way they hang together with it was tried and was no better."""
-        total, others = defaultdict(float), [n for n, _d, _p in walk(tree.root) if n is not node and n.kind != KIND_NAME and n.senses
+        total, others = defaultdict(float), [n for n, _d, _p in walk(tree.root) if n is not node and n.kind != KIND_NAME
                                              and _tells(n) and not n.senses[0].startswith(NEW)]
         for n in others:
             for p, s in zip(usual(n.lemma, tuple(n.senses)), n.senses):

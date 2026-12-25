@@ -294,8 +294,9 @@ class Words:
         return list(g.entry(word).get("n", ())) or list(g.entry(bare(word)).get("a", ()))
 
     def unknown(self, word: str, lang: str) -> bool:
-        """No meaning is known of it, as any part of speech."""
-        return not any(self.meanings(word, t, lang)[1] for t in dict.fromkeys([*OPEN, *(t for t, _m in self.may_be(word, lang))]) if t not in (NAME, NUMBER, PUNCT))
+        """No meaning is given of it, as any part of speech. What was learned of it closes nothing: it may still be all the rest."""
+        learned = {s for _t, _l, s in self.new(word, lang)}
+        return not any(set(self.meanings(word, t, lang)[1]) - learned for t in dict.fromkeys([*OPEN, *(t for t, _m in self.may_be(word, lang))]) if t not in (NAME, NUMBER, PUNCT))
 
     def in_sentence(self, tokens: Sequence[str], lang: str, known_names=()) -> List[Tuple[str, List[str], Optional[List[str]]]]:
         """For every word of a sentence (its part of speech at first sight, its marks, those that it has as a name if it may be one instead)."""
@@ -400,7 +401,7 @@ class Words:
         old = next((s for s in senses if s.startswith(NEW)), None)
         if old is None:
             return lemma, list(senses)
-        lang, tag = old[len(NEW):].split(".", 1)[0], next(x for x in reversed(old.rpartition(":")[0].split(".")) if not x.isdigit())
+        lang, tag = old[len(NEW):].split(".", 1)[0], class_of(old)
         got = [(lem, s) for t, lem, s in self.new(word, lang) if t == tag]
         kept = [s for s in senses if not s.startswith(NEW)]
         if got or kept:
@@ -413,6 +414,11 @@ class Words:
         if option.senses or option.kind == KIND_NAME or word.known:
             return list(option.senses)
         return [_placed(f"{NEW}{lang}.{word.token}.{option.tag}", self.of(lang).about["open"].get(option.tag, {}), 0.0)]
+
+
+def class_of(sense: Optional[str]) -> str:
+    """The part of speech that a learned or open meaning belongs to; "" for a given one."""
+    return next(x for x in reversed(sense.rpartition(":")[0].split(".")) if not x.isdigit()) if sense and sense.startswith(NEW) else ""
 
 
 _TOLD: Dict[str, float] = {}                    # learned meaning -> how much was told of it

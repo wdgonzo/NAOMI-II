@@ -42,7 +42,7 @@ from .grammar import REPO, build_grammar_validator, load_grammar
 from .reader import CT_DIR, FN_PREFIX, _PUNCT_POS, _sense_space, form_of, make_node, normalize
 from .tree import walk
 from .types import KIND_NAME, KIND_WORD, REL_ROOT, REL_UNATTACHED, Node, Tree
-from .words import GIVEN, NEW, Words
+from .words import GIVEN, Words
 
 RELATIONS = (REL_ROOT, "APPOSITION", "COMPLEMENT", "COORDINATION", "DESCRIPTION", "INDIRECT_OBJECT", "MODIFICATION", "OBJECT", "PREPOSITION",
              "SPECIFICATION", "SUBJECT", "SUBORDINATION")
@@ -86,15 +86,11 @@ class Word:
     token: str
     options: List[Option]       # the tagger's own choice first
     hints: Optional[np.ndarray] = None      # what its ending makes likely (``HINTS``), as weights
+    known: bool = True          # some meaning of it is given, not learned; what may only be a name, a number or a sign has none to be known
 
     @property
     def is_node(self) -> bool:
         return self.options[0].tag != _PUNCT_POS
-
-    @property
-    def known(self) -> bool:
-        """Whether some meaning of it was given, not learned; what may only be a name, a number or a sign has none to be known."""
-        return all(o.kind == KIND_NAME for o in self.options) or any(s for o in self.options for s in o.senses if not s.startswith(NEW))
 
 
 _ROMAN = re.compile("M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")
@@ -150,6 +146,9 @@ def _all_it_may_be(text: str, tag: str, marks: Sequence[str], maybe: Optional[Se
         for t in _OPEN:
             if book.meanings(low, t, lang)[1]:
                 add(t)
+        if book.unknown(low, lang) and not seen:
+            for t in _ANYTHING:
+                add(t)
         verb, said = next((o for o in opts if o.tag == VERBAL[0]), None), book.suggests(low, lang)
         form = said.get("form", {})
         if verb and verb.lemma != low and (form.get("Part", 0) + form.get("Ger", 0) >= 0.05):
@@ -158,9 +157,6 @@ def _all_it_may_be(text: str, tag: str, marks: Sequence[str], maybe: Optional[Se
         for t, share in said.get("tag", {}).items():         # and what words with its ending are, seldom counts too
             if t in _OPEN and open_ and share >= 0.01:
                 add(t, next((o for o in opts if o.tag in _OPEN and o.senses), None))
-        if book.unknown(low, lang) and not seen:
-            for t in _ANYTHING:
-                add(t)
         if book.of(lang).entry(low).get("q"):
             add(_NUMBER, next(o for o in opts if o.tag == "NOUN"))
         for t in _ALSO.get(opts[0].tag, ()):
@@ -175,15 +171,16 @@ def _all_it_may_be(text: str, tag: str, marks: Sequence[str], maybe: Optional[Se
 def words_of(sentence: str, lang: str = "en", known_names=(), book: Words = GIVEN) -> List[Word]:
     tokens, out = normalize(sentence, keep_case=True, lang=lang).split(), []
     for text, (tag, marks, maybe) in zip(tokens, book.in_sentence(tokens, lang, known_names)):
-        opts, hints = book.once(("o", lang, text, tag, tuple(marks), None if maybe is None else tuple(maybe)), lambda: _read_word(text, tag, marks, maybe, lang, book))
-        out.append(Word(text.lower(), [Option(o.tag, list(o.subtypes), o.lemma, list(o.senses), o.kind) for o in opts], hints))
+        opts, hints, known = book.once(("o", lang, text, tag, tuple(marks), None if maybe is None else tuple(maybe)), lambda: _read_word(text, tag, marks, maybe, lang, book))
+        out.append(Word(text.lower(), [Option(o.tag, list(o.subtypes), o.lemma, list(o.senses), o.kind) for o in opts], hints, known))
     return out
 
 
-def _read_word(text, tag, marks, maybe, lang, book) -> Tuple[List[Option], np.ndarray]:
+def _read_word(text, tag, marks, maybe, lang, book) -> Tuple[List[Option], np.ndarray, bool]:
     opts = _all_it_may_be(text, tag, marks, maybe, lang, book)
     said = book.suggests(text, lang) if opts[0].kind != KIND_NAME else {}
-    return opts, np.array([said.get(k, {}).get(v, 0.0) for k, v in HINTS], dtype=np.float32)
+    return opts, np.array([said.get(k, {}).get(v, 0.0) for k, v in HINTS], dtype=np.float32), (
+        all(o.kind == KIND_NAME for o in opts) or not any(c.isalpha() for c in text) or "d" in book.of(lang).entry(text.lower()) or not book.unknown(text.lower(), lang))
 
 
 @lru_cache(maxsize=None)

@@ -28,6 +28,7 @@ CT_DIR = Path(__file__).resolve().parents[2]  # .../consciousness_transformer
 PARSER_MAX_HYPOTHESES = 4000
 DEFAULT_ENCODER_CKPT = "runs/trees_2026-12-24b/best.pt"
 SOURCE_ENCODER = "encoder"
+_WN_POS = {"NOUN": "n", "VERB": "v", "ADJ": "a", "ADV": "r"}      # for the decoder, which still asks the wordnet itself
 # tagger categories whose tokens are names: variables with no meaning point (owner: numerals too, for now)
 _NAME_POS = ("PROPN", "NUM")
 _PUNCT_POS = "PUNCT"

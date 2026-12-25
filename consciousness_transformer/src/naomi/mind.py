@@ -22,6 +22,7 @@ from torch.utils.checkpoint import checkpoint
 
 from .tree import walk
 from .types import KIND_NAME, Node, Tree
+from .words import class_of
 
 LINKS = ("head", "dependent", "sibling", "same_statement", "same_word", "earlier", "later", "close", "within", "around")
 PARTS = 5                       # a thought: a head and up to four parts
@@ -37,6 +38,7 @@ class Points:
     def __init__(self, usvs):
         self.usvs, self.at = usvs, {None: 0}
         self.idx, self.val = [np.zeros(0, dtype=np.int64)], [np.zeros(0, dtype=np.float32)]
+        self.sense: List[Optional[str]] = [None]    # the meaning that a row is the point of, in whatever form
         self.compared = {0: 0}                      # row -> its place in ``pairs``, for the rows that whole words have
         self._pairs: Optional[Tuple[np.ndarray, np.ndarray]] = None
         self._there: Optional[tuple] = None         # the same on the device in use
@@ -89,6 +91,7 @@ class Points:
 
     def _new(self, key, idx, val) -> None:
         self.at[key] = len(self.idx)
+        self.sense.append(key if isinstance(key, str) else self.sense[key[0]] if isinstance(key[0], int) else None)
         self.idx.append(np.asarray(idx, dtype=np.int64))
         self.val.append(np.asarray(val, dtype=np.float32))
 
@@ -135,6 +138,7 @@ class Graph:
     stmt: np.ndarray            # [N] which statement, -1 for none
     ident: np.ndarray           # [N] the same number for the same word, -1 for none
     words: List[str]
+    nodes: List[Optional[Node]] = field(default_factory=list)       # [N] the word itself, as it stands in its tree: what is written about it goes by its spelling
     how: int = -1               # the right answer, while training
     what: Optional[np.ndarray] = None
     guess: bool = False         # asks for a word, so that a guess is possible
@@ -176,7 +180,7 @@ class Grapher:
         return self._open[key]
 
     def __call__(self, story: Sequence[Tree], question: Tree) -> Graph:
-        rows = [((), (), 0, 0, 0, 0, -1, -1, -1, "")]
+        rows, nodes = [((), (), 0, 0, 0, 0, -1, -1, -1, "")], [None] * (1 + len(self.answers))
         for w, r in self.answers:
             rows.append(((r,), (1.0,), r, 0, 0, 0, -1, -1, -1, w))
         names: Dict[tuple, int] = {}
@@ -187,6 +191,7 @@ class Grapher:
             up: Dict[int, tuple] = {}
             for n, _d, p in walk(t.root):
                 k = pos[id(n)] = len(rows)
+                nodes.append(n)
                 if n.token_index is not None and n.implied is None:
                     place[n.token_index] = k
                 m, share, mixed = self.meaning(n)
@@ -214,8 +219,29 @@ class Grapher:
                     weight.append(p / total)
         c = list(zip(*rows))
         return Graph(np.array([r for m in c[0] for r in m], dtype=np.int64), np.array([p for m in c[1] for p in m], dtype=np.float32),
-                     np.repeat(np.arange(len(rows)), [len(m) for m in c[0]]), *(np.array(x) for x in c[2:9]), list(c[9]),
+                     np.repeat(np.arange(len(rows)), [len(m) for m in c[0]]), *(np.array(x) for x in c[2:9]), list(c[9]), nodes,
                      edges=np.array(edges, dtype=np.int32), of=np.array(of, dtype=np.int32), weight=np.array(weight, dtype=np.float32))
+
+
+def entry_of(g: Graph, points: Points, at: np.ndarray, tone: Dict[int, float], share: Optional[np.ndarray] = None, before: Sequence[Dict[int, float]] = ()):
+    """A thought as an entry about a word: (the word it points at first, the part of speech that it takes it as, the point that the rest of
+    the thought has), for ``Memory.learn``. ``at`` [PARTS, N + earlier thoughts]: where its parts point; ``tone``: its own values; ``share``: how far
+    it chose each meaning of each word by then; ``before``: the points of earlier thoughts. Only bookkeeping: that a thought is one to be
+    kept is for the mind to say."""
+    n, share = len(g.words), g.share if share is None else share
+    k = int(at[0, :n].argmax())
+    node, mine = g.nodes[k], np.flatnonzero(g.whose == k)
+    if node is None or not node.token:
+        return None
+    chosen = points.sense[g.meanings[mine[share[mine].argmax()]]] if len(mine) else None
+    point = dict(tone)
+    for j in np.flatnonzero(at[1:].sum(0) > 0.01):
+        w = float(at[1:, j].sum())
+        theirs = [(1.0, before[j - n])] if j >= n else [(float(share[i]), dict(zip(points.idx[g.meanings[i]].tolist(), points.val[g.meanings[i]].tolist()))) for i in np.flatnonzero(g.whose == j)]
+        for q, p in theirs:
+            for a, v in p.items():
+                point[a] = point.get(a, 0.0) + w * q * v
+    return node, class_of(chosen) or node.pos, {points.usvs.axes[a]: v for a, v in point.items()}
 
 
 class Batch:
@@ -337,6 +363,7 @@ class Out:
     tone: torch.Tensor          # [T, B, thoughts, function-word dimensions] each thought's own values
     ways: Sequence = ()         # after each time it read: how far it chose each reading [readings]
     redone: Sequence = ()       # how far it went back, each time that it could [B]
+    shares: Sequence = ()       # after each time it read: how far it chose each meaning [meanings]
 
 
 class Mind(nn.Module):
@@ -492,7 +519,7 @@ class Mind(nn.Module):
             return way, share, before, kept, self.norm(x), here
         nothing = self.thought.new_zeros(B, 0, self.thought.shape[0])
         way, share, x0, kept, z, here = read(b.way_weight, b.share, nothing, None, torch.ones(B, device=dev))
-        going, outs, thoughts, pointed, ways, redone = torch.ones(B, device=dev), [], nothing, [], [way], []
+        going, outs, thoughts, pointed, ways, redone, shares = torch.ones(B, device=dev), [], nothing, [], [way], [], [share]
         me, part_k = z[:, 0], self.part_k(z)
         how_k, what_k = self.how_k(z[:, 1:1 + answers]), self.what_k(z[:, :N])
         for t in range(steps):
@@ -521,6 +548,7 @@ class Mind(nn.Module):
                 if self.training or bool((far > 0.02).any()):
                     way, share, x0, kept, z, here = read(way, share, thoughts, torch.cat(pointed, 1), far)
                     ways.append(way)
+                    shares.append(share)
                     me, part_k = z[:, 0], self.part_k(z)
                     how_k, what_k = self.how_k(z[:, 1:1 + answers]), self.what_k(z[:, :N])
                     continue
@@ -533,7 +561,7 @@ class Mind(nn.Module):
                 y = layer.look(y, kept[i], rows, here)
             z = self.norm(y)
             me, x0, part_k = z[:, 0], torch.cat([x0, new], 1), torch.cat([part_k, self.part_k(z[:, 1:])], 1)
-        return Out(*(torch.stack(c) for c in zip(*outs)), ways=ways, redone=redone)
+        return Out(*(torch.stack(c) for c in zip(*outs)), ways=ways, redone=redone, shares=shares)
 
     def loss(self, o: Out, b: Batch, thrift: float = 0.01, usual_stop: float = 0.25, honest: Optional[Tuple[int, int]] = None) -> Tuple[torch.Tensor, torch.Tensor]:
         """Right answers, wherever it stops; a small price for not stopping about where most puzzles need.
