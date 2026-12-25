@@ -146,7 +146,6 @@ def test_every_reading_reaches_the_loop_and_it_can_choose():
         assert torch.allclose(torch.zeros(b.n_choices).index_add(0, b.way_of, w)[b.way_of], torch.ones(len(w)), atol=1e-4)        # every word hangs somewhere, once
 
 
-<<<<<<< HEAD
 def test_stories_read_after_a_break_are_found_again(tmp_path):
     import pickle
     from stories import stories_read
@@ -156,7 +155,8 @@ def test_stories_read_after_a_break_are_found_again(tmp_path):
     with open(f, "ab") as g:
         pickle.dump(("train", ("two",)), g, protocol=5)
     assert [x[0] for _p, x in stories_read(str(f))] == ["one", "two"]
-=======
+
+
 def test_a_word_of_many_shares_is_compared_as_few_points():
     """All points are compared with all: the exact shares of its parts of speech must not make every single word of a story its own."""
     from naomi.mind import Grapher, answers_of
@@ -208,4 +208,3 @@ def test_a_word_of_a_puzzle_may_be_all_that_it_may_be(made):
     t = mk.read(say(Draw(mk.words["train"], random.Random(1)), "alsodoes", A=Who("Anna", True), r="paints", z="hammer"))
     it = next(n for n, _d, _p in walk(t.root) if n.lemma == "hammer")
     assert it.also and sum(p for p, *_ in it.also) < 0.5
->>>>>>> Claude_Redemption

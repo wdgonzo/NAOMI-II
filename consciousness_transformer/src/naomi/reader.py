@@ -293,13 +293,7 @@ class Reader:
         """The learned encoder (naomi.trees): one for all languages."""
         if self._enc is None:
             from .trees import TreeEncoder
-<<<<<<< HEAD
-            self._enc = TreeEncoder.load(str(self.encoder_ckpt), usvs=_sense_space())
-=======
-            if not self.encoder_ckpt.exists():
-                raise FileNotFoundError(f"no encoder checkpoint at {self.encoder_ckpt}")
             self._enc = TreeEncoder.load(str(self.encoder_ckpt), usvs=_sense_space()).to(os.environ.get("NAOMI_DEVICE", "cpu"))
->>>>>>> Claude_Redemption
         return self._enc
 
     def _which_encoder(self) -> str:
