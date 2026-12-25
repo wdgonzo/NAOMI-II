@@ -23,6 +23,7 @@
 },
 "grammar": "english",
 "wordnet": "eng",
+"base_forms": {"zero": {"NUM": ["0"]}, "one": {"NUM": ["1"]}, "two": {"NUM": ["2"]}, "three": {"NUM": ["3"]}, "four": {"NUM": ["4"]}, "five": {"NUM": ["5"]}, "six": {"NUM": ["6"]}, "seven": {"NUM": ["7"]}, "eight": {"NUM": ["8"]}, "nine": {"NUM": ["9"]}, "ten": {"NUM": ["10"]}, "eleven": {"NUM": ["11"]}, "twelve": {"NUM": ["12"]}, "thirteen": {"NUM": ["13"]}, "fourteen": {"NUM": ["14"]}, "fifteen": {"NUM": ["15"]}, "sixteen": {"NUM": ["16"]}, "seventeen": {"NUM": ["17"]}, "eighteen": {"NUM": ["18"]}, "nineteen": {"NUM": ["19"]}, "twenty": {"NUM": ["20"]}, "thirty": {"NUM": ["30"]}, "forty": {"NUM": ["40"]}, "fifty": {"NUM": ["50"]}, "sixty": {"NUM": ["60"]}, "seventy": {"NUM": ["70"]}, "eighty": {"NUM": ["80"]}, "ninety": {"NUM": ["90"]}, "hundred": {"NUM": ["100"]}, "thousand": {"NUM": ["1000"]}, "million": {"NUM": ["1000000"]}},
 "as_helper": {"am": {"NOW": 0.5}, "is": {"NOW": 0.5}, "are": {"NOW": 0.5}, "'s": {"NOW": 0.5}, "'re": {"NOW": 0.5}, "'m": {"NOW": 0.5}, "was": {"BEFORE": 1.0}, "were": {"BEFORE": 1.0}, "been": {"BEFORE": 0.5}, "be": {"NOW": 0.0}, "being": {"NOW": 0.5}},
 "writing": {
  "signs": {"&": "and", "+": "and"},"written_together": {"cannot": ["can", "not"]}, "_doc": "How this language is written: endings split off a word, words that begin with an apostrophe and are one word, abbreviations whose full stop does not end a sentence.", "endings": ["n't", "'s", "'re", "'ve", "'ll", "'d", "'m"], "begin_with_apostrophe": ["'em", "'tis", "'twas", "'til", "'cause", "'bout", "'round"], "abbreviations": ["mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "etc", "no", "prof", "capt", "gen", "col"]},
@@ -34,6 +35,8 @@
 "em": {"tag": "PRON", "readings": [{"pos": ["PRON"], "dims": {"KNOWN": 1.0, "PEOPLE": 0.22, "SOMETHING": 0.78}, "counted": 19}]},
 "yours": {"tag": "PRON", "readings": [{"pos": ["DET", "PRON"], "dims": {"YOU": 1.0, "MINE": 1.0}, "counted": 8}]},
 "mine": {"tag": "PRON", "readings": [{"pos": ["DET", "PRON"], "dims": {"I": 1.0, "MINE": 1.0}, "counted": 7}]},
+"plus": {"readings": [{"pos": ["CCONJ"], "dims": {"AND": 1.0, "anc:arithmetic_operation.n.01": 1.0}}]},
+"minus": {"readings": [{"pos": ["CCONJ"], "dims": {"AND": 1.0, "NOT": 1.0, "anc:arithmetic_operation.n.01": 1.0}}]},
 "than": {"readings": [{"pos": ["ADP", "SCONJ"], "dims": {"OTHER": 0.5, "MORE": 0.5}}]},
 "less": {"readings": [{"pos": ["ADV", "ADJ", "DET", "PRON"], "dims": {"MORE": 1.0, "NOT": 1.0}}]},
 "fewer": {"readings": [{"pos": ["ADV", "ADJ", "DET", "PRON"], "dims": {"MORE": 1.0, "NOT": 1.0}}]},

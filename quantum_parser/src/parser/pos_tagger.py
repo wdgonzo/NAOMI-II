@@ -523,7 +523,7 @@ def tag_by_files(sentence: str, lang: str, known_names=()) -> List[Word]:
         capital, opens = token[:1].isupper(), start
         start = start and not letters
         if not letters:
-            tag = Tag.PUNCT
+            tag = tags.get(low, Tag.PUNCT)              # "+" is a word where the language file says so
         elif low in known_names or (capital and not opens and low not in tags):
             tag = Tag.PROPN
         else:

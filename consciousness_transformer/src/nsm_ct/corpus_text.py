@@ -6,6 +6,7 @@ from __future__ import annotations
 import gzip
 import json
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import List
@@ -22,7 +23,7 @@ def writing(lang: str = "en") -> dict:
     with open(_LEXICONS / f"{lang}.json", encoding="utf-8") as f:
         w = json.load(f).get("writing", {})
     return {**{k: frozenset(w.get(k, ())) for k in ("endings", "begin_with_apostrophe", "abbreviations")},
-            "written_together": w.get("written_together", {}), "joined": w.get("joined")}
+            "written_together": w.get("written_together", {}), "joined": w.get("joined"), "words": w.get("words")}
 
 
 @lru_cache(maxsize=None)
@@ -98,10 +99,11 @@ def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang: str = "en"
     text = raw_sentence if keep_case else raw_sentence.lower()
     text = text.replace("‘", "'").replace("’", "'")
     text = text.replace("“", '"').replace("”", '"')
-    text = text.replace("--", " -- ")
-    for ch in ".,!?;:()\"¿¡«»":
-        text = text.replace(ch, f" {ch} ")
     how, out, quoted = writing(lang), [], False
+    if how["words"]:                                            # the language file says itself what one word is
+        return re.findall(how["words"], text)
+    text = text.replace("--", " -- ")
+    text = re.sub(r"(?<!\d)[.,:]|[.,:](?!\d)|[!?;()\"¿¡«»]", r" \g<0> ", text)       # "3.5", "1,000" and "10:30" are one word
     for word in text.split():
         low = word.lower()
         if low in how["endings"] or low in how["begin_with_apostrophe"]:

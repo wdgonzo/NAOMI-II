@@ -9,6 +9,7 @@ for another, one step instead of many, a dimension scrambled, and the same puzzl
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import pickle
 import random
@@ -28,17 +29,27 @@ warnings.filterwarnings("ignore")
 
 from naomi.mind import Batch, Grapher, Mind, Out, answers_of, function_axes  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
-from puzzles import MAYBE, NO, SHOWN, UNKNOWN, YES, Puzzle, ReadPuzzles, Words, make, text_of  # noqa: E402
+import puzzles as P  # noqa: E402
+from puzzles import MAYBE, NO, SHOWN, UNKNOWN, YES, Puzzle  # noqa: E402
 
 EASY = dict(size=(1, 1), worlds=(1, 1))
 USUAL = dict(size=(1, 4), worlds=(1, 3), deep=0.4, untold=0.06)
 LONG = dict(size=(5, 7), worlds=(2, 4), deep=0.5)
 DEEP = [dict(size=(n, n), worlds=(1, 2), only=w, deep=1.0) for n in (2, 4, 6, 8) for w in ("order", "rules", "deeds")]          # chains of a set length; 6 and 8 longer than any in training
 
+SIZES = dict(EASY=EASY, USUAL=USUAL, LONG=LONG, DEEP=DEEP)
+
+
+def use(module: str) -> None:
+    """The worlds of another file (scripts/sums.py): how it makes, reads and grades them."""
+    global P, EASY, USUAL, LONG, DEEP
+    P = importlib.import_module(module)
+    EASY, USUAL, LONG, DEEP = (getattr(P, k, v) for k, v in SIZES.items())
+
 
 class Maker:
     def __init__(self, usvs, lang="en"):
-        self.read, self.graph, self.words = ReadPuzzles(lang), Grapher(usvs, answers_of(lang)), {p: Words(p, lang) for p in ("train", "new")}
+        self.read, self.graph, self.words = P.ReadPuzzles(lang), Grapher(usvs, answers_of(lang)), {p: P.Words(p, lang) for p in ("train", "new")}
 
     def graph_of(self, p: Puzzle, story=None):
         g = self.graph([self.read(s) for s in (p.story if story is None else story)], self.read(p.question))
@@ -53,7 +64,7 @@ class Maker:
     def many(self, n, seed, part="train", **kw):
         rng, out = random.Random(seed), []
         while len(out) < n:
-            p = make(rng, self.words[part], **kw)
+            p = P.make(rng, self.words[part], **kw)
             try:
                 g = self.graph_of(p)
             except KeyError:
@@ -147,6 +158,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="runs/mind")
     ap.add_argument("--minutes", type=float, default=60)
+    ap.add_argument("--puzzles", default="puzzles", help="whose worlds: puzzles, or sums (formulas)")
     ap.add_argument("--pool", type=int, default=20000)
     ap.add_argument("--steps", type=int, default=6)
     ap.add_argument("--width", type=int, default=128)
@@ -178,6 +190,7 @@ def main():
     a = ap.parse_args()
     assert not (a.no_story and a.data), "a data file has its stories in it: make one with --no-story instead"
     torch.manual_seed(a.seed)
+    use(a.puzzles)
     usvs = _sense_space()
     mk = Maker(usvs) if not (a.data and Path(a.data).exists()) else None
     answers = len(answers_of("en"))

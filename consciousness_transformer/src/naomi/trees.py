@@ -140,7 +140,7 @@ def _all_it_may_be(opts: List[Option], text: str, i: int, lang: str) -> None:
             n = make_node(REL_UNATTACHED, text, i, t, None, [], lang, strict_pos=True)
             opts.append(Option(t, [], of.lemma if of and not n.senses else n.lemma, n.senses or list(of.senses if of else ()), n.kind))
     if not any(c.isalnum() for c in text):
-        if opts[0].tag != _PUNCT_POS and text in _DASHES:
+        if opts[0].tag != _PUNCT_POS and text in _DASHES and not opts[0].senses:
             opts.insert(0, Option(_PUNCT_POS, [], text, [], KIND_NAME))
         add("SYM"), add(_PUNCT_POS)
         if text in _SIGNS:                      # a sign that stands for a word is one: "sick & tired", "5 %"
@@ -211,6 +211,8 @@ def grammar_table(lang: str) -> np.ndarray:
     """[head tag, dependent tag, side, relation]: 1 where the grammar file of the language allows it, 0.5 where it does so for
     some subtypes only, 0 where it has no such rule. A language without a grammar file of ours ("x-turkish") has a table counted from its
     treebank (scripts/count_grammars.py)."""
+    if not lang.startswith(COUNTED) and language(lang)["grammar"].startswith(COUNTED):
+        lang = language(lang)["grammar"]
     if lang.startswith(COUNTED):
         return counted_tables()[lang[len(COUNTED):]]
     v = build_grammar_validator(load_grammar(REPO / "quantum_parser" / "grammars" / f"{language(lang)['grammar']}.json"))
@@ -225,9 +227,11 @@ def grammar_table(lang: str) -> np.ndarray:
 
 @lru_cache(maxsize=None)
 def counted_tables() -> Dict[str, np.ndarray]:
-    with gzip.open(CT_DIR / "data" / "treebank" / "counted_grammars.json.gz", "rt") as f:
-        d = json.load(f)
-    out = {}
+    out, d = {}, {"languages": {}}
+    for path in sorted((CT_DIR / "data" / "treebank").glob("counted_*.json.gz")):
+        with gzip.open(path, "rt") as f:
+            new = json.load(f)
+        d = {**new, "languages": {**d["languages"], **new["languages"]}}
     for name, rows in d["languages"].items():
         g = out[name] = np.zeros((len(TAGS), len(TAGS), 2, len(RELATIONS)), dtype=np.float32)
         for h, t, s, r, v in rows:
@@ -240,7 +244,8 @@ def counted_name(lang: str) -> str:
     people really make, where the grammar file written by hand lacks some (it has .77 of the Spanish ones)."""
     if lang.startswith(COUNTED):
         return lang
-    return COUNTED + language(lang)["grammar"].split("_")[0]
+    name = language(lang)["grammar"]
+    return name if name.startswith(COUNTED) else COUNTED + name.split("_")[0]
 
 
 def order_facts(g: np.ndarray) -> np.ndarray:

@@ -61,7 +61,7 @@ _FUNCTION_POS_TAGS = frozenset({
 
 LEXICON_DIR = DEFAULT_LEXICON_DIR
 EXT_AXES_FILE = "ext_axes.json"
-DEFAULT_LEXICON_LANGS: Tuple[str, ...] = ("en", "es")
+DEFAULT_LEXICON_LANGS: Tuple[str, ...] = tuple(sorted(p.stem for p in LEXICON_DIR.glob("*.json")))       # every language that has a file
 _LEXICON_CACHE: Dict[str, Dict] = {}
 
 

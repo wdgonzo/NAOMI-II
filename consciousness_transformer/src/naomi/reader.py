@@ -208,8 +208,8 @@ def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optiona
               subtypes: Optional[List[str]] = None, lang: str = "en", strict_pos: bool = False) -> Node:
     token = (token or "").lower()
     subs = list(subtypes or [])
-    if pos in _NAME_POS:
-        return Node(rel=rel, token=token, token_index=idx, lemma=token, pos=pos, kind=KIND_NAME,
+    if pos in _NAME_POS:                    # "seven", "siete" and "7" are one name, by the language file
+        return Node(rel=rel, token=token, token_index=idx, lemma=_bases(lang).get(token, {}).get(pos, (token,))[0], pos=pos, kind=KIND_NAME,
                     label=label, subtypes=subs)
     lemma_pos = _WN_POS.get(pos) or ("v" if pos == "AUX" else None)
     lemmas = _wn_lemmas(token, lemma_pos, lang) if lemma_pos else (token,)
