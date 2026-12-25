@@ -276,3 +276,19 @@ def test_what_people_marked_is_found_among_the_choices():
     assert len(o.means) == len(o.ways) == 2 and bool(b.told.any()) and bool(b.marked.any())
     m.loss(o, b)[0].backward()
     assert m.way_c.weight.grad.abs().sum() > 0 and m.which_q.weight.grad.abs().sum() > 0
+
+
+def test_a_question_alone_is_answered_as_in_company(made):
+    """Round 11 was asked one question at a time and took a way that it had never been trained on."""
+    from naomi.mind import function_axes
+    mk, items = made
+    u, gs = _sense_space(), [g for _p, g in items][:6]
+    torch.manual_seed(0)
+    m = Mind(len(u.axes), function_axes(u), width=32, heads=4, thoughts=2, carry=False, once=True, back=2, dials=True).eval()
+    torch.nn.init.constant_(m.redo.bias, -9.0), torch.nn.init.constant_(m.stop.bias, -6.0)
+    torch.nn.init.zeros_(m.redo.weight)
+    with torch.no_grad():
+        m.redo.weight[0, 0] = 40.0                  # some want to choose again, some do not
+        together = m(Batch(gs, mk.graph.points), 5, 4).how
+        for i, g in enumerate(gs):
+            assert torch.allclose(m(Batch([g], mk.graph.points), 5, 4).how[:, 0], together[:, i], atol=1e-3)

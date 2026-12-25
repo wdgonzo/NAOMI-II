@@ -6043,3 +6043,56 @@ Marks were set before (`dev/reports/swarm_decoder.md`). `counts` knows how usual
 (The text itself, without points, gives .843 / .915 for the last line: nothing can do better with this encoder.) It learned to spell and to agree ("las manzanas rojas"), and orders the languages it trained on better; what an order is in a language that it never met it still has from the counts alone. "Whole order right" asks for the very order of the text, though others are right as well.
 
 It speaks French, Italian, Portuguese, Dutch, German and Indonesian too, by their files and counted inflections (`count_orders.py forms`). Read "The children did not eat the red apples.": *i bambini non avevano mangiato le mele rosse*; *los hijos no habían comido las manzanas rojas*; French *les enfants pas avaient mangé les pommes violentes*, where the word for "red" is chosen badly; German and Dutch put the verb wrong. At first the French sentence had lost its "not": the decoder looked for a word of the same class, and "not" is a particle, "pas" an adverb. The nearest meaning now goes before the class; and of two words of which one says all that the other says ("ne", "pas"), the smaller one is not said in another language.
+
+### Rounds 10 and 11 of the mind (2026-12-25, early morning): it thinks again, and the dials work
+
+The same data as round 9. Three faults in the dials, found one after another:
+1. (round 9) A step cost something from the first moment: it never learned to think.
+2. (round 10) What to say was learned by what it earned, as a choice. Early on it knows little, "maybe" earns most, and from there it does not come back: puzzles went from .665 back to .53 as soon as the dials counted, though the word it pointed at got better (.81 to .90).
+3. (first try of round 11) It now learns what each answer *would have* earned, all four at once, and says the best one. But that error still helped to decide when to stop: 1.2 steps a puzzle. It no longer does (`pay`, on `stop.detach()`), and changes nothing in the thinking either.
+
+Round 11 (14 min of round 10 before its dials counted, then 45 min, T4), by the marks set beforehand:
+
+| | round 8 / best before | round 11 | without understanding |
+|---|---|---|---|
+| puzzles right / the word alone | .787 (`loop_2026-12-23b`) | **.81** / .92; new words .78; chains of 8 .62; 3.3 steps | |
+| people's questions, right word (469) | .293 | **.388** | .137 |
+| hidden words (353) | .349 | .337 | .148 |
+| whole story (477) | .293 | .340 | .161 |
+
+(Labels of the story questions were mended between the rounds, so the columns are not exactly alike.)
+
+The first dial, how careful; story questions that have an answer in reach:
+
+| careful | people: answers / then right | says "not known" where it is not | whole story: answers / then right |
+|---|---|---|---|
+| 0 | .93 / .39 | .26 | .96 / .34 |
+| .5 | .71 / .44 | .56 | .73 / .38 |
+| 1 | .35 / **.59** | .80 | .40 / **.52** |
+
+Met. The second dial, how much time, does next to nothing (.44 to .45): a step costs little and it takes 3 to 4 of 8 anyway.
+
+Not met: choosing between readings. Against the encoder's first choice, GUM test: places .821 to .822, relations .787 to .780 (196 to 158 where they differ, p .05), parts of speech **.880 to .923**, SemCor meanings **.391 to .521**. It went back in 62 of 80 paragraphs and changed nothing when it did. It was shown 80 marked documents and learned their words by heart; puzzles that need another reading ("settled") are at .40 to .48. So: the encoder's first choice is still the better reader of single words, and the answers above come from thinking, not from choosing. What it needs is more marked text (all of SemCor and the training parts, read by an encoder that did not see them: `--part`), and a prior that has to be argued away.
+
+### Two faults that were in how it was asked, not in what it learned (2026-12-25, morning)
+
+Asked by hand, round 11 had 14 of 42 plain questions right, the older mind 33. The same puzzle was answered at .76 among 32 others and at .45 alone.
+1. After every second thought the mind reads everything again. If nobody in the batch much wanted to choose anew, that was left out to save time, and a question that is asked alone is a batch of one. In training it is never left out. The shortcut is gone, and a test asks the same questions alone and in company (`test_a_question_alone_is_answered_as_in_company`).
+2. The USVS on this machine was of 22 December; every GPU machine built its own from the language files of the day (one axis more, two others exchanged). It did not change the scores that were checked, but a model must meet the space it was trained in: the space itself is now in the repository.
+
+| right of (n) | loop_2026-12-23b | round 11, before | round 11, now | now, by what it holds to be so |
+|---|---|---|---|---|
+| typed questions (42) | 32 | 14 | 26 | 33 |
+| the seven sets of short stories (130) | 83 | 82 | 83 | 80 |
+
+So on plain English it is level with the older mind, not better; on real stories it is better (.388 to .293 for people). The third and fourth columns differ by what the dials do in the middle: it says "maybe" where it leans to the right answer. The scores of the stories and of the choosing were made in batches and stay as they were (made again: the same).
+
+### The encoder learns the words of eight languages (T4, 26 minutes)
+
+All that a reading needs is in what the mind gets, 150 dev sentences each (before: the same sentences where they were run again, else the table above; the grain is about .015):
+
+| en GUM | en EWT | es | de | nl | it | pt | fr | id |
+|---|---|---|---|---|---|---|---|---|
+| .960 to **.980** | .960 to .953 | .953 to .940 | .900 to .907 | .940 to **.967** | .980 | .973 | .987 to .993 | .933 to .947 |
+
+Fewer places and relations are needed for it: from a share of .001 on, German has .80 (before .71), Dutch .89, Indonesian .88. Heads right in English and Spanish are as before (.868, .891). It is the encoder in use. 98 of 100 is met by four of nine; Spanish and English EWT are not there, German is furthest.

@@ -28,8 +28,6 @@ data/decomp_cache*.json
 
 # USVS artifact blobs are deterministic rebuilds (scripts/build_usvs.py);
 # only the pin (usvs_meta.json) is committed.
-data/usvs/usvs.npz
-data/usvs/usvs_senses.json.gz
 data/usvs/dictionary.jsonl.gz
 
 # K-12 corpus full downloads (scripts/fetch_k12.py --allow-download).

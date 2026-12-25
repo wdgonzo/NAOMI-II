@@ -560,12 +560,11 @@ class Mind(nn.Module):
             if back and (t + 1) % back == 0:    # back to what it read, as far as it finds that worth it
                 far = torch.sigmoid(self.redo(me)[:, 0]).float()
                 redone.append(far)
-                if self.training or bool((far > 0.02).any()):
-                    way, share, x0, kept, z, here = read(way, share, thoughts, torch.cat(pointed, 1), far)
-                    ways.append(way), means.append(share)
-                    me, part_k = z[:, 0], self.part_k(z)
-                    how_k, what_k = self.how_k(z[:, 1:1 + answers]), self.what_k(z[:, :N])
-                    continue
+                way, share, x0, kept, z, here = read(way, share, thoughts, torch.cat(pointed, 1), far)
+                ways.append(way), means.append(share)
+                me, part_k = z[:, 0], self.part_k(z)
+                how_k, what_k = self.how_k(z[:, 1:1 + answers]), self.what_k(z[:, :N])
+                continue
             y = torch.cat([thinker, new], 1)
             rows = torch.cat([y.new_zeros(B, 1, 2 * PARTS, at.shape[-1]), F.pad(at, (0, 0, 0, PARTS))[:, :R]], 1).transpose(1, 2)
             rows = F.pad(rows, (0, R, 0, 0, len(LINKS), 0))     # nothing links to the newest yet; they see each other by attention
