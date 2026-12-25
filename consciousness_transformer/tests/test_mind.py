@@ -91,7 +91,7 @@ def test_worlds_are_right():
             v, x = p.question.get("v"), p.question.get("x")
             told = [s for s in p.story if dict(s.fill).get("v") == v and dict(s.fill).get("x") == x]
             assert len(told) == 1 and (p.how == YES) == (told[0].frame in w.frames["act"] + w.frames["pas"])
-    assert {k for k, _h in seen} == {"things", "rules", "order", "acts", "deeds", "whom", "unclear"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
+    assert {k for k, _h in seen} == {"things", "rules", "order", "acts", "deeds", "whom", "unclear", "settled"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
 
 
 def test_new_words_are_new():

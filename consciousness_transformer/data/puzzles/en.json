@@ -23,6 +23,7 @@
   "ifhe": ["If {A} is {j}, {B} is {i}.", "{B} is {i} if {A} is {j}."],
   "ifdoand": ["If someone {s} {x:a} and {r} {z:a}, they {o} {y:a}."], "alsodoes": ["{A} {r} {z:a}."],
   "with": ["{A} {v} {B} with the {x}."], "at": ["{A} {v} {B} in the {p}."], "unwith": ["{A} did not have the {x}.", "{A} never had the {x}."], "unat": ["{A} was not in the {p}.", "{A} was never in the {p}."],
+  "ifunwith": ["If someone is {j}, they did not have the {x}.", "Nobody who is {j} had the {x}."], "ifunat": ["If someone is {j}, they were not in the {p}.", "Nobody who is {j} was in the {p}."],
   "didwith": ["{A} had the {x}."], "didat": ["{A} was in the {p}."], "q_whowith": ["Who had the {x}?"], "q_whoat": ["Who was in the {p}?"], "q_didwith": ["Did {A} have the {x}?"], "q_didat": ["Was {A} in the {p}?"],
   "to": ["{A} {v} {B}."], "topas": ["{B} was {w} by {A}."], "notto": ["{A} did not {u} {B}.", "{A} never {v} {B}."], "nottopas": ["{B} was not {w} by {A}."], "mayto": ["Maybe {A} {v} {B}."],
   "q_to": ["Did {A} {u} {B}?"], "q_topas": ["Was {B} {w} by {A}?"], "q_whoto": ["Who {v} {B}?"], "q_whomto": ["Who did {A} {u}?"], "q_whowas": ["Who was {w} by {A}?"],

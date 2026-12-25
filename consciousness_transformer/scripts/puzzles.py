@@ -421,6 +421,30 @@ def unclear(d: Draw, n: int):
     return out, qs
 
 
+def settled(d: Draw, n: int):
+    """A sentence that can be read in two ways, and what settles it is not said but follows: "Anna saw Peter with the lamp. Anna is sad. If
+    someone is sad, they are poor. Nobody who is poor had the lamp." So it was Peter. Which way to read the first sentence is known
+    only after some thinking: a reason to go back to it. In a third of them the rules begin with what neither is said to be, and it stays open."""
+    if "ifunwith" not in d.w.frames:
+        return None
+    rng, v = d.rng, d.one(d.w.acts, lambda x: x[0])[0]
+    a, b, at = d.who(), d.who(), rng.random() < 0.35
+    x = d.one(d.w.places if at else d.w.things)
+    slot, key = ("p", "at") if at else ("x", "with")
+    who, holds = rng.choice([a, b]), rng.random() < 0.67
+    other = b if who is a else a
+    js, idle = ([d.one(d.w.states) for _ in range(min(n, 3) + k)] for k in (0, 1))
+    rest = [say(d, "ifj", j=j, i=i) for q in (js, idle) for j, i in zip(q, q[1:])]
+    rest += [say(d, "ifun" + key, j=js[-1], **{slot: x}), say(d, "isj", A=who, j=js[0] if holds else d.one(d.w.states)), say(d, "isj", A=other, j=idle[0])]
+    rng.shuffle(rest)
+    ask, whose, steps = (lambda w: say(d, "q_did" + key, A=w, **{slot: x})), say(d, "q_who" + key, **{slot: x}), len(js) + 1
+    if holds:
+        qs = [(whose, other, steps)] * 2 + [(ask(other), YES, steps), (ask(who), NO, steps - 1)]
+    else:
+        qs = [(ask(who), MAYBE, steps), (ask(other), MAYBE, steps), (whose, (MAYBE, a, b), steps)]
+    return [say(d, key, A=a, B=b, v=v, **{slot: x})] + rest, qs
+
+
 def deeds(d: Draw, n: int):
     """Who does what, and what follows from doing it: a chain of up to ``n`` rules, beside others that lead nowhere."""
     if not d.w.deeds:
@@ -492,7 +516,7 @@ def answer(a) -> Tuple[int, Tuple[str, ...]]:
     return how, tuple(sorted(w.word if isinstance(w, Who) else w for w in what))
 
 
-WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds, "whom": whom, "unclear": unclear}
+WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds, "whom": whom, "unclear": unclear, "settled": settled}
 
 
 LEANS = re.compile(r"\b(it|him|her)\b", re.I)          # stands for something in the sentence before
