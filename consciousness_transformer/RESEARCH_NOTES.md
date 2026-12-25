@@ -6055,7 +6055,7 @@ Round 11 (14 min of round 10 before its dials counted, then 45 min, T4), by the 
 
 | | round 8 / best before | round 11 | without understanding |
 |---|---|---|---|
-| puzzles right / the word alone | .787 (`loop_2026-12-23b`) | **.81** / .92; new words .78; chains of 8 .62; 3.3 steps | |
+| puzzles right / the word alone | .787 (round 8, ten minutes; `loop_2026-12-23b` had .987 on the easier puzzles of its day) | **.81** / .92; new words .78; chains of 8 .62; 3.3 steps | |
 | people's questions, right word (469) | .293 | **.388** | .137 |
 | hidden words (353) | .349 | .337 | .148 |
 | whole story (477) | .293 | .340 | .161 |
@@ -6096,3 +6096,18 @@ All that a reading needs is in what the mind gets, 150 dev sentences each (befor
 | .960 to **.980** | .960 to .953 | .953 to .940 | .900 to .907 | .940 to **.967** | .980 | .973 | .987 to .993 | .933 to .947 |
 
 Fewer places and relations are needed for it: from a share of .001 on, German has .80 (before .71), Dutch .89, Indonesian .88. Heads right in English and Spanish are as before (.868, .891). It is the encoder in use. 98 of 100 is met by three of nine (GUM, Italian, French); Portuguese and Dutch are near; Spanish and English EWT are not there, German is furthest.
+
+### The puzzle score fell from .987 to .81: the test got harder (2026-12-25)
+
+The notes above first gave .787 as the score of `loop_2026-12-23b`; it was that of round 8. That mind had .987, on puzzles where every sentence came with one reading. Now each comes with all its readings, and there are puzzles about sentences that are unclear. Both minds on the same questions of today (`right`, CPU, today's space):
+
+| | `loop_2026-12-23b` | round 11 |
+|---|---|---|
+| puzzles (160) / with words never met (160) | .71 / .63 | .76 / .74 |
+| before and after, in the first | .87 | **.47** |
+| unclear sentences, in the first | .53 | 1.00 |
+| people's questions, answer in reach (163): best word right | .245 | **.405** |
+| hidden (179) | .095 | .291 |
+| whole story (175) | .286 | .337 |
+
+The older one was not trained for all readings, so it is at a disadvantage. What round 11 does worse for its own sake is what came first and what later. It also says "yes" to "Does Anna have a cat?" after "Anna has a small dog", at .98.
