@@ -26,7 +26,7 @@ from .types import KIND_NAME
 DIR = Path(__file__).resolve().parents[2] / "data" / "words"
 OPEN = ("NOUN", "VERB", "ADJ", "ADV")
 NAME, NUMBER, PUNCT, HELPER = "PROPN", "NUM", "PUNCT", "AUX"
-THIN = 0.5                                      # what a word is like by its class alone counts as much as half a telling that is certain
+THIN = 0.5                                      # what a word is like by its class alone counts as much as half a word that is told of it
 OWN, NEW = "fn.", "new."                        # a meaning of the language's own file; a meaning that was learned
 _KINDS = ("tag", "person", "gender", "form", "mood", "degree", "case")
 _INFLECTED = frozenset({"PAST", "PAST_PARTICIPLE", "PRESENT_PARTICIPLE", "PLURAL"})

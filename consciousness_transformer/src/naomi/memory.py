@@ -19,9 +19,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from .tree import tree_from_dict, tree_to_dict, walk
 from .types import KIND_NAME, KIND_WORD, LAYERS, REL_ROOT, Node, Tree
-from .words import DIR, GIVEN, NEW, OWN, Words
-
-FAR = 4                                         # links between two words that still tell of each other
+from .words import GIVEN, NEW, OWN, Words
 
 
 @lru_cache(maxsize=None)
@@ -32,6 +30,30 @@ def usual(lemma: str, senses: Tuple[str, ...]) -> Tuple[float, ...]:
     if ours and theirs:                         # a word that the language file has a meaning for, and the wordnet others: half each, for it counts none of the first
         return tuple(x / (ours if s.startswith("fn.") else theirs) / 2 for x, s in zip(out, senses))
     return tuple(x / (ours + theirs) for x in out)
+
+
+def _space():
+    from .reader import _sense_space
+    return _sense_space()
+
+
+@dataclass
+class Statement:
+    tree: Tree                                  # the likeliest reading
+    layer: str
+    source: str = ""
+    sure: Optional[float] = None                # how likely every link of the tree is right; what else it may be is in the tree (``Tree.open``)
+    word: str = ""                              # the language, for a statement about a word: one node, its ``form`` the point that was told of it, its
+                                                # ``senses`` known meanings it was said to have, its ``sense`` which of its new meanings is meant
+
+
+def _tells(n: Node) -> bool:
+    return n.kind == KIND_NAME or not any(s.startswith(OWN) for s in n.senses)
+
+
+def words(tree: Tree) -> Set[str]:
+    """What ties a statement to others: its names, the words that have a meaning of their own, and those that nobody knows."""
+    return {n.lemma for n, _d, _p in walk(tree.root) if _tells(n)}
 
 
 def _space():
@@ -84,8 +106,16 @@ def around(tree: Tree, node: Node) -> List[Tuple[str, Node]]:
         j = at[id(theirs[k])]
         if j + k <= FAR:
             top = theirs[k].lemma if j and k and not _tells(theirs[k]) else ""
-            found.append(("/".join(x.rel for x in mine[:j]) + "^" + top + "v" + "/".join(x.rel for x in reversed(theirs[:k])), n))
+            found.append(("/".join(x.rel for x in mine[:j]) + "^" + top + "v" + "/".join(x.rel for x in reversed(theirs[:k])) + ":" + n.pos, n))
     return found
+
+
+def coarser(way: str) -> List[str]:
+    """A way, and what it is an instance of: the same without the word in the middle, and only how far it goes and to what class of word."""
+    up, rest = way.split("^", 1)
+    top, down = rest.rsplit("v", 1)
+    down, _c, pos = down.rpartition(":")
+    return [way, f"{up}^v{down}:{pos}", f"{sum(len(x.split('/')) for x in (up, down) if x)}:{pos}"]
 
 
 class Memory:
@@ -117,24 +147,22 @@ class Memory:
               source: str = "", base: str = "", which: str = "1", layer: str = LAYERS[2]) -> int:
         """Writes down what one source tells of a word: a ``point``, or known meanings that it has (``means``: another language's word, another
         name), or only that it is a form of ``base``. Nothing is overwritten: what a word means is the sum of what is told of it
-        (``Words.new``). ``which``: the number of the new meaning, for a word that has several. Whether to write is not decided here."""
+        (``Words.new``), each telling counting as much as ``sure``. ``which``: the number of the new meaning, for a word that has several.
+        Whether to write is not decided here."""
         n = Node(REL_ROOT, word, 0, base or word, tag, KIND_WORD, senses=list(means), sense=which, form=dict(point or {}))
         return self.add(Tree(word, n), layer, source, sure, lang)
 
-    def told(self, tree: Tree, node: Node, lang: str, tag: str = "") -> Tuple[Dict[str, float], float]:
-        """(point, how much it tells): what a statement tells of the meaning of one of its words, by plain arithmetic. The points of the other words,
-        each counting by how much a word at the end of that way tells of the meaning of a word here; that was counted on known words
-        (scripts/count_ties.py)."""
-        ties, space = _ties(lang).get(tag or node.pos, {}), _space()
-        total, sure = defaultdict(float), 0.0
-        for way, n in around(tree, node):
-            q = ties.get(way, 0.0)
-            if q:
-                sure += q
-                for p, s in zip(usual(n.lemma, tuple(n.senses)), n.senses):
-                    for a, v in space.sense_signature(s).items():
-                        total[a] += q * p * v
-        return {a: v / sure for a, v in total.items()}, sure
+    @staticmethod
+    def told(tree: Tree, node: Node) -> Tuple[Dict[str, float], float]:
+        """(point, how many words tell it): what a statement tells of the meaning of one of its words, by plain arithmetic: the middle of the points of
+        all its other words that have a meaning of their own. Weighing them by the way they hang together with it was tried and was no better."""
+        total, others = defaultdict(float), [n for n, _d, _p in walk(tree.root) if n is not node and n.kind != KIND_NAME and n.senses
+                                             and _tells(n) and not n.senses[0].startswith(NEW)]
+        for n in others:
+            for p, s in zip(usual(n.lemma, tuple(n.senses)), n.senses):
+                for a, v in _space().sense_signature(s).items():
+                    total[a] += p * v / len(others)
+        return dict(total), float(len(others))
 
     def _settle(self) -> None:
         """What was read before a word was learned, or forgotten, means now what the word means now."""
