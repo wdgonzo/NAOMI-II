@@ -140,10 +140,16 @@ def chosen(s):
     return sum(got) / len(got)
 
 
+ROOM = 3.5e6                    # pairs of words in one batch: what a T4 holds
+
+
 def batches(items, rng, size):
-    """Stories of about the same length together."""
-    ids = sorted(range(len(items)), key=lambda i: (len(items[i].words) // 4, rng.random()))
-    out = [ids[i:i + size] for i in range(0, len(ids), size)]
+    """Stories of about the same length together, long ones fewer at once: every word looks at every other."""
+    out = [[]]
+    for i in sorted(range(len(items)), key=lambda i: (len(items[i].words) // 4, rng.random())):
+        if len(out[-1]) >= size or (len(out[-1]) + 1) * len(items[i].words) ** 2 > ROOM:
+            out.append([])
+        out[-1].append(i)
     rng.shuffle(out)
     return out
 
