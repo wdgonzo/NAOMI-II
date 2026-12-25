@@ -6111,3 +6111,7 @@ The notes above first gave .787 as the score of `loop_2026-12-23b`; it was that 
 | whole story (175) | .286 | .337 |
 
 The older one was not trained for all readings, so it is at a disadvantage. What round 11 does worse for its own sake is what came first and what later. It also says "yes" to "Does Anna have a cat?" after "Anna has a small dog", at .98.
+
+### Audit: what gave false confidence (2026-12-25)
+
+`dev/reports/AUDIT_2026-12-25.md`, `scripts/check_cheats.py`. Exchange what all content words mean and the puzzles stay at .645 (.655): they never needed meaning. Asked whether Anna has a thing that nobody mentioned, it says yes ten times of ten. Memory finds by spelling. The decoder is given the word in a round trip. The commit numbers in these notes from before this day are of the old history: the FairytaleQA text was taken out of all branches (all commits kept, new numbers).
