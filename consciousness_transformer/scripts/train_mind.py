@@ -9,6 +9,7 @@ for another, one step instead of many, a dimension scrambled, and the same puzzl
 from __future__ import annotations
 
 import argparse
+import gc
 import importlib
 import json
 import pickle
@@ -231,10 +232,17 @@ def main():
         test = panels(mk, a.test_size)
         mine, tales = told(a.stories, mk.graph, a.each) if a.stories else ({}, [])
         tales += marked(a.marked, mk.graph) if a.marked else []
-        mk.many(a.warm, 999, **USUAL)                   # every frame read once, every point known, before the helpers are copied
+        aside = Path(a.data + ".stories") if a.data else None
+        if aside:                                       # out of the way: each helper would get a copy of all that is in memory
+            pickle.dump((mine, tales), open(aside, "wb"), protocol=5)
+            mine, tales = None, None
+        for k in range(0, a.warm, 1000):                # every frame read once, every point known, before the helpers are copied
+            mk.many(min(1000, a.warm - k), 999 + k, **USUAL)
         if a.no_story:
             test = {k: [(p, mk.graph_of(p, [])) for p, _g in v] for k, v in test.items()}
-        test.update(mine)
+        if not aside:
+            test.update(mine)
+        gc.collect(), gc.freeze()
         mk.read.closed, mk.known = True, len(points.idx)
         MAKER = mk
         helpers = Pool(a.helpers)                       # before the GPU is touched
@@ -248,9 +256,11 @@ def main():
         pool = [g for part in helpers.map(fresh, [x for x, _i in zip(jobs(USUAL, 10 ** 5), range(max(1, a.pool // chunk)))]) for g in part]
         more, met = jobs(USUAL, 5 * 10 ** 5), len(pool)
         if a.data:
+            helpers.terminate()
+            mine, tales = pickle.load(open(aside, "rb"))
+            test.update(mine), aside.unlink()
             points.usvs, points._pairs, points._there = None, None, None
             pickle.dump((test, easy, pool, tales, points), open(a.data, "wb"), protocol=5)
-            helpers.terminate()
             print(f"{len(pool)} puzzles made in {time.time() - t0:.0f}s", flush=True)
             return
     tales = tales[:int(len(tales) * a.of_stories)]          # whole stories, in the order they were read
