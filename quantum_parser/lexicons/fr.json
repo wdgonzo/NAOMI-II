@@ -372,12 +372,15 @@
   }
  },
  "writing": {
-  "_doc": "How this language is written; see en.json. beginnings: elided words split off the front.",
+  "_doc": "How this language is written; see en.json. beginnings: elided words split off the front. des stays one word: it is the article as often as de + les.",
   "signs": {
    "&": "et",
    "+": "et"
   },
   "written_together": {
+   "des": [
+    "des"
+   ],
    "au": [
     "à",
     "le"

@@ -531,59 +531,74 @@ def _norm(s: str) -> str:
     return "".join(s.lower().translate(_Q).split())
 
 
-def ud_units(sent: Sent, apart: bool = False, read: str = "") -> List[Tuple[str, List[int]]]:
-    """[(surface, [word ids])]: a multi-word token whose word forms do not concatenate to its surface stays one unit, or with ``apart``
-    is given by its words, as a reader has it that splits them. With ``read`` (the reader's characters) that is decided one by one:
-    a reader may split some and not others."""
-    mw = {a: (b, f) for a, b, f in sent.mwts}
-    out, i, toks = [], 0, sent.toks
-    while i < len(toks):
-        t = toks[i]
-        if t.id in mw:
-            b, f = mw[t.id]
-            part = [x for x in toks if t.id <= x.id <= b]
-            split = apart or bool(read) and not read.startswith(_norm(f), sum(len(_norm(s)) for s, _ in out))
-            if split or _norm("".join(x.form for x in part)) == _norm(f):
-                out += [(x.form, [x.id]) for x in part]
-            else:
-                out.append((f, [x.id for x in part]))
-            i += len(part)
-        else:
-            out.append((t.form, [t.id]))
-            i += 1
-    return out
-
-
 ALIGN_FAIL, ALIGN_OK, ALIGN_MASKED = "stream", "ok", "ok_masked"
 
 
 def align(sent: Sent, ptoks: Sequence[str]):
-    """-> (groups, status); groups[p] = treebank word ids that project token p consists of (empty = masked)."""
-    ps = "".join(_norm(t) for t in ptoks)
-    for apart, read in ((False, ""), (True, ""), (False, ps)):
-        units = ud_units(sent, apart, read)
-        us = "".join(_norm(s) for s, _ in units)
-        if us == ps:
-            break
-    else:
+    """-> (groups, status); groups[p] = treebank word ids that project token p consists of (empty = masked). Written-together words may be one
+    token here and several there, word by word: as the letters go, or, where our files spell the parts out ("gonna": going to), as many tokens as
+    there are parts. A word that we have without its mark ("mr." as "mr" and ".") is that word."""
+    toks = [_norm(t) for t in ptoks]
+    text, at = "".join(toks), [0]
+    for t in toks:
+        at.append(at[-1] + len(t))
+    token_at = {c: p for p, c in enumerate(at[:-1]) if toks[p]}
+    mw, by, units, i = {a: (b, f) for a, b, f in sent.mwts}, {t.id: t for t in sent.toks}, [], 0
+    while i < len(sent.toks):
+        t = sent.toks[i]
+        last, form = mw.get(t.id, (t.id, t.form))
+        units.append((_norm(form), [x for x in range(t.id, last + 1) if x in by]))
+        i += len(units[-1][1])
+
+    def ways(k, c):
+        """[(where it ends, [(characters, word ids)])]: how the text from c on can be the unit k."""
+        form, ids = units[k]
+        parts = [_norm(by[x].form) for x in ids]
+        apart = [(len(q), [x]) for q, x in zip(parts, ids)]
+        if len(ids) > 1 and text.startswith("".join(parts), c):
+            yield c + sum(map(len, parts)), apart
+        if text.startswith(form, c):
+            yield c + len(form), [(len(form), ids)]
+        p = token_at.get(c)
+        if p is None:
+            return
+        n = len(ids)
+        if n > 1 and p + n <= len(toks):
+            yield at[p + n], [(len(toks[p + j]), [ids[j]]) for j in range(n)]
+        elif n == 1:                                            # one word there, spelled out in several here
+            for m in (2, 3):
+                if p + m <= len(toks):
+                    yield at[p + m], [(at[p + m] - c, ids)]
+
+    path, tried, c = [], set(), 0
+    open_ = [ways(0, 0)] if units else []
+    while open_ and len(path) < len(units):
+        end, got = next(open_[-1], (None, None))
+        if end is None:
+            open_.pop()
+            if path:
+                path.pop()
+            continue
+        k = len(open_)
+        if (k, end) in tried or (k == len(units)) != (end == len(text)):
+            continue
+        tried.add((k, end))
+        path.append(got)
+        if k < len(units):
+            open_.append(ways(k, end))
+    if len(path) < len(units) or not units:
         return None, ALIGN_FAIL
-    cu, cp = [], []
-    for k, (s, _) in enumerate(units):
-        cu += [k] * len(_norm(s))
-    for k, t in enumerate(ptoks):
-        cp += [k] * len(_norm(t))
-    p_units = [set() for _ in ptoks]
-    u_ptoks: Dict[int, set] = {}
-    for ch in range(len(cu)):
-        p_units[cp[ch]].add(cu[ch])
-        u_ptoks.setdefault(cu[ch], set()).add(cp[ch])
-    split = {k for k, v in u_ptoks.items() if len(v) > 1}
-    groups = [[] for _ in ptoks]
-    for p, us_ in enumerate(p_units):
-        for k in sorted(us_):
-            if k not in split:
-                groups[p] += units[k][1]
-    return groups, (ALIGN_OK if not split else ALIGN_MASKED)
+    p_of = [p for p, t in enumerate(toks) for _ in t]
+    groups, masked, c = [[] for _ in ptoks], False, 0
+    for n, ids in (x for got in path for x in got):
+        ps = sorted(set(p_of[c:c + n]))
+        c += n
+        if len(ps) > 1:
+            ps = [p for p in ps if any(ch.isalnum() for ch in toks[p])] or ps
+            masked = True
+        if len(ps) == 1:
+            groups[ps[0]] += ids
+    return groups, (ALIGN_MASKED if masked else ALIGN_OK)
 
 
 @dataclass

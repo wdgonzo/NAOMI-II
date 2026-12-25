@@ -8,6 +8,8 @@ that a word of the language file has only the meanings given there, and which sp
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import json
 import math
 import os
@@ -51,7 +53,13 @@ class _ParserTimeout(Exception):
     pass
 
 
-def normalize(text: str, keep_case: bool = False, lang: str = "en") -> str:
+def languages(lang) -> tuple:
+    """The languages a sentence is read with: one (its code, or a grammar table), several, or several with how likely each is before
+    anything is read."""
+    return tuple(lang) if isinstance(lang, (tuple, list, dict)) else (lang,)
+
+
+def normalize(text: str, keep_case: bool = False, lang="en") -> str:
     """Lowercase + whitespace/punctuation tokenisation, exactly the corpus pipeline's. ``keep_case`` keeps capitals,
     which the tagger needs to tell names from words."""
     from nsm_ct.corpus_text import _tokenize_words
@@ -89,12 +97,34 @@ def _bases(lang: str) -> dict:
         return json.load(f).get("base_forms", {})
 
 
+@lru_cache(maxsize=None)
+def _endings_of_bases(lang: str) -> dict:
+    path = CT_DIR.parent / _PARSER_DIR / _LEXICON_DIR / f"{lang}_bases.json.gz"
+    if not path.exists():
+        return {}
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return {_WN_POS[t]: d for t, d in json.load(f).items()}
+
+
+def _bases_by_ending(token: str, pos: str, lang: str) -> List[str]:
+    """Base forms of a word that was never counted: those that words with its ending have (the longest that gives one with a meaning), with at
+    least a tenth of the weight of the commonest."""
+    ends = _endings_of_bases(lang).get(pos, {})
+    for i in range(1, len(token) + 1):
+        got = [(n, token[:i] + e) for e, n in ends.get(token[i:], {}).items() if _wn_senses(token[:i] + e, pos, True, lang)]
+        if got:
+            return [w for n, w in sorted(got, key=lambda x: -x[0]) if n >= 0.1 * max(got)[0]]
+    return []
+
+
 @lru_cache(maxsize=50000)
 def _wn_lemmas(token: str, pos: Optional[str], lang: str = "en") -> Tuple[str, ...]:
     if _wordnet_of(lang) != "eng":
         tagger(lang)
         from src.parser.pos_tagger import forms
         found = [lem for t, lem, _n in forms(lang).get(token, ()) if pos in (None, _WN_POS.get(t), "v" if t == "AUX" else None)]
+        if pos and not any(_wn_senses(lem, pos, True, lang) for lem in found):
+            found += _bases_by_ending(token, pos, lang)
         return tuple(dict.fromkeys(found)) or (token,)
     try:
         from nltk.corpus import wordnet as wn
@@ -230,7 +260,7 @@ def synthetic_root() -> Node:
 
 
 class Reader:
-    def __init__(self, lang: str = "en", encoder_ckpt: str = DEFAULT_ENCODER_CKPT,
+    def __init__(self, lang="en", encoder_ckpt: str = DEFAULT_ENCODER_CKPT,
                  parser_seconds: Optional[float] = None, cache_path: Optional[str] = None,
                  use_parser: bool = True, use_encoder: bool = True, surface: bool = False):
         self.lang, self.surface = lang, surface          # surface: only the spoken words, as in a treebank
@@ -240,7 +270,7 @@ class Reader:
         self.cache_path = self._resolve(cache_path) if cache_path else None
         self._parser = None
         self._names: Tuple[str, ...] = ()       # words of the current sentence known to be names
-        self._enc = None
+        self._enc, self._whose = None, None
         self._cache: Dict[str, dict] = {}
         if self.cache_path and self.cache_path.exists():
             self._load_cache()
@@ -292,10 +322,16 @@ class Reader:
         """The learned encoder (naomi.trees): one for all languages."""
         if self._enc is None:
             from .trees import TreeEncoder
+            self._enc = TreeEncoder.load(str(self.encoder_ckpt), usvs=_sense_space()).to(os.environ.get("NAOMI_DEVICE", "cpu"))
+        return self._enc
+
+    def _which_encoder(self) -> str:
+        """What was read by one encoder is not what another would read: a kept reading says whose it is."""
+        if self._whose is None:
             if not self.encoder_ckpt.exists():
                 raise FileNotFoundError(f"no encoder checkpoint at {self.encoder_ckpt}")
-            self._enc = TreeEncoder.load(str(self.encoder_ckpt), usvs=_sense_space())
-        return self._enc
+            self._whose = hashlib.sha256(self.encoder_ckpt.read_bytes()).hexdigest()[:12]
+        return self._whose
 
     def tag_full(self, norm: str) -> Tuple[List[str], List[str], List[List[str]]]:
         """(tokens, UPOS tags, tagger subtype names) of a normalised sentence."""
@@ -318,7 +354,7 @@ class Reader:
     @property
     def _uses_case(self) -> bool:
         """Capitals count only where the language has counted them (lexicons/<lang>_casing.json.gz)."""
-        return (CT_DIR.parent / _PARSER_DIR / _LEXICON_DIR / f"{self.lang}_casing.json.gz").exists()
+        return all((CT_DIR.parent / _PARSER_DIR / _LEXICON_DIR / f"{n}_casing.json.gz").exists() for n in languages(self.lang))
 
     # ---- parser path -------------------------------------------------------
     def _raw_graph(self, norm: str) -> dict:
@@ -401,12 +437,9 @@ class Reader:
     def read_encoder(self, sentence: str, sentence_index=None) -> ReadResult:
         """The learned encoder's reading, with the other ways it sees to read the sentence."""
         t0 = time.perf_counter()
-        key = f"te6{self.surface}{self.lang}{self._names_key()}|{sentence}"
+        key = f"te8{self._which_encoder()}{self.surface}{self.lang}{self._names_key()}|{sentence}"
         if key not in self._cache:
-            try:
-                got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface)
-            except FileNotFoundError:
-                got = []
+            got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface)
             self._cache_put(key, {"trees": [[tree_to_dict(r.tree), r.prob] for r in got]})
         trees = [(tree_from_dict(t), p) for t, p in self._cache[key]["trees"]]
         spent = time.perf_counter() - t0
@@ -420,7 +453,7 @@ class Reader:
         if str(CT_DIR.parent / _PARSER_DIR) not in sys.path:
             sys.path.insert(0, str(CT_DIR.parent / _PARSER_DIR))
         from src.parser.pos_tagger import always_a_name
-        return {w for w in words if always_a_name(w, self.lang)}
+        return {w for w in words if all(always_a_name(w, n) for n in languages(self.lang))}
 
     def _names_key(self) -> str:
         return "|" + ",".join(self._names) if self._names else ""
@@ -431,7 +464,7 @@ class Reader:
         ``use_encoder=False`` the grammar reads by itself, to teach or to compare. ``known_names``: words already met as names
         (``Memory.names()``, or the rest of the text), which settles a capital at the start of the sentence."""
         if self.use_parser:
-            here = set(normalize(sentence, lang=self.lang).split())
+            here = {w for n in languages(self.lang) for w in normalize(sentence, lang=n).split()}
             self._names = tuple(sorted((here & {n.lower() for n in known_names}) | self._certain_names(here)))
         if self.use_encoder:
             return self.read_encoder(sentence, sentence_index)

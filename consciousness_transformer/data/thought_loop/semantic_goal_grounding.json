@@ -1,7 +1,0 @@
-{
-  "kind_senses": {"object":"object.n.01","container":"container.n.01","room":"room.n.01"},
-  "relation_senses": {"contained_in":"hold.v.11","touches":"touch.v.01"},
-  "orientation": "contained_in edges run from the contained entity to its containing entity; the hold sense is interpreted with reversed arguments",
-  "training_target_kinds": ["room", "room", "room", "container"],
-  "training_modes": ["normal","normal","missing","wrong_relation","shortcut","conflict"]
-}

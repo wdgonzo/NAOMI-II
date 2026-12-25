@@ -5,9 +5,7 @@ import pytest
 from naomi.mind import Grapher, answers_of
 from naomi.reader import _sense_space, make_node
 from naomi.tree import tree_from_dict, tree_to_dict
-from naomi.types import Tree
-
-
+from naomi.types import KIND_NAME, Node, Tree
 
 def dims(lang, w):
     return _sense_space().sense_signature(f"fn.{lang}.{w}.1")
@@ -37,3 +35,14 @@ def test_the_form_reaches_the_loop_and_the_file():
     assert a.lemma == b.lemma and g.meaning(a)[2] != g.meaning(b)[2]
     t = Tree("walked", a)
     assert tree_from_dict(tree_to_dict(t)).root.form == a.form
+
+
+def test_that_a_word_may_be_a_name_reaches_the_mind():
+    """"Did Anna see Will?": a helper verb by its likeliest reading, and perhaps somebody."""
+    g = Grapher(_sense_space(), answers_of("en"))
+    n = make_node("ROOT", "will", 0, "AUX", None, [], "en")
+    n.also = [(0.13, "will", [], {}), (0.05, "will", ["testament.n.01"], {})]
+    rows, share, mixed = g.meaning(n)
+    assert dict(zip(rows, share))[0] == pytest.approx(0.13) and sum(share) == pytest.approx(1) and len(rows) == 3 and mixed
+    a = Node("ROOT", "will", 0, "will", "PROPN", KIND_NAME, also=[(0.4, "will", ["testament.n.01"], {})])
+    assert dict(zip(*g.meaning(a)[:2]))[0] == pytest.approx(0.6) and g.meaning(a)[2] == 0

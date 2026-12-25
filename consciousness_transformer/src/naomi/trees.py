@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import gzip
 import re
+from collections import Counter, defaultdict
 import unicodedata
 import json
 import math
@@ -39,7 +40,7 @@ import torch.nn.functional as F
 
 from .encoder import AFTER, BEFORE, NEG, TokenInfo, build_tree, decode_heads, tree_score
 from .grammar import REPO, build_grammar_validator, load_grammar
-from .reader import CT_DIR, FN_PREFIX, _PUNCT_POS, _sense_space, form_of, make_node, normalize, suggests, tagger
+from .reader import CT_DIR, FN_PREFIX, _PUNCT_POS, _sense_space, form_of, languages, make_node, normalize, suggests, tagger
 from .tree import walk
 from .types import KIND_NAME, REL_ROOT, REL_UNATTACHED, Node, Tree
 
@@ -78,6 +79,8 @@ class Option:
     lemma: str
     senses: List[str]
     kind: str
+    of: int = 0                 # in which of the languages given
+    share: float = 1.0          # how likely the word is of that language here
 
 
 @dataclass
@@ -95,12 +98,10 @@ class Word:
 def _counts(senses: Tuple[str, ...]) -> bool:
     """Whether a word can be a number by its meaning ("seventy")."""
     from nltk.corpus import wordnet as wn
-    whole = wn.synset("integer.n.01")
-    return any(whole in wn.synset(s).closure(lambda x: x.hypernyms()) for s in senses if not s.startswith(FN_PREFIX))
+    whole, count = wn.synset("integer.n.01"), wn.synset("cardinal.a.01")
+    return any(whole in x.closure(lambda y: y.hypernyms()) or count in x.similar_tos() for x in (wn.synset(s) for s in senses if not s.startswith(FN_PREFIX)))
 
 
-_ROMAN = re.compile("M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")
-_NO_MARKS = "\0"
 
 
 def _bare(word: str) -> str:
@@ -109,16 +110,84 @@ def _bare(word: str) -> str:
 
 @lru_cache(maxsize=None)
 def _kinds(lang: str) -> Dict[str, List[str]]:
-    """All that a spelling was marked as in the training treebanks (scripts/count_kinds.py); under _NO_MARKS, by the spelling without accents."""
+    """All that a spelling was marked as in the training treebanks (scripts/count_kinds.py)."""
     path = REPO / "quantum_parser" / "lexicons" / f"{lang}_kinds.json.gz"
     if not path.exists():
         return {}
     with gzip.open(path, "rt", encoding="utf-8") as f:
-        out = {w: list(c) for w, c in json.load(f).items()}
-    for w, c in list(out.items()):
-        if _bare(w) != w:
-            out.setdefault(_NO_MARKS + _bare(w), []).extend(c)
+        return {w: list(c) for w, c in json.load(f).items()}
+
+
+@lru_cache(maxsize=None)
+def _by_letters(lang: str) -> Dict[str, List[str]]:
+    """The known spellings that have the same letters, whatever their accents: "tambien" is typed for "también"."""
+    out: Dict[str, List[str]] = {}
+    for w in _kinds(lang):
+        out.setdefault(_bare(w), []).append(w)
     return out
+
+
+@lru_cache(maxsize=None)
+def _spellings(lang: str) -> Tuple[Dict[str, int], int, Dict[str, Counter]]:
+    """(how often each spelling was counted, all together, after two letters which letter comes how often in them)."""
+    path = REPO / "quantum_parser" / "lexicons" / f"{lang}_kinds.json.gz"
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        seen = {w: sum(c.values()) for w, c in json.load(f).items()}
+    after: Dict[str, Counter] = defaultdict(Counter)
+    for w in seen:
+        w = f"  {w} "
+        for i in range(2, len(w)):
+            for k in range(3):
+                after[w[i - k:i]][w[i]] += 1
+    return seen, sum(seen.values()), after
+
+
+@lru_cache(maxsize=100000)
+def _how_usual(word: str, lang: str) -> float:
+    """Log-probability of a written word in a language: counted, and for the part that was never counted by its letters. What the language
+    writes as one word is as likely as its parts together ("del", "mom's")."""
+    seen, total, after = _spellings(lang)
+    out = 0.0
+    for w in normalize(word, lang=lang).split():
+        s, p = f"  {w} ", 1.0
+        for i in range(2, len(s)):
+            q = 1 / 256
+            for k in range(3):                  # what a longer beginning has not shown yet is left to the shorter one
+                c = after.get(s[i - k:i])
+                if c:
+                    n = sum(c.values())
+                    q = (c[s[i]] + len(c) * q) / (n + len(c))
+            p *= q
+        out += math.log((seen.get(w, 0) + len(seen) * p) / (total + len(seen)))
+    return out
+
+
+@lru_cache(maxsize=None)
+def _stays() -> float:
+    return json.loads((CT_DIR / "data" / "treebank" / "switching.json").read_text())["share"]
+
+
+def whose(words: Sequence[str], lang) -> np.ndarray:
+    """[word, language]: how likely each word is of each language given, from how usual it is there and from the words around it
+    (forwards and backwards through the sentence). Weights; no language is settled on."""
+    names = languages(lang)
+    if len(names) == 1:
+        return np.ones((len(words), 1))
+    before = np.array([lang[n] for n in names] if isinstance(lang, dict) else [1.0] * len(names))
+    before = before / before.sum()
+    step = _stays() * np.eye(len(names)) + (1 - _stays()) * before[None]
+    # a sign or a number is of no language
+    p = np.array([[_how_usual(w.lower(), n) if any(c.isalpha() for c in w) else 0.0 for n in names] for w in words]).reshape(len(words), len(names))
+    p = np.exp(p - p.max(1, keepdims=True))
+    on, back = np.empty_like(p), np.ones_like(p)
+    for i in range(len(p)):
+        on[i] = (on[i - 1] @ step if i else before) * p[i]
+        on[i] /= on[i].sum()
+    for i in range(len(p) - 2, -1, -1):
+        back[i] = step @ (back[i + 1] * p[i + 1])
+        back[i] /= back[i].sum()
+    out = on * back
+    return out / out.sum(1, keepdims=True)
 
 
 def _signs(lang: str) -> Dict[str, str]:
@@ -128,7 +197,7 @@ def _signs(lang: str) -> Dict[str, str]:
 def _all_it_may_be(opts: List[Option], text: str, i: int, lang: str) -> None:
     """Adds every other part of speech the word may have: all that its spelling was ever counted as, all that the wordnet has it as, what
     its form allows (a participle is an adjective too, "visiting relatives"), a name if it has a capital, and for a word that nothing is
-    known of, any of the open classes. Nothing is judged here: how likely each is, is the encoder's to say."""
+    known of, any part of speech. Nothing is judged here: how likely each is, is the encoder's to say."""
     from src.parser.pos_tagger import forms
     low = text.lower()
 
@@ -152,15 +221,21 @@ def _all_it_may_be(opts: List[Option], text: str, i: int, lang: str) -> None:
                     n = make_node(REL_UNATTACHED, word, i, t, None, [], lang, strict_pos=True)
                     if n.senses or t == "CCONJ":
                         add(t, n)
-            add("NOUN")
+            add("NOUN", make_node(REL_UNATTACHED, word, i, "NOUN", None, [], lang, strict_pos=True) if word else None)
         return
     if any(c.isdigit() for c in text):
-        for t in ("NUM", "NOUN", "ADJ", "SYM", _NAME):
+        for t in ("NUM", "NOUN", "ADJ", "SYM", _NAME, "X"):
             add(t)
         return
     seen = [t for t, _lemma, _n in forms(lang).get(low, ())] + _kinds(lang).get(low, [])
-    if not seen:
-        seen = _kinds(lang).get(_NO_MARKS + _bare(low), [])             # typed without its accents
+    for w in () if seen else _by_letters(lang).get(_bare(low), ()):             # typed without its accents, or with one too many
+        for t in _kinds(lang)[w]:
+            n, o = make_node(REL_UNATTACHED, w, i, t, None, [], lang, strict_pos=True), next((o for o in opts if o.tag == t), None)
+            if o is None:
+                add(t, n)
+            elif not o.senses:
+                o.lemma, o.senses = n.lemma, list(n.senses)
+        seen = seen + _kinds(lang)[w]
     for t in dict.fromkeys(seen):
         add(t)
     if any(c.isalpha() for c in text):
@@ -176,22 +251,50 @@ def _all_it_may_be(opts: List[Option], text: str, i: int, lang: str) -> None:
             if t in _OPEN and open_ and share >= 0.01:
                 add(t, next((o for o in opts if o.tag in _OPEN and o.senses), None))
         if not seen and not any(o.senses for o in opts):
-            for t in (*_OPEN, "INTJ", "X"):             # X: a word of another language
-                add(t)
-        if _counts(tuple(s for o in opts if o.tag == "NOUN" for s in o.senses)):
-            add("NUM", next(o for o in opts if o.tag == "NOUN"))
-        for t in _ALSO.get(opts[0].tag, ()):
-            add(t, opts[0])
+            for t in TAGS:                              # it may be anything but a mark (X: a word of another language)
+                if t not in (_PUNCT_POS, "SYM"):
+                    add(t)
+        if _counts(tuple(s for o in opts if o.tag in ("NOUN", "ADJ") for s in o.senses)):
+            add("NUM")
+        for o in list(opts):
+            for t in _ALSO.get(o.tag, ()) if o is opts[0] else _ALONE.get(o.tag, ()):
+                add(t, o)
         if text[:1].isupper() or not seen:
             add(_NAME)
         if _ROMAN.fullmatch(text):
             add("NUM")
+    for o in opts:                              # "fun" as an adjective: the wordnet has the noun only, and means the same thing
+        if o.tag in _OPEN and not o.senses:
+            o.senses = list(dict.fromkeys(s for x in opts if x.tag in _OPEN and x is not o for s in x.senses))
 
 
-def words_of(sentence: str, lang: str = "en", known_names=()) -> List[Word]:
+def _digits(share) -> float:
+    """Short, and never nothing: rounding must not take away what is unlikely."""
+    return float(f"{float(share):.4g}")
+
+
+def words_of(sentence: str, lang="en", known_names=()) -> List[Word]:
+    """The words with all that each may be, in every one of the languages given (``languages``): "come" is to come, and to eat."""
+    names = languages(lang)
+    if len(names) == 1:
+        return _words_of(normalize(sentence, keep_case=True, lang=names[0]), names[0], known_names)
+    # there is one row of words, so how a word is written apart is asked of its likeliest language; all else is kept from each
+    text = normalize(sentence, keep_case=True, lang=lambda ws: [names[k] for k in whose(ws, lang).argmax(1)])
+    share = whose(text.split(), lang)
+    out = []
+    for i, same in enumerate(zip(*(_words_of(text, n, known_names) for n in names))):
+        for k, w in enumerate(same):
+            for o in w.options:
+                o.of, o.share = k, float(share[i, k])
+        first = sorted(range(len(names)), key=lambda k: -share[i, k])
+        out.append(Word(same[0].token, [o for k in first for o in same[k].options], np.sum([s * w.hints for s, w in zip(share[i], same)], axis=0, dtype=np.float32)))
+    return out
+
+
+def _words_of(text: str, lang: str, known_names=()) -> List[Word]:
     tag, readings_of = tagger(lang)
     out = []
-    for i, w in enumerate(tag(normalize(sentence, keep_case=True, lang=lang), tuple(known_names))):
+    for i, w in enumerate(tag(text, tuple(known_names))):
         opts = []
         for t, subs in readings_of(w, lang):
             names = [s.name for s in subs]
@@ -236,9 +339,11 @@ def counted_tables() -> Dict[str, np.ndarray]:
     return out
 
 
-def counted_name(lang: str) -> str:
+def counted_name(lang):
     """The name of the language's counted grammar table, for the net that sees the form only: a table counted from use has the links that
     people really make, where the grammar file written by hand lacks some (it has .77 of the Spanish ones)."""
+    if not isinstance(lang, str):
+        return lang if isinstance(lang, np.ndarray) else tuple(map(counted_name, lang))
     name = lang if lang.startswith(COUNTED) else language(lang)["grammar"]
     return name if name.startswith(COUNTED) else COUNTED + name.split("_")[0]
 
@@ -291,10 +396,10 @@ SPEAKER = "I"
 COUNTED = "x-"
 _OPEN = ("NOUN", "VERB", "ADJ", "ADV")
 _NAME = "PROPN"
-_SIGNS = "&+=%$€£@#<>~°§×÷−"
-_ALSO = {"DET": ("PRON", "NUM"), "PRON": ("DET",), "AUX": ("VERB",), "ADP": ("ADV", "SCONJ"), "SCONJ": ("ADV", "ADP", "CCONJ", "INTJ"), "ADV": ("ADJ", "INTJ"),
-         "CCONJ": ("ADV", "SCONJ", "ADP", "INTJ"), "PROPN": ("INTJ",), "PART": ("ADP", "SCONJ")}     # words of a closed class that stand alone or not
-_DASHES = "\u2013\u2014--\u2015\u2022\u00b7|/\u2026"
+_CLASSES = json.loads((CT_DIR / "data" / "word_classes.json").read_text(encoding="utf-8"))
+_SIGNS, _DASHES, _ALSO, _ROMAN = frozenset(_CLASSES["signs"]), frozenset(_CLASSES["dashes"]), _CLASSES["also"], re.compile(_CLASSES["roman"])
+LEAST = 1e-9                    # so that a share can be taken the logarithm of
+_ALONE = _CLASSES["also_beside"]
 POSSIBLE = 0.25                 # how much of a word's shares comes from the net that sees the form only
 OFFERED = 0.00003                 # a head with less than this share is not offered to the mind. What a word may BE is never left out: all that the wordnet has
 
@@ -350,8 +455,17 @@ class Numbers:
     point: np.ndarray           # [O]
     name: np.ndarray            # [O]
     subs: List[List[int]]       # per option
-    where: Dict[Tuple[int, int], int] = field(default_factory=dict)       # (word, tag) -> option row
+    where: Dict[Tuple[int, int], int] = field(default_factory=dict)       # (word, tag) -> option row, of the likeliest language
     hints: Optional[np.ndarray] = None                                    # [word, HINTS]
+    of: Optional[np.ndarray] = None                                       # [O] in which of the languages given
+    share: Optional[np.ndarray] = None                                    # [O] how likely the word is of that language
+    part: Optional[np.ndarray] = None                                     # [O] log-share of the languages in which the word is this part of speech
+
+    def __post_init__(self):
+        if self.of is None:
+            self.of, self.share = np.zeros(len(self.word), dtype=np.int64), np.ones(len(self.word), dtype=np.float32)
+        same = self.word * len(TAGS) + self.tag
+        self.part = np.log(self.share / np.bincount(same, self.share, self.n * len(TAGS))[same])
 
 
 def numbers(words: Sequence[Word], points: Points, sub_id: Dict[str, int]) -> Numbers:
@@ -360,24 +474,28 @@ def numbers(words: Sequence[Word], points: Points, sub_id: Dict[str, int]) -> Nu
                    np.array([TAG_ID[o.tag] for _i, _k, o in rows]), np.array([k == 0 for _i, k, _o in rows], dtype=np.float32),
                    np.array([points.add(o) for _i, _k, o in rows]), np.array([o.kind == KIND_NAME for _i, _k, o in rows], dtype=np.float32),
                    [[sub_id[s] for s in o.subtypes if s in sub_id] for _i, _k, o in rows],
-                   {(i, TAG_ID[o.tag]): r for r, (i, _k, o) in enumerate(rows)},
-                   np.stack([w.hints if w.hints is not None else np.zeros(len(HINTS), dtype=np.float32) for w in words]))
+                   {(i, TAG_ID[o.tag]): r for r, (i, _k, o) in reversed(list(enumerate(rows)))},
+                   np.stack([w.hints if w.hints is not None else np.zeros(len(HINTS), dtype=np.float32) for w in words]),
+                   np.array([o.of for _i, _k, o in rows]), np.array([max(o.share, LEAST) for _i, _k, o in rows], dtype=np.float32))
 
 
 class Batch:
     """``pick``: per sentence the option row chosen for each word, or None for all of them at once. ``langs``: per sentence the
-    language whose grammar file counts, or a grammar table (training makes up word orders, see scripts/train_trees.py)."""
+    language whose grammar file counts, or a grammar table (training makes up word orders, see scripts/train_trees.py), or several of
+    them: what a word may take is then what the language it is read in lets it take."""
 
-    def __init__(self, items: Sequence[Numbers], points: Points, n_sub: int, langs: Sequence, meanings: bool = True):
+    def __init__(self, items: Sequence[Numbers], points: Points, n_sub: int, langs: Sequence, meanings: bool = True, device="cpu"):
+        self.device = device
         self.meanings = meanings                # a net that sees the form only has no use for them
         self.B, self.T = len(items), max(x.n for x in items)
         self.items, self.points, self.n_sub = items, points, n_sub
-        self.tables = [grammar_table(g) if isinstance(g, str) else g for g in langs]
-        self.facts = [_order_facts_of(g) if isinstance(g, str) else order_facts(g) for g in langs]
+        self.tables = [[grammar_table(g) if isinstance(g, str) else g for g in languages(gs)] for gs in langs]
+        self.facts = [[_order_facts_of(g) if isinstance(g, str) else order_facts(g) for g in languages(gs)] for gs in langs]
         self.lens = torch.tensor([x.n for x in items])
         self.node = torch.zeros(self.B, self.T, dtype=torch.bool)
         for b, x in enumerate(items):
             self.node[b, :x.n] = torch.from_numpy(x.node)
+        self.node = self.node.to(device)
 
     def inputs(self, pick: Optional[Sequence[np.ndarray]] = None):
         """-> tags [B,T,2*tags + order facts], subtypes [B,T,S], name [B,T,1], and the sparse meaning (word slot, axis, value)."""
@@ -390,12 +508,14 @@ class Batch:
         cut = (lambda what: np.concatenate([what(x)[r] for x, r in zip(self.items, rows)]))
         b, i, t, point = np.repeat(np.arange(self.B), [len(r) for r in rows]), cut(lambda x: x.word), cut(lambda x: x.tag), cut(lambda x: x.point)
         slot = b * self.T + i
-        many = np.bincount(slot, minlength=self.B * self.T)[slot].astype(np.float32)
-        tags[b, i, t] = 1.0
+        share = cut(lambda x: x.share) if pick is None else np.ones(len(slot), dtype=np.float32)
+        part = (share / np.bincount(slot, share, self.B * self.T)[slot]).astype(np.float32)
+        np.add.at(tags, (b, i, t), share)
         if pick is None:
-            tags[b, i, len(TAGS) + t] = cut(lambda x: x.first)
-        np.add.at(tags, (b, i, slice(2 * len(TAGS), 2 * len(TAGS) + FACTS)), np.stack(self.facts)[b, t] / many[:, None])
-        np.maximum.at(name, (b, i, 0), cut(lambda x: x.name))
+            np.add.at(tags, (b, i, len(TAGS) + t), share * cut(lambda x: x.first))
+        facts = np.concatenate([np.stack(f)[x.of[r], x.tag[r]] for f, x, r in zip(self.facts, self.items, rows)])
+        np.add.at(tags, (b, i, slice(2 * len(TAGS), 2 * len(TAGS) + FACTS)), facts * part[:, None])
+        np.maximum.at(name, (b, i, 0), share * cut(lambda x: x.name))
         if self.n_sub:
             for k, q in enumerate([x.subs[r] for x, rs in zip(self.items, rows) for r in rs]):
                 if q:
@@ -405,24 +525,32 @@ class Batch:
             for k in np.flatnonzero(point):
                 p = point[k]
                 ax.append(self.points.idx[p])
-                val.append(self.points.val[p] / many[k])
+                val.append(self.points.val[p] * part[k])
                 off[slot[k]] += len(self.points.idx[p])
         starts = np.concatenate([[0], np.cumsum(off)[:-1]])
         cat = (lambda xs, t: torch.from_numpy(np.concatenate(xs)) if xs else torch.zeros(0, dtype=t))
-        return (torch.from_numpy(tags), torch.from_numpy(subs), torch.from_numpy(name), cat(ax, torch.long),
-                torch.from_numpy(starts), cat(val, torch.float32))
+        return tuple(x.to(self.device) for x in (torch.from_numpy(tags), torch.from_numpy(subs), torch.from_numpy(name), cat(ax, torch.long),
+                                                 torch.from_numpy(starts), cat(val, torch.float32)))
+
+    def kinds(self) -> torch.Tensor:
+        """[B, language, T, parts of speech]: how likely the word is of the language, wherever it can be this in it; else 0."""
+        out = np.zeros((self.B, max(map(len, self.tables)), self.T, len(TAGS)), dtype=np.float32)
+        for b, x in enumerate(self.items):
+            out[b, x.of, x.word, x.tag] = x.share
+        return torch.from_numpy(out).to(self.device)
 
     def allowed(self, pick: Sequence[np.ndarray]) -> torch.Tensor:
-        """[B, T dependent, T head, relations] as the grammar of each sentence's language has it."""
-        t = np.full((self.B, self.T), TAG_ID[_PUNCT_POS])
+        """[B, T dependent, T head, relations] as the grammar has it of the language that the head is read in."""
+        t, of = np.full((self.B, self.T), TAG_ID[_PUNCT_POS]), np.zeros((self.B, self.T), dtype=np.int64)
         for b, x in enumerate(self.items):
-            t[b, :x.n] = x.tag[pick[b]]
+            t[b, :x.n], of[b, :x.n] = x.tag[pick[b]], x.of[pick[b]]
         dep, head = t[:, :, None], t[:, None, :]
         side = (np.arange(self.T)[:, None] > np.arange(self.T)[None, :]).astype(np.int64)[None]
         out = np.empty((self.B, self.T, self.T, len(RELATIONS)), dtype=np.float32)
-        for b, g in enumerate(self.tables):
-            out[b] = g[head[b], dep[b], side[0]]
-        return torch.from_numpy(out)
+        for b, gs in enumerate(self.tables):
+            for k, g in enumerate(gs):
+                np.copyto(out[b], g[head[b], dep[b], side[0]], where=(of[b] == k)[None, :, None])
+        return torch.from_numpy(out).to(self.device)
 
 
 def gap_ids(T: int) -> torch.Tensor:
@@ -477,12 +605,13 @@ class TreeNet(nn.Module):
         p = nn.utils.rnn.pack_padded_sequence(h, lens, batch_first=True, enforce_sorted=False)
         return h, nn.utils.rnn.pad_packed_sequence(lstm(p)[0], batch_first=True, total_length=T)[0]
 
-    def tags(self, x, lens):
-        """Log-probability over the parts of speech each word can have."""
+    def tags(self, x, lens, kinds):
+        """Log-probability over the parts of speech each word can have, by language: [B, language, T, parts of speech]. Within a language it
+        chooses among what the word can be there; the languages have the shares that they came with (``Batch.kinds``)."""
         h, o = self._read(x, self.tag_in, self.tag_lstm, lens)
-        can = x[0][..., :len(TAGS)] > 0
-        s = self.tag_out(self.drop(torch.cat([h, o], -1)))
-        return F.log_softmax(s.masked_fill(~can & can.any(-1, keepdim=True), NEG), -1)
+        s, can, share = self.tag_out(self.drop(torch.cat([h, o], -1)))[:, None], kinds > 0, kinds.amax(-1, keepdim=True)
+        s = F.log_softmax(s.masked_fill(~can & can.any(-1, keepdim=True), NEG), -1)
+        return s + torch.where(share > 0, share, share.amax(1, keepdim=True) <= 0).clamp(min=LEAST).log()       # an empty place at the end: no matter
 
     def arcs(self, x, lens, node, allowed):
         """-> states, log-probabilities [B, T dependent, 1+T head]; head 0 is the top of the sentence."""
@@ -528,7 +657,15 @@ class Reading:
 class TreeEncoder:
     def __init__(self, net: TreeNet, sub_id: Dict[str, int], usvs, meta: Optional[dict] = None):
         self.net, self.sub_id, self.points, self.meta = net.eval(), sub_id, Points(usvs), meta or {}
+        self.device = "cpu"
         self.form: Optional["TreeEncoder"] = None       # a net that sees the form only: what is possible, beside what is likely
+
+    def to(self, device) -> "TreeEncoder":
+        self.device = device
+        self.net.to(device)
+        if self.form is not None:
+            self.form.to(device)
+        return self
 
     # ---- files: axes are saved by name, so a rebuilt USVS keeps what was learned on the axes it still has
     def save(self, path) -> None:
@@ -568,10 +705,12 @@ class TreeEncoder:
 
     def _tags(self, x: Numbers, bt: Batch, other) -> np.ndarray:
         """Log-share of the parts of speech that every word may be."""
-        lp = self.net.tags(bt.inputs(), bt.lens)[0]
+        each = self.net.tags(bt.inputs(), bt.lens, bt.kinds())[0]
         if other is not None:
-            lp = torch.logaddexp(lp + math.log(1 - POSSIBLE), self.form.net.tags(other.inputs(), other.lens)[0] + math.log(POSSIBLE))
-        return lp.numpy()
+            each = torch.logaddexp(each + math.log(1 - POSSIBLE), self.form.net.tags(other.inputs(), other.lens, other.kinds())[0] + math.log(POSSIBLE))
+        lp = each.logsumexp(0).cpu().numpy()
+        x.part = each.cpu().numpy()[x.of, x.word, x.tag] - lp[x.word, x.tag]
+        return lp
 
     @torch.no_grad()
     def shares(self, words: List[Word], lang: str = "en"):
@@ -586,30 +725,30 @@ class TreeEncoder:
         picks, w = [pick], [1.0]
         for r in range(len(x.word)):
             i = x.word[r]
-            if r != pick[i] and x.node[i]:
+            if r != pick[i] and x.node[i] and x.share[r] >= OFFERED:
                 p = pick.copy()
                 p[i] = r
-                picks.append(p), w.append(float(np.exp(lp[i, x.tag[r]] - lp[i, x.tag[pick[i]]])))
-        w = torch.tensor(w) / sum(w)
-        out, n = torch.zeros(x.n, 1 + x.n, len(RELATIONS)), len(picks)
+                picks.append(p), w.append(float(np.exp(lp[i, x.tag[r]] + x.part[r] - lp[i, x.tag[pick[i]]] - x.part[pick[i]])))
+        w = torch.tensor(w, device=self.device) / sum(w)
+        out, n = torch.zeros(x.n, 1 + x.n, len(RELATIONS), device=self.device), len(picks)
         for net, f, part, name in [(self.net, self, 1.0 if self.form is None else 1 - POSSIBLE, lang)] + (
-                [] if self.form is None else [(self.form.net, self.form, POSSIBLE, counted_name(lang) if isinstance(lang, str) else lang)]):
+                [] if self.form is None else [(self.form.net, self.form, POSSIBLE, counted_name(lang))]):
             y = x if f is self else numbers(words, f.points, f.sub_id)
-            bt = Batch([y] * n, f.points, len(f.sub_id), [name] * n, not net.plain)
+            bt = Batch([y] * n, f.points, len(f.sub_id), [name] * n, not net.plain, self.device)
             allowed = bt.allowed(picks)
             H, arc = net.arcs(bt.inputs(picks), bt.lens, bt.node, allowed)
             p = arc.exp() * w[:, None, None]
             b, d, h = torch.nonzero((p > OFFERED / 100) & bt.node[:, :, None], as_tuple=True)
             out.index_put_((d, h), part * p[b, d, h][:, None] * net.rels(H, allowed, b, d, h).exp(), accumulate=True)
-        return out.numpy()
+        return out.cpu().numpy()
 
     def _batches(self, words, lang):
         x = numbers(words, self.points, self.sub_id)
-        bt = Batch([x], self.points, len(self.sub_id), [lang])
+        bt = Batch([x], self.points, len(self.sub_id), [lang], device=self.device)
         if self.form is None:
             return x, bt, None
         f = self.form
-        return x, bt, Batch([numbers(words, f.points, f.sub_id)], f.points, len(f.sub_id), [counted_name(lang) if isinstance(lang, str) else lang])
+        return x, bt, Batch([numbers(words, f.points, f.sub_id)], f.points, len(f.sub_id), [counted_name(lang)], device=self.device)
 
     def _heads(self, pick, bt: Batch, other):
         """(states, what the grammar allows, shares of the heads, log-shares by the net that knows the words)"""
@@ -618,7 +757,7 @@ class TreeEncoder:
         p = arc[0].exp()
         if other is not None:
             p = (1 - POSSIBLE) * p + POSSIBLE * self.form.net.arcs(other.inputs([pick]), other.lens, other.node, other.allowed([pick]))[1][0].exp()
-        return H, allowed, p.numpy(), arc
+        return H, allowed, p.cpu().numpy(), arc.cpu()
 
     # ---- sentence -> trees
     @torch.no_grad()
@@ -639,7 +778,7 @@ class TreeEncoder:
             H, allowed, offered, arc = self._heads(pick, bt, other)
             for heads in self._k_best(arc[0].numpy(), np.flatnonzero(x.node), k):
                 dep = sorted(heads)
-                r = self.net.rels(H, allowed, torch.zeros(len(dep), dtype=torch.long), torch.tensor(dep), torch.tensor([heads[i] for i in dep]))
+                r = self.net.rels(H, allowed, *(torch.tensor(q, device=self.device) for q in ([0] * len(dep), dep, [heads[i] for i in dep]))).cpu()
                 best, at = r.max(-1)
                 rels = {i: RELATIONS[int(a)] for i, a in zip(dep, at)}
                 score = lp + sum(float(arc[0, i, heads[i]]) for i in dep) + float(best.sum())
@@ -650,45 +789,68 @@ class TreeEncoder:
         out = []
         for q, (_s, heads, rels, pick) in zip(p / p.sum(), top):
             infos = []
-            for i, w in enumerate(words):
-                o = next(o for o in w.options if TAG_ID[o.tag] == x.tag[pick[i]])
+            for w, o in zip(words, self._read_as(words, pick)):
                 infos.append(TokenInfo(w.token, o.tag, list(o.subtypes), o.kind, list(o.senses), o.lemma))
             tree = build_tree(sentence, infos, heads, rels)
             if not out:
-                self._open(tree, words, x, pick, np.exp(lps), self._links(words, x, lps, pick, lang if grammar is None else grammar), heads)
-            self._finish(tree, x, pick, bt if other is None else other, lang, surface)
+                self._open(tree, words, x, pick, lps, self._links(words, x, lps, pick, lang if grammar is None else grammar), heads, languages(lang))
+            self._finish(tree, x, pick, bt if other is None else other, languages(lang), surface)
             out.append(Reading(tree, float(q)))
         return out
 
-    def _open(self, tree: Tree, words, x: Numbers, pick, kinds, share, heads) -> None:
+    @staticmethod
+    def _read_as(words, pick) -> List[Option]:
+        every = [o for w in words for o in w.options]
+        return [every[r] for r in pick]
+
+    def _open(self, tree: Tree, words, x: Numbers, pick, kinds, share, heads, langs: Sequence[str]) -> None:
         """What else every word may hang on, as what, and what else it may be."""
-        own = {n.token_index: n for n, _d, _p in walk(tree.root) if n.token_index is not None}
+        own, chosen = {n.token_index: n for n, _d, _p in walk(tree.root) if n.token_index is not None}, self._read_as(words, pick)
         for i in map(int, np.flatnonzero(x.node)):
             first = (heads[i], RELATIONS.index(own[i].rel) if own[i].rel in RELATIONS else 0)
             here = [(int(h), int(r)) for h, r in zip(*np.nonzero(share[i] >= OFFERED)) if (h, r) != first]
             total = float(share[i][first] + sum(share[i][q] for q in here)) + 1e-9
-            tree.open.append((i, heads[i] - 1, own[i].rel, round(float(share[i][first]) / total, 6)))
-            tree.open += [(i, h - 1, RELATIONS[r], round(float(share[i, h, r]) / total, 6)) for h, r in sorted(here, key=lambda q: -share[i][q])]
-            for o in words[i].options:
-                t = TAG_ID[o.tag]
-                if t != x.tag[pick[i]] and o.senses and list(o.senses) != list(own[i].senses):
-                    own[i].also.append((round(float(kinds[i, t]), 5), o.lemma, list(o.senses)))
+            tree.open.append((i, heads[i] - 1, own[i].rel, _digits(share[i][first] / total)))
+            tree.open += [(i, h - 1, RELATIONS[r], _digits(share[i, h, r] / total)) for h, r in sorted(here, key=lambda q: -share[i][q])]
+            none = 0.0                                          # how likely it is something that has no meaning of its own: a name, a foreign word
+            for o, r in zip(words[i].options, np.flatnonzero(x.word == i)):
+                if o is chosen[i] or list(o.senses) == list(own[i].senses):
+                    continue
+                p = float(np.exp(kinds[i, x.tag[r]] + x.part[r]))
+                if o.senses:
+                    own[i].also.append((_digits(p), o.lemma, list(o.senses), form_of(words[i].token, o.tag, o.senses, langs[o.of])))
+                else:
+                    none += p
+            if none:
+                own[i].also.append((_digits(none), words[i].token, [], {}))
 
-    def _finish(self, tree: Tree, x: Numbers, pick, bt: Batch, lang: str, surface: bool) -> None:
+    def _finish(self, tree: Tree, x: Numbers, pick, bt: Batch, langs: Sequence[str], surface: bool) -> None:
         """What the form of the sentence says beyond its words: unspoken subjects, what each clause does, who acts in a passive."""
         if surface:
             return
         net = self.net if self.form is None else self.form.net          # what the form adds is asked of the net that sees the form only
         inp = bt.inputs([pick])
         H, _arc = net.arcs(inp, bt.lens, bt.node, bt.allowed([pick]))
-        zero = torch.zeros(x.n, dtype=torch.long)
-        kinds = net.implied(H, inp, zero, torch.arange(x.n)).exp().numpy()
-        force, passive, agent = net.said(H, inp, zero, torch.arange(x.n))
+        zero, each = torch.zeros(x.n, dtype=torch.long, device=self.device), torch.arange(x.n, device=self.device)
+        kinds = net.implied(H, inp, zero, each).exp().cpu().numpy()
+        force, passive, agent = (q.cpu() for q in net.said(H, inp, zero, each))
         force, passive, agent = force.exp().numpy(), torch.sigmoid(passive).numpy(), torch.sigmoid(agent).numpy()
         free = [x.n]                                            # the next number for a node that is not a word
 
+        def lang_of(n: Node) -> str:
+            """The language that this word is read in."""
+            return langs[x.of[pick[n.token_index]] if n.token_index is not None and n.token_index < x.n else 0]
+
         def verb(n: Node) -> bool:
             return n.token_index is not None and n.token_index < x.n and TAGS[x.tag[pick[n.token_index]]] in VERBAL
+
+        def either(at, other, p: float) -> None:
+            """The places that ``at`` tells are ``other`` with the chance p: both are kept, the likelier first."""
+            rows = []
+            for i, h, r, share in tree.open:
+                two = [((h, r), 1 - p), (other(i, h, r), p)] if at(i, h, r) else [((h, r), 1.0)]
+                rows += [(i, *to, _digits(share * w)) for to, w in sorted(two, key=lambda q: -q[1]) if w >= OFFERED]
+            tree.open = rows
 
         def is_said_by_form(n: Node, c: Node) -> bool:
             """A helper verb: what it says ("did", "will", "can") is what other languages say in the form of the verb itself."""
@@ -696,7 +858,7 @@ class TreeEncoder:
 
         def go(n: Node, shared: bool) -> None:
             if n.kind != KIND_NAME:
-                n.form = form_of(n.token.lower(), n.pos, n.senses, lang)
+                n.form = form_of(n.token.lower(), n.pos, n.senses, lang_of(n))
             has = any(c.rel == R_SUBJECT for c in n.children)
             joined = has and n.originally is not None           # "and" with a subject of its own: it holds for all it joins
             for c in list(n.children):
@@ -705,9 +867,11 @@ class TreeEncoder:
                 n.children.remove(c)
                 n.helpers.append(c.token)
                 tree.open = [(i, n.token_index if h == c.token_index else h, r, p) for i, h, r, p in tree.open if i != c.token_index]
-                for dim, v in (_as_helper(lang).get(c.token.lower()) or _sense_space().sense_signature(c.senses[0])).items():
-                    n.form[dim] = max(n.form.get(dim, 0.0), v)
+                for dim, v in (_as_helper(lang_of(c)).get(c.token.lower()) or _sense_space().sense_signature(c.senses[0])).items():
+                    for form in (n.form, *(f for _p, _l, senses, f in n.also if senses)):
+                        form[dim] = max(form.get(dim, 0.0), v)
             if n.token_index is not None and n.token_index < x.n and TAGS[x.tag[pick[n.token_index]]] in GRADED:
+                lang = lang_of(n)
                 word, sure = degree_of(lang, n.token.lower(), n.lemma)
                 if word:
                     n.children.append(Node(R_SPECIFIES, f"({word})", free[0], word, "ADV", senses=[f"{FN_PREFIX}{lang}.{word}.1"], implied=n.token_index, sure=round(sure, 3)))
@@ -717,17 +881,23 @@ class TreeEncoder:
             q = kinds[n.token_index]
             which = int(q.argmax())
             if not has and not shared and which and q[which] >= SURE_ENOUGH:
-                word, senses = unspoken(lang, list(IMPLIED)[which])
+                word, senses = unspoken(lang_of(n), list(IMPLIED)[which])
+                others = [(_digits(q[k] / (1 - q[0])), *unspoken(lang_of(n), kind)) for k, kind in enumerate(IMPLIED) if k and k != which and q[k] >= OFFERED]
                 n.children.insert(0, Node(R_SUBJECT, f"({word})", free[0], word, PRONOUN, senses=list(senses), implied=n.token_index,
-                                          sure=round(float(q[which]), 3)))
+                                          sure=round(float(q[which]), 3), also=[(p, w, list(s), {}) for p, w, s in others]))
                 free[0] += 1
-            if passive[n.token_index] >= 0.5:
-                taken = any(c.rel == R_OBJECT for c in n.children)
+            p, by, taken = float(passive[n.token_index]), n.token_index, any(c.rel == R_OBJECT for c in n.children)
+            either(lambda i, h, r: h == by and r == R_SUBJECT, lambda i, h, r: (h, R_INDIRECT if taken else R_OBJECT), p)
+            if p >= 0.5:
                 for k, c in enumerate(n.children):
                     if c.rel == R_SUBJECT:
                         c.rel = R_INDIRECT if taken else R_OBJECT
                     elif c.token_index < x.n and TAGS[x.tag[pick[c.token_index]]] == ADPOSITION and len(c.children) == 1 and agent[c.token_index] >= 0.5:
-                        (who,), c.children, c.rel = c.children, [], R_MODIFIES
+                        (who,), c.children = c.children, []
+                        for one, now in ((c, (who.token_index, R_MODIFIES)), (who, (by, R_SUBJECT))):
+                            was = (one.token_index, by if one is c else c.token_index, one.rel)
+                            either(lambda *row: row == was, lambda *row: now, float(agent[c.token_index]))
+                        c.rel = R_MODIFIES
                         who.rel = R_SUBJECT
                         who.children.insert(0, c)
                         n.children[k] = who
@@ -752,7 +922,7 @@ class TreeEncoder:
                 return n
             over = node(n.rel, word, senses, VERBAL[0])
             n.rel = R_OBJECT
-            over.children = [node(R_SUBJECT, *unspoken(lang, SPEAKER), PRONOUN), n]
+            over.children = [node(R_SUBJECT, *unspoken(lang_of(n), SPEAKER), PRONOUN), n]
             return over
         go(tree.root, False)
         tree.root = added(tree.root)
@@ -760,7 +930,7 @@ class TreeEncoder:
     @staticmethod
     def _choices(x: Numbers, lp: np.ndarray, k: int) -> List[Tuple[float, np.ndarray]]:
         """The likeliest assignments of parts of speech: the best one, and it with one or two words read differently."""
-        opts = [sorted(((float(lp[i, x.tag[r]]), r) for r in np.flatnonzero(x.word == i)), reverse=True) for i in range(x.n)]
+        opts = [sorted(((float(lp[i, x.tag[r]] + x.part[r]), r) for r in np.flatnonzero(x.word == i)), reverse=True) for i in range(x.n)]
         beam = [(0.0, [])]
         for o in opts:
             beam = sorted(((s + q, rows + [r]) for s, rows in beam for q, r in o), key=lambda b: -b[0])[:k]
