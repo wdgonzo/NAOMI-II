@@ -389,6 +389,7 @@ class Mind(nn.Module):
             nn.init.normal_(self.way_r.weight, std=0.02)
             nn.init.zeros_(self.way_c.weight), nn.init.zeros_(self.way_c.bias)          # it begins by trusting the encoder
             nn.init.constant_(self.redo.bias, 1.0)
+        self.dial: Optional[nn.Linear] = None
         if dials:
             assert once, "dials need once"
             self.dial = nn.Linear(2, width)
@@ -484,8 +485,8 @@ class Mind(nn.Module):
         each = self.point(b.axis, b.start, per_sample_weights=b.value)[b.meanings]
         plain, words = self.name(b.name) + self.asked(b.asked), b.here & (b.rel > 0)
         whole = (lambda share: torch.zeros(B * N, each.shape[1], device=dev).index_add(0, b.whose, each.float() * share[:, None]).view(B, N, -1))
-        dials = self.config.get("dials", False)
-        thinker = self.thinker.expand(B, 1, -1) + (self.dial(b.dials)[:, None] if dials else 0.0)
+        dials = self.dial is not None
+        thinker = self.thinker.expand(B, 1, -1) + (self.dial(b.dials)[:, None] if self.dial is not None else 0.0)
 
         def read(way, share, thoughts, at, how_far):
             """Everything once more, thoughts included; after the first layer it chooses, by ``how_far`` of the way from what it had chosen."""
