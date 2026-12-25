@@ -154,7 +154,7 @@ def main():
                 if node is None:
                     continue
                 if name == "both":
-                    right_kind.append(t in {t2 for t2, ss in [(node.pos, node.senses)] + [(ss[0].split(".")[-1].split(":")[0], ss) for _p, _l, ss in node.also if ss] if ss})
+                    right_kind.append(t in {t2 for t2, ss in [(node.pos, node.senses)] + [(ss[0].split(".")[-1].split(":")[0], ss) for _p, _l, ss, _f in node.also if ss] if ss})
                 points.append(memory.told(tree, node))
             for p, q in points:                 # into memory, and out of it again by the way that the encoder looks words up
                 if p:

@@ -172,7 +172,7 @@ class Memory:
             for n, _d, _p in walk(self.all[i].tree.root):
                 before = n.lemma
                 n.lemma, n.senses = self.words.now(n.token, n.lemma, n.senses)
-                n.also = [(p, *self.words.now(n.token, lemma, ss)) for p, lemma, ss in n.also]
+                n.also = [(p, *self.words.now(n.token, lemma, ss), form) for p, lemma, ss, form in n.also]
                 if n.lemma != before and i not in self.where[n.lemma]:
                     self.where[n.lemma].append(i)
 

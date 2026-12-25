@@ -56,6 +56,7 @@ class Given:
         with gzip.open(DIR / f"{lang}.txt.gz", "rt", encoding="utf-8") as f:
             about, endings, lines = f.read().split("\n\n")
         self.lang, self.about = lang, json.loads(about)
+        self.by_ending = any(isinstance(r, dict) for r in self.about["bases"].values())     # base forms are got by counted endings, not by rules
         self._endings = dict(x.split("\t", 1) for x in endings.split("\n"))
         self._lines = dict(x.split("\t", 1) for x in lines.rstrip("\n").split("\n"))
         self._read: Dict[str, dict] = {}
@@ -120,14 +121,18 @@ class Words:
     def _taken_apart(self, word: str, tag: str, lang: str, is_base) -> List[str]:
         """Base forms got by taking endings off, again and again until one is known."""
         rules, forms, first = self.of(lang).about["bases"].get(tag, ()), [word], True
+        if isinstance(rules, dict):             # counted: those that words with its ending have, the longest that gives a known one
+            for i in range(1, len(word) + 1):
+                got = sorted(((-n, word[:i] + put) for put, n in rules.get(word[i:], {}).items() if is_base(word[:i] + put)), key=lambda x: x[0])
+                if got:
+                    return [w for n, w in got if n <= 0.1 * got[0][0]]
+            return []
         while forms:
             forms = [w[:len(w) - len(end)] + put for w in forms for end, put in rules if w.endswith(end)]
             found = [w for w in dict.fromkeys(([word] if first else []) + forms) if is_base(w)]
             if found:
                 return found
             first = False
-            if not self.of(lang).about["bases_again"]:
-                break
         return []
 
     def lemmas(self, word: str, tag: str, lang: str) -> Tuple[str, ...]:
@@ -140,9 +145,7 @@ class Words:
             if e:
                 got = e.get("l", {})
                 return tuple(got.get(tag) or got.get(as_) or (word,))
-            if g.about["bases_for_all"]:
-                return tuple(self._taken_apart(word, as_, lang, lambda w: as_ in g.entry(w).get("m", {}))) or (word,)
-            return (word,)
+            return tuple(self._taken_apart(word, as_, lang, lambda w: as_ in g.entry(w).get("m", {}))) or (word,)
         return self.once(("l", lang, word, tag), make)
 
     # ---- meanings
@@ -158,7 +161,7 @@ class Words:
             return _pairs(e["*"])
         out: Dict[str, int] = {}
         for t in OPEN:
-            for lem in self.lemmas(word, t, lang):
+            for lem in (word,) if self.of(lang).by_ending else self.lemmas(word, t, lang):
                 for s, n in _pairs(self.of(lang).entry(lem).get("m", {}).get(t, ())):
                     out.setdefault(s, n)
         return list(out.items())
@@ -238,7 +241,7 @@ class Words:
                 head, _j, tail = word.rpartition(joint)
                 if head and tail and self._listed(tail, lang):
                     return self._listed(tail, lang)
-            if e or not g.about["bases_for_all"] or not word.isalpha():
+            if e or g.by_ending or not word.isalpha():
                 return []
             many = {t: sum(len(self.counted(x, t, lang)) for x in self.lemmas(word, t, lang)) for t in OPEN}
             return [(t, []) for t in sorted(many, key=lambda t: (-many[t], t)) if many[t]]
@@ -289,9 +292,15 @@ class Words:
         return self.once(("g", lang, word), make)
 
     def seen(self, word: str, lang: str) -> List[str]:
-        """All that a spelling was ever marked as in text; typed without its accents, what it is with them."""
-        g = self.of(lang)
-        return list(g.entry(word).get("n", ())) or list(g.entry(bare(word)).get("a", ()))
+        """All that a spelling was ever marked as in text."""
+        return list(self.of(lang).entry(word).get("n", ()))
+
+    def other_accents(self, word: str, lang: str) -> List[str]:
+        """The known spellings that have the same letters, whatever their accents: "tambien" is typed for "también"."""
+        return self.of(lang).entry(bare(word)).get("a", [bare(word)])
+
+    def is_number(self, word: str, lang: str) -> bool:
+        return "q" in self.of(lang).entry(word)
 
     def unknown(self, word: str, lang: str) -> bool:
         """No meaning is given of it, as any part of speech. What was learned of it closes nothing: it may still be all the rest."""

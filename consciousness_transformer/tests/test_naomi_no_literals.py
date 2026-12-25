@@ -56,6 +56,8 @@ ALLOWED = {
     'next_node', 'prev_node', 'rcount', 'rstart', 'roots_l', 'move', 'in2', 'sv', 'start_v', 'value', 'find', 'steps', 'exhausted', 'path',
     # naomi.mind_v5: tensor / result-dict keys (non-linguistic identifiers)
     'abstain', 'acc', 'hq', 'hsent', 'isq', 'isroot', 'j_logits', 'keep', 'kq', 'nper', 'p_abs', 'parpad', 'qm', 'qper', 'seq', 'tg', 'valid',
+    # naomi.trees: a key of data/word_classes.json; naomi.mind: a key of its settings
+    'also_beside', 'dials',
     # naomi.mind_loop: tree-form tensor keys (non-linguistic identifiers)
     'has', 'idc', 'idm', 'key', 'pos_logit', 'rel_logit', 'tix',
     # naomi.mind_loop_v2: counterfactual-memory result-dict keys (non-linguistic identifiers)
@@ -86,7 +88,7 @@ ALLOWED = {
     'earlier', 'later', 'same_statement', 'same_word', 'sibling', 'tone', 'point', 'answers', 'lexicon', 'others', 'degree', 'sure', 'within',
     'dashes', 'roman', 'subjects', 'clauses', 'words', 'once', 'as_helper', 'back', 'also', 'open', 'compound', 'fixed', 'flat', 'frag', 'goeswith', 'languages', 'relations',
     # naomi.words: keys of the word files
-    'bases', 'bases_again', 'bases_for_all', 'capitals', 'joint', 'looks_at', 'marks', 'new', 'participle',
+    'bases', 'capitals', 'joint', 'looks_at', 'marks', 'new', 'participle',
     # 2026-12-23: relation names of the Universal Dependencies scheme, fields of a node, keys of the tables and of the checkpoint
     'acl', 'advcl', 'advmod', 'amod', 'appos', 'base_forms', 'cc', 'ccomp', 'discourse', 'dislocated', 'forms', 'helpers', 'hints', 'iobj', 'list', 'mark', 'nmod', 'not_if', 'not_upos', 'nummod', 'obj', 'obl', 'opens', 'orphan', 'reparandum', 'unsaid', 'vocative', 'xcomp',
 }

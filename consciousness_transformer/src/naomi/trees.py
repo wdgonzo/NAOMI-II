@@ -101,7 +101,7 @@ def _signs(lang: str) -> Dict[str, str]:
 def _all_it_may_be(text: str, tag: str, marks: Sequence[str], maybe: Optional[Sequence[str]], lang: str, book: Words) -> List[Option]:
     """Every part of speech that a word may have, with its meanings: what it is at first sight, what the word lists have it as, all that its
     spelling was ever counted as, all that the wordnet has it as, what its form allows (a participle is an adjective too, "visiting relatives"),
-    a name if it has a capital, and for a word that nothing is known of, any of the open classes. Nothing is judged here: how likely each is,
+    a name if it has a capital, and for a word that nothing is known of, any part of speech. Nothing is judged here: how likely each is,
     is the encoder's to say."""
     low, opts = text.lower(), []
 
@@ -131,13 +131,22 @@ def _all_it_may_be(text: str, tag: str, marks: Sequence[str], maybe: Optional[Se
                     lemma, senses = book.meanings(word, t, lang)
                     if senses or t == "CCONJ":
                         add(t, Option(t, [], lemma, senses, KIND_WORD))
-            add("NOUN")
+            add("NOUN", Option("NOUN", [], *book.meanings(word, "NOUN", lang), KIND_WORD) if word else None)
         return opts
     if any(c.isdigit() for c in text):
-        for t in (_NUMBER, "NOUN", "ADJ", "SYM", _NAME):
+        for t in (_NUMBER, "NOUN", "ADJ", "SYM", _NAME, "X"):
             add(t)
         return opts
-    seen = book.seen(low, lang)
+    seen, count = book.seen(low, lang), book.is_number(low, lang)
+    for w in () if seen else book.other_accents(low, lang):             # typed without its accents, or with one too many
+        for t in book.seen(w, lang):
+            lemma, senses = (w, []) if t in (_NUMBER, _NAME) else book.meanings(w, t, lang)
+            o = next((o for o in opts if o.tag == t), None)
+            if o is None:
+                add(t, Option(t, [], lemma, senses, KIND_WORD))
+            elif not o.senses:
+                o.lemma, o.senses = lemma, senses
+        seen, count = seen + book.seen(w, lang), count or book.is_number(w, lang)
     for t in seen:
         add(t)
     if any(c.isalpha() for c in text):
@@ -145,8 +154,9 @@ def _all_it_may_be(text: str, tag: str, marks: Sequence[str], maybe: Optional[Se
             if book.meanings(low, t, lang)[1]:
                 add(t)
         if book.unknown(low, lang) and not seen:
-            for t in _ANYTHING:
-                add(t)
+            for t in TAGS:                              # it may be anything but a mark (X: a word of another language)
+                if t not in (_PUNCT_POS, "SYM"):
+                    add(t)
         verb, said = next((o for o in opts if o.tag == VERBAL[0]), None), book.suggests(low, lang)
         form = said.get("form", {})
         if verb and verb.lemma != low and (form.get("Part", 0) + form.get("Ger", 0) >= 0.05):
@@ -155,15 +165,25 @@ def _all_it_may_be(text: str, tag: str, marks: Sequence[str], maybe: Optional[Se
         for t, share in said.get("tag", {}).items():         # and what words with its ending are, seldom counts too
             if t in _OPEN and open_ and share >= 0.01:
                 add(t, next((o for o in opts if o.tag in _OPEN and o.senses), None))
-        if book.of(lang).entry(low).get("q"):
-            add(_NUMBER, next(o for o in opts if o.tag == "NOUN"))
-        for t in _ALSO.get(opts[0].tag, ()):
-            add(t, opts[0])
+        if count:
+            add(_NUMBER)
+        for o in list(opts):
+            for t in _ALSO.get(o.tag, ()) if o is opts[0] else _ALONE.get(o.tag, ()):
+                add(t, o)
         if text[:1].isupper() or not seen:
             add(_NAME)
         if _ROMAN.fullmatch(text):
             add(_NUMBER)
+    learned = {s for _t, _l, s in book.new(low, lang)}
+    for o in opts:                              # "fun" as an adjective: the wordnet has the noun only, and means the same thing
+        if o.tag in _OPEN and not o.senses:
+            o.senses = list(dict.fromkeys(s for x in opts if x.tag in _OPEN and x is not o for s in x.senses if s not in learned))
     return opts
+
+
+def _digits(share) -> float:
+    """Short, and never nothing: rounding must not take away what is unlikely."""
+    return float(f"{float(share):.4g}")
 
 
 def words_of(sentence: str, lang: str = "en", known_names=(), book: Words = GIVEN) -> List[Word]:
@@ -178,7 +198,8 @@ def _read_word(text, tag, marks, maybe, lang, book) -> Tuple[List[Option], np.nd
     opts = _all_it_may_be(text, tag, marks, maybe, lang, book)
     said = book.suggests(text, lang) if opts[0].kind != KIND_NAME else {}
     return opts, np.array([said.get(k, {}).get(v, 0.0) for k, v in HINTS], dtype=np.float32), (
-        all(o.kind == KIND_NAME for o in opts) or not any(c.isalpha() for c in text) or "d" in book.of(lang).entry(text.lower()) or not book.unknown(text.lower(), lang))
+        all(o.kind == KIND_NAME for o in opts) or not any(c.isalpha() for c in text) or "d" in book.of(lang).entry(text.lower())
+        or bool({s for o in opts for s in o.senses} - {s for _t, _l, s in book.new(text.lower(), lang)}))
 
 
 @lru_cache(maxsize=None)
@@ -266,9 +287,9 @@ SPEAKER = "I"
 COUNTED = "x-"
 _OPEN = ("NOUN", "VERB", "ADJ", "ADV")
 _NAME, _NUMBER = "PROPN", "NUM"
-_ANYTHING = (*_OPEN, "INTJ", "X")        # what a word that nobody knows may be; X: a word of another language
 _CLASSES = json.loads((CT_DIR / "data" / "word_classes.json").read_text(encoding="utf-8"))
 _SIGNS, _DASHES, _ALSO, _ROMAN = frozenset(_CLASSES["signs"]), frozenset(_CLASSES["dashes"]), _CLASSES["also"], re.compile(_CLASSES["roman"])
+_ALONE = _CLASSES["also_beside"]
 POSSIBLE = 0.25                 # how much of a word's shares comes from the net that sees the form only
 OFFERED = 0.00003                 # a head with less than this share is not offered to the mind. What a word may BE is never left out: all that the wordnet has
 
@@ -652,14 +673,20 @@ class TreeEncoder:
             first = (heads[i], RELATIONS.index(own[i].rel) if own[i].rel in RELATIONS else 0)
             here = [(int(h), int(r)) for h, r in zip(*np.nonzero(share[i] >= OFFERED)) if (h, r) != first]
             total = float(share[i][first] + sum(share[i][q] for q in here)) + 1e-9
-            tree.open.append((i, heads[i] - 1, own[i].rel, round(float(share[i][first]) / total, 6)))
-            tree.open += [(i, h - 1, RELATIONS[r], round(float(share[i, h, r]) / total, 6)) for h, r in sorted(here, key=lambda q: -share[i][q])]
+            tree.open.append((i, heads[i] - 1, own[i].rel, _digits(share[i][first] / total)))
+            tree.open += [(i, h - 1, RELATIONS[r], _digits(share[i, h, r] / total)) for h, r in sorted(here, key=lambda q: -share[i][q])]
+            none = 0.0                                          # how likely it is something that has no meaning of its own: a name, a foreign word
             for o in words[i].options:
                 t = TAG_ID[o.tag]
                 senses = book.held(o, words[i], lang)
-                a_name = o.kind == KIND_NAME != own[i].kind and o.tag != _PUNCT_POS        # that it is a name, without meanings, is a way to read it too
-                if t != x.tag[pick[i]] and (a_name or senses and senses != list(own[i].senses)):
-                    own[i].also.append((round(float(kinds[i, t]), 5), o.lemma, senses))
+                if t == x.tag[pick[i]] or senses == list(own[i].senses):
+                    continue
+                if senses:
+                    own[i].also.append((_digits(kinds[i, t]), o.lemma, senses, form_of(words[i].token, o.tag, senses, lang)))
+                else:
+                    none += float(kinds[i, t])
+            if none:
+                own[i].also.append((_digits(none), words[i].token, [], {}))
 
     def _finish(self, tree: Tree, x: Numbers, pick, bt: Batch, lang: str, surface: bool) -> None:
         """What the form of the sentence says beyond its words: unspoken subjects, what each clause does, who acts in a passive."""
@@ -677,6 +704,14 @@ class TreeEncoder:
         def verb(n: Node) -> bool:
             return n.token_index is not None and n.token_index < x.n and TAGS[x.tag[pick[n.token_index]]] in VERBAL
 
+        def either(at, other, p: float) -> None:
+            """The places that ``at`` tells are ``other`` with the chance p: both are kept, the likelier first."""
+            rows = []
+            for i, h, r, share in tree.open:
+                two = [((h, r), 1 - p), (other(i, h, r), p)] if at(i, h, r) else [((h, r), 1.0)]
+                rows += [(i, *to, _digits(share * w)) for to, w in sorted(two, key=lambda q: -q[1]) if w >= OFFERED]
+            tree.open = rows
+
         def is_said_by_form(n: Node, c: Node) -> bool:
             """A helper verb: what it says ("did", "will", "can") is what other languages say in the form of the verb itself."""
             return c.pos == VERBAL[1] and c.rel == R_MODIFIES and not c.children and verb(n) and any(s.startswith(FN_PREFIX) for s in c.senses) and sum(w for w, *_ in c.also) < OFFERED
@@ -693,7 +728,8 @@ class TreeEncoder:
                 n.helpers.append(c.token)
                 tree.open = [(i, n.token_index if h == c.token_index else h, r, p) for i, h, r, p in tree.open if i != c.token_index]
                 for dim, v in (_as_helper(lang).get(c.token.lower()) or _sense_space().sense_signature(c.senses[0])).items():
-                    n.form[dim] = max(n.form.get(dim, 0.0), v)
+                    for form in (n.form, *(f for _p, _l, senses, f in n.also if senses)):
+                        form[dim] = max(form.get(dim, 0.0), v)
             if n.token_index is not None and n.token_index < x.n and TAGS[x.tag[pick[n.token_index]]] in GRADED:
                 word, sure = degree_of(lang, n.token.lower(), n.lemma)
                 if word:
@@ -705,16 +741,22 @@ class TreeEncoder:
             which = int(q.argmax())
             if not has and not shared and which and q[which] >= SURE_ENOUGH:
                 word, senses = unspoken(lang, list(IMPLIED)[which])
+                others = [(_digits(q[k] / (1 - q[0])), *unspoken(lang, kind)) for k, kind in enumerate(IMPLIED) if k and k != which and q[k] >= OFFERED]
                 n.children.insert(0, Node(R_SUBJECT, f"({word})", free[0], word, PRONOUN, senses=list(senses), implied=n.token_index,
-                                          sure=round(float(q[which]), 3)))
+                                          sure=round(float(q[which]), 3), also=[(p, w, list(s), {}) for p, w, s in others]))
                 free[0] += 1
-            if passive[n.token_index] >= 0.5:
-                taken = any(c.rel == R_OBJECT for c in n.children)
+            p, by, taken = float(passive[n.token_index]), n.token_index, any(c.rel == R_OBJECT for c in n.children)
+            either(lambda i, h, r: h == by and r == R_SUBJECT, lambda i, h, r: (h, R_INDIRECT if taken else R_OBJECT), p)
+            if p >= 0.5:
                 for k, c in enumerate(n.children):
                     if c.rel == R_SUBJECT:
                         c.rel = R_INDIRECT if taken else R_OBJECT
                     elif c.token_index < x.n and TAGS[x.tag[pick[c.token_index]]] == ADPOSITION and len(c.children) == 1 and agent[c.token_index] >= 0.5:
-                        (who,), c.children, c.rel = c.children, [], R_MODIFIES
+                        (who,), c.children = c.children, []
+                        for one, now in ((c, (who.token_index, R_MODIFIES)), (who, (by, R_SUBJECT))):
+                            was = (one.token_index, by if one is c else c.token_index, one.rel)
+                            either(lambda *row: row == was, lambda *row: now, float(agent[c.token_index]))
+                        c.rel = R_MODIFIES
                         who.rel = R_SUBJECT
                         who.children.insert(0, c)
                         n.children[k] = who

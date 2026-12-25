@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip, json, sys, time
 from collections import Counter, defaultdict
 from pathlib import Path
+from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT.parent / "quantum_parser")]
 import numpy as np  # noqa: E402
@@ -21,9 +22,13 @@ def part(lang, what):
     return json.loads(gzip.decompress(p.read_bytes())) if p.exists() else {}
 
 
-def lemmas(word, pos, lang, english):
-    if not english:
-        return list(dict.fromkeys(lem for t, lem, _n in T.forms(lang).get(word, ()) if WN.get(t) == pos or t == "AUX" and pos == "v")) or [word]
+def lemmas(word, pos, lang, code, bases):
+    if code != "eng":
+        found = [lem for t, lem, _n in T.forms(lang).get(word, ()) if WN.get(t) == pos or t == "AUX" and pos == "v"]
+        has = (lambda x: bool(wn.synsets(x, pos=pos, lang=code) or pos == "a" and wn.synsets(x, pos="s", lang=code)))
+        if not any(map(has, found)):            # never counted, or as something without a meaning: as words with its ending go
+            found += Words({lang: bases})._taken_apart(word, next(t for t, p in WN.items() if p == pos), lang, has)
+        return list(dict.fromkeys(found)) or [word]
     return wn._morphy(word, pos) or [word]
 
 
@@ -35,22 +40,11 @@ def flat(lemma, found):
     return out
 
 
-def bases_counted(lang, least=20):
-    """How base forms are got in a language whose wordnet has no rules for it: endings exchanged in at least ``least`` counted words."""
-    seen = defaultdict(Counter)
-    for w, got in T.forms(lang).items():
-        for t, lem, _n in got:
-            if t in OPEN and w != lem:
-                k = next((i for i, (a, b) in enumerate(zip(w, lem)) if a != b), min(len(w), len(lem)))
-                if k >= 3:
-                    seen[t][w[k:], lem[k:]] += 1
-    return {t: [list(r) for r, n in c.most_common() if n >= least and r[0]] for t, c in seen.items()}
-
-
 def build(lang):
     file = json.loads((LEX / f"{lang}.json").read_text(encoding="utf-8"))
     ours, code = file["entries"], file.get("wordnet", "eng")
     english = code == "eng"
+    bases = SimpleNamespace(about={"bases": part(lang, "bases")})
     forms, kinds, endings, casing = T.forms(lang), part(lang, "kinds"), part(lang, "endings"), part(lang, "casing")
     listed = T._load_lexicon() if english else T._load_es_lexicon() if lang == "es" else {}
     tags, amb, _subs = T.closed_class(lang)
@@ -67,24 +61,24 @@ def build(lang):
             if k[0] == "^":
                 says[k[1:]][t] = v
     accents = defaultdict(list)
-    for w, c in kinds.items():
-        if bare(w) != w:
-            accents[bare(w)] += [t for t in c if t not in accents[bare(w)]]
+    for w in kinds:
+        accents[bare(w)].append(w)
     alone = [w for w in wn.all_lemma_names(lang=code) if "_" not in w]
     irregular = {w: p for p in "nvar" for w in wn._exception_map[p] if "_" not in w} if english else {}
     spell = {w for w in [*ours, *forms, *kinds, *listed, *casing.get("words", {}), *said, *says, *accents, *(x.lower() for x in alone), *irregular] if w and not set(w) & set("\t\n ")}
     # base forms first: their meanings are kept with them
-    base = {}
-    for w in spell:
-        base[w] = {t: got for t, p in WN.items() if (got := lemmas(w, p, lang, english)) != [w]}
-        for t, more in file.get("base_forms", {}).get(w, {}).items():
-            base[w]["AUX"] = base[w].get(t, [w])
-            base[w][t] = list(dict.fromkeys([*more, *base[w].get(t, [w])]))
-    spell |= {x for b in base.values() for got in b.values() for x in got if not set(x) & set("\t\n ")}
+    base, more = {}, spell
+    while more:                                 # a base form is a spelling too, and may have one of its own
+        for w in more:
+            base[w] = {t: got for t, p in WN.items() if (got := lemmas(w, p, lang, code, bases)) != [w]}
+            for t, own_ in file.get("base_forms", {}).get(w, {}).items():
+                base[w]["AUX"] = base[w].get(t, [w])
+                base[w][t] = list(dict.fromkeys([*own_, *base[w].get(t, [w])]))
+        more = {x for w in more for got in base[w].values() for x in got if x not in base and not set(x) & set("\t\n ")}
+    spell = set(base)
     total = {}
     tag_of = {"en": T.tag_sentence, "es": T.tag_spanish_sentence}.get(lang, lambda s: T.tag_by_files(s, lang))
-    whole = wn.synset("integer.n.01")
-    numbers = {s.name() for s in whole.closure(lambda x: x.hyponyms())} | {"integer.n.01"}
+    numbers = {s.name() for s in wn.synset("integer.n.01").closure(lambda x: x.hyponyms())} | {s.name() for s in wn.synset("cardinal.a.01").similar_tos()}
     for w in spell:
         e = {}
         if w == w.lower():
@@ -115,7 +109,7 @@ def build(lang):
             for t, _l, n in forms.get(w, ()):
                 c[t] += n
             e["n"] = {t: max(c[t], kinds.get(w, {}).get(t, 0)) for t in dict.fromkeys(seen)}
-        if accents.get(w):
+        if accents.get(w, [w]) != [w]:
             e["a"] = accents[w]
         if base.get(w):
             e["l"] = base[w]
@@ -130,15 +124,15 @@ def build(lang):
         m = {}
         for t, p in WN.items():
             found = [*wn.synsets(w, pos=p, lang=code), *(wn.synsets(w, pos="s", lang=code) if p == "a" else ())]
-            if found and (w not in base or w in base[w].get(t, [w])):
+            if found and (not english or w not in base or w in base[w].get(t, [w])):
                 m[t] = flat(w, dict.fromkeys(found))
         if m:
             e["m"] = m
         total[w] = e
     ends = {"*" + k: v for k, v in endings.get("endings", {}).items() if k[0] != "^"}
     ends.update({f"{t}*{k}": v for t, d in endings.get("says", {}).items() for k, v in d.items() if k[0] != "^"})
-    rules = {t: [list(r) for r in wn.MORPHOLOGICAL_SUBSTITUTIONS[p]] for t, p in WN.items()} if english else bases_counted(lang)
-    about = {"lang": lang, "bases": rules, "bases_for_all": english, "bases_again": english, "joint": "-" if english else None, "unknown": english, "marks": "" if english else T._ES_PUNCT_EXTRA,
+    rules = {t: [list(r) for r in wn.MORPHOLOGICAL_SUBSTITUTIONS[p]] for t, p in WN.items()} if english else bases.about["bases"]
+    about = {"lang": lang, "bases": rules, "joint": "-" if english else None, "unknown": english, "marks": "" if english else T._ES_PUNCT_EXTRA,
              "participle": None if english else "PARTICIPLE", "looks_at": bool(casing),
              "open": classes(lang), "capitals": [casing.get("name_start_rate", 0.0), casing.get("word_start_rate", 1.0)]}
     write(lang, about, ends, total)
@@ -149,8 +143,7 @@ def build(lang):
         if [s for s, _n in look._any(w, lang)] != [s for s in want if isinstance(s, str)]:
             e["*"] = want
             fixed += 1
-        nouns = look.meanings(w, "NOUN", lang)[1]
-        if numbers & set(nouns):
+        if numbers & {s for t in ("NOUN", "ADJ") for s in look.meanings(w, t, lang)[1]}:
             e["q"] = 1
     write(lang, about, ends, total)
     print(lang, len(total), "spellings,", fixed, "with a list of their own of all meanings,", sum("m" in e for e in total.values()), "base forms,", (DIR / f"{lang}.txt.gz").stat().st_size, "bytes")

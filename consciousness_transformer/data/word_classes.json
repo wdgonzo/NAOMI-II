@@ -1,6 +1,7 @@
 {
- "_doc": "What holds in any language and is not learned. signs: signs that may stand for a word (which word, the language file says). dashes: marks that are written as punctuation though the tagger may take them for a word. roman: numbers written with letters. also: what a word of a closed class may be beside what it was counted as; typed by hand, to be replaced by counts.",
+ "_doc": "What holds in any language and is not learned. signs: signs that may stand for a word (which word, the language file says). dashes: marks that are written as punctuation though the tagger may take them for a word. roman: numbers written with letters. also: what a word of a closed class may be beside what it was counted as; also_beside: the same where that is not its usual part of speech (\"some\", \"all\"; a foreign word has a capital or not). Both typed by hand, to be replaced by counts.",
  "signs": [
+  "/",
   "&",
   "+",
   "=",
@@ -20,7 +21,6 @@
   "−"
  ],
  "dashes": [
-  "/",
   "|",
   "·",
   "–",
@@ -64,11 +64,20 @@
    "INTJ"
   ],
   "PROPN": [
-   "INTJ"
+   "INTJ",
+   "X"
   ],
   "PART": [
    "ADP",
    "SCONJ"
+  ]
+ },
+ "also_beside": {
+  "DET": [
+   "PRON"
+  ],
+  "PROPN": [
+   "X"
   ]
  }
 }

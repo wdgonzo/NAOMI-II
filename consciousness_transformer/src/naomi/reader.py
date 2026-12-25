@@ -288,7 +288,7 @@ class Reader:
     def read_encoder(self, sentence: str, sentence_index=None) -> ReadResult:
         """The learned encoder's reading, with the other ways it sees to read the sentence."""
         t0 = time.perf_counter()
-        key = f"te7{self.words.changed or str()}{self._which_encoder()}{self.surface}{self.lang}{self._names_key()}|{sentence}"
+        key = f"te8{self.words.changed or str()}{self._which_encoder()}{self.surface}{self.lang}{self._names_key()}|{sentence}"
         if key not in self._cache:
             got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface, book=self.words)
             self._cache_put(key, {"trees": [[tree_to_dict(r.tree), r.prob] for r in got]})
