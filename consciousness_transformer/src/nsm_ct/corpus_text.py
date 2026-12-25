@@ -45,21 +45,26 @@ def _verbs(lang: str) -> frozenset:
 @lru_cache(maxsize=100000)
 def _apart(word: str, lang: str) -> tuple:
     """The words that are written as this one, as the language file has it: "cannot", "al", or a verb with the pronouns that lean on it
-    ("comprándolo" is comprando + lo)."""
+    ("comprándolo" is comprando + lo). Where the file gives a ``mark`` that stands before them ("deu-lhe"), the mark itself says that they are
+    pronouns, and the verb need not have been met."""
     how = writing(lang)
     if word in how["written_together"]:
         return tuple(how["written_together"][word])
     j = how["joined"]
     if j:
-        verb, tail = word, []
+        verb, tail, mark = word, [], j.get("mark", "")
         while len(tail) < 2:
-            end = next((e for e in j["words"] if verb.endswith(e) and e not in tail and len(verb) > len(e) + 1), None)
+            end = next((e for e in j["words"] if verb.endswith(mark + e) and e not in tail and len(verb) > len(mark + e) + (not mark)), None)
             if end is None:
                 break
-            verb, tail = verb[:-len(end)], [end, *tail]
+            verb, tail = verb[:-len(mark + end)], [end, *tail]
+            if mark:
+                continue
             plain = verb.translate(str.maketrans(j["plain"]))
             if plain.endswith(tuple(j["after"])) and plain in _verbs(lang):
                 return (plain, *tail)
+        if mark and tail:
+            return (verb, *tail)
     return (word,)
 
 
@@ -104,7 +109,7 @@ def _marks_apart(chunk: str, lang: str) -> List[str]:
     """What is written without a space, as words and marks: a mark within a number, an address or a counted spelling is part of it."""
     if writing(lang)["words"]:                               # the language file says itself what one word is
         return re.findall(writing(lang)["words"], chunk)
-    if len(chunk) < 2 or chunk.isalnum() or _is_one_word(chunk.lower(), lang):
+    if len(chunk) < 2 or chunk.isalnum() or _is_one_word(chunk.lower(), lang) or len(_apart(chunk.lower(), lang)) > 1:       # (the last: taken apart later)
         return [chunk]
     start = max((b for b in writing(lang)["beginnings"] if chunk.lower().startswith(b) and len(chunk) > len(b)), key=len, default=None)
     if start and chunk.lower() not in writing(lang)["begin_with_apostrophe"]:      # an elided word written onto the next one: split off later
@@ -220,12 +225,10 @@ def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang="en") -> Li
             if start is None:
                 break
             word, head = word[len(start):], head + [word[:len(start)]]
-        parts = _apart(word.lower(), lang)
-        if len(parts) == 1:
-            parts = [word]
-        elif word[:1].isupper():
-            parts = [parts[0][:1].upper() + parts[0][1:], *parts[1:]]
-        out += [*head, *parts, *tail] + (["'"] if closes else [])
+        for x in (*head, word):                                 # "dell'" is itself two words written as one: "di", "l'"
+            parts = _apart(x.lower(), lang)
+            out += [x] if len(parts) == 1 else [parts[0][:1].upper() + parts[0][1:] if x[:1].isupper() else parts[0], *parts[1:]]
+        out += tail + (["'"] if closes else [])
     return out
 
 

@@ -793,7 +793,7 @@ class TreeEncoder:
             none = 0.0                                          # how likely it is something that has no meaning of its own: a name, a foreign word
             for o, r in zip(words[i].options, np.flatnonzero(x.word == i)):
                 senses = book.held(o, words[i], langs[o.of])
-                if o is chosen[i] or senses == list(own[i].senses):
+                if o is chosen[i] or senses == list(own[i].senses) and own[i].kind != KIND_NAME:      # (read as a number, "a" says nothing of "the")
                     continue
                 p = float(np.exp(kinds[i, x.tag[r]] + x.part[r]))
                 if senses:

@@ -1,0 +1,11 @@
+# ten sentences meant to come out as one tree: English <tab> Italian (scripts/check_same.py --lang it)
+same	The man sees the dog.	L'uomo vede il cane.
+same	The woman who lives in the red house bought a dog.	La donna che vive nella casa rossa ha comprato un cane.
+same	My brother sleeps in his room.	Mio fratello dorme nella sua camera.
+same	The children play in the garden.	I bambini giocano nel giardino.
+same	I want to tell it to you.	Voglio dirtelo.
+same	The king did not know the answer.	Il re non sapeva la risposta.
+same	Where did your mother put the key?	Dove ha messo la chiave tua madre?
+same	The bread was eaten by the dog.	Il pane è stato mangiato dal cane.
+same	If it rains, we will stay at home.	Se piove, resteremo a casa.
+same	Anna is taller than her sister.	Anna è più alta di sua sorella.
