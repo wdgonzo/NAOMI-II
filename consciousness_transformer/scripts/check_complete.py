@@ -1,7 +1,7 @@
 """The gate before the mind is trained: in how many sentences is NOTHING of the reading people marked missing from what is handed on? One word whose
 place, relation or part of speech is not there, and the sentence counts as missed. What comes first is not asked.
 
-  python scripts/check_complete.py LANG:FILE.conllu ... [--n 500] [--encoder E] [--show 20] [--types] [--long]
+  python scripts/check_complete.py LANG:FILE.conllu ... [LANG+LANG:FILE.conllu reads with several at once] [--n 500] [--encoder E] [--show 20] [--types] [--long]
 
 It looks at the graph the mind gets (``mind.Grapher``), after helper verbs were folded in and passives turned round, not at what the encoder thinks
 inside. --types: only the word lists, fast. --long: sentences of more than 60 words only. "Every word asked": sentences in which each word of the
@@ -73,6 +73,7 @@ def main():
     enc, grapher = (None, None) if a.types else (TreeEncoder.load(a.encoder, _sense_space()), Grapher(_sense_space(), []))
     for spec in a.files:
         lang, path = spec.split(":", 1)
+        lang = tuple(lang.split("+")) if "+" in lang else lang
         ss = [s for s in TB.read_conllu(path) if (60 < len(s.toks) if a.long else 2 <= len(s.toks) <= 60)]
         random.Random(0).shuffle(ss)
         rows, no_type, no_link, many, few = [], Counter(), [], [], 0
@@ -95,7 +96,7 @@ def main():
             many.append((np.mean([len(w.options) for w in words if w.is_node]), *size))
             rows.append((not bad, low, sum(t.upos != "PUNCT" for t in s.toks) <= sum(TAGS[t] != "PUNCT" for t in tags.values())))
         many = np.mean(many, 0)
-        print(f"{Path(path).name}: {len(rows)} sentences ({few} could not be lined up); parts of speech complete {np.mean([x for x, *_ in rows]):.3f}, {many[0]:.2f} a word; "
+        print(f"{spec.split(':')[0]} {Path(path).name}: {len(rows)} sentences ({few} could not be lined up); parts of speech complete {np.mean([x for x, *_ in rows]):.3f}, {many[0]:.2f} a word; "
               f"every word asked {np.mean([z for *_, z in rows]):.3f}")
         if enc is not None:
             print("   places and relations complete, from " + "  ".join(f"{c}: {np.mean([y[c] for _x, y, _z in rows]):.3f}" for c in CUTS)
