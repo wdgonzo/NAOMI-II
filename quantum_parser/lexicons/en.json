@@ -25,7 +25,7 @@
 "wordnet": "eng",
 "as_helper": {"am": {"NOW": 0.5}, "is": {"NOW": 0.5}, "are": {"NOW": 0.5}, "'s": {"NOW": 0.5}, "'re": {"NOW": 0.5}, "'m": {"NOW": 0.5}, "was": {"BEFORE": 1.0}, "were": {"BEFORE": 1.0}, "been": {"BEFORE": 0.5}, "be": {"NOW": 0.0}, "being": {"NOW": 0.5}},
 "writing": {
- "signs": {"&": "and", "+": "and"},"written_together": {"cannot": ["can", "not"]}, "_doc": "How this language is written: endings split off a word, words that begin with an apostrophe and are one word, abbreviations whose full stop does not end a sentence.", "endings": ["n't", "'s", "'re", "'ve", "'ll", "'d", "'m"], "begin_with_apostrophe": ["'em", "'tis", "'twas", "'til", "'cause", "'bout", "'round"], "abbreviations": ["mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "etc", "prof", "capt", "gen", "col"]},
+ "signs": {"/": "or", "&": "and", "+": "and", "%": "percent", "$": "dollar", "€": "euro", "£": "pound", "#": "number", "°": "degree"}, "bare_ending": {"after": "s", "is": "'s"},"written_together": {"cannot": ["can", "not"]}, "_doc": "How this language is written: endings split off a word, words that begin with an apostrophe and are one word, abbreviations whose full stop does not end a sentence.", "endings": ["n't", "'s", "'re", "'ve", "'ll", "'d", "'m"], "begin_with_apostrophe": ["'em", "'tis", "'twas", "'til", "'cause", "'bout", "'round"], "abbreviations": ["mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "etc", "prof", "capt", "gen", "col"]},
 "degree": {"_doc": "What a changed form of an adjective or adverb adds: the meaning of this word (taller = tall + more).", "Cmp": "more", "Sup": "most"},
 "answers": [["yes", {"TRUE": 1}], ["no", {"NOT": 1}], ["maybe", {"MAYBE": 1}], ["not known", {"UNKNOWN": 1}]],
 "entries": {

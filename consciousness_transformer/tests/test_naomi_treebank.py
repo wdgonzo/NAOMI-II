@@ -98,3 +98,12 @@ def test_table_has_no_words():
     for r in t["rules"]:
         vocab |= {x for k in ("dep_upos", "head_upos") for x in r.get(k, [])}
     assert all(v.isupper() for v in vocab)      # only tag names, nothing lowercase / lexical
+
+
+def test_words_written_together_line_up_one_by_one():
+    from naomi.treebank import Sent, Tok, align
+    def sent(words, joined=()):
+        return Sent("", "", [Tok(i + 1, w, w, "X", "_", 0, "root") for i, w in enumerate(words)], list(joined))
+    assert align(sent(["Mr.", "Al", "va", "a", "el", "rey"], [(4, 5, "al")]), "mr . al va a el rey".split())[0] == [[1], [], [2], [3], [4], [5], [6]]
+    assert align(sent(["gon", "na", "go"], [(1, 2, "gonna")]), "going to go".split())[0] == [[1], [2], [3]]
+    assert align(sent(["a", "b"]), ["a", "c"])[0] is None
