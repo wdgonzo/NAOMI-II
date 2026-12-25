@@ -99,7 +99,6 @@ def _counts(senses: Tuple[str, ...]) -> bool:
     return any(whole in wn.synset(s).closure(lambda x: x.hypernyms()) for s in senses if not s.startswith(FN_PREFIX))
 
 
-_ROMAN = re.compile("M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")
 _NO_MARKS = "\0"
 
 
@@ -291,10 +290,8 @@ SPEAKER = "I"
 COUNTED = "x-"
 _OPEN = ("NOUN", "VERB", "ADJ", "ADV")
 _NAME = "PROPN"
-_SIGNS = "&+=%$€£@#<>~°§×÷−"
-_ALSO = {"DET": ("PRON", "NUM"), "PRON": ("DET",), "AUX": ("VERB",), "ADP": ("ADV", "SCONJ"), "SCONJ": ("ADV", "ADP", "CCONJ", "INTJ"), "ADV": ("ADJ", "INTJ"),
-         "CCONJ": ("ADV", "SCONJ", "ADP", "INTJ"), "PROPN": ("INTJ",), "PART": ("ADP", "SCONJ")}     # words of a closed class that stand alone or not
-_DASHES = "\u2013\u2014--\u2015\u2022\u00b7|/\u2026"
+_CLASSES = json.loads((CT_DIR / "data" / "word_classes.json").read_text(encoding="utf-8"))
+_SIGNS, _DASHES, _ALSO, _ROMAN = frozenset(_CLASSES["signs"]), frozenset(_CLASSES["dashes"]), _CLASSES["also"], re.compile(_CLASSES["roman"])
 POSSIBLE = 0.25                 # how much of a word's shares comes from the net that sees the form only
 OFFERED = 0.00003                 # a head with less than this share is not offered to the mind. What a word may BE is never left out: all that the wordnet has
 
