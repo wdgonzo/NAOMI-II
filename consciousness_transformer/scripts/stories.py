@@ -202,6 +202,19 @@ def usual_guess(g) -> int:
     return next((k for k, w in enumerate(g.ident) if c and w == c.most_common(1)[0][0]), 0)
 
 
+def stories_read(path: str) -> list:
+    """[(part, story)] of a file that is written story by story; one that broke off in the middle of a story gives those before it."""
+    out = []
+    if Path(path).exists():
+        with open(path, "rb") as f:
+            while True:
+                try:
+                    out.append(pickle.load(f))
+                except (EOFError, pickle.UnpicklingError):
+                    break
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--read", default="")
@@ -209,23 +222,29 @@ def main():
     ap.add_argument("--part", nargs="*", default=["dev", "train"])
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--share", default="", help="K/N: only every N-th story from the K-th on, to read on several machines; put together with --join")
-    ap.add_argument("--join", nargs="*", default=[], help="files made with --share, in one")
+    ap.add_argument("--join", nargs="*", default=[], help="the .part files made with --share, in one")
     ap.add_argument("--helpers", type=int, default=2)
     ap.add_argument("--show", default="")
     a = ap.parse_args()
     if a.read:
-        t0, got = time.time(), {}
+        t0, got, done = time.time(), {}, stories_read(a.out + ".part")
+        safe = open(a.out + ".part", "ab")
         with Pool(a.helpers) as pool:
             for part in a.part:
                 k, n = map(int, a.share.split("/")) if a.share else (0, 1)
                 todo = list(jobs(Path(a.read), part))[k::n][:a.limit or None]
-                got[part] = list(pool.imap_unordered(_read_story, todo))
+                got[part] = [x for p, x in done if p == part]
+                had = {x[0] for x in got[part]}
+                for x in pool.imap_unordered(_read_story, [j for j in todo if j[0] not in had]):
+                    got[part].append(x)
+                    pickle.dump((part, x), safe, protocol=5), safe.flush()          # a story that is read stays read, whatever happens
                 print(part, len(got[part]), "stories", sum(len(s) for _n, x, _q in got[part] for s in x.values()), "statements",
                       sum(len(q) for _n, _x, q in got[part]), f"questions {time.time() - t0:.0f}s", flush=True)
         pickle.dump(got, open(a.out, "wb"), protocol=5)
     if a.join:
-        parts = [pickle.load(open(f, "rb")) for f in a.join]
-        pickle.dump({k: sorted((x for p in parts for x in p[k]), key=lambda x: x[0]) for k in parts[0]}, open(a.out, "wb"), protocol=5)
+        all_ = {(p, x[0]): x for f in a.join for p, x in stories_read(f)}
+        pickle.dump({k: [x for (p, _n), x in sorted(all_.items()) if p == k] for k in a.part}, open(a.out, "wb"), protocol=5)
+        print(len(all_), "stories")
     if a.show:
         from naomi.mind import Grapher, answers_of
         from naomi.reader import _sense_space
