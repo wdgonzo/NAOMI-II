@@ -6,6 +6,7 @@ import pytest
 from naomi import memory as M
 from naomi.reader import Reader
 from naomi.tree import compact
+from naomi.types import KIND_NAME, Node, Tree
 
 
 @pytest.fixture(scope="module")
@@ -44,3 +45,14 @@ def test_memory_names_no_dimension():
     from naomi.reader import _sense_space
     src = inspect.getsource(M)
     assert not [a for a in _sense_space().axes if ":" not in a and len(a) > 1 and f'"{a}"' in src]
+
+
+def test_a_statement_too_long_does_not_keep_shorter_ones_out():
+    def tree(*ws):
+        top, *rest = (Node("ROOT" if i == 0 else "OBJECT", w, i, w, "NOUN", KIND_NAME) for i, w in enumerate(ws))
+        top.children = rest
+        return Tree(" ".join(ws), top)
+    m = M.Memory()
+    for ws in (["lamp", "anna"], ["lamp", "peter"], ["lamp", *(f"w{i}" for i in range(30))]):       # the longest is told last, so it is nearest
+        m.add(tree(*ws))
+    assert [s.tree.sentence for s in m.reach(tree("lamp"), room=10)] == ["lamp anna", "lamp peter"]

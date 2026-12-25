@@ -15,6 +15,7 @@ CORPUS_MAX_PARSE_SECONDS = float(os.environ.get("CORPUS_MAX_PARSE_SECONDS", "10.
 
 _LEXICONS = Path(__file__).resolve().parents[3] / "quantum_parser" / "lexicons"
 _SENT_END_CHARS = ".!?"
+_QUOTES = str.maketrans("‘’“”", "''\"\"")
 
 
 @lru_cache(maxsize=None)
@@ -57,10 +58,14 @@ def _apart(word: str, lang: str) -> tuple:
     return (word,)
 
 
+def _plain_quotes(text: str) -> str:
+    return text.translate(_QUOTES)
+
+
 def _split_raw_sentences(text: str, lang="en") -> List[str]:
     """Deterministic sentence splitter over raw (un-tokenized) prose, in one language or several."""
     short = {a for n in ([lang] if isinstance(lang, str) else lang) for a in writing(n)["abbreviations"]}
-    normalized = " ".join(text.split())
+    normalized = " ".join(_plain_quotes(text).split())
     if not normalized:
         return []
     parts: List[str] = []
@@ -77,10 +82,11 @@ def _split_raw_sentences(text: str, lang="en") -> List[str]:
                 j += 1
             i = j
             word = "".join(buf).strip()
+            stop = word.rstrip('"\'')[-1:]                          # only a full stop can belong to an abbreviation
             last_word = word.rstrip(_SENT_END_CHARS + '"\'').split(" ")[-1].lower()
             at_end = i >= n
             next_is_space = i < n and normalized[i] == " "
-            if last_word in short and not at_end:
+            if stop == "." and last_word in short and not at_end:
                 continue
             if at_end or next_is_space:
                 parts.append(word)
@@ -98,8 +104,7 @@ def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang="en") -> Li
     """Lowercase (unless ``keep_case``) + split off contractions/punctuation/quotation marks as their own tokens. ``lang``: the language, or a
     function that gives each written word its own, for a sentence in several: every word is taken apart as its language writes."""
     text = raw_sentence if keep_case else raw_sentence.lower()
-    text = text.replace("‘", "'").replace("’", "'")
-    text = text.replace("“", '"').replace("”", '"')
+    text = _plain_quotes(text)
     text = text.replace("--", " -- ")
     for ch in ".,!?;:()\"¿¡«»":
         text = text.replace(ch, f" {ch} ")

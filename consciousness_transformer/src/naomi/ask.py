@@ -26,12 +26,14 @@ class Said:
 
 
 class Naomi:
-    def __init__(self, model: str, lang="en", care: str = "normal"):
-        """``care``: what a mistake costs, a table of data/worth.json; "" says whatever is likeliest.
+    def __init__(self, model: str, lang="en", care: str = "normal", dials: Tuple[float, float] = (0.5, 0.5)):
+        """``care``: what a mistake costs, a table of data/worth.json; "" says whatever is likeliest. ``dials``: how careful and how much time,
+        0 to 1, for a mind that has learned what to make of them; ``care`` says nothing to that one.
         ``lang``: a language, or several that are all understood at once; it answers in the first."""
         self.usvs, self.lang = _sense_space(), lang
         self.mind, self.meta = Mind.load(model, self.usvs)
         self.reader, self.graph = Reader(lang=lang), Grapher(self.usvs, answers_of(languages(lang)[0]))
+        self.dials = torch.tensor([dials])
         self.memory, self.worth = Memory(), worth_of(care) if care else None
 
     def tell(self, text: str, layer: str = LAYERS[0]) -> None:
@@ -44,8 +46,10 @@ class Naomi:
     @torch.no_grad()
     def ask(self, question: str) -> Said:
         r = self.reader.read(question, known_names=self.memory.names())
+        if r.tree is None:
+            raise ValueError(f"no words in the question {question!r}")
         g = self.graph([s.tree for s in self.memory.reach(r.tree)], r.tree)
-        b, a = Batch([g], self.graph.points), self.meta["args"]
+        b, a = Batch([g], self.graph.points, dials=self.dials), self.meta["args"]
         o = self.mind(b, 1 if a["one_step"] else a["steps"], len(self.graph.answers), not a["no_writes"])
         how, p, what, stop = self.mind.answers(o, self.worth)
         last = int(stop[0])

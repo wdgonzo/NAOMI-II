@@ -91,7 +91,7 @@ def test_worlds_are_right():
             v, x = p.question.get("v"), p.question.get("x")
             told = [s for s in p.story if dict(s.fill).get("v") == v and dict(s.fill).get("x") == x]
             assert len(told) == 1 and (p.how == YES) == (told[0].frame in w.frames["act"] + w.frames["pas"])
-    assert {k for k, _h in seen} == {"things", "rules", "order", "acts", "deeds", "whom", "unclear"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
+    assert {k for k, _h in seen} == {"things", "rules", "order", "acts", "deeds", "whom", "unclear", "settled"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
 
 
 def test_new_words_are_new():
@@ -105,7 +105,7 @@ def test_a_mistake_that_costs_more_makes_it_say_less():
     from types import SimpleNamespace
     from naomi.mind import worth_of
     p = torch.tensor([[.95, 0, 0, .05], [.7, 0, 0, .3], [.4, 0, 0, .6], [.1, 0, 0, .9], [0, 0, 1., 0]])
-    o = SimpleNamespace(how=torch.log(p + 1e-9)[None], what=torch.zeros(1, 5, 3), stop=torch.ones(1, 5))
+    o = SimpleNamespace(how=torch.log(p + 1e-9)[None], what=torch.zeros(1, 5, 3), stop=torch.ones(1, 5), says=None)
     say = (lambda kind: Mind.answers(None, o, worth_of(kind))[0].tolist())
     assert say("normal") == [0, 2, 2, 3, 2]             # claims, guesses, guesses, does not know; a real "maybe" stays one
     assert say("careful") == [0, 2, 3, 3, 2]
@@ -144,3 +144,108 @@ def test_every_reading_reaches_the_loop_and_it_can_choose():
     assert len(o.ways) == 1 + len(o.redone) == 2
     for w in o.ways:
         assert torch.allclose(torch.zeros(b.n_choices).index_add(0, b.way_of, w)[b.way_of], torch.ones(len(w)), atol=1e-4)        # every word hangs somewhere, once
+
+
+def test_stories_read_after_a_break_are_found_again(tmp_path):
+    import pickle
+    from stories import stories_read
+    f = tmp_path / "x.part"
+    f.write_bytes(pickle.dumps(("train", ("one",)), protocol=5) + pickle.dumps(("train", ("broken off", "x" * 200)), protocol=5)[:-50])
+    assert [x[0] for _p, x in stories_read(str(f), mend=True)] == ["one"]
+    with open(f, "ab") as g:
+        pickle.dump(("train", ("two",)), g, protocol=5)
+    assert [x[0] for _p, x in stories_read(str(f))] == ["one", "two"]
+
+
+def test_a_word_of_many_shares_is_compared_as_few_points():
+    """All points are compared with all: the exact shares of its parts of speech must not make every single word of a story its own."""
+    from naomi.mind import Grapher, answers_of
+    from naomi.reader import make_node
+    g = Grapher(_sense_space(), answers_of("en"))
+    noun, verb = (make_node("OBJECT", "watch", 1, p, strict_pos=True) for p in ("NOUN", "VERB"))
+    seen = set()
+    for k in range(200):
+        noun.also = [(0.001 + 0.002 * k, verb.lemma, list(verb.senses))]
+        rows, share, mixed = g.meaning(noun)
+        assert len(rows) == len(noun.senses) + len(verb.senses) and abs(sum(share) - 1) < 1e-6
+        assert abs(sum(share[len(noun.senses):]) - noun.also[0][0]) < 1e-6          # what it is given to choose from is exact
+        seen.add(mixed)
+    assert len(seen) == 3 and 0 not in seen
+    noun.senses, noun.form = [], {"BEFORE": 1.0}        # unknown as a noun, in a form that says something: what else it may be stays
+    assert len(g.meaning(noun)[0]) == 1 + len(verb.senses)
+
+
+def test_the_model_kept_is_not_the_most_silent():
+    from train_mind import chosen
+    silent, tries = ({"pick": {"right": .8, "word": .7}, "pick stories": {"right": r, "word": w}} for r, w in ((.33, .05), (.25, .30)))
+    assert chosen(tries) > chosen(silent)
+
+
+def test_a_story_says_the_same_of_a_thing_all_through():
+    from puzzles import Words, data, make, text_of
+    rng, w, likes = random.Random(2), Words(), "|".join(data()["dress"]["nouns"]["x"])
+    for _ in range(1500):
+        said = [text_of(s) for s in make(rng, w).story]
+        like = {}
+        for a, x in re.findall(rf"\b({likes}) (\w+)", " ".join(said)):
+            assert like.setdefault(x, a) == a, said
+        assert not any(re.match(r"((Then|Later|Afterwards|After that) )?(her|him)\b", s, re.I) for s in said), said
+
+
+def test_what_the_question_says_is_no_answer():
+    from naomi.reader import make_node
+    from naomi.types import Tree
+    from stories import not_said
+    q = make_node("ROOT", "pretended", 0, "VERB")
+    q.children = [make_node("SUBJECT", "queen", 1, "NOUN")]
+    assert not_said(Tree("", q), ["pretend", "ill"]) == ["ill"] and not_said(Tree("", q), ["queen"]) == []
+
+
+def test_a_word_of_a_puzzle_may_be_all_that_it_may_be(made):
+    from naomi.tree import walk
+    from puzzles import Who, say, Draw
+    mk, _items = made
+    t = mk.read(say(Draw(mk.words["train"], random.Random(1)), "alsodoes", A=Who("Anna", True), r="paints", z="hammer"))
+    it = next(n for n, _d, _p in walk(t.root) if n.lemma == "hammer")
+    assert it.also and sum(p for p, *_ in it.also) < 0.5
+
+
+def test_dials_are_told_to_it_and_can_be_learned(made):
+    """It begins by saying the likeliest. Paid by the dials, it learns to say less where a mistake costs more, with one set of weights."""
+    from naomi.mind import function_axes, worth_of
+    mk, items = made
+    u, W = _sense_space(), torch.stack([worth_of("bold"), worth_of("careful")])
+    torch.manual_seed(0)
+    m = Mind(len(u.axes), function_axes(u), width=32, heads=4, thoughts=2, carry=False, once=True, back=2, dials=True)
+    gs = [g for _p, g in items]
+    for g in gs:
+        g.guess = g.how == 3 or g.how == 0 and g.what is not None
+    b = Batch(gs, mk.graph.points, dials=torch.rand(len(gs), 2))
+    o = m(b, 4, 4)
+    assert torch.allclose(o.says.exp(), o.how.exp(), atol=1e-4)
+    m.loss(o, b, honest=(0, 3), worth=W)[0].backward()
+    assert m.dial.weight.grad.abs().sum() > 0 and m.dare[2].weight.grad.abs().sum() > 0
+    m.eval()
+    assert torch.allclose(m(b, 4, 4).stop.sum(0), torch.ones(len(gs)), atol=1e-5)
+
+    # what it says alone, on made-up beliefs (its word right with chance p, else not)
+    opt, keys, me = torch.optim.Adam(m.dare.parameters(), 1e-2), torch.randn(1, 4, 32), torch.zeros(1, 32)
+
+    def says(p, care):
+        from types import SimpleNamespace
+        n, belief = len(p), torch.stack([p, torch.zeros_like(p), torch.zeros_like(p), 1 - p], -1)
+        return belief, m.dares(me.expand(n, -1), keys.expand(n, -1, -1), torch.log(belief + 1e-4), SimpleNamespace(dials=torch.stack([care, care * 0], -1))).exp()
+    for _ in range(300):
+        p, c = torch.rand(512), torch.rand(512)
+        belief, said = says(p, c)
+        pay = torch.einsum("bas,bs->ba", W[0] + c[:, None, None] * (W[1] - W[0]), belief)
+        loss = -(said * pay).sum(-1).mean()
+        opt.zero_grad(), loss.backward(), opt.step()
+    p = torch.linspace(0.02, 0.98, 49)
+    speaks = [float((says(p, torch.full((49,), c))[1].argmax(-1) != 3).float().mean()) for c in (0.0, 0.5, 1.0)]
+    claims = [float((says(p, torch.full((49,), c))[1].argmax(-1) == 0).float().mean()) for c in (0.0, 0.5, 1.0)]
+    assert speaks[0] > speaks[1] > speaks[2] and claims[0] > claims[1] > claims[2]
+    with torch.no_grad():
+        belief, said = says(p, torch.full((49,), 0.8))
+        pay = torch.einsum("as,bs->ba", W[0] + 0.8 * (W[1] - W[0]), belief)
+        assert float((pay.max(-1).values - pay.gather(1, said.argmax(-1, keepdim=True))[:, 0]).mean()) < 0.05        # nearly what a table would do
