@@ -209,11 +209,12 @@ def words_of(sentence: str, lang: str = "en", known_names=()) -> List[Word]:
 @lru_cache(maxsize=None)
 def grammar_table(lang: str) -> np.ndarray:
     """[head tag, dependent tag, side, relation]: 1 where the grammar file of the language allows it, 0.5 where it does so for
-    some subtypes only, 0 where it has no such rule. A language without a grammar file of ours ("x-turkish") has a table counted from its
-    treebank (scripts/count_grammars.py)."""
-    if lang.startswith(COUNTED):
-        return counted_tables()[lang[len(COUNTED):]]
-    v = build_grammar_validator(load_grammar(REPO / "quantum_parser" / "grammars" / f"{language(lang)['grammar']}.json"))
+    some subtypes only, 0 where it has no such rule. A language without a grammar file of ours ("x-turkish", or one whose language file
+    names such a table) has a table counted from its treebank (scripts/count_grammars.py)."""
+    name = lang if lang.startswith(COUNTED) else language(lang)["grammar"]
+    if name.startswith(COUNTED):
+        return counted_tables()[name[len(COUNTED):]]
+    v = build_grammar_validator(load_grammar(REPO / "quantum_parser" / "grammars" / f"{name}.json"))
     g = np.zeros((len(TAGS), len(TAGS), 2, len(RELATIONS)), dtype=np.float32)
     side, rel = {BEFORE: 0, AFTER: 1}, {r: i for i, r in enumerate(RELATIONS)}
     for edges, value in ((v.subtyped_edges, 0.5), (v.allowed_edges, 1.0)):
@@ -238,9 +239,8 @@ def counted_tables() -> Dict[str, np.ndarray]:
 def counted_name(lang: str) -> str:
     """The name of the language's counted grammar table, for the net that sees the form only: a table counted from use has the links that
     people really make, where the grammar file written by hand lacks some (it has .77 of the Spanish ones)."""
-    if lang.startswith(COUNTED):
-        return lang
-    return COUNTED + language(lang)["grammar"].split("_")[0]
+    name = lang if lang.startswith(COUNTED) else language(lang)["grammar"]
+    return name if name.startswith(COUNTED) else COUNTED + name.split("_")[0]
 
 
 def order_facts(g: np.ndarray) -> np.ndarray:

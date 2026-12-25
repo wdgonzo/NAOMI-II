@@ -61,7 +61,7 @@ _FUNCTION_POS_TAGS = frozenset({
 
 LEXICON_DIR = DEFAULT_LEXICON_DIR
 EXT_AXES_FILE = "ext_axes.json"
-DEFAULT_LEXICON_LANGS: Tuple[str, ...] = ("en", "es")
+DEFAULT_LEXICON_LANGS: Tuple[str, ...] = tuple(sorted(p.stem for p in LEXICON_DIR.glob("*.json")))      # every language file
 _LEXICON_CACHE: Dict[str, Dict] = {}
 
 
@@ -210,7 +210,7 @@ class USVS:
         wn_pos_set = frozenset(wn_pos) if wn_pos else None
         is_function = pos_hint in _FUNCTION_POS_TAGS
 
-        raw = self.senses_of(w)
+        raw = [s for s in self.senses_of(w) if not s.startswith("fn.") or s.startswith(f"fn.{lang}.")]      # no other language's word
         if raw:
             ordered = _pos_priority_sort(raw, wn_pos_set)
             if is_function or wn_pos_set is None:

@@ -531,9 +531,10 @@ def _norm(s: str) -> str:
     return "".join(s.lower().translate(_Q).split())
 
 
-def ud_units(sent: Sent, apart: bool = False) -> List[Tuple[str, List[int]]]:
+def ud_units(sent: Sent, apart: bool = False, read: str = "") -> List[Tuple[str, List[int]]]:
     """[(surface, [word ids])]: a multi-word token whose word forms do not concatenate to its surface stays one unit, or with ``apart``
-    is given by its words, as a reader has it that splits them."""
+    is given by its words, as a reader has it that splits them. With ``read`` (the reader's characters) that is decided one by one:
+    a reader may split some and not others."""
     mw = {a: (b, f) for a, b, f in sent.mwts}
     out, i, toks = [], 0, sent.toks
     while i < len(toks):
@@ -541,7 +542,8 @@ def ud_units(sent: Sent, apart: bool = False) -> List[Tuple[str, List[int]]]:
         if t.id in mw:
             b, f = mw[t.id]
             part = [x for x in toks if t.id <= x.id <= b]
-            if apart or _norm("".join(x.form for x in part)) == _norm(f):
+            split = apart or bool(read) and not read.startswith(_norm(f), sum(len(_norm(s)) for s, _ in out))
+            if split or _norm("".join(x.form for x in part)) == _norm(f):
                 out += [(x.form, [x.id]) for x in part]
             else:
                 out.append((f, [x.id for x in part]))
@@ -558,8 +560,8 @@ ALIGN_FAIL, ALIGN_OK, ALIGN_MASKED = "stream", "ok", "ok_masked"
 def align(sent: Sent, ptoks: Sequence[str]):
     """-> (groups, status); groups[p] = treebank word ids that project token p consists of (empty = masked)."""
     ps = "".join(_norm(t) for t in ptoks)
-    for apart in (False, True):
-        units = ud_units(sent, apart)
+    for apart, read in ((False, ""), (True, ""), (False, ps)):
+        units = ud_units(sent, apart, read)
         us = "".join(_norm(s) for s, _ in units)
         if us == ps:
             break

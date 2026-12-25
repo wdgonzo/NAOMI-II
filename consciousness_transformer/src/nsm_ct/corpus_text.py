@@ -21,7 +21,7 @@ _SENT_END_CHARS = ".!?"
 def writing(lang: str = "en") -> dict:
     with open(_LEXICONS / f"{lang}.json", encoding="utf-8") as f:
         w = json.load(f).get("writing", {})
-    return {**{k: frozenset(w.get(k, ())) for k in ("endings", "begin_with_apostrophe", "abbreviations")},
+    return {**{k: frozenset(w.get(k, ())) for k in ("endings", "beginnings", "begin_with_apostrophe", "abbreviations")},
             "written_together": w.get("written_together", {}), "joined": w.get("joined")}
 
 
@@ -117,16 +117,22 @@ def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang: str = "en"
             word, quoted = word[:-1], False
         tail: List[str] = []
         while True:                                             # "wouldn't've"
-            end = next((e for e in how["endings"] if word.lower().endswith(e) and len(word) > len(e)), None)
-            if end is None:
+            end = max((e for e in how["endings"] if word.lower().endswith(e) and len(word) > len(e)), key=len, default=None)
+            if end is None or word.lower() in how["begin_with_apostrophe"]:
                 break
             word, tail = word[:-len(end)], [word[-len(end):]] + tail
+        head: List[str] = []
+        while word.lower() not in how["begin_with_apostrophe"]:  # elided words written onto the next one
+            start = max((b for b in how["beginnings"] if word.lower().startswith(b) and len(word) > len(b)), key=len, default=None)
+            if start is None:
+                break
+            word, head = word[len(start):], head + [word[:len(start)]]
         parts = _apart(word.lower(), lang)
         if len(parts) == 1:
             parts = [word]
         elif word[:1].isupper():
             parts = [parts[0][:1].upper() + parts[0][1:], *parts[1:]]
-        out += [*parts, *tail] + (["'"] if closes else [])
+        out += [*head, *parts, *tail] + (["'"] if closes else [])
     return out
 
 
