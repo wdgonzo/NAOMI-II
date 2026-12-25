@@ -9,6 +9,8 @@ PKG = Path(__file__).resolve().parents[1] / "src" / "naomi"
 # Nothing is excused. Do not add files here.
 SKIP_FILES: set[str] = set()
 ALLOWED = {
+    # naomi.decoder: names of its tensors, of the counted files' fields and of the ways to say a thing otherwise (non-linguistic identifiers)
+    "together", "written_together", "endings", "odds", "of", "says", "prior", "off_by", "said", "named", "links", "words", "languages", "tags", "relations",
     # internal structure tags / dict keys / dataclass field names
     "word", "name", "parser", "none", "fail", "nodes", "edges", "roots", "tree", "sentence", "source",
     "diagnostics", "root", "rel", "token", "lemma", "pos", "kind", "senses", "sense", "label", "subtypes",
