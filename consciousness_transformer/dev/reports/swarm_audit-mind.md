@@ -65,3 +65,18 @@ With true chances a table is already the best rule, so learning can only match i
 
 ## Not from here
 Two tests of the USVS schema fail in worktrees: the committed `data/usvs/usvs_meta.json` is of version 3 (17,334 axes), while `usvs.npz` is of version 4 (32,576). In the main worktree the file is marked "assume unchanged", which hides it. The loader takes the names from the npz and warns, so results stand, but a fresh clone has the old file.
+
+## Does it choose better than the encoder? (`scripts/marked.py`, rewritten)
+`--read` writes paragraphs with what people marked: place, relation and part of speech from treebanks, meaning from SemCor. `--check MODEL` lets a mind read each paragraph without a question and compares its last choice with the encoder's likeliest one, word by word, wherever the marked reading is one of several. It says in how many they differ and who is right there, how likely that is by chance, and in how many documents the mind is better. A place counts with the weight of all its relations together.
+
+Tried on three GUM test documents, three of AnCora and two of SemCor, with a mind that had eight training steps, so only the encoder's numbers mean anything: GUM place .854 (2,305 words; .681 of the 968 where its first is below .9), relation .827, part of speech .938; SemCor meaning .537 (1,739 words). AnCora gave only 60 words. The mind changed 2 parts of speech and 13 meanings, none for the better.
+
+- **Dials and `--back` get in each other's way.** With dials a mind stops, in use, once it has more likely stopped than not. By the usual rate of stopping (.25 a step) that is step 3, before `--back 4` comes. The tried mind never went back. Use `--back 2`, and look at the line "it went back to".
+- SemCor is no fair ground: how common a meaning is was counted on that very text, for the encoder's order and the mind's start alike.
+- `marked.py` and `train_trees.py --part` took every AnCora sentence for a document of its own ("-s12"). Mended; without it, halves would have shared documents.
+
+**Is there a sound way to train choosing? Yes, two.**
+1. *Now, without a GPU:* files no encoder learned from: the dev parts of the four treebanks, EWT and GSD test, and LinES, ParTUT, PUD and GUMReddit. The dev parts helped to choose the encoder, which is a small debt. PUD, LinES and ParTUT are marked in slightly other ways. GUM and AnCora test stay for the check.
+2. *More text:* two encoders, each trained from nothing without one half (`--part 0/2`, `1/2`), each reading the half it has not seen (`marked.py --only`). Both nets must be new; to go on from the one in use would bring back what it has seen. Such encoders are weaker, so the mind learns on more mistakes than it will meet; five parts instead of two would lessen that and cost five trainings. The counted word lists still come from all the text, a small leak.
+
+Then `train_mind.py --marked FILE` mixes the paragraphs in with the stories (checked: six steps on six paragraphs, loss 2.33 to 2.18). Begin with 1. An earlier trial on 5,827 sentences learned them by heart, so judge by the documents kept apart.

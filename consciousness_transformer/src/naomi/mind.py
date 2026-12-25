@@ -143,6 +143,7 @@ class Graph:
     edges: Optional[np.ndarray] = None
     of: Optional[np.ndarray] = None
     weight: Optional[np.ndarray] = None
+    meant: Optional[np.ndarray] = None      # [all meanings] the same for what a word means
     right: Optional[np.ndarray] = None      # [readings] while training, where people marked the right one: 1 for it
 
 
@@ -261,7 +262,9 @@ class Batch:
         self.way_weight = to(np.concatenate([g.weight for g in gs]).astype(np.float32))
         self.way_right = to(np.concatenate([g.right if g.right is not None else np.zeros(len(g.of), dtype=np.float32) for g in gs]).astype(np.float32))
         self.marked = torch.zeros(self.n_choices, device=device).index_add(0, self.way_of, self.way_right) > 0
-        self.asks_reading = bool(self.marked.any())
+        self.meant = to(np.concatenate([g.meant if g.meant is not None else np.zeros(len(g.share), dtype=np.float32) for g in gs]).astype(np.float32))
+        self.told = torch.zeros(B * N, device=device).index_add(0, self.whose, self.meant) > 0
+        self.asks_reading = bool(self.marked.any() or self.told.any())
         up = parent[:, :, None] == torch.arange(N, device=device)
         some = (stmt[:, :, None] >= 0) & (stmt[:, None, :] >= 0)
         same = (lambda x: (x[:, :, None] == x[:, None, :]) & (x[:, :, None] >= 0))
@@ -348,6 +351,7 @@ class Out:
     parts: torch.Tensor         # [T, B, thoughts, PARTS, N+T] what each thought points at
     tone: torch.Tensor          # [T, B, thoughts, function-word dimensions] each thought's own values
     ways: Sequence = ()         # after each time it read: how far it chose each reading [readings]
+    means: Sequence = ()        # the same for what each word means [all meanings]
     redone: Sequence = ()       # how far it went back, each time that it could [B]
     says: Optional[torch.Tensor] = None     # [T, B, answers] what it says, given what it holds to be so and the dials: log-probability
 
@@ -520,7 +524,7 @@ class Mind(nn.Module):
             return way, share, before, kept, self.norm(x), here
         nothing = self.thought.new_zeros(B, 0, self.thought.shape[0])
         way, share, x0, kept, z, here = read(b.way_weight, b.share, nothing, None, torch.ones(B, device=dev))
-        going, outs, thoughts, pointed, ways, redone, says = torch.ones(B, device=dev), [], nothing, [], [way], [], []
+        going, outs, thoughts, pointed, ways, means, redone, says = torch.ones(B, device=dev), [], nothing, [], [way], [share], [], []
         me, part_k = z[:, 0], self.part_k(z)
         how_k, what_k = self.how_k(z[:, 1:1 + answers]), self.what_k(z[:, :N])
         for t in range(steps):
@@ -552,7 +556,7 @@ class Mind(nn.Module):
                 redone.append(far)
                 if self.training or bool((far > 0.02).any()):
                     way, share, x0, kept, z, here = read(way, share, thoughts, torch.cat(pointed, 1), far)
-                    ways.append(way)
+                    ways.append(way), means.append(share)
                     me, part_k = z[:, 0], self.part_k(z)
                     how_k, what_k = self.how_k(z[:, 1:1 + answers]), self.what_k(z[:, :N])
                     continue
@@ -565,7 +569,7 @@ class Mind(nn.Module):
                 y = layer.look(y, kept[i], rows, here)
             z = self.norm(y)
             me, x0, part_k = z[:, 0], torch.cat([x0, new], 1), torch.cat([part_k, self.part_k(z[:, 1:])], 1)
-        return Out(*(torch.stack(c) for c in zip(*outs)), ways=ways, redone=redone, says=torch.stack(says) if says else None)
+        return Out(*(torch.stack(c) for c in zip(*outs)), ways=ways, means=means, redone=redone, says=torch.stack(says) if says else None)
 
     def loss(self, o: Out, b: Batch, thrift: float = 0.01, usual_stop: float = 0.25, honest: Optional[Tuple[int, int]] = None,
              worth: Optional[torch.Tensor] = None, haste: float = 0.1) -> Tuple[torch.Tensor, torch.Tensor]:
@@ -595,8 +599,10 @@ class Mind(nn.Module):
         if o.says is not None:
             extra = extra + haste * ((1 - b.dials[:, 1]) * (o.stop * t[:, None]).sum(0)).mean()
         if b.asks_reading:              # where people marked how a statement is to be read
-            mass = [torch.zeros(b.n_choices, device=w.device).index_add(0, b.way_of, w.float() * b.way_right)[b.marked] for w in o.ways]
-            extra = extra - 3.0 * sum(torch.log(m + 1e-6).mean() for m in mass) / max(1, len(mass))
+            for chosen, right, of, at in ((o.ways, b.way_right, b.way_of, b.marked), (o.means, b.meant, b.whose, b.told)):
+                if at.any():
+                    mass = [torch.zeros(len(at), device=w.device).index_add(0, of, w.float() * right)[at] for w in chosen]
+                    extra = extra - 3.0 * sum(torch.log(m + 1e-6).mean() for m in mass) / max(1, len(mass))
         return ((how + what) * o.stop).sum(0)[b.how >= 0].sum() / max(1, len(b.how)) + extra, (how + what).mean(1).detach()
 
     @torch.no_grad()
