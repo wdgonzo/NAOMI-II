@@ -430,6 +430,11 @@ class Words:
         return [_placed(f"{NEW}{lang}.{word.token}.{option.tag}", self.of(lang).about["open"].get(option.tag, {}), 0.0)]
 
 
+def is_open(senses: Sequence[str]) -> bool:
+    """Whether nobody has said yet what a word means: it has no meaning, or only one that is open."""
+    return all(s.startswith(NEW) and not _TOLD.get(s, 0.0) for s in senses)
+
+
 def class_of(sense: Optional[str]) -> str:
     """The part of speech that a learned or open meaning belongs to; "" for a given one."""
     return next(x for x in reversed(sense.rpartition(":")[0].split(".")) if not x.isdigit()) if sense and sense.startswith(NEW) else ""

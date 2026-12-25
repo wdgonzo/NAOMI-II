@@ -79,6 +79,11 @@ class Words:
         self.things, self.places, self.states = cut(d["things"]), cut(d["places"]), cut(d["states"])
         self.kinds, self.acts, self.doings, self.compare = cut(d["kinds"]), cut(d["acts"]), cut(d["doings"]), cut(d["compare"])
         self.deeds = cut(d.get("deeds", []))
+        there = ROOT / "data" / "puzzles" / f"meant_{lang}.json"           # words tied by nothing but what they mean (scripts/build_meant.py)
+        tied = json.loads(there.read_text(encoding="utf-8")) if there.exists() else {"kinds": {}, "same": [], "opposite": []}
+        old, names = set(sum((x[i::4] for x in [sorted(tied["kinds"])] for i in range(3)), [])), sorted(tied["kinds"])
+        self.under = {k: cut(tied["kinds"][k]) if k in old else tied["kinds"][k] for k in names if part != "train" or k in old}       # some kinds, and some of each, never in training
+        self.same, self.opposite = cut(tied["same"]), cut(tied["opposite"])
         self.abilities, self.dress = cut(d.get("abilities", [])), d.get("dress")
         self.things_can_act = [Who(w) for w in self.things]
 
@@ -204,6 +209,8 @@ def things_and_places(d: Draw, n: int):
     if not out:
         return None
     qs = []
+    z, p = d.one(d.w.things), rng.choice(ps)            # a thing that nobody spoke of
+    qs += [(say(d, "q_have", A=p, x=z), MAYBE, 0), (say(d, "q_whohas", x=z), UNKNOWN, 0), (say(d, "q_wherex", x=z), UNKNOWN, 0)]
     for x in xs:
         for p in ps:
             qs.append((say(d, "q_have", A=p, x=x), YES if has[x] == p else MAYBE if has[x] is None and p in may[x] else NO, touched.get(x, 0)))
@@ -301,6 +308,77 @@ def kinds_and_rules(d: Draw, n: int):
     return out, qs
 
 
+@lru_cache(maxsize=None)
+def is_kind_of(x: str, k: str) -> bool:
+    from nltk.corpus import wordnet as wn
+    top = wn.synsets(k, "n")[0]
+    s = wn.synsets(x, "n")[0]
+    return s == top or top in s.closure(lambda y: y.hypernyms())
+
+
+def meant(d: Draw, n: int):
+    """What only the meaning of the words tells: a dog is an animal, a car is an automobile, what is hot is not cold, and a big dog and a
+    small dog are two. Whatever is not said and does not follow is open."""
+    rng, w = d.rng, d.w
+    if not w.under:
+        return None
+    out, qs = [], []
+    ps, turn = [d.who() for _ in range(4)], rng.random()
+    if turn < 0.55:                             # who did it to what kind of thing
+        v, u, p = d.one(w.acts, lambda x: x[0])
+        f, did = {"v": v, "u": u, "w": p}, []
+        for a in ps[:rng.randint(2, 3)]:
+            k = rng.choice(list(w.under))
+            x = d.one([y for y in w.under[k]])
+            how = rng.choice(["act", "act", "pas", "actk", "notact", "notactk"])
+            out.append(say(d, how, A=a, **f, **({"k": k} if how.endswith("k") else {"x": x})))
+            did.append((a, how, k, x))
+        for a, how, k, x in did:
+            said, no = k if how.endswith("k") else x, how.startswith("not")
+            kinds = [k] + rng.sample([y for y in w.under if y != k], min(3, len(w.under) - 1))
+            for y in kinds:
+                up = is_kind_of(said, y)
+                qs += [(say(d, "q_didk", A=a, k=y, **f), (MAYBE if said != y else NO) if no else YES if up else MAYBE, 1)] * (2 if y == k else 1)
+                them = [b for b, h, kk, xx in did if not h.startswith("not") and is_kind_of(kk if h.endswith("k") else xx, y)]
+                if len(them) < 2:
+                    qs.append((say(d, "q_whodidk", k=y, **f), them[0] if them else UNKNOWN, 1))
+            for y in {x, rng.choice(w.under[rng.choice(list(w.under))])}:
+                sure = NO if no and is_kind_of(y, said) else YES if not no and is_kind_of(said, y) else MAYBE
+                qs.append((say(d, "q_did", A=a, x=y, **f), sure, 1))
+    elif turn < 0.7:                            # the same in another word
+        pairs = [d.one(w.same, lambda x: x[0]) for _ in range(2)]
+        v, u, p = d.one(w.acts, lambda x: x[0])
+        f = {"v": v, "u": u, "w": p}
+        for a, (x, y) in zip(ps, pairs):
+            x, y = rng.sample((x, y), 2)
+            how = rng.choice(["act", "act", "pas", "notact"])
+            out.append(say(d, how, A=a, x=x, **f))
+            qs.append((say(d, "q_did", A=a, x=y, **f), NO if how == "notact" else YES, 1))
+            qs.append((say(d, "q_whodid", x=y, **f), UNKNOWN if how == "notact" else a, 1))
+            other = next(q for q in pairs if x not in q)
+            if not any(is_kind_of(p, q) or is_kind_of(q, p) for p in (x, y) for q in other):
+                qs.append((say(d, "q_did", A=a, x=rng.choice(other), **f), MAYBE, 1))
+    else:                                       # what it is like, and which of two
+        x = d.one(w.things)
+        j, i = rng.sample(d.one(w.opposite, lambda y: y[0]), 2)
+        m = d.one(w.opposite, lambda y: y[0])
+        if turn < 0.85:
+            out.append(say(d, "thej", x=x, j=j))
+            qs += [(say(d, "q_thej", x=x, j=j), YES, 1), (say(d, "q_thej", x=x, j=i), NO, 1), (say(d, "q_thej", x=x, j=rng.choice(m)), MAYBE, 1)]
+            z = d.one(w.things)
+            qs.append((say(d, "q_thej", x=z, j=j), MAYBE, 1))
+            if rng.random() < 0.5:
+                out.append(say(d, "thej", x=z, j=m[0]))
+        else:
+            a, b = ps[:2]
+            out += [say(d, "hasj", A=a, j=j, x=x), say(d, "hasj", A=b, j=i, x=x)]
+            rng.shuffle(out)
+            qs += [(say(d, "q_whohasj", j=j, x=x), a, 1), (say(d, "q_whohasj", j=i, x=x), b, 1), (say(d, "q_whohasj", j=m[0], x=x), UNKNOWN, 1),
+                   (say(d, "q_hasj", A=a, j=j, x=x), YES, 1), (say(d, "q_hasj", A=a, j=i, x=x), MAYBE, 1), (say(d, "q_hasj", A=ps[2], j=i, x=x), MAYBE, 1)]
+    rng.shuffle(out)
+    return out, qs
+
+
 def order(d: Draw, n: int):
     """What came before what, or who is more than whom, told in pieces. Two chains of the same length, joined or not: who stands at
     an end, or was told of once, does not give the answer away."""
@@ -352,6 +430,8 @@ def acts(d: Draw, n: int):
         out.append(say(d, how, **fill, **f))
         say_of = {"act": YES, "pas": YES, "notact": NO, "mayact": MAYBE, "said": MAYBE, "nobody": NO, "everybody": YES}[how]
         qs.append((say(d, "q_did", A=a, **f), say_of, 1))
+        z = {**f, "x": d.one(d.w.things)}               # nobody spoke of this one
+        qs += [(say(d, "q_did", A=a, **z), MAYBE, 0), (say(d, "q_whodid", **z), UNKNOWN, 0)]
         if how not in ("nobody", "everybody"):
             qs.append((say(d, "q_did", A=c, **f), MAYBE, 1))
         if how != "everybody":
@@ -516,7 +596,8 @@ def answer(a) -> Tuple[int, Tuple[str, ...]]:
     return how, tuple(sorted(w.word if isinstance(w, Who) else w for w in what))
 
 
-WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds, "whom": whom, "unclear": unclear, "settled": settled}
+WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds, "whom": whom, "unclear": unclear, "settled": settled, "meant": meant}
+OFTEN = [*WORLDS, "meant", "meant", "order"]         # so that meaning is worth knowing; and before and after had been forgotten
 
 
 LEANS = re.compile(r"\b(it|him|her)\b", re.I)          # stands for something in the sentence before
@@ -557,7 +638,7 @@ def make(rng: random.Random, words: Words, size: Tuple[int, int] = (1, 4), world
         try:
             d = Draw(words, rng)
             names = [only] if only else []
-            names += [rng.choice(list(WORLDS)) for _ in range(rng.randint(*worlds) - len(names))]
+            names += [rng.choice(OFTEN) for _ in range(rng.randint(*worlds) - len(names))]
             got = []
             for w in names:
                 n = rng.randint(*size)

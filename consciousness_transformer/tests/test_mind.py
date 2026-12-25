@@ -29,7 +29,7 @@ def test_no_dimension_is_named_in_the_loop():
 
 def test_the_loop_imports_no_rules():
     src = (ROOT / "src" / "naomi" / "mind.py").read_text()
-    assert set(re.findall(r"^\s*from \.(\w+) import", src, re.M)) <= {"tree", "types", "memory"}
+    assert set(re.findall(r"^\s*from \.(\w+) import", src, re.M)) <= {"tree", "types", "memory", "words"}
 
 
 @pytest.fixture(scope="module")
@@ -90,8 +90,8 @@ def test_worlds_are_right():
         if p.kind == "acts" and p.question.frame.startswith("Who"):
             v, x = p.question.get("v"), p.question.get("x")
             told = [s for s in p.story if dict(s.fill).get("v") == v and dict(s.fill).get("x") == x]
-            assert len(told) == 1 and (p.how == YES) == (told[0].frame in w.frames["act"] + w.frames["pas"])
-    assert {k for k, _h in seen} == {"things", "rules", "order", "acts", "deeds", "whom", "unclear", "settled"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
+            assert len(told) == 1 and (p.how == YES) == (told[0].frame in w.frames["act"] + w.frames["pas"]) or not told and p.how == UNKNOWN
+    assert {k for k, _h in seen} == {"things", "rules", "order", "acts", "deeds", "whom", "unclear", "settled", "meant"} and {h for _k, h in seen} == {YES, NO, MAYBE, UNKNOWN}
 
 
 def test_new_words_are_new():
@@ -292,3 +292,24 @@ def test_a_question_alone_is_answered_as_in_company(made):
         together = m(Batch(gs, mk.graph.points), 5, 4).how
         for i, g in enumerate(gs):
             assert torch.allclose(m(Batch([g], mk.graph.points), 5, 4).how[:, 0], together[:, i], atol=1e-3)
+
+
+def test_only_names_and_unknown_words_are_told_apart_by_what_they_are_called():
+    from naomi.mind import Grapher, answers_of
+    from naomi.reader import Reader
+    rd = Reader()
+    g = Grapher(_sense_space(), answers_of("en"))([rd.read("Anna saw the dog and a glorp.").tree], rd.read("Did Anna see the dog and a glorp?").tree)
+    at = (lambda w: [int(i) for i, x in zip(g.ident, g.words) if x == w])
+    assert at("dog") == [-1, -1] and at("see") == [-1, -1]
+    for w in ("anna", "glorp"):
+        assert len(at(w)) == 2 and at(w)[0] == at(w)[1] >= 0
+
+
+def test_no_answer_is_the_better_bet_for_any_form_of_question(made):
+    from collections import Counter, defaultdict
+    from train_mind import USUAL
+    mk, _items = made
+    had = defaultdict(Counter)
+    for p, _g in mk.many(300, 8, **USUAL):
+        had[p.question.frame][p.how] += 1
+    assert sum(max(c.values()) for c in had.values()) < 0.5 * 300               # .38 of 20,000; more of a few, where some answers were not met yet

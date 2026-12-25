@@ -56,3 +56,13 @@ def test_a_statement_too_long_does_not_keep_shorter_ones_out():
     for ws in (["lamp", "anna"], ["lamp", "peter"], ["lamp", *(f"w{i}" for i in range(30))]):       # the longest is told last, so it is nearest
         m.add(tree(*ws))
     assert [s.tree.sentence for s in m.reach(tree("lamp"), room=10)] == ["lamp anna", "lamp peter"]
+
+
+def test_it_is_found_by_what_it_means_in_any_language():
+    en, es, m = Reader(lang="en"), Reader(lang="es"), M.Memory()
+    for w in ("Anna", "Tom", "Mary", "Peter"):
+        for x in ("lamp", "book", "hat", "table"):
+            m.add(en.read(f"{w} has a {x}.").tree)
+    for t, rd in (("The puppy is brown.", en), ("El perro es viejo.", es)):
+        m.add(rd.read(t).tree, source=t)
+    assert {"The puppy is brown.", "El perro es viejo."} <= {s.source for s in m.reach(en.read("What color is the dog?").tree, room=30)}

@@ -22,8 +22,9 @@ from torch.utils.checkpoint import checkpoint
 
 from .tree import walk
 from .types import KIND_NAME, Node, Tree
+from .words import is_open
 
-LINKS = ("head", "dependent", "sibling", "same_statement", "same_word", "earlier", "later", "close", "within", "around")
+LINKS = ("head", "dependent", "sibling", "same_statement", "same_name", "earlier", "later", "close", "within", "around")
 PARTS = 5                       # a thought: a head and up to four parts
 RELATIONS = ("ROOT", "SUBJECT", "OBJECT", "INDIRECT_OBJECT", "COMPLEMENT", "MODIFICATION", "DESCRIPTION", "SPECIFICATION", "PREPOSITION",
              "SUBORDINATION", "COORDINATION", "APPOSITION", "UNATTACHED")
@@ -135,7 +136,7 @@ class Graph:
     asked: np.ndarray           # [N] 1 for the words of the question
     parent: np.ndarray
     stmt: np.ndarray            # [N] which statement, -1 for none
-    ident: np.ndarray           # [N] the same number for the same word, -1 for none
+    ident: np.ndarray           # [N] the same number for the same name, and for the same word that nobody has explained yet; -1 for all that means something
     words: List[str]
     nodes: List[Optional[Node]] = field(default_factory=list)       # [N] the word itself, as it stands in its tree: what is written about it goes by its spelling
     how: int = -1               # the right answer, while training
@@ -206,7 +207,7 @@ class Grapher:
                 m, share, mixed = self.meaning(n)
                 up[k] = (pos[id(p)] if p is not None else -1, REL_ID.get(n.rel, 0))
                 rows.append((m, share, mixed, up[k][1], int(n.kind == KIND_NAME), int(t is question), up[k][0], s,
-                             names.setdefault((n.lemma, n.kind == KIND_NAME), len(names)), n.lemma))
+                             names.setdefault((n.lemma, n.kind == KIND_NAME), len(names)) if n.kind == KIND_NAME or is_open(n.senses) else -1, n.lemma))
             may: Dict[int, List[tuple]] = {}
             for word, head, rel, p in t.open:
                 if word in place:

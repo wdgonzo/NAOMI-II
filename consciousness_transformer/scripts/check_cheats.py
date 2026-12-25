@@ -7,7 +7,7 @@
   other story       the story of another puzzle
   words mean nothing    every word with a meaning of its own gets that of another, the same one everywhere; function words keep theirs
   function words mean nothing   the other way round
-  no same-word link     nothing says that two words are the same word
+  no names link         nothing says that two names are the same name
 And two answers that need no mind: the commonest answer to this form of question, and the word in the statement most like the question.
 """
 from __future__ import annotations
@@ -77,7 +77,7 @@ def main():
         "other story": lambda p, s, q, k: (items[(k + 1) % len(items)][1], q),
         "words mean nothing": lambda p, s, q, k: ([swapped(t, False, word_table) for t in s], swapped(q, False, word_table)),
         "function words mean nothing": lambda p, s, q, k: ([swapped(t, True, fn_table) for t in s], swapped(q, True, fn_table)),
-        "no same-word link": lambda p, s, q, k: (s, q),
+        "no names link": lambda p, s, q, k: (s, q),
     }
     args = meta["args"]
     asks = [bool(p.what) for p, _s, _q in items]
@@ -87,8 +87,8 @@ def main():
             gs = []
             for k in range(lo, min(lo + 16, len(items))):
                 g = G(*make(*items[k], k))
-                if name == "no same-word link":
-                    g.ident = np.where(g.ident >= 0, np.arange(len(g.ident)), g.ident)
+                if name == "no names link":
+                    g.ident = np.full_like(g.ident, -1)
                 gs.append(g)
             how, _q, what, _t = m.answers(m(Batch(gs, G.points), args["steps"], 4), believed=True)
             for i, g in enumerate(gs):

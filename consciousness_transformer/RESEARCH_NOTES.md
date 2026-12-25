@@ -6115,3 +6115,18 @@ The older one was not trained for all readings, so it is at a disadvantage. What
 ### Audit: what gave false confidence (2026-12-25)
 
 `dev/reports/AUDIT_2026-12-25.md`, `scripts/check_cheats.py`. Exchange what all content words mean and the puzzles stay at .645 (.655): they never needed meaning. Asked whether Anna has a thing that nobody mentioned, it says yes ten times of ten. Memory finds by spelling. The decoder is given the word in a round trip. The commit numbers in these notes from before this day are of the old history: the FairytaleQA text was taken out of all branches (all commits kept, new numbers).
+
+### Taking the training wheels off (2026-12-25): marks set before training round 12
+
+What changed: (1) only a name, or a word that nobody has explained, is told apart by what it is called (`Graph.ident`); for all else there are only points. (2) `Memory.reach` finds by points: "puppy" and "perro" for "dog". (3) Every form of question has all its answers equally often: betting by the form gives .38, it was .55 "yes". (4) A world `meant` that only meaning solves: kinds, other words for it, opposites, two of the same thing; word pairs from the wordnet (`build_meant.py`), a quarter of the words and a quarter of the kinds never shown. (5) Questions about what nobody spoke of. (6) Whole stories in training too.
+
+The mind before (round 11, with its same-word link): `check_pairs.py` 81 of 180, 8 lines of 18; it gives nearly every line one answer for all ten.
+
+It passes if:
+| | mark |
+|---|---|
+| matched pairs, all | at least 130 of 180, and no line where it says the same to both of a pair |
+| pairs that need meaning (a kind of it, another kind, perhaps that kind, another word, not the same, the opposite) | at least 40 of 60 |
+| `check_cheats.py`: words exchanged for others | costs at least .10; it cost .01 |
+| puzzles with words never met | at least .60 (betting gives about .38) |
+| people's story questions, no same-word link | at least .30 (.19 when the link was taken from round 11; .39 with it) |

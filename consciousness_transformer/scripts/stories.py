@@ -145,10 +145,16 @@ class Stories:
             self._closer[n.lemma] = int(share <= 0.5)
         return self._closer[n.lemma]
 
-    def make(self, trees: Sequence[Tuple[Tree, float]], q: Tree, words: Sequence[str]):
+    @staticmethod
+    def stored(trees: Sequence[Tuple[Tree, float]]) -> Memory:
         m = Memory()
         for t, sure in trees:
             m.add(t, sure=sure)
+        return m
+
+    def make(self, trees, q: Tree, words: Sequence[str]):
+        """``trees``: read sentences, or a memory that has them already."""
+        m = trees if isinstance(trees, Memory) else self.stored(trees)
         g = self.graph([s.tree for s in m.reach(q, ROOM)], q)
         want = np.array([w in words and not a and s >= 0 for w, a, s in zip(g.words, g.asked, g.stmt)])
         g.how, g.what = (self.yes, want) if want.any() else (self.unknown, None)
@@ -171,10 +177,11 @@ class Stories:
         """What people asked, of the whole story. Where memory does not bring the answer, it is not in reach."""
         _name, sections, qs = story
         trees = [t for s in sections.values() for t in s]
+        all_ = self.stored(trees)               # searched as often as there are questions
         for (q, _s), _where, words in qs:
             words = not_said(q, words)
             if any(n.lemma in words for t in trees for n, _d, _p in walk(t[0].root)):
-                yield self.make(trees, q, words), q, words
+                yield self.make(all_, q, words), q, words
 
     def hidden(self, rng: random.Random, story, each: int = 3, gone: float = 0.3):
         """From every section, statements with one participant taken out."""
@@ -219,12 +226,14 @@ def guesses(g) -> Dict[str, int]:
     have just said. "Nearest": from the statement that shares most with the question, rare words counting more."""
     from naomi.mind import REL_ID
     part, n = {REL_ID[r] for r in TAKES_PART}, len(g.words)
+    ids: Dict[tuple, int] = {}
+    ident = [ids.setdefault((w, bool(k)), len(ids)) for w, k in zip(g.words, g.name)]       # by spelling: these guesses may, the mind may not
     told = [k for k in range(n) if g.stmt[k] >= 0 and not g.asked[k] and _content(g.words[k], bool(g.name[k]))]
-    asked = {int(g.ident[k]) for k in range(n) if g.asked[k] and _content(g.words[k], bool(g.name[k]))}
+    asked = {int(ident[k]) for k in range(n) if g.asked[k] and _content(g.words[k], bool(g.name[k]))}
     takes = [k for k in told if g.rel[k] in part]
     where: Dict[int, set] = {}
     for k in told:
-        where.setdefault(int(g.ident[k]), set()).add(int(g.stmt[k]))
+        where.setdefault(int(ident[k]), set()).add(int(g.stmt[k]))
     much = Counter()
     for i in asked & set(where):
         for s in where[i]:
@@ -232,9 +241,9 @@ def guesses(g) -> Dict[str, int]:
     near = max(much, key=lambda s: (much[s], -s), default=-2)
 
     def most(ks):
-        c = Counter(int(g.ident[k]) for k in ks)
-        return next((k for k in ks if g.ident[k] == c.most_common(1)[0][0]), 0) if c else 0
-    new = (lambda ks: [k for k in ks if int(g.ident[k]) not in asked])
+        c = Counter(int(ident[k]) for k in ks)
+        return next((k for k in ks if ident[k] == c.most_common(1)[0][0]), 0) if c else 0
+    new = (lambda ks: [k for k in ks if int(ident[k]) not in asked])
     return {"commonest": most(takes), "commonest new": most(new(takes)), "commonest new name": most([k for k in new(takes) if g.name[k]]),
             "first new": next(iter(new(told)), 0), "nearest new": next(iter(new([k for k in told if g.stmt[k] == near])), 0),
             "nearest new, takes part": next(iter(new([k for k in takes if g.stmt[k] == near])), 0)}

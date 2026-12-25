@@ -21,7 +21,7 @@ import numpy as np
 
 from .tree import tree_from_dict, tree_to_dict, walk
 from .types import KIND_NAME, KIND_WORD, LAYERS, REL_ROOT, Node, Tree
-from .words import GIVEN, NEW, OWN, Words, class_of
+from .words import GIVEN, NEW, OWN, Words, class_of, is_open
 
 
 @lru_cache(maxsize=None)
@@ -123,7 +123,7 @@ def coarser(way: str) -> List[str]:
 class Memory:
     def __init__(self):
         self.all: List[Statement] = []
-        self.where: Dict[str, List[int]] = defaultdict(list)
+        self._points = None                     # for finding: made when first asked
         self.words = Words()                    # what the encoder looks words up in: the given ones, and those that statements here tell of
         self.unsettled: Set[int] = set()        # statements with a word whose meaning was open or learned when they were read
 
@@ -138,8 +138,6 @@ class Memory:
             self.words.add(self.all[i])
             self._settle()
             return i
-        for w in words(tree):
-            self.where[w].append(i)
         if any(s.startswith(NEW) for n, _d, _p in walk(tree.root) for ss in (n.senses, *(x[2] for x in n.also)) for s in ss):
             self.unsettled.add(i)
         return i
@@ -170,43 +168,93 @@ class Memory:
         """What was read before a word was learned, or forgotten, means now what the word means now."""
         for i in self.unsettled:
             for n, _d, _p in walk(self.all[i].tree.root):
-                before = n.lemma
                 n.lemma, n.senses = self.words.now(n.token, n.lemma, n.senses)
                 n.also = [(p, *self.words.now(n.token, lemma, ss), form) for p, lemma, ss, form in n.also]
-                if n.lemma != before and i not in self.where[n.lemma]:
-                    self.where[n.lemma].append(i)
 
     def names(self) -> Set[str]:
         """The names met so far: they settle whether a capital at the start of a sentence is a name's."""
         return {n.lemma for s in self.all for n, _d, _p in walk(s.tree.root) if n.kind == KIND_NAME}
 
     def clear(self, layer: str) -> None:
-        kept, self.all, self.where, self.unsettled = [s for s in self.all if s.layer != layer], [], defaultdict(list), set()
+        kept, self.all, self.unsettled, self._points = [s for s in self.all if s.layer != layer], [], set(), None
         self.words.forget()
         for s in sorted(kept, key=lambda s: not s.word):        # the words first: then the rest need settling only once
             self.add(s.tree, s.layer, s.source, s.sure, s.word)
         self._settle()
 
+    # ---- finding: by what words mean, in whatever language; by the name for what has only a name
+    def _tied(self, tree: Tree) -> Dict[object, int]:
+        """What ties a statement to others: {the point of a word with a meaning of its own, or a name, or a word that nobody has explained}."""
+        out = {}
+        for n, _d, _p in walk(tree.root):
+            if n.kind == KIND_NAME or is_open(n.senses):
+                if n.kind == KIND_NAME or n.senses:
+                    out[n.lemma] = 0
+            elif _tells(n):
+                row = self._points.meaning(n)[2]
+                if row:
+                    out[row] = row
+        return out
+
+    def _index(self) -> None:
+        """Every statement's ties, the new ones added; all again when a word has got another meaning."""
+        if self._points is None or self._seen != self.words.changed:
+            from .mind import Grapher           # what a word means as one point, open choices included, is worked out in one place
+            self._points, self._seen = Grapher(_space(), []), self.words.changed
+            self._ties, self._at, self._size, self._done, self._near = {}, [], [], 0, None
+        for s in self.all[self._done:]:
+            for t in () if s.word else self._tied(s.tree):
+                self._at.append((self._ties.setdefault(t, len(self._ties)), len(self._size)))
+            self._size.append(sum(1 for _ in walk(s.tree.root)))
+            self._done, self._near = self._done + 1, None
+
+    def _alike(self, asked: Sequence[object]) -> np.ndarray:
+        """[asked, statement]: how close the closest word of each statement comes to each of these."""
+        from scipy import sparse
+        p = self._points.points
+
+        def flat(ties):
+            rows = [t if isinstance(t, int) else 0 for t in ties]
+            ptr = np.concatenate([[0], np.cumsum([len(p.idx[r]) for r in rows])]).astype(np.int64)
+            m = sparse.csr_matrix((np.concatenate([p.val[r] for r in rows] + [np.zeros(0, np.float32)]), np.concatenate([p.idx[r] for r in rows] + [np.zeros(0, np.int64)]), ptr), shape=(len(rows), len(p.weight)))
+            m = m @ sparse.diags(p.weight)
+            return sparse.diags(1.0 / (np.sqrt(np.asarray(m.multiply(m).sum(1)).ravel()) + 1e-9)) @ m
+        if self._near is None:
+            self._near = flat(list(self._ties)).T.tocsr()
+            at = np.array(self._at, dtype=np.int64).reshape(-1, 2)
+            self._where = at[:, 0], at[:, 1]
+        close = np.maximum((flat(asked) @ self._near).toarray(), 0.0)
+        for k, t in enumerate(asked):
+            if not isinstance(t, int) and t in self._ties:
+                close[k, self._ties[t]] = 1.0
+        out = np.zeros((len(asked), len(self.all)), dtype=np.float32)
+        for k in range(len(asked)):
+            np.maximum.at(out[k], self._where[1], close[k][self._where[0]])
+        return out
+
     def reach(self, question: Tree, room: int = 220, layers: Iterable[str] = LAYERS) -> List[Statement]:
-        """The statements nearest to the question, as many as ``room`` words hold, in the order they were told."""
-        layers, size = set(layers), (lambda t: sum(1 for _ in walk(t.root)))
-        if sum(size(s.tree) for s in self.all if s.layer in layers and not s.word) <= room:
-            return [s for s in self.all if s.layer in layers and not s.word]
-        near, taken, edge = defaultdict(float), {}, {w: 1.0 for w in words(question)}
+        """The statements nearest to the question, as many as ``room`` words hold, in the order they were told. A word that comes close to little of
+        what is stored tells more; what is brought brings on what is near to it, half as strongly."""
+        self._index()
+        layers, size = set(layers), np.array(self._size)
+        free = np.array([s.layer in layers and not s.word for s in self.all], dtype=bool)
+        if size[free].sum() <= room if len(size) else True:
+            return [s for s, f in zip(self.all, free) if f]
+        near, taken, edge, met = np.zeros(len(self.all)), [], {t: 1.0 for t in self._tied(question)}, set()
         while True:
-            for w, close in edge.items():
-                tie = close * math.log(1.0 + len(self.all) / (1.0 + len(self.where.get(w, ()))))
-                for i in self.where.get(w, ()):
-                    if i not in taken and self.all[i].layer in layers:
-                        near[i] += tie
-            if not near:
+            new = [t for t in edge if t not in met]
+            met |= set(new)
+            if new:
+                close = self._alike(new)
+                near += (np.array([edge[t] for t in new]) * np.log(1.0 + len(self.all) / (1.0 + close.sum(1)))) @ close
+            free &= size <= room                # one too long for the room that is left does not keep shorter ones out
+            if not free.any() or not near[free].any():
                 break
-            best = max(near, key=lambda i: (near[i], i))        # of equals the one told last
-            n, tie = size(self.all[best].tree), near.pop(best)
-            taken[best] = n <= room             # one too long for the room that is left does not keep shorter ones out
-            edge = {w: 0.5 * min(1.0, tie) for w in words(self.all[best].tree)} if taken[best] else {}
-            room -= n * taken[best]
-        return [self.all[i] for i in sorted(taken) if taken[i]]
+            best = len(near) - 1 - int(np.where(free, near, -1.0)[::-1].argmax())       # of equals the one told last
+            taken.append(best)
+            free[best], room = False, room - size[best]
+            edge = {t: 0.5 * min(1.0, float(near[best])) for t in self._tied(self.all[best].tree)}
+        return [self.all[i] for i in sorted(taken)]
 
     # ---- files
     def save(self, path) -> None:

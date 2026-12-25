@@ -16,7 +16,7 @@ import random
 import sys
 import time
 import warnings
-from collections import defaultdict
+from collections import Counter, defaultdict
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -62,9 +62,15 @@ class Maker:
         return g
 
     def many(self, n, seed, part="train", **kw):
+        """Every answer to a form of question about as often as the others: else the form alone would tell what to bet on."""
         rng, out = random.Random(seed), []
+        had, met = defaultdict(Counter), defaultdict(set)
         while len(out) < n:
             p = P.make(rng, self.words[part], **kw)
+            form = getattr(p.question, "frame", p.kind)
+            met[form].add(p.how)
+            if had[form][p.how] > min(had[form][h] for h in met[form]):
+                continue
             try:
                 g = self.graph_of(p)
             except KeyError:
@@ -73,6 +79,7 @@ class Maker:
                 continue                    # a copy may not add points: the others would not know them
             if p.what and g.what is None or len(g.words) > 260:         # the encoder lost the word asked for, or too long to batch
                 continue
+            had[form][p.how] += 1
             out.append((p, g))
         return out
 
@@ -86,7 +93,7 @@ def told(path, graph, each, seed=0):
     for part, stories in got.items():
         s, rng = Stories(stories, graph, YES, UNKNOWN), random.Random(seed + 7)
         for k, st in enumerate(s.stories):  # story by story, so that a part of the questions is a part of the stories
-            for kind in ("people", "hidden", "whole")[:2 if part == "train" else 3]:
+            for kind in ("people", "hidden", "whole"):
                 got_ = s.people(rng, st) if kind == "people" else s.whole(st) if kind == "whole" else s.hidden(rng, st, each if part == "train" else 2)
                 for g, _q, w in got_:
                     item = SimpleNamespace(kind=kind, how=g.how, what=tuple(w) if g.what is not None else ()), g
