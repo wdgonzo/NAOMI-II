@@ -232,7 +232,7 @@ def _all_it_may_be(text: str, tag: str, marks: Sequence[str], maybe: Optional[Se
         if count:
             add(_NUMBER)
         for o in list(opts):
-            for t in _ALSO.get(o.tag, ()) if o is opts[0] else _ALONE.get(o.tag, ()):
+            for t in (*_ALSO.get(o.tag, ()), *language(lang)["also"].get(o.tag, ())) if o is opts[0] else _ALONE.get(o.tag, ()):
                 add(t, o)
         if text[:1].isupper() or not seen:
             add(_NAME)
@@ -341,7 +341,7 @@ def language(lang: str) -> dict:
     """What the language's lexicon file says about the language itself: ``grammar``, the name of its grammar file."""
     with open(REPO / "quantum_parser" / "lexicons" / f"{lang}.json", encoding="utf-8") as f:
         d = json.load(f)
-    return {"grammar": d["grammar"], "degree": {k: v for k, v in d.get("degree", {}).items() if k != "_doc"}, "signs": d.get("writing", {}).get("signs", {})}
+    return {"grammar": d["grammar"], "degree": {k: v for k, v in d.get("degree", {}).items() if k != "_doc"}, "signs": d.get("writing", {}).get("signs", {}), "also": d.get("also", {})}
 
 
 @lru_cache(maxsize=None)

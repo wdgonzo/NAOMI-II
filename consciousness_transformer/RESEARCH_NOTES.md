@@ -6005,3 +6005,23 @@ T4, 35 minutes from nothing, 178 stories read by the encoder of today, 30,000 pu
 | meanings (SemCor, 2,031; the encoder's counts come from it) | encoder .522 | .451 | |
 
 It stopped after its first look at every puzzle, went back to reread in 0 of 80 paragraphs, and said "maybe" in 99 of 100 cases whatever the dials said. So (1) no, (3) no. The reason: a step of thinking cost up to .1 from the first moment, when thinking did not help yet. Without thinking the chains cannot be solved, and then "maybe" is what pays best. The dials now begin to count at half time (`loss(dialled=)`), and a step costs .03 at most. The .354 is what a first look alone gives.
+
+### Languages by their files (2026-12-25, night)
+
+A language is now: a file of its function words (`quantum_parser/lexicons/xx.json`), lists counted from its treebank, a counted grammar table, a wordnet. Nobody trained the net that sees words on any of these; the net that sees only the form was trained on the training part of their treebanks, among forty. Measured on dev sentences: the marked reading is complete in what the mind gets.
+
+| | all complete | parts of speech | places and relations | n |
+|---|---|---|---|---|
+| Portuguese (Bosque) | .973 | .993 | .973 | 150 |
+| Italian (ISDT) | .980 | .980 | 1.000 | 150 |
+| French (GSD) | .987 | .993 | | 150 |
+| Dutch (Alpino) | .940 | .990 | .950 | 100 |
+| Indonesian (GSD) | .933 | .960 | .973 | 150 |
+| German (GSD) | .880 | .960 | .910 | 100 |
+
+What the first tries lost, and where it was put right:
+- "a" (the article) read as a number kept the number and dropped "the": a word taken for a number now keeps what else it means (all languages).
+- "dell'" is "di" and "l'"; "deu-lhe" is "deu" and "lhe"; Portuguese "para" was cut into "par" and "a"; Indonesian "adalah" into "ada" and "lah". The language file says which of these it does (`mark`, `on`, `whole`).
+- German: every noun has a capital, so a capital says nothing of names (`capital_is_name`); its wordnet (OdeNet, CC BY-SA 4.0) stands beside its file, since NLTK has none.
+
+What is left for German and Dutch are places that the nets give less than 3 in 100,000 ("Gute Preise und astreiner Service!"), not words or grammar: the net that sees words has to be trained on more than English and Spanish.

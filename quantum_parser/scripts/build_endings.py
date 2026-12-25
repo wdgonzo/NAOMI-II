@@ -20,11 +20,13 @@ MIN_WORDS, MIN_TOKENS = 8, 2
 
 def main(lang, paths):
     words, case = defaultdict(lambda: defaultdict(Counter)), defaultdict(Counter)
+    lexicon = Path(__file__).resolve().parents[1] / "lexicons" / f"{lang}.json"
+    marked = json.loads(lexicon.read_text(encoding="utf-8")).get("case_marked_on", ["PRON"])     # German: "der", "dem" too
     says = {"VERB": defaultdict(Counter), "NOUN": defaultdict(Counter)}
     for p in paths:
         for line in open(p, encoding="utf-8"):
             c = line.rstrip("\n").split("\t")
-            if len(c) == 10 and c[3] == "PRON" and ("|" + c[5]).count("|Case="):          # "him", "lo": not who does it but whom it is done to
+            if len(c) == 10 and c[3] in marked and ("|" + c[5]).count("|Case="):          # "him", "lo": not who does it but whom it is done to
                 ks = dict(kv.split("=", 1) for kv in c[5].split("|") if "=" in kv)["Case"].split(",")
                 case[c[1].lower()].update({k: 1 / len(ks) for k in ks})
             if len(c) != 10 or not c[0].isdigit() or c[3] not in OPEN or not c[1].isalpha():

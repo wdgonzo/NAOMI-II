@@ -328,7 +328,7 @@ class Words:
                     start = start or bool(_OPENING & set(own))
                 out.append((u, own + [m for m in dict(self.may_be(low, lang)).get(u, ()) if m not in own], None))
                 continue
-            opens, start, closed, capital = start, False, "d" in e, t[0].isupper()
+            opens, start, closed, capital = start or g.about.get("every_noun_has_a_capital", False), False, "d" in e, t[0].isupper()
             tag, maybe = u, False
             if low in known and not (looks and closed):
                 tag = NAME
@@ -343,6 +343,7 @@ class Words:
                     tag = OPEN[0]
                 elif not opens or not covered or looks and (likely >= 0.5 or e.get("o")):
                     tag = NAME
+                    maybe = g.about.get("every_noun_has_a_capital", False)      # then a capital does not say that it is one
                 else:
                     maybe = tag != NAME
             if looks and closed and capital and low in known:

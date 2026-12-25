@@ -32,14 +32,14 @@ def writing(lang: str = "en") -> dict:
 
 
 @lru_cache(maxsize=None)
-def _verbs(lang: str) -> frozenset:
-    """Every form a verb has been met in, and its base form (counted: lexicons/<lang>_forms.json.gz)."""
+def _met_as(lang: str, tags: tuple) -> frozenset:
+    """Every form that a word of these parts of speech has been met in, and its base form (counted: lexicons/<lang>_forms.json.gz)."""
     path = _LEXICONS / f"{lang}_forms.json.gz"
     if not path.exists():
         return frozenset()
     with gzip.open(path, "rb") as f:
         words = json.load(f)["words"]
-    return frozenset(x for w, got in words.items() for tag, base, _n in got if tag in ("VERB", "AUX") for x in (w, base))
+    return frozenset(x for w, got in words.items() for tag, base, _n in got if tag in tags for x in (w, base))
 
 
 @lru_cache(maxsize=100000)
@@ -51,7 +51,7 @@ def _apart(word: str, lang: str) -> tuple:
     if word in how["written_together"]:
         return tuple(how["written_together"][word])
     j = how["joined"]
-    if j:
+    if j and not (j.get("whole") and (_counted(lang).get(word) or _in_wordnet(word, lang))):      # "whole": what is known as one word stays one
         verb, tail, mark = word, [], j.get("mark", "")
         while len(tail) < 2:
             end = next((e for e in j["words"] if verb.endswith(mark + e) and e not in tail and len(verb) > len(mark + e) + (not mark)), None)
@@ -61,7 +61,7 @@ def _apart(word: str, lang: str) -> tuple:
             if mark:
                 continue
             plain = verb.translate(str.maketrans(j["plain"]))
-            if plain.endswith(tuple(j["after"])) and plain in _verbs(lang):
+            if plain.endswith(tuple(j["after"])) and plain in _met_as(lang, tuple(j.get("on", ("VERB", "AUX")))):
                 return (plain, *tail)
         if mark and tail:
             return (verb, *tail)
@@ -80,8 +80,15 @@ def _counted(lang: str) -> dict:
 
 @lru_cache(maxsize=None)
 def _wordnet_name(lang: str) -> str:
+    """The wordnet of a language. One that NLTK does not bring stands beside the language file (quantum_parser/scripts/build_wordnet.py)."""
     with open(_LEXICONS / f"{lang}.json", encoding="utf-8") as f:
-        return json.load(f).get("wordnet", "eng")
+        name = json.load(f).get("wordnet", "eng")
+    beside = _LEXICONS / f"{lang}_wordnet.tab.gz"
+    if beside.exists():
+        from nltk.corpus import wordnet as wn
+        with gzip.open(beside, "rt", encoding="utf-8") as f:
+            wn.custom_lemmas(f, name)
+    return name
 
 
 @lru_cache(maxsize=100000)
@@ -93,8 +100,12 @@ def _is_one_word(chunk: str, lang: str) -> bool:
         return True
     if not chunk[-1].isalnum() or all(x not in _LINKING for x in chunk):
         return False
+    return _in_wordnet(chunk, lang)
+
+
+def _in_wordnet(word: str, lang: str) -> bool:
     from nltk.corpus import wordnet as wn
-    return bool(wn.synsets(chunk, lang=_wordnet_name(lang)))
+    return bool(wn.synsets(word, lang=_wordnet_name(lang)))
 
 
 _LINKING = "-/&"                # marks that may stand inside a word

@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT.parent / "quantum_parser")]
 import numpy as np  # noqa: E402
 from nltk.corpus import wordnet as wn  # noqa: E402
+from nsm_ct.corpus_text import _wordnet_name  # noqa: E402
 from naomi.words import OPEN, OWN, DIR, NAME, PUNCT, Given, Words, bare  # noqa: E402
 from src.parser import pos_tagger as T  # noqa: E402
 from src.parser.data_structures import Word  # noqa: E402
@@ -42,7 +43,7 @@ def flat(lemma, found):
 
 def build(lang):
     file = json.loads((LEX / f"{lang}.json").read_text(encoding="utf-8"))
-    ours, code = file["entries"], file.get("wordnet", "eng")
+    ours, code = file["entries"], _wordnet_name(lang)
     english = code == "eng"
     bases = SimpleNamespace(about={"bases": part(lang, "bases")})
     forms, kinds, endings, casing = T.forms(lang), part(lang, "kinds"), part(lang, "endings"), part(lang, "casing")
@@ -136,6 +137,7 @@ def build(lang):
     rules = {t: [list(r) for r in wn.MORPHOLOGICAL_SUBSTITUTIONS[p]] for t, p in WN.items()} if english else bases.about["bases"]
     about = {"lang": lang, "bases": rules, "joint": "-" if english else None, "unknown": english, "marks": "" if english else T._ES_PUNCT_EXTRA,
              "participle": None if english else "PARTICIPLE", "looks_at": bool(casing),
+             **({} if file.get("writing", {}).get("capital_is_name", True) else {"every_noun_has_a_capital": True}),
              "open": classes(lang), "capitals": [casing.get("name_start_rate", 0.0), casing.get("word_start_rate", 1.0)]}
     write(lang, about, ends, total)
     # what does not follow from the entries is written down: a check against the sources, spelling by spelling

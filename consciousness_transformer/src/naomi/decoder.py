@@ -145,7 +145,8 @@ class Paradigms:
 @lru_cache(maxsize=None)
 def _wordnet_of(lang: str) -> str:
     """Which wordnet has this language's words (its meanings are the same points: they are the same synsets)."""
-    return json.loads((REPO / "quantum_parser" / "lexicons" / f"{lang}.json").read_text(encoding="utf-8")).get("wordnet", "eng")
+    from nsm_ct.corpus_text import _wordnet_name
+    return _wordnet_name(lang)
 
 
 @lru_cache(maxsize=None)
