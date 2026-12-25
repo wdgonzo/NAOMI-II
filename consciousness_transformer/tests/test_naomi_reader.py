@@ -8,7 +8,8 @@ import pytest
 
 from naomi import tree as T
 from naomi.reader import Reader, SOURCE_ENCODER, normalize
-from naomi.types import REL_ROOT, REL_UNATTACHED
+from naomi.trees import Reading
+from naomi.types import REL_ROOT, REL_UNATTACHED, Node, Tree
 
 
 @pytest.fixture(scope="module")
@@ -118,11 +119,24 @@ def test_read_encoder_direct_and_incompatible_ckpt(tmp_path):
     assert rr.source == SOURCE_ENCODER and rr.tree is not None
     assert rr.tree.source == SOURCE_ENCODER
     assert all(n.sense is None for n in T.token_nodes(rr.tree))
-    # Explicit incompatible / missing checkpoint fails gracefully to SOURCE_NONE
-    bad = tmp_path / "missing.pt"
-    r_bad = Reader(use_parser=False, encoder_ckpt=str(bad))
-    rr_bad = r_bad.read("the dog saw a cat .")
-    assert rr_bad.source == "none" and rr_bad.tree is None
+    with pytest.raises(FileNotFoundError):          # said, not passed over: nothing reads in its place
+        Reader(use_parser=False, encoder_ckpt=str(tmp_path / "missing.pt")).read("the dog saw a cat .")
+
+
+def test_what_another_encoder_read_is_not_taken_for_ones_own(tmp_path):
+    a, b, p = tmp_path / "a.pt", tmp_path / "b.pt", str(tmp_path / "cache.jsonl")
+    a.write_bytes(b"one"), b.write_bytes(b"two")
+
+    class Fixed:
+        def __init__(self, token):
+            self.token = token
+
+        def readings(self, *_a, **_k):
+            return [Reading(Tree("x", Node(REL_ROOT, self.token, 0, self.token, "NOUN"), open=[(0, -1, REL_ROOT, 1.0)]), 1.0)]
+    for ckpt, token in ((a, "first"), (b, "second"), (a, "third")):
+        r = Reader(use_parser=False, encoder_ckpt=str(ckpt), cache_path=p)
+        r._enc = Fixed(token)
+        assert r.read("x").tree.root.token == {"first": "first", "second": "second", "third": "first"}[token]      # the last is the first one's, kept
 
 
 def test_question_is_just_read(reader):

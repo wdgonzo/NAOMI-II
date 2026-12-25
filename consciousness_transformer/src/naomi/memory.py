@@ -81,7 +81,7 @@ class Memory:
         if sum(size(s.tree) for s in self.all if s.layer in layers) <= room:
             return [s for s in self.all if s.layer in layers]
         near, taken, edge = defaultdict(float), {}, {w: 1.0 for w in words(question)}
-        while edge:
+        while True:
             for w, close in edge.items():
                 tie = close * math.log(1.0 + len(self.all) / (1.0 + len(self.where.get(w, ()))))
                 for i in self.where.get(w, ()):
@@ -90,13 +90,11 @@ class Memory:
             if not near:
                 break
             best = max(near, key=lambda i: (near[i], i))        # of equals the one told last
-            n = size(self.all[best].tree)
-            if n > room:
-                break
-            room -= n
-            taken[best] = near.pop(best)
-            edge = {w: 0.5 * min(1.0, taken[best]) for w in words(self.all[best].tree)}
-        return [self.all[i] for i in sorted(taken)]
+            n, tie = size(self.all[best].tree), near.pop(best)
+            taken[best] = n <= room             # one too long for the room that is left does not keep shorter ones out
+            edge = {w: 0.5 * min(1.0, tie) for w in words(self.all[best].tree)} if taken[best] else {}
+            room -= n * taken[best]
+        return [self.all[i] for i in sorted(taken) if taken[i]]
 
     # ---- files
     def save(self, path) -> None:

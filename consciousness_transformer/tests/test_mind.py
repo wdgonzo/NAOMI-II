@@ -146,6 +146,17 @@ def test_every_reading_reaches_the_loop_and_it_can_choose():
         assert torch.allclose(torch.zeros(b.n_choices).index_add(0, b.way_of, w)[b.way_of], torch.ones(len(w)), atol=1e-4)        # every word hangs somewhere, once
 
 
+def test_stories_read_after_a_break_are_found_again(tmp_path):
+    import pickle
+    from stories import stories_read
+    f = tmp_path / "x.part"
+    f.write_bytes(pickle.dumps(("train", ("one",)), protocol=5) + pickle.dumps(("train", ("broken off", "x" * 200)), protocol=5)[:-50])
+    assert [x[0] for _p, x in stories_read(str(f), mend=True)] == ["one"]
+    with open(f, "ab") as g:
+        pickle.dump(("train", ("two",)), g, protocol=5)
+    assert [x[0] for _p, x in stories_read(str(f))] == ["one", "two"]
+
+
 def test_a_word_of_many_shares_is_compared_as_few_points():
     """All points are compared with all: the exact shares of its parts of speech must not make every single word of a story its own."""
     from naomi.mind import Grapher, answers_of

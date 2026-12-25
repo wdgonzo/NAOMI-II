@@ -171,8 +171,10 @@ class Grapher:
             return [], [], 0
         parts = [(1.0 - sum(x[0] for x in n.also), self.part(n.lemma, () if name else tuple(n.senses), () if name else form)),
                  *((x[0], self.part(x[1], tuple(x[2]), form)) for x in n.also if x[2])]
-        total = sum(q for q, _p in parts)
-        rows, share = [r for _q, (rs, _s) in parts for r in rs], [q * p / total for q, (_r, ps) in parts for p in ps]
+        total, called = sum(q for q, _p in parts), sum(x[0] for x in n.also if not x[2])
+        rows, share = [r for _q, (rs, _s) in parts for r in rs], [q * p / (total + called) for q, (_r, ps) in parts for p in ps]
+        if called:                      # perhaps a name: that it has no meaning is one of the choices
+            rows, share = [*rows, 0], [*share, called / (total + called)]
         if name or not n.senses and not form:           # most likely a name: like nothing, for all we know
             return rows, share, 0
         # For how like two words are, the parts of speech count in quarters: exact shares would make every single word of a story a point

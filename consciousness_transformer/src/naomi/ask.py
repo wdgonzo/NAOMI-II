@@ -43,6 +43,8 @@ class Naomi:
     @torch.no_grad()
     def ask(self, question: str) -> Said:
         r = self.reader.read(question, known_names=self.memory.names())
+        if r.tree is None:
+            raise ValueError(f"no words in the question {question!r}")
         g = self.graph([s.tree for s in self.memory.reach(r.tree)], r.tree)
         b, a = Batch([g], self.graph.points), self.meta["args"]
         o = self.mind(b, 1 if a["one_step"] else a["steps"], len(self.graph.answers), not a["no_writes"])

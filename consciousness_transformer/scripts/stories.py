@@ -240,16 +240,20 @@ def guesses(g) -> Dict[str, int]:
             "nearest new, takes part": next(iter(new([k for k in takes if g.stmt[k] == near])), 0)}
 
 
-def stories_read(path: str) -> list:
-    """[(part, story)] of a file that is written story by story; one that broke off in the middle of a story gives those before it."""
-    out = []
+def stories_read(path: str, mend: bool = False) -> list:
+    """[(part, story)] of a file that is written story by story; one that broke off in the middle of a story gives those before it.
+    ``mend``: the broken end is cut off, for what is written after it could not be read again."""
+    out, good = [], 0
     if Path(path).exists():
-        with open(path, "rb") as f:
+        with open(path, "r+b" if mend else "rb") as f:
             while True:
                 try:
                     out.append(pickle.load(f))
+                    good = f.tell()
                 except (EOFError, pickle.UnpicklingError):
                     break
+            if mend:
+                f.truncate(good)
     return out
 
 
@@ -265,7 +269,7 @@ def main():
     ap.add_argument("--show", default="")
     a = ap.parse_args()
     if a.read:
-        t0, got, done = time.time(), {}, stories_read(a.out + ".part")
+        t0, got, done = time.time(), {}, stories_read(a.out + ".part", mend=True)
         safe = open(a.out + ".part", "ab")
         with Pool(a.helpers) as pool:
             for part in a.part:
