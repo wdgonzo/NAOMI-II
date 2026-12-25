@@ -99,6 +99,13 @@ def _top(n):
     return ""                       # nothing to look for in the story
 
 
+def not_said(q: Tree, words: Sequence[str]) -> List[str]:
+    """The words that answer, without those that the question says itself: "What did the queen pretend to be?" "The queen pretended to be
+    ill": ill, not pretended. Where nothing is left there is no word to point at (one question in thirty-five)."""
+    said = {n.lemma for n, _d, _p in walk(q.root)}
+    return [w for w in words if w not in said]
+
+
 def jobs(folder: Path, part: str, least: int = 0):
     base = folder / "data-by-train-split"
     for f in sorted((base / "section-stories" / PARTS[part]).glob("*.csv")):
@@ -151,6 +158,7 @@ class Stories:
         """Every question people asked; some of them asked of a part of the story that does not have the answer."""
         _name, sections, qs = story
         for (q, _s), where, words in qs:
+            words = not_said(q, words)          # none left: no tree has one of none, and it is left out below
             trees = [t for w in where for t in sections[w]]
             if not any(n.lemma in words for t in trees for n, _d, _p in walk(t[0].root)):
                 continue                        # the answer is not a word of the story: nothing to point at
@@ -164,6 +172,7 @@ class Stories:
         _name, sections, qs = story
         trees = [t for s in sections.values() for t in s]
         for (q, _s), _where, words in qs:
+            words = not_said(q, words)
             if any(n.lemma in words for t in trees for n, _d, _p in walk(t[0].root)):
                 yield self.make(trees, q, words), q, words
 

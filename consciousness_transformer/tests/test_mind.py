@@ -179,3 +179,12 @@ def test_a_story_says_the_same_of_a_thing_all_through():
         for a, x in re.findall(rf"\b({likes}) (\w+)", " ".join(said)):
             assert like.setdefault(x, a) == a, said
         assert not any(re.match(r"((Then|Later|Afterwards|After that) )?(her|him)\b", s, re.I) for s in said), said
+
+
+def test_what_the_question_says_is_no_answer():
+    from naomi.reader import make_node
+    from naomi.types import Tree
+    from stories import not_said
+    q = make_node("ROOT", "pretended", 0, "VERB")
+    q.children = [make_node("SUBJECT", "queen", 1, "NOUN")]
+    assert not_said(Tree("", q), ["pretend", "ill"]) == ["ill"] and not_said(Tree("", q), ["queen"]) == []
