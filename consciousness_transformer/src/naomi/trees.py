@@ -692,7 +692,7 @@ class TreeEncoder:
         picks, w = [pick], [1.0]
         for r in range(len(x.word)):
             i = x.word[r]
-            if r != pick[i] and x.node[i]:
+            if r != pick[i] and x.node[i] and x.share[r] >= OFFERED:
                 p = pick.copy()
                 p[i] = r
                 picks.append(p), w.append(float(np.exp(lp[i, x.tag[r]] + x.part[r] - lp[i, x.tag[pick[i]]] - x.part[pick[i]])))
