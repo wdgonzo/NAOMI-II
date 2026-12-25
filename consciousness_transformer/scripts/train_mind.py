@@ -301,7 +301,7 @@ def main():
             b = Batch(gs, points, a.device, torch.rand(len(gs), 2) if a.dials else None)
             with torch.autocast(a.device, dtype=torch.bfloat16 if half else torch.float16, enabled=a.device != "cpu"):
                 o = m(b, steps, answers, write)
-            loss, _each = m.loss(Out(*(x.float() for x in (o.how, o.what, o.stop, o.parts, o.tone)), ways=o.ways, means=o.means, redone=o.redone, says=o.says), b, a.thrift, honest=(YES, UNKNOWN) if a.honest else None, worth=worth)
+            loss, _each = m.loss(Out(*(x.float() for x in (o.how, o.what, o.stop, o.parts, o.tone)), ways=o.ways, means=o.means, redone=o.redone, says=o.says), b, a.thrift, honest=(YES, UNKNOWN) if a.honest else None, worth=worth, dialled=min(1.0, max(0.0, (used - 0.5) / 0.3)))        # first it learns to think, then what thinking costs
             opt.zero_grad()
             fp16.scale(loss).backward()
             fp16.unscale_(opt)

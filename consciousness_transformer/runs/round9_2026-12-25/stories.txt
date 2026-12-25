@@ -1,0 +1,76 @@
+## how careful, how much time: 0 0.5
+people: claims it 0.01 of the time, right 0.40
+people: guesses ('maybe') 0.99 of the time, right 0.24
+people: says it is not known 0.00 of the time; its word would have been right 0.00
+people: 469 with an answer in the story: answers 1.000, and is then right 0.354; its best word right 0.354 | any participant 0.013, the commonest 0.028 | 224 without: says it is not known 0.013
+    without understanding: commonest 0.028, commonest new 0.043, commonest new name 0.015, first new 0.041, nearest new 0.119, nearest new, takes part 0.079
+    the fifth it is surest of: right 0.581
+hidden: claims it 0.00 of the time, right 0.50
+hidden: guesses ('maybe') 0.98 of the time, right 0.23
+hidden: says it is not known 0.01 of the time; its word would have been right 0.14
+hidden: 353 with an answer in the story: answers 0.992, and is then right 0.334; its best word right 0.334 | any participant 0.030, the commonest 0.102 | 154 without: says it is not known 0.032
+    without understanding: commonest 0.102, commonest new 0.125, commonest new name 0.008, first new 0.011, nearest new 0.020, nearest new, takes part 0.091
+    the fifth it is surest of: right 0.471
+whole: claims it 0.01 of the time, right 0.30
+whole: guesses ('maybe') 0.99 of the time, right 0.22
+whole: says it is not known 0.00 of the time; its word would have been right 0.00
+whole: 477 with an answer in the story: answers 1.000, and is then right 0.325; its best word right 0.325 | any participant 0.011, the commonest 0.027 | 223 without: says it is not known 0.000
+    without understanding: commonest 0.027, commonest new 0.042, commonest new name 0.021, first new 0.034, nearest new 0.161, nearest new, takes part 0.088
+    the fifth it is surest of: right 0.547
+## how careful, how much time: 0.5 0.5
+people: claims it 0.01 of the time, right 0.40
+people: guesses ('maybe') 0.99 of the time, right 0.24
+people: says it is not known 0.00 of the time; its word would have been right 0.00
+people: 469 with an answer in the story: answers 1.000, and is then right 0.354; its best word right 0.354 | any participant 0.013, the commonest 0.028 | 224 without: says it is not known 0.013
+    without understanding: commonest 0.028, commonest new 0.043, commonest new name 0.015, first new 0.041, nearest new 0.119, nearest new, takes part 0.079
+    the fifth it is surest of: right 0.581
+hidden: claims it 0.00 of the time, right 0.50
+hidden: guesses ('maybe') 0.98 of the time, right 0.24
+hidden: says it is not known 0.01 of the time; its word would have been right 0.14
+hidden: 353 with an answer in the story: answers 0.992, and is then right 0.337; its best word right 0.337 | any participant 0.030, the commonest 0.102 | 154 without: says it is not known 0.032
+    without understanding: commonest 0.102, commonest new 0.125, commonest new name 0.008, first new 0.011, nearest new 0.020, nearest new, takes part 0.091
+    the fifth it is surest of: right 0.471
+whole: claims it 0.01 of the time, right 0.30
+whole: guesses ('maybe') 0.99 of the time, right 0.22
+whole: says it is not known 0.00 of the time; its word would have been right 0.00
+whole: 477 with an answer in the story: answers 1.000, and is then right 0.321; its best word right 0.321 | any participant 0.011, the commonest 0.027 | 223 without: says it is not known 0.000
+    without understanding: commonest 0.027, commonest new 0.042, commonest new name 0.021, first new 0.034, nearest new 0.161, nearest new, takes part 0.088
+    the fifth it is surest of: right 0.547
+## how careful, how much time: 1 0.5
+people: claims it 0.01 of the time, right 0.40
+people: guesses ('maybe') 0.99 of the time, right 0.24
+people: says it is not known 0.00 of the time; its word would have been right 0.00
+people: 469 with an answer in the story: answers 1.000, and is then right 0.360; its best word right 0.360 | any participant 0.013, the commonest 0.028 | 224 without: says it is not known 0.013
+    without understanding: commonest 0.028, commonest new 0.043, commonest new name 0.015, first new 0.041, nearest new 0.119, nearest new, takes part 0.079
+    the fifth it is surest of: right 0.591
+hidden: claims it 0.00 of the time, right 0.50
+hidden: guesses ('maybe') 0.98 of the time, right 0.23
+hidden: says it is not known 0.01 of the time; its word would have been right 0.14
+hidden: 353 with an answer in the story: answers 0.992, and is then right 0.334; its best word right 0.334 | any participant 0.030, the commonest 0.102 | 154 without: says it is not known 0.032
+    without understanding: commonest 0.102, commonest new 0.125, commonest new name 0.008, first new 0.011, nearest new 0.020, nearest new, takes part 0.091
+    the fifth it is surest of: right 0.471
+whole: claims it 0.01 of the time, right 0.30
+whole: guesses ('maybe') 0.99 of the time, right 0.22
+whole: says it is not known 0.00 of the time; its word would have been right 0.00
+whole: 477 with an answer in the story: answers 1.000, and is then right 0.319; its best word right 0.319 | any participant 0.011, the commonest 0.027 | 223 without: says it is not known 0.000
+    without understanding: commonest 0.027, commonest new 0.042, commonest new name 0.021, first new 0.034, nearest new 0.161, nearest new, takes part 0.088
+    the fifth it is surest of: right 0.558
+## how careful, how much time: 0.5 0
+people: claims it 0.01 of the time, right 0.40
+people: guesses ('maybe') 0.99 of the time, right 0.24
+people: says it is not known 0.00 of the time; its word would have been right 0.00
+people: 469 with an answer in the story: answers 1.000, and is then right 0.348; its best word right 0.348 | any participant 0.013, the commonest 0.028 | 224 without: says it is not known 0.013
+    without understanding: commonest 0.028, commonest new 0.043, commonest new name 0.015, first new 0.041, nearest new 0.119, nearest new, takes part 0.079
+    the fifth it is surest of: right 0.591
+hidden: claims it 0.00 of the time, right 0.50
+hidden: guesses ('maybe') 0.98 of the time, right 0.23
+hidden: says it is not known 0.01 of the time; its word would have been right 0.14
+hidden: 353 with an answer in the story: answers 0.992, and is then right 0.334; its best word right 0.334 | any participant 0.030, the commonest 0.102 | 154 without: says it is not known 0.032
+    without understanding: commonest 0.102, commonest new 0.125, commonest new name 0.008, first new 0.011, nearest new 0.020, nearest new, takes part 0.091
+    the fifth it is surest of: right 0.471
+whole: claims it 0.01 of the time, right 0.30
+whole: guesses ('maybe') 0.99 of the time, right 0.21
+whole: says it is not known 0.00 of the time; its word would have been right 0.00
+whole: 477 with an answer in the story: answers 1.000, and is then right 0.317; its best word right 0.317 | any participant 0.011, the commonest 0.027 | 223 without: says it is not known 0.000
+    without understanding: commonest 0.027, commonest new 0.042, commonest new name 0.021, first new 0.034, nearest new 0.161, nearest new, takes part 0.088
+    the fifth it is surest of: right 0.568

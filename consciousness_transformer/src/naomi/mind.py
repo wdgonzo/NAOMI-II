@@ -577,12 +577,13 @@ class Mind(nn.Module):
         return Out(*(torch.stack(c) for c in zip(*outs)), ways=ways, means=means, redone=redone, says=torch.stack(says) if says else None)
 
     def loss(self, o: Out, b: Batch, thrift: float = 0.01, usual_stop: float = 0.25, honest: Optional[Tuple[int, int]] = None,
-             worth: Optional[torch.Tensor] = None, haste: float = 0.1) -> Tuple[torch.Tensor, torch.Tensor]:
+             worth: Optional[torch.Tensor] = None, haste: float = 0.03, dialled: float = 1.0) -> Tuple[torch.Tensor, torch.Tensor]:
         """Right answers, wherever it stops; a small price for not stopping about where most puzzles need.
         ``honest`` (the answer that claims, the answer that does not): for questions that ask for a word (``b.guess``) it learns how likely the
         word it points at is right, whatever word that is. To be sure and wrong costs most. What to do with that chance is settled
         by what a mistake costs. ``worth`` [2, said, so]: with dials, what an answer is worth at either end of the first; what it says costs as
-        much as the best thing to say would have been worth more. A step costs ``haste`` at the one end of the second and nothing at the other."""
+        much as the best thing to say would have been worth more. A step costs ``haste`` at the one end of the second and nothing at the other.
+        ``dialled``: how much the dials count by now. With a price on time from the first moment it learned never to think (round 9)."""
         how = -o.how.gather(2, b.how.clamp(min=0)[None, :, None].expand(len(o.how), -1, 1))[..., 0]
         asks = b.what.any(-1)
         what = -torch.logsumexp(o.what.masked_fill(~b.what[None], -1e9), -1).masked_fill(~asks[None], 0.0)
@@ -595,14 +596,14 @@ class Mind(nn.Module):
                 so = torch.where(b.guess[None], torch.where(hit, honest[0], honest[1]), so)
             table = (worth[0] + b.dials[:, 0, None, None] * (worth[1] - worth[0])).transpose(1, 2)        # [B, so, said]
             gain = table[torch.arange(len(b.how), device=so.device)[None], so]
-            how = how + gain.max(-1).values - (o.says.exp() * gain).sum(-1)
+            how = how + dialled * (gain.max(-1).values - (o.says.exp() * gain).sum(-1))
         t = torch.arange(len(o.stop), device=o.stop.device)
         prior = usual_stop * (1 - usual_stop) ** t
         prior = prior / prior.sum()
         kl = (o.stop * (torch.log(o.stop + 1e-9) - torch.log(prior)[:, None])).sum(0)
         extra = thrift * kl.mean() + sum(0.1 * thrift * r.mean() for r in o.redone)         # going back has a small price too
         if o.says is not None:
-            extra = extra + haste * ((1 - b.dials[:, 1]) * (o.stop * t[:, None]).sum(0)).mean()
+            extra = extra + dialled * haste * ((1 - b.dials[:, 1]) * (o.stop * t[:, None]).sum(0)).mean()
         if b.asks_reading:              # where people marked how a statement is to be read
             for chosen, right, of, at in ((o.ways, b.way_right, b.way_of, b.marked), (o.means, b.meant, b.whose, b.told)):
                 if at.any():

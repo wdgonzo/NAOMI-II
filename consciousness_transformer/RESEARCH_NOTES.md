@@ -5989,3 +5989,19 @@ The cut (.00003) was chosen on the dev files (.970 and .968 of 400 there). **The
 What it costs: a word has 4.6 parts of speech, 7 to 10 places and 26 to 36 pairs of place and relation, nearly all with next to no weight. The mind in use, trained on two places a word, answers 46 of 78 questions about the typed stories with it (51 before): it must be trained on this.
 
 All 53 places and 36 parts of speech of `all_ways_2.tsv`, and all of `all_ways.tsv`, are handed on. SemCor: what is missing of the marked meanings (.016) are names, which it marks as "person", and verbs of two words ("depend on").
+
+### Round 9 of the mind (2026-12-25, night): it learned not to think
+
+T4, 35 minutes from nothing, 178 stories read by the encoder of today, 30,000 puzzles, 80 marked documents that no encoder saw, `--dials --back 2 --honest`. What counts was said before: (1) does it choose better than the encoder, (2) questions that people asked, (3) do the dials do anything.
+
+| | before | round 9 | without understanding |
+|---|---|---|---|
+| people's questions, right word (469 with an answer in reach) | .293 (round 8; the labels were mended since) | **.354** | .137 |
+| hidden words | .349 | .334 | .148 |
+| whole story | .293 | .32 | .161 |
+| puzzles, right / the word alone | .787 | **.357** / .86 | |
+| places, chosen right (GUM test, 5,806 words) | encoder .822 | .821 (where they differ: 165 to 171) | |
+| relations | encoder .780 | .785 (161 to 132) | |
+| meanings (SemCor, 2,031; the encoder's counts come from it) | encoder .522 | .451 | |
+
+It stopped after its first look at every puzzle, went back to reread in 0 of 80 paragraphs, and said "maybe" in 99 of 100 cases whatever the dials said. So (1) no, (3) no. The reason: a step of thinking cost up to .1 from the first moment, when thinking did not help yet. Without thinking the chains cannot be solved, and then "maybe" is what pays best. The dials now begin to count at half time (`loss(dialled=)`), and a step costs .03 at most. The .354 is what a first look alone gives.

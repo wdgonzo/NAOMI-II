@@ -1,7 +1,7 @@
 #!/bin/bash
 # The mind, trained on what the encoder hands on now (every meaning, part of speech, place and relation): one run from nothing, and its control.
 cd "$(dirname "$0")/.."; export PYTHONPATH=.:src:scripts OMP_NUM_THREADS=2 PYTHONWARNINGS=ignore PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-DATA=/content/mixed_r9.pkl; O=/content/out/r9; mkdir -p $O; M=${MINUTES:-40}
+DATA=/content/mixed_r9.pkl; O=/content/out/${ROUND:-r10}; mkdir -p $O; M=${MINUTES:-40}
 [ -f /content/marked_train.pkl ] && MARKED="--marked /content/marked_train.pkl"        # text in which people marked how each word is to be read, that no encoder saw
 [ -f $DATA ] || python -u scripts/train_mind.py --data $DATA --pool 30000 --warm 15000 --stories /content/stories.pkl --each 6 $MARKED --helpers $(nproc) 2>$O/data.err || { tail -5 $O/data.err; exit 1; }
 run() { name=$1; shift; python -u scripts/train_mind.py --data $DATA --out $O/$name --share 0.5 --honest --written-only --once --thoughts 4 --steps 8 --batch 96 --lr 1e-3 "$@" > $O/$name.log 2>$O/$name.err; }
