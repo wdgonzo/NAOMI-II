@@ -170,7 +170,7 @@ class Grapher:
         if (name or not n.senses and not form) and not n.also:
             return [], [], 0
         parts = [(1.0 - sum(x[0] for x in n.also), self.part(n.lemma, () if name else tuple(n.senses), () if name else form)),
-                 *((x[0], self.part(x[1], tuple(x[2]), form)) for x in n.also if x[2])]
+                 *((q, self.part(lemma, tuple(senses), tuple(sorted(said.items())))) for q, lemma, senses, said in n.also if senses)]
         total, called = sum(q for q, _p in parts), sum(x[0] for x in n.also if not x[2])
         rows, share = [r for _q, (rs, _s) in parts for r in rs], [q * p / (total + called) for q, (_r, ps) in parts for p in ps]
         if called:                      # perhaps a name: that it has no meaning is one of the choices
@@ -180,6 +180,8 @@ class Grapher:
         # For how like two words are, the parts of speech count in quarters: exact shares would make every single word of a story a point
         # of its own, and all points are compared with all others.
         rough = [(round(4 * q / total), p) for q, p in parts]
+        if not any(q for q, _p in rough):
+            rough = [(1, max(parts, key=lambda x: x[0])[1])]
         near = [(r, q * x) for q, (rs, ps) in rough if q for r, x in zip(rs, ps)]
         return rows, share, self.points.compare(near[0][0] if len(near) == 1 else self.points.mix([r for r, _x in near], [x / sum(q for q, _p in rough) for _r, x in near]))
 

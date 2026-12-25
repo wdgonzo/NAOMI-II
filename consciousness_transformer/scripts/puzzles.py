@@ -654,8 +654,8 @@ class ReadPuzzles:
             from naomi.tree import walk
             t = self.rd.read(text_of(Said(shape.frame, tuple({**dict(shape.fill), slot: v}.items())), self.lang)).tree
             it = next((x for x, _d, _p in walk(t.root) if x.token == n.token and x.implied is None), None)
-            may = [] if it is None else [(1.0 - sum(x[0] for x in it.also), it.lemma, list(it.senses)), *it.also]
-            self.others[key] = [x for x in may if x[2] and list(x[2]) != list(n.senses)]
+            may = [] if it is None else [(1.0 - sum(x[0] for x in it.also), it.lemma, list(it.senses), dict(it.form)), *it.also]
+            self.others[key] = [x for x in may if list(x[2]) != list(n.senses)]
         return list(self.others[key])
 
     def __call__(self, s: Said):

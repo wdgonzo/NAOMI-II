@@ -88,3 +88,5 @@ More languages only add to the lists, so a gap in one may be closed by another b
 - `known_names` from counted capitals is used only if every language given has a `_casing` file (Spanish has none).
 - `ask.Naomi` answers yes and no in the first language given. `Reader(use_encoder=False)` still takes one language.
 - After merging Claude_Redemption (names among the readings, GPU reading): mixed .904 of 73 and English .975 of 80, as before.
+- After merging swarm/coverage (the gate now looks at the graph that the mind gets, so these are not comparable with the table above), first 60 of
+  each test file, all complete / strict: mixed .949 / .900 with both; English .967 / .933 with both, .950 / .917 alone; Spanish 1.000 / .967 with both and alone.
