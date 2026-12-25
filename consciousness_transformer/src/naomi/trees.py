@@ -40,7 +40,7 @@ import torch.nn.functional as F
 
 from .encoder import AFTER, BEFORE, NEG, TokenInfo, build_tree, decode_heads, tree_score
 from .grammar import REPO, build_grammar_validator, load_grammar
-from .reader import CT_DIR, FN_PREFIX, _PUNCT_POS, _sense_space, form_of, make_node, normalize, suggests, tagger
+from .reader import CT_DIR, FN_PREFIX, _PUNCT_POS, _sense_space, form_of, languages, make_node, normalize, suggests, tagger
 from .tree import walk
 from .types import KIND_NAME, REL_ROOT, REL_UNATTACHED, Node, Tree
 
@@ -161,12 +161,7 @@ def _how_usual(word: str, lang: str) -> float:
 
 @lru_cache(maxsize=None)
 def _stays() -> float:
-    return json.loads((CT_DIR / "data" / "treebank" / "switching.json").read_text())["stays"]
-
-
-def languages(lang) -> Tuple[str, ...]:
-    """The languages a sentence is read with: one, several, or several with how likely each is before anything is read."""
-    return (lang,) if isinstance(lang, (str, np.ndarray)) else tuple(lang)
+    return json.loads((CT_DIR / "data" / "treebank" / "switching.json").read_text())["share"]
 
 
 def whose(words: Sequence[str], lang) -> np.ndarray:
@@ -517,6 +512,13 @@ class Batch:
         return (torch.from_numpy(tags), torch.from_numpy(subs), torch.from_numpy(name), cat(ax, torch.long),
                 torch.from_numpy(starts), cat(val, torch.float32))
 
+    def kinds(self) -> torch.Tensor:
+        """[B, language, T, parts of speech]: how likely the word is of the language, wherever it can be this in it; else 0."""
+        out = np.zeros((self.B, max(map(len, self.tables)), self.T, len(TAGS)), dtype=np.float32)
+        for b, x in enumerate(self.items):
+            out[b, x.of, x.word, x.tag] = x.share
+        return torch.from_numpy(out)
+
     def allowed(self, pick: Sequence[np.ndarray]) -> torch.Tensor:
         """[B, T dependent, T head, relations] as the grammar has it of the language that the head is read in."""
         t, of = np.full((self.B, self.T), TAG_ID[_PUNCT_POS]), np.zeros((self.B, self.T), dtype=np.int64)
@@ -583,12 +585,13 @@ class TreeNet(nn.Module):
         p = nn.utils.rnn.pack_padded_sequence(h, lens, batch_first=True, enforce_sorted=False)
         return h, nn.utils.rnn.pad_packed_sequence(lstm(p)[0], batch_first=True, total_length=T)[0]
 
-    def tags(self, x, lens):
-        """Log-probability over the parts of speech each word can have."""
+    def tags(self, x, lens, kinds):
+        """Log-probability over the parts of speech each word can have, by language: [B, language, T, parts of speech]. Within a language it
+        chooses among what the word can be there; the languages have the shares that they came with (``Batch.kinds``)."""
         h, o = self._read(x, self.tag_in, self.tag_lstm, lens)
-        can = x[0][..., :len(TAGS)] > 0
-        s = self.tag_out(self.drop(torch.cat([h, o], -1))) + x[0][..., :len(TAGS)].clamp(min=LEAST).log()       # nothing, in one language
-        return F.log_softmax(s.masked_fill(~can & can.any(-1, keepdim=True), NEG), -1)
+        s, can, share = self.tag_out(self.drop(torch.cat([h, o], -1)))[:, None], kinds > 0, kinds.amax(-1, keepdim=True)
+        s = F.log_softmax(s.masked_fill(~can & can.any(-1, keepdim=True), NEG), -1)
+        return s + torch.where(share > 0, share, share.amax(1, keepdim=True) <= 0).clamp(min=LEAST).log()       # an empty place at the end: no matter
 
     def arcs(self, x, lens, node, allowed):
         """-> states, log-probabilities [B, T dependent, 1+T head]; head 0 is the top of the sentence."""
@@ -674,10 +677,12 @@ class TreeEncoder:
 
     def _tags(self, x: Numbers, bt: Batch, other) -> np.ndarray:
         """Log-share of the parts of speech that every word may be."""
-        lp = self.net.tags(bt.inputs(), bt.lens)[0]
+        each = self.net.tags(bt.inputs(), bt.lens, bt.kinds())[0]
         if other is not None:
-            lp = torch.logaddexp(lp + math.log(1 - POSSIBLE), self.form.net.tags(other.inputs(), other.lens)[0] + math.log(POSSIBLE))
-        return lp.numpy()
+            each = torch.logaddexp(each + math.log(1 - POSSIBLE), self.form.net.tags(other.inputs(), other.lens, other.kinds())[0] + math.log(POSSIBLE))
+        lp = each.logsumexp(0).numpy()
+        x.part = each.numpy()[x.of, x.word, x.tag] - lp[x.word, x.tag]
+        return lp
 
     @torch.no_grad()
     def shares(self, words: List[Word], lang: str = "en"):

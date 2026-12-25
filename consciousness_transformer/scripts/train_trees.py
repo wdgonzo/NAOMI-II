@@ -395,7 +395,7 @@ def forward(net, points, n_sub, its, grammar=None, predicted=False):
     bt = Batch([it.x for it in its], points, n_sub, [it.lang if grammar is None else grammar for it in its], not net.plain)
     dev = net.root.device
     to = (lambda xs: tuple(x.to(dev, non_blocking=True) for x in xs))
-    lp = net.tags(to(bt.inputs()), bt.lens)
+    lp = net.tags(to(bt.inputs()), bt.lens, bt.kinds().to(dev)).logsumexp(1)
     tb = torch.tensor([b for b, it in enumerate(its) for i in range(it.x.n) if it.choice[i]], dtype=torch.long)
     ti = torch.tensor([i for it in its for i in range(it.x.n) if it.choice[i]], dtype=torch.long)
     tg = torch.tensor([int(it.tag[i]) for it in its for i in range(it.x.n) if it.choice[i]], dtype=torch.long)

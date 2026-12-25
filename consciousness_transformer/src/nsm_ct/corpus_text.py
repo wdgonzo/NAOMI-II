@@ -57,8 +57,9 @@ def _apart(word: str, lang: str) -> tuple:
     return (word,)
 
 
-def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
-    """Deterministic sentence splitter over raw (un-tokenized) prose."""
+def _split_raw_sentences(text: str, lang="en") -> List[str]:
+    """Deterministic sentence splitter over raw (un-tokenized) prose, in one language or several."""
+    short = {a for n in ([lang] if isinstance(lang, str) else lang) for a in writing(n)["abbreviations"]}
     normalized = " ".join(text.split())
     if not normalized:
         return []
@@ -79,7 +80,7 @@ def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
             last_word = word.rstrip(_SENT_END_CHARS + '"\'').split(" ")[-1].lower()
             at_end = i >= n
             next_is_space = i < n and normalized[i] == " "
-            if last_word in writing(lang)["abbreviations"] and not at_end:
+            if last_word in short and not at_end:
                 continue
             if at_end or next_is_space:
                 parts.append(word)
