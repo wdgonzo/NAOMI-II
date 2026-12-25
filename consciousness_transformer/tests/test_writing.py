@@ -34,4 +34,9 @@ def test_spanish_words_that_are_written_as_one(text, words):
 
 
 def test_what_is_said_stays_with_who_says_it():
-    assert _split_raw_sentences('"Who is there?" he said. She said no. \u201cGo!\u201d Tom left.') == ['"Who is there?" he said.', "She said no.", "\u201cGo!\u201d", "Tom left."]
+    assert _split_raw_sentences('"Who is there?" he said. She said no. \u201cGo!\u201d Tom left.') == ['"Who is there?" he said.', "She said no.", "\"Go!\"", "Tom left."]
+
+
+@pytest.mark.parametrize("text, n", [("She said no. He left.", 2), ("Etc! He left.", 2), ("Mr. Fox left.", 1), ("“Go away.” He left.", 2), ('"Go away." He left.', 2), ("“Go,” he said. “Now!” She went.", 3)])
+def test_where_a_sentence_ends(text, n):
+    assert len(_split_raw_sentences(text)) == n

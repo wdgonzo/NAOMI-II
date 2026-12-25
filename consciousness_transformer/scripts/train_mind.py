@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 warnings.filterwarnings("ignore")
 
-from naomi.mind import Batch, Grapher, Mind, Out, answers_of, function_axes  # noqa: E402
+from naomi.mind import Batch, Grapher, Mind, Out, answers_of, function_axes, worth_of  # noqa: E402
 from naomi.reader import _sense_space  # noqa: E402
 from puzzles import MAYBE, NO, SHOWN, UNKNOWN, YES, Puzzle, ReadPuzzles, Words, make, text_of  # noqa: E402
 
@@ -100,32 +100,34 @@ def fresh(job):
 
 
 def right(m, o, b):
-    """Per puzzle: both parts of the answer right."""
+    """Per puzzle: (both parts of the answer right, the word right wherever one is right and whatever it says of it, steps)"""
     how, _p, what, stop = m.answers(o)
     word = what.argmax(-1)
-    asks = b.what.any(-1)
-    return ((how == b.how) & (~asks | b.what[torch.arange(len(word), device=word.device), word])).cpu(), stop.cpu()
+    asks, hit = b.what.any(-1), b.what[torch.arange(len(word), device=word.device), word]
+    return ((how == b.how) & (~asks | hit)).cpu(), hit[asks].cpu(), stop.cpu()
 
 
 @torch.no_grad()
 def score(m, items, points, steps, answers, write=True, size=32, device="cpu"):
     m.eval()
-    got, stops, by = [], [], defaultdict(list)
+    got, words, stops, by = [], [], [], defaultdict(list)
     for lo in range(0, len(items), size):
         part = items[lo:lo + size]
         b = Batch([g for _p, g in part], points, device)
-        r, st = right(m, m(b, steps, answers, write), b)
+        r, hit, st = right(m, m(b, steps, answers, write), b)
         got += r.tolist()
+        words += hit.tolist()
         stops += st.tolist()
         for (p, _g), x in zip(part, r.tolist()):
             by[p.kind].append(x)
             by[SHOWN[p.how] + ("+word" if p.what else "")].append(x)
-    return {"right": round(float(np.mean(got)), 3), "steps": round(float(np.mean(stops)) + 1, 1), **{k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}}
+    return {"right": round(float(np.mean(got)), 3), "word": round(float(np.mean(words or [0])), 3), "steps": round(float(np.mean(stops)) + 1, 1), **{k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}}
 
 
 def chosen(s):
-    """What decides which model is kept: puzzles and stories that are neither trained on nor reported."""
-    got = [s[k]["right"] for k in ("pick", "pick stories") if k in s]
+    """What decides which model is kept: puzzles and stories that are neither trained on nor reported. In stories it is the word it points at:
+    one that has learned how rarely it is right says that it does not know, and by ``right`` would do best by always saying so."""
+    got = [s[k][by] for k, by in (("pick", "right"), ("pick stories", "word")) if k in s]
     return sum(got) / len(got)
 
 
@@ -169,6 +171,7 @@ def main():
     ap.add_argument("--once", action="store_true", help="read the memory once; steps work out only new thoughts")
     ap.add_argument("--back", type=int, default=0, help="after so many steps it may go back and choose again among the readings (with --once)")
     ap.add_argument("--honest", action="store_true", help="learn how likely its word is right, where one is asked for")
+    ap.add_argument("--dials", action="store_true", help="how careful and how long: drawn anew for every example, told to the mind, and what they say is what counts (with --once --honest)")
     ap.add_argument("--clip", type=float, default=1.0)
     ap.add_argument("--thrift", type=float, default=0.01)
     ap.add_argument("--init", default="")
@@ -217,7 +220,7 @@ def main():
     coming = []
     print(f"{len(tales)} questions about real stories, {len(points.compared)} words", flush=True)
     print(f"{len(pool)} puzzles, {sum(len(g.words) for g in pool) / len(pool):.0f} words each, {len(points.idx)} points; {time.time() - t0:.0f}s", flush=True)
-    m = Mind(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only, once=a.once, back=a.back).to(a.device)
+    m = Mind(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only, once=a.once, back=a.back, dials=a.dials).to(a.device)
     if a.init:
         m.load_state_dict(Mind.load(a.init, usvs)[0].state_dict())
     print("parameters without unused axes:", sum(p.numel() for n, p in m.named_parameters() if n != "point.weight") + len(np.unique(np.concatenate(points.idx))) * a.width, flush=True)
@@ -231,6 +234,7 @@ def main():
     out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
     out.mkdir(parents=True, exist_ok=True)
     fp16 = torch.amp.GradScaler("cuda", enabled=a.device != "cpu" and not half)         # half the numbers' size on a T4 as well
+    worth = torch.stack([worth_of("bold"), worth_of("careful")]).to(a.device)
     steps, write = 1 if a.one_step else a.steps, not a.no_writes
     rng, best, step, tot, seen, t0 = random.Random(a.seed), 0.0, 0, 0.0, 0, time.time()
     shown, done, taken = 0.0, False, []
@@ -264,10 +268,10 @@ def main():
             gs = [src[i] for i in ids]
             for g in gs:
                 g.guess = g.how == UNKNOWN or g.how == YES and g.what is not None
-            b = Batch(gs, points, a.device)
+            b = Batch(gs, points, a.device, torch.rand(len(gs), 2) if a.dials else None)
             with torch.autocast(a.device, dtype=torch.bfloat16 if half else torch.float16, enabled=a.device != "cpu"):
                 o = m(b, steps, answers, write)
-            loss, _each = m.loss(Out(*(x.float() for x in (o.how, o.what, o.stop, o.parts, o.tone)), ways=o.ways, redone=o.redone), b, a.thrift, honest=(YES, UNKNOWN) if a.honest else None)
+            loss, _each = m.loss(Out(*(x.float() for x in (o.how, o.what, o.stop, o.parts, o.tone)), ways=o.ways, redone=o.redone, says=o.says), b, a.thrift, honest=(YES, UNKNOWN) if a.honest else None, worth=worth)
             opt.zero_grad()
             fp16.scale(loss).backward()
             fp16.unscale_(opt)

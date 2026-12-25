@@ -160,33 +160,6 @@ def promote_coordinated_nodes(root) -> None:
                 root.pos = target_pos
 
 
-def promoted_pos_map(heads: Dict[int, int], rels: Dict[int, str], infos) -> Tuple[Dict[int, str], Dict[int, Optional[str]], Dict[int, List[int]]]:
-    """Compute post-order coordinated POS promotion directly on (heads, rels, infos) without allocating Node trees."""
-    kids: Dict[int, List[int]] = {}
-    for i, h in heads.items():
-        if h > 0:
-            kids.setdefault(h - 1, []).append(i)
-    pos_map = {i: infos[i].pos for i in heads}
-    orig_map: Dict[int, Optional[str]] = {i: None for i in heads}
-
-    def _visit(u: int) -> None:
-        ck = kids.get(u, ())
-        for v in ck:
-            _visit(v)
-        if pos_map[u] == _COORD_POS and ck:
-            c_pos = [pos_map[v] for v in ck if rels[v] == _COORD_REL]
-            if c_pos:
-                tp = _coordinated_pos(c_pos)
-                if tp is not None:
-                    orig_map[u] = _COORD_POS
-                    pos_map[u] = tp
-
-    for i, h in heads.items():
-        if h == 0:
-            _visit(i)
-    return pos_map, orig_map, kids
-
-
 @dataclass
 class GrammarValidator:
     """Data-driven structural edge admissibility compiled from grammar JSON (including subtyped rules)."""

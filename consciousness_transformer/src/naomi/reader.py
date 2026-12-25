@@ -9,6 +9,7 @@ that a word of the language file has only the meanings given there, and which sp
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -263,7 +264,7 @@ class Reader:
         self.cache_path = self._resolve(cache_path) if cache_path else None
         self._parser = None
         self._names: Tuple[str, ...] = ()       # words of the current sentence known to be names
-        self._enc = None
+        self._enc, self._whose = None, None
         self._cache: Dict[str, dict] = {}
         if self.cache_path and self.cache_path.exists():
             self._load_cache()
@@ -315,10 +316,16 @@ class Reader:
         """The learned encoder (naomi.trees): one for all languages."""
         if self._enc is None:
             from .trees import TreeEncoder
+            self._enc = TreeEncoder.load(str(self.encoder_ckpt), usvs=_sense_space()).to(os.environ.get("NAOMI_DEVICE", "cpu"))
+        return self._enc
+
+    def _which_encoder(self) -> str:
+        """What was read by one encoder is not what another would read: a kept reading says whose it is."""
+        if self._whose is None:
             if not self.encoder_ckpt.exists():
                 raise FileNotFoundError(f"no encoder checkpoint at {self.encoder_ckpt}")
-            self._enc = TreeEncoder.load(str(self.encoder_ckpt), usvs=_sense_space())
-        return self._enc
+            self._whose = hashlib.sha256(self.encoder_ckpt.read_bytes()).hexdigest()[:12]
+        return self._whose
 
     def tag_full(self, norm: str) -> Tuple[List[str], List[str], List[List[str]]]:
         """(tokens, UPOS tags, tagger subtype names) of a normalised sentence."""
@@ -424,12 +431,9 @@ class Reader:
     def read_encoder(self, sentence: str, sentence_index=None) -> ReadResult:
         """The learned encoder's reading, with the other ways it sees to read the sentence."""
         t0 = time.perf_counter()
-        key = f"te6{self.surface}{self.lang}{self._names_key()}|{sentence}"
+        key = f"te8{self._which_encoder()}{self.surface}{self.lang}{self._names_key()}|{sentence}"
         if key not in self._cache:
-            try:
-                got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface)
-            except FileNotFoundError:
-                got = []
+            got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface)
             self._cache_put(key, {"trees": [[tree_to_dict(r.tree), r.prob] for r in got]})
         trees = [(tree_from_dict(t), p) for t, p in self._cache[key]["trees"]]
         spent = time.perf_counter() - t0

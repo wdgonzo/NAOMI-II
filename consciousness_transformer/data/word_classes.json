@@ -1,0 +1,83 @@
+{
+ "_doc": "What holds in any language and is not learned. signs: signs that may stand for a word (which word, the language file says). dashes: marks that are written as punctuation though the tagger may take them for a word. roman: numbers written with letters. also: what a word of a closed class may be beside what it was counted as; also_beside: the same where that is not its usual part of speech (\"some\", \"all\"; a foreign word has a capital or not). Both typed by hand, to be replaced by counts.",
+ "signs": [
+  "/",
+  "&",
+  "+",
+  "=",
+  "%",
+  "$",
+  "€",
+  "£",
+  "@",
+  "#",
+  "<",
+  ">",
+  "~",
+  "°",
+  "§",
+  "×",
+  "÷",
+  "−"
+ ],
+ "dashes": [
+  "|",
+  "·",
+  "–",
+  "—",
+  "―",
+  "•",
+  "…",
+  "-",
+  "--"
+ ],
+ "roman": "M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})",
+ "also": {
+  "DET": [
+   "PRON",
+   "NUM"
+  ],
+  "PRON": [
+   "DET"
+  ],
+  "AUX": [
+   "VERB"
+  ],
+  "ADP": [
+   "ADV",
+   "SCONJ"
+  ],
+  "SCONJ": [
+   "ADV",
+   "ADP",
+   "CCONJ",
+   "INTJ"
+  ],
+  "ADV": [
+   "ADJ",
+   "INTJ"
+  ],
+  "CCONJ": [
+   "ADV",
+   "SCONJ",
+   "ADP",
+   "INTJ"
+  ],
+  "PROPN": [
+   "INTJ",
+   "X"
+  ],
+  "PART": [
+   "ADP",
+   "SCONJ"
+  ]
+ },
+ "also_beside": {
+  "DET": [
+   "PRON"
+  ],
+  "PROPN": [
+   "X"
+  ]
+ }
+}

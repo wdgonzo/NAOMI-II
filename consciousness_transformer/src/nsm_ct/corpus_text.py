@@ -16,7 +16,8 @@ CORPUS_MAX_PARSE_SECONDS = float(os.environ.get("CORPUS_MAX_PARSE_SECONDS", "10.
 
 _LEXICONS = Path(__file__).resolve().parents[3] / "quantum_parser" / "lexicons"
 _SENT_END_CHARS = ".!?"
-_CLOSING = "\"'\u201d\u2019\u00bb"
+_CLOSING = "\"'\u00bb"
+_QUOTES = str.maketrans("‘’“”", "''\"\"")
 
 
 @lru_cache(maxsize=None)
@@ -132,9 +133,13 @@ def _marks_apart(chunk: str, lang: str) -> List[str]:
     return [chunk]
 
 
+def _plain_quotes(text: str) -> str:
+    return text.translate(_QUOTES)
+
+
 def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
     """Deterministic sentence splitter over raw (un-tokenized) prose."""
-    normalized = " ".join(text.split())
+    normalized = " ".join(_plain_quotes(text).split())
     if not normalized:
         return []
     parts: List[str] = []
@@ -151,10 +156,11 @@ def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
                 j += 1
             i = j
             word = "".join(buf).strip()
+            stop = word.rstrip(_CLOSING)[-1:]                          # only a full stop can belong to an abbreviation
             last_word = word.rstrip(_SENT_END_CHARS + _CLOSING).split(" ")[-1].lower()
             at_end = i >= n
             next_is_space = i < n and normalized[i] == " "
-            if last_word in writing(lang)["abbreviations"] and not at_end:
+            if stop == "." and last_word in writing(lang)["abbreviations"] and not at_end:
                 continue
             if next_is_space and word[-1] in _CLOSING and normalized[i + 1:i + 2].islower():        # "Who?" he said: what is said belongs to it
                 continue
@@ -173,8 +179,7 @@ def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
 def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang: str = "en") -> List[str]:
     """Lowercase (unless ``keep_case``) + split off contractions/punctuation/quotation marks as their own tokens."""
     text = raw_sentence if keep_case else raw_sentence.lower()
-    text = text.replace("‘", "'").replace("’", "'")
-    text = text.replace("“", '"').replace("”", '"')
+    text = _plain_quotes(text)
     text = text.replace("--", " -- ")
     text = " ".join(x for chunk in text.split() for x in _marks_apart(chunk, lang))
     how, out, quoted = writing(lang), [], False

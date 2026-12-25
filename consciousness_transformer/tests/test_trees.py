@@ -135,3 +135,10 @@ def test_nothing_is_lost_on_the_way_to_the_mind(enc):
     assert at("Contemplamos las estrellas.", "contemplamos", "es")[1].senses        # never counted; its ending is
     tags = {o.tag for o in T.words_of("I blicket it.")[1].options}
     assert {"VERB", "NOUN", "PRON", "ADP", "PROPN"} <= tags
+
+
+def test_a_name_that_is_not_the_likeliest_reading_is_handed_on(enc):
+    words = T.words_of("Did Anna see Will?")
+    tree = enc.readings("", words=words)[0].tree
+    (will,) = [n for n in token_nodes(tree) if n.token == "will"]
+    assert will.kind == "name" or any(not senses for _p, _l, senses, _f in will.also)
