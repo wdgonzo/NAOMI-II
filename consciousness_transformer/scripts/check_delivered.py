@@ -20,7 +20,7 @@ from naomi.trees import TAG_ID, TreeEncoder, words_of  # noqa: E402
 def meanings(n):
     """The meanings of a word that the mind gets to see."""
     left = 1 - sum(p for p, *_ in n.also)
-    all_ = [(left * p, s) for p, s in zip(usual(n.lemma, tuple(n.senses)), n.senses)] + [(q * p, s) for q, lem, ss in n.also for p, s in zip(usual(lem, tuple(ss)), ss)]
+    all_ = [(left * p, s) for p, s in zip(usual(n.lemma, tuple(n.senses)), n.senses)] + [(q * p, s) for q, lem, ss, *_ in n.also if ss for p, s in zip(usual(lem, tuple(ss)), ss)]
     return [s for _p, s in sorted(all_, key=lambda x: -x[0])][:getattr(mind, "MEANINGS", None)]
 
 

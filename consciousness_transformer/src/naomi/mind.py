@@ -157,20 +157,19 @@ class Grapher:
 
     def meaning(self, n: Node) -> Tuple[tuple, tuple, int]:
         """(everything the word may mean, how likely each is, the point between them all)"""
-        if n.kind != KIND_NAME and not n.senses and n.form:         # a word nobody knows, in a form that says something
+        if n.kind != KIND_NAME and not n.senses and n.form and not n.also:      # a word nobody knows, in a form that says something
             r = self.points.compare(self.points.also(0, n.form))
             return (r,), (1.0,), r
         if (n.kind == KIND_NAME or not n.senses) and not n.also:
             return (), (), 0
-        key = (n.kind == KIND_NAME, n.lemma, tuple(n.senses), tuple(sorted(n.form.items())), tuple((p, lemma, tuple(ss)) for p, lemma, ss in n.also))
+        key = (n.kind == KIND_NAME, n.lemma, tuple(n.senses), tuple(sorted(n.form.items())), tuple((p, lemma, tuple(ss), tuple(sorted(f.items()))) for p, lemma, ss, f in n.also))
         if key not in self._open:
             from .memory import usual
-            left = 1.0 - sum(p for p, _l, _s in key[4])
-            all_ = [(left * p, s) for p, s in zip(usual(n.lemma, key[2]), key[2])] * (n.kind != KIND_NAME) + [(q * p, s) for q, lemma, ss in key[4] if ss for p, s in zip(usual(lemma, ss), ss)]
-            ps = [(p, self.points.also(self.points.row(s), n.form) if n.form else self.points.row(s)) for p, s in sorted(all_, key=lambda x: -x[0])]
-            bare = n.kind == KIND_NAME or not n.senses          # most likely a name: that it has no meaning is one of the choices
-            if bare:
-                ps.insert(0, (left, 0))
+            left = 1.0 - sum(p for p, *_ in key[4])
+            bare = n.kind == KIND_NAME or not n.senses          # most likely a name: that it has no meaning is one of the choices, as wherever it may be one
+            ways = [(left, n.lemma, () if bare else key[2], key[3] if n.kind != KIND_NAME else ()), *key[4]]
+            ps = [(q * p, self.points.also(self.points.row(s), dict(f)) if f else self.points.row(s)) for q, lemma, ss, f in ways for p, s in zip(usual(lemma, ss), ss)]
+            ps = sorted(ps + [(q, self.points.also(0, dict(f)) if f else 0) for q, _l, ss, f in ways if not ss], key=lambda x: -x[0])
             total = sum(p for p, _r in ps)
             rows, share = [r for _p, r in ps], [p / total for p, _r in ps]
             self._open[key] = tuple(rows), tuple(share), 0 if bare else self.points.compare(self.points.mix(rows, share))

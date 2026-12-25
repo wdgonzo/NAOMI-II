@@ -3,6 +3,9 @@
   python scripts/count_kinds.py LANG FILE.conllu ...      -> ../quantum_parser/lexicons/<lang>_kinds.json.gz (spellings and counts, no text)
                                                              ../quantum_parser/lexicons/<lang>_together.json (several words written as one: "gonna")
 
+                                                             ../quantum_parser/lexicons/<lang>_bases.json.gz (what end of a base form takes the
+                                                             place of what end of a form; not for a language whose wordnet has its own rules)
+
 A part of speech counts if a spelling had it twice, or once in at most twenty. What is written together is given by its parts, each in the
 commonest spelling of that word in that form; not if the spelling is oftener one word, or, met fewer than five times, if the wordnet has it as one."""
 import gzip, json, re, sys
@@ -13,6 +16,7 @@ sys.path[:0] = [str(ROOT / "src")]
 from naomi import treebank as TB  # noqa: E402
 from nsm_ct.corpus_text import _tokenize_words, _wordnet_name, writing  # noqa: E402
 
+OPEN = ("NOUN", "VERB", "ADJ", "ADV")
 HOW_WRITTEN = re.compile(r"\b(Typo|Abbr|Style|ExtPos)=[^|]*\|?")
 
 
@@ -26,11 +30,14 @@ if __name__ == "__main__":
     (out / f"{lang}_together.json").write_text("{}")                # so that it is counted what the rest of the files leave together
     writing.cache_clear()
     table, seen, alone, joined, spelled = TB.load_table(), defaultdict(Counter), Counter(), defaultdict(Counter), defaultdict(Counter)
+    pairs = set()
     for path in sys.argv[2:]:
         for s in TB.read_conllu(path):
             word = {t.id: (t.lemma, t.upos, HOW_WRITTEN.sub("", t.feats).strip("|")) for t in s.toks}
             for t in s.toks:
                 seen[t.form.lower()][TB.tag_of(t, table)] += 1
+                if t.upos in OPEN and t.form.isalpha():
+                    pairs.add((t.upos, t.form.lower(), t.lemma.lower()))
                 spelled[word[t.id][::2]][plain(t.form)] += 1
             inside = set()
             for a, b, form in s.mwts:
@@ -40,6 +47,16 @@ if __name__ == "__main__":
     kinds = {w: {t: n for t, n in c.items() if n >= 2 or n >= 0.05 * sum(c.values())} for w, c in sorted(seen.items())}
     with gzip.GzipFile(out / f"{lang}_kinds.json.gz", "wb", mtime=0) as f:
         f.write(json.dumps(kinds, ensure_ascii=False, separators=(",", ":")).encode())
+    if _wordnet_name(lang) != "eng":
+        ends = {t: defaultdict(Counter) for t in OPEN}
+        for tag, w, base in pairs:                              # each word once, with up to two letters of what stays
+            k = next((i for i, (a, b) in enumerate(zip(w, base)) if a != b), min(len(w), len(base)))
+            for m in range(k, max(k - 3, 1), -1):
+                ends[tag][w[m:]][base[m:]] += 1
+        ends = {t: {e: r for e, c in sorted(d.items()) for r in [{b: n for b, n in c.most_common() if n >= 3}] if r} for t, d in ends.items()}
+        with gzip.GzipFile(out / f"{lang}_bases.json.gz", "wb", mtime=0) as f:
+            f.write(json.dumps(ends, ensure_ascii=False, separators=(",", ":")).encode())
+        print({t: len(d) for t, d in ends.items()}, "ends of words")
     together = {}
     for w, c in sorted(joined.items()):
         n = sum(c.values())
