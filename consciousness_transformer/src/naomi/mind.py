@@ -229,9 +229,11 @@ class Grapher:
 
 
 class Batch:
-    def __init__(self, gs: Sequence[Graph], points: Points, device="cpu"):
+    def __init__(self, gs: Sequence[Graph], points: Points, device="cpu", dials: Optional[torch.Tensor] = None):
+        """``dials`` [B, 2], from 0 to 1: how much a mistake costs, and how much time there is. In the middle where nothing is said."""
         B, N = len(gs), max(len(g.words) for g in gs)
         self.graphs, self.n = gs, N
+        self.dials = torch.full((B, 2), 0.5, device=device) if dials is None else dials.to(device).float().expand(B, 2)
         size = np.array([len(g.words) for g in gs])
         here = np.arange(N)[None, :] < size[:, None]
         to = (lambda a: torch.from_numpy(a).to(device, non_blocking=True))
@@ -347,20 +349,23 @@ class Out:
     tone: torch.Tensor          # [T, B, thoughts, function-word dimensions] each thought's own values
     ways: Sequence = ()         # after each time it read: how far it chose each reading [readings]
     redone: Sequence = ()       # how far it went back, each time that it could [B]
+    says: Optional[torch.Tensor] = None     # [T, B, answers] what it says, given what it holds to be so and the dials: log-probability
 
 
 class Mind(nn.Module):
     def __init__(self, n_axes: int, own: Sequence[int], width: int = 160, heads: int = 8, layers: int = 2, drop: float = 0.1,
-                 thoughts: int = 1, carry: bool = True, once: bool = False, back: int = 0):
+                 thoughts: int = 1, carry: bool = True, once: bool = False, back: int = 0, dials: bool = False):
         """``own``: the axes that function words lie on, all of them alike; a thought can have values there. ``thoughts``: how many
         are written in one step. ``carry``: whether what a node took in lasts to the next step. Without it only what was written
         lasts, so all reasoning stands in the graph. ``once``: the memory is read once, and a step works out only the thinker and
         its newest thoughts, which look at everything. A step then costs next to nothing, however long the story. It is not the same
         computation made faster: words no longer see the thoughts about them, unless it goes back.
         ``back``: after so many steps it may go back to what it read, with what it thinks by now, and choose again among the readings
-        of every statement and the meanings of every word. How far it does is learned (``Mind.redo``)."""
+        of every statement and the meanings of every word. How far it does is learned (``Mind.redo``).
+        ``dials``: it is told how careful to be and how long it may think (``Batch.dials``), knows it from its first look on, and learns
+        what to make of it (with ``once``)."""
         super().__init__()
-        self.config = dict(width=width, heads=heads, layers=layers, drop=drop, thoughts=thoughts, carry=carry, once=once, back=back)
+        self.config = dict(width=width, heads=heads, layers=layers, drop=drop, thoughts=thoughts, carry=carry, once=once, back=back, dials=dials)
         self.register_buffer("own", torch.tensor(list(own)))
         self.point = nn.EmbeddingBag(n_axes, width, mode="sum")
         nn.init.normal_(self.point.weight, std=0.05)
@@ -384,6 +389,11 @@ class Mind(nn.Module):
             nn.init.normal_(self.way_r.weight, std=0.02)
             nn.init.zeros_(self.way_c.weight), nn.init.zeros_(self.way_c.bias)          # it begins by trusting the encoder
             nn.init.constant_(self.redo.bias, 1.0)
+        if dials:
+            assert once, "dials need once"
+            self.dial = nn.Linear(2, width)
+            self.dare = nn.Sequential(nn.Linear(2 * width + 2, width), nn.GELU(), nn.Linear(width, width))      # from what it holds to be so to what it says
+            nn.init.zeros_(self.dare[2].weight), nn.init.zeros_(self.dare[2].bias)      # it begins by saying what is likeliest
         self.stop = nn.Linear(width, 1)
         nn.init.constant_(self.stop.bias, -1.0)
 
@@ -445,6 +455,12 @@ class Mind(nn.Module):
         q = self.how_q(me) + self.sure(torch.cat([top.exp(), top], -1).to(me.dtype))
         return F.log_softmax((q[:, None] * how_k).sum(-1) / me.shape[-1] ** 0.5, -1)
 
+    def dares(self, me, how_k, how, b: Batch) -> torch.Tensor:
+        """What it says: what it holds to be so, moved by the dials. It cannot make itself surer by it: that is learned elsewhere (``loss``)."""
+        now = how.detach()
+        q = self.dare(torch.cat([me, now.exp().to(me.dtype).unsqueeze(1).bmm(how_k)[:, 0], b.dials.to(me.dtype)], -1))
+        return F.log_softmax(now + (q[:, None] * how_k).sum(-1).float() / me.shape[-1] ** 0.5, -1)
+
     def ways(self, z, b: Batch) -> torch.Tensor:
         """How well each place that a word may have fits what is known by now [ways]."""
         c = self.way_c(z)
@@ -468,7 +484,8 @@ class Mind(nn.Module):
         each = self.point(b.axis, b.start, per_sample_weights=b.value)[b.meanings]
         plain, words = self.name(b.name) + self.asked(b.asked), b.here & (b.rel > 0)
         whole = (lambda share: torch.zeros(B * N, each.shape[1], device=dev).index_add(0, b.whose, each.float() * share[:, None]).view(B, N, -1))
-        thinker = self.thinker.expand(B, 1, -1)
+        dials = self.config.get("dials", False)
+        thinker = self.thinker.expand(B, 1, -1) + (self.dial(b.dials)[:, None] if dials else 0.0)
 
         def read(way, share, thoughts, at, how_far):
             """Everything once more, thoughts included; after the first layer it chooses, by ``how_far`` of the way from what it had chosen."""
@@ -502,7 +519,7 @@ class Mind(nn.Module):
             return way, share, before, kept, self.norm(x), here
         nothing = self.thought.new_zeros(B, 0, self.thought.shape[0])
         way, share, x0, kept, z, here = read(b.way_weight, b.share, nothing, None, torch.ones(B, device=dev))
-        going, outs, thoughts, pointed, ways, redone = torch.ones(B, device=dev), [], nothing, [], [way], []
+        going, outs, thoughts, pointed, ways, redone, says = torch.ones(B, device=dev), [], nothing, [], [way], [], []
         me, part_k = z[:, 0], self.part_k(z)
         how_k, what_k = self.how_k(z[:, 1:1 + answers]), self.what_k(z[:, :N])
         for t in range(steps):
@@ -510,6 +527,10 @@ class Mind(nn.Module):
             what = F.log_softmax(what.masked_fill(~words, NEVER(what)), -1)
             how = self.say(me, how_k, what)
             stop = torch.sigmoid(self.stop(me)[:, 0]) if t + 1 < steps else torch.ones(B, device=dev)
+            if dials:
+                says.append(self.dares(me, how_k, how, b))
+                if not self.training:       # it stops when it has more likely stopped than not; there is no thinking after that
+                    stop = torch.where(going * (1 - stop) < 0.5, torch.ones_like(stop), stop)
             q = self.part_q(me).view(B, K * PARTS, -1)
             s = q @ part_k.transpose(1, 2) / root
             s = s.masked_fill(~here[:, None, :], NEVER(s))
@@ -519,7 +540,7 @@ class Mind(nn.Module):
             full = F.pad(at, (0, T - at.shape[-1]))
             outs.append((how, what, going * stop, full, tone))
             going = going * (1 - stop)
-            if t + 1 == steps:
+            if t + 1 == steps or dials and not self.training and not bool(going.any()):
                 break
             new = self.thought + tone @ self.point.weight[self.own] + sum(f(at[:, :, p] @ x0) for p, f in enumerate(self.part_v)) if write else nothing
             R = new.shape[1]
@@ -543,24 +564,35 @@ class Mind(nn.Module):
                 y = layer.look(y, kept[i], rows, here)
             z = self.norm(y)
             me, x0, part_k = z[:, 0], torch.cat([x0, new], 1), torch.cat([part_k, self.part_k(z[:, 1:])], 1)
-        return Out(*(torch.stack(c) for c in zip(*outs)), ways=ways, redone=redone)
+        return Out(*(torch.stack(c) for c in zip(*outs)), ways=ways, redone=redone, says=torch.stack(says) if says else None)
 
-    def loss(self, o: Out, b: Batch, thrift: float = 0.01, usual_stop: float = 0.25, honest: Optional[Tuple[int, int]] = None) -> Tuple[torch.Tensor, torch.Tensor]:
+    def loss(self, o: Out, b: Batch, thrift: float = 0.01, usual_stop: float = 0.25, honest: Optional[Tuple[int, int]] = None,
+             worth: Optional[torch.Tensor] = None, haste: float = 0.1) -> Tuple[torch.Tensor, torch.Tensor]:
         """Right answers, wherever it stops; a small price for not stopping about where most puzzles need.
         ``honest`` (the answer that claims, the answer that does not): for questions that ask for a word (``b.guess``) it learns how likely the
         word it points at is right, whatever word that is. To be sure and wrong costs most. What to do with that chance is settled
-        by what a mistake costs (``decide``)."""
+        by what a mistake costs. ``worth`` [2, said, so]: with dials, what an answer is worth at either end of the first; what it says costs as
+        much as the best thing to say would have been worth more. A step costs ``haste`` at the one end of the second and nothing at the other."""
         how = -o.how.gather(2, b.how.clamp(min=0)[None, :, None].expand(len(o.how), -1, 1))[..., 0]
         asks = b.what.any(-1)
         what = -torch.logsumexp(o.what.masked_fill(~b.what[None], -1e9), -1).masked_fill(~asks[None], 0.0)
         if honest is not None:
             hit = b.what[None].expand_as(o.what).gather(2, o.what.argmax(-1, keepdim=True))[..., 0]
             how = torch.where(b.guess[None], -torch.where(hit, o.how[..., honest[0]], o.how[..., honest[1]]), how)
+        if o.says is not None:
+            so = b.how.clamp(min=0)[None].expand(len(o.how), -1)
+            if honest is not None:
+                so = torch.where(b.guess[None], torch.where(hit, honest[0], honest[1]), so)
+            table = (worth[0] + b.dials[:, 0, None, None] * (worth[1] - worth[0])).transpose(1, 2)        # [B, so, said]
+            gain = table[torch.arange(len(b.how), device=so.device)[None], so]
+            how = how + gain.max(-1).values - (o.says.exp() * gain).sum(-1)
         t = torch.arange(len(o.stop), device=o.stop.device)
         prior = usual_stop * (1 - usual_stop) ** t
         prior = prior / prior.sum()
         kl = (o.stop * (torch.log(o.stop + 1e-9) - torch.log(prior)[:, None])).sum(0)
         extra = thrift * kl.mean() + sum(0.1 * thrift * r.mean() for r in o.redone)         # going back has a small price too
+        if o.says is not None:
+            extra = extra + haste * ((1 - b.dials[:, 1]) * (o.stop * t[:, None]).sum(0)).mean()
         if b.asks_reading:              # where people marked how a statement is to be read
             mass = [torch.zeros(b.n_choices, device=w.device).index_add(0, b.way_of, w.float() * b.way_right)[b.marked] for w in o.ways]
             extra = extra - 3.0 * sum(torch.log(m + 1e-6).mean() for m in mass) / max(1, len(mass))
@@ -569,10 +601,10 @@ class Mind(nn.Module):
     @torch.no_grad()
     def answers(self, o: Out, worth: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """(how [B], its probability, word [B], step it most likely stopped at). ``worth`` [said, so]: say what is worth most, given how
-        likely each answer is, instead of the likeliest (``data/worth.json``)."""
+        likely each answer is, instead of the likeliest (``data/worth.json``). One that has dials has learned what to say, and is not asked again."""
         how = (o.how.exp() * o.stop[..., None]).sum(0)
         what = (o.what.exp() * o.stop[..., None]).sum(0)
-        i = (how if worth is None else how @ worth.t()).argmax(-1)
+        i = ((o.says.exp() * o.stop[..., None]).sum(0) if o.says is not None else how if worth is None else how @ worth.t()).argmax(-1)
         return i, how.gather(1, i[:, None])[:, 0], what, o.stop.argmax(0)
 
     # ---- files: axes by name, so a rebuilt USVS keeps what was learned

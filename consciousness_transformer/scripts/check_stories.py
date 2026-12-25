@@ -24,11 +24,11 @@ from stories import TAKES_PART, guesses, usual_guess  # noqa: E402
 
 
 @torch.no_grad()
-def look(m, gs, points, steps, write, worth=None, honest=False):
+def look(m, gs, points, steps, write, worth=None, honest=False, dials=None):
     """Per question: (answers, how likely it holds its word to be right, the word it points at)."""
     out = []
     for lo in range(0, len(gs), 12):
-        b = Batch(gs[lo:lo + 12], points, next(m.parameters()).device)
+        b = Batch(gs[lo:lo + 12], points, next(m.parameters()).device, None if dials is None else torch.tensor([dials]))
         o = m(b, steps, 4, write)
         how, _p, what, _stop = m.answers(o, worth)
         claim = (o.how[..., YES].exp() * o.stop).sum(0)             # not of what it says: to be sure that one does not know is not to be sure
@@ -42,6 +42,7 @@ def main():
     ap.add_argument("data")
     ap.add_argument("--steps", type=int, default=0)
     ap.add_argument("--worth", default="", help="normal or careful: what a mistake costs (data/worth.json)")
+    ap.add_argument("--dials", type=float, nargs=2, default=None, help="how careful, how much time (0 to 1), for a mind that was trained with them")
     ap.add_argument("--n", type=int, default=300)
     a = ap.parse_args()
     u = _sense_space()
@@ -56,7 +57,7 @@ def main():
         if kind not in test:
             continue
         gs = [g for _p, g in test[kind]][:a.n]
-        got = look(m, gs, points, steps, not r["no_writes"], worth_of(a.worth).to(dev) if a.worth else None, r.get("honest", False))
+        got = look(m, gs, points, steps, not r["no_writes"], worth_of(a.worth).to(dev) if a.worth else None, r.get("honest", False), a.dials)
         hit = [bool(g.what is not None and g.what[x[2]]) for g, x in zip(gs, got)]
         for name, h in (("claims it", YES), ("guesses ('maybe')", MAYBE), ("says it is not known", UNKNOWN)):
             at = [i for i, x in enumerate(got) if x[0] == h]

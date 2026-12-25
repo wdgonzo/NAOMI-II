@@ -105,7 +105,7 @@ def test_a_mistake_that_costs_more_makes_it_say_less():
     from types import SimpleNamespace
     from naomi.mind import worth_of
     p = torch.tensor([[.95, 0, 0, .05], [.7, 0, 0, .3], [.4, 0, 0, .6], [.1, 0, 0, .9], [0, 0, 1., 0]])
-    o = SimpleNamespace(how=torch.log(p + 1e-9)[None], what=torch.zeros(1, 5, 3), stop=torch.ones(1, 5))
+    o = SimpleNamespace(how=torch.log(p + 1e-9)[None], what=torch.zeros(1, 5, 3), stop=torch.ones(1, 5), says=None)
     say = (lambda kind: Mind.answers(None, o, worth_of(kind))[0].tolist())
     assert say("normal") == [0, 2, 2, 3, 2]             # claims, guesses, guesses, does not know; a real "maybe" stays one
     assert say("careful") == [0, 2, 3, 3, 2]
@@ -208,3 +208,44 @@ def test_a_word_of_a_puzzle_may_be_all_that_it_may_be(made):
     t = mk.read(say(Draw(mk.words["train"], random.Random(1)), "alsodoes", A=Who("Anna", True), r="paints", z="hammer"))
     it = next(n for n, _d, _p in walk(t.root) if n.lemma == "hammer")
     assert it.also and sum(p for p, *_ in it.also) < 0.5
+
+
+def test_dials_are_told_to_it_and_can_be_learned(made):
+    """It begins by saying the likeliest. Paid by the dials, it learns to say less where a mistake costs more, with one set of weights."""
+    from naomi.mind import function_axes, worth_of
+    mk, items = made
+    u, W = _sense_space(), torch.stack([worth_of("bold"), worth_of("careful")])
+    torch.manual_seed(0)
+    m = Mind(len(u.axes), function_axes(u), width=32, heads=4, thoughts=2, carry=False, once=True, back=2, dials=True)
+    gs = [g for _p, g in items]
+    for g in gs:
+        g.guess = g.how == 3 or g.how == 0 and g.what is not None
+    b = Batch(gs, mk.graph.points, dials=torch.rand(len(gs), 2))
+    o = m(b, 4, 4)
+    assert torch.allclose(o.says.exp(), o.how.exp(), atol=1e-4)
+    m.loss(o, b, honest=(0, 3), worth=W)[0].backward()
+    assert m.dial.weight.grad.abs().sum() > 0 and m.dare[2].weight.grad.abs().sum() > 0
+    m.eval()
+    assert torch.allclose(m(b, 4, 4).stop.sum(0), torch.ones(len(gs)), atol=1e-5)
+
+    # what it says alone, on made-up beliefs (its word right with chance p, else not)
+    opt, keys, me = torch.optim.Adam(m.dare.parameters(), 1e-2), torch.randn(1, 4, 32), torch.zeros(1, 32)
+
+    def says(p, care):
+        from types import SimpleNamespace
+        n, belief = len(p), torch.stack([p, torch.zeros_like(p), torch.zeros_like(p), 1 - p], -1)
+        return belief, m.dares(me.expand(n, -1), keys.expand(n, -1, -1), torch.log(belief + 1e-4), SimpleNamespace(dials=torch.stack([care, care * 0], -1))).exp()
+    for _ in range(300):
+        p, c = torch.rand(512), torch.rand(512)
+        belief, said = says(p, c)
+        pay = torch.einsum("bas,bs->ba", W[0] + c[:, None, None] * (W[1] - W[0]), belief)
+        loss = -(said * pay).sum(-1).mean()
+        opt.zero_grad(), loss.backward(), opt.step()
+    p = torch.linspace(0.02, 0.98, 49)
+    speaks = [float((says(p, torch.full((49,), c))[1].argmax(-1) != 3).float().mean()) for c in (0.0, 0.5, 1.0)]
+    claims = [float((says(p, torch.full((49,), c))[1].argmax(-1) == 0).float().mean()) for c in (0.0, 0.5, 1.0)]
+    assert speaks[0] > speaks[1] > speaks[2] and claims[0] > claims[1] > claims[2]
+    with torch.no_grad():
+        belief, said = says(p, torch.full((49,), 0.8))
+        pay = torch.einsum("as,bs->ba", W[0] + 0.8 * (W[1] - W[0]), belief)
+        assert float((pay.max(-1).values - pay.gather(1, said.argmax(-1, keepdim=True))[:, 0]).mean()) < 0.05        # nearly what a table would do
