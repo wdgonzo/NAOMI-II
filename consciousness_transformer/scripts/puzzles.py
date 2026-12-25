@@ -616,9 +616,11 @@ class ReadPuzzles:
     def __init__(self, lang: str = "en"):
         from naomi.reader import Reader
         self.rd, self.lang, self.trees = Reader(lang=lang), lang, {}
+        self.others: Dict[tuple, list] = {}         # (word, part of speech) -> what else it may be
         self.closed = False         # True: read no frame that was not read before (for copies that only make puzzles)
 
-    def shape(self, s: Said) -> Tuple[Said, Dict[str, str]]:
+    def shape(self, s: Said) -> Tuple[Said, Dict[str, tuple]]:
+        """(the sentence with its stand-ins, {stand-in: (the word, as it stands there; its slot; what fills it)})"""
         fill, swap, k = {}, {}, 0
         d = data(self.lang)
         stand, fem = d["stand_in"], d["spelling"]["fem"]
@@ -632,15 +634,29 @@ class ReadPuzzles:
                 c = stand["name" if v.name else "noun_f" if v.word in fem else "noun"][k]
                 k += 1
                 fill[slot] = Who(c, v.name)
-                swap[c.lower()] = v.word
+                swap[c.lower()] = v.word, slot, v
             elif slot in stand:
                 c = stand[slot + "_f" if v in fem else slot][0]
                 many = "{" + slot + ":s}" in s.frame
                 fill[slot] = c
-                swap[plural(c, self.lang) if many else c] = plural(v, self.lang) if many else v
+                swap[plural(c, self.lang) if many else c] = plural(v, self.lang) if many else v, slot, v
             else:
                 fill[slot] = v          # verbs and comparisons are read as they are: their forms differ too much to exchange
         return Said(s.frame, tuple(sorted(fill.items()))), swap
+
+    def also(self, shape: Said, slot: str, v, n) -> list:
+        """What else the word ``n`` may be, as the encoder has it: read once, in the first sentence it stands in. Without it the words that can
+        be answers would be the only ones with nothing else that they may be, in puzzles and nowhere else."""
+        key = n.token, n.pos
+        if key not in self.others:
+            if self.closed:
+                raise KeyError(key)
+            from naomi.tree import walk
+            t = self.rd.read(text_of(Said(shape.frame, tuple({**dict(shape.fill), slot: v}.items())), self.lang)).tree
+            it = next((x for x, _d, _p in walk(t.root) if x.token == n.token and x.implied is None), None)
+            may = [] if it is None else [(1.0 - sum(x[0] for x in it.also), it.lemma, list(it.senses)), *it.also]
+            self.others[key] = [x for x in may if x[2] and list(x[2]) != list(n.senses)]
+        return list(self.others[key])
 
     def __call__(self, s: Said):
         from naomi.reader import make_node
@@ -653,11 +669,11 @@ class ReadPuzzles:
             t = self.trees[shape] = self.rd.read(text_of(shape, self.lang))
         tree = copy_tree(t.tree)
         for n, _d, _p in walk(tree.root):
-            new = swap.get(n.token)
-            if new is not None:
+            if n.token in swap and n.implied is None:
+                new, slot, v = swap[n.token]
                 m = make_node(n.rel, new, n.token_index, n.pos, None, list(n.subtypes), self.lang, strict_pos=True)
-                n.also = []
                 n.token, n.lemma, n.senses, n.kind, n.form = m.token, m.lemma, m.senses, m.kind, {**m.form, **{d: v for d, v in n.form.items() if n.helpers and d not in m.form}}
+                n.also = self.also(shape, slot, v, n)
         return tree
 
 

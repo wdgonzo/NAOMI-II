@@ -188,3 +188,12 @@ def test_what_the_question_says_is_no_answer():
     q = make_node("ROOT", "pretended", 0, "VERB")
     q.children = [make_node("SUBJECT", "queen", 1, "NOUN")]
     assert not_said(Tree("", q), ["pretend", "ill"]) == ["ill"] and not_said(Tree("", q), ["queen"]) == []
+
+
+def test_a_word_of_a_puzzle_may_be_all_that_it_may_be(made):
+    from naomi.tree import walk
+    from puzzles import Who, say, Draw
+    mk, _items = made
+    t = mk.read(say(Draw(mk.words["train"], random.Random(1)), "alsodoes", A=Who("Anna", True), r="paints", z="hammer"))
+    it = next(n for n, _d, _p in walk(t.root) if n.lemma == "hammer")
+    assert it.also and sum(p for p, *_ in it.also) < 0.5
