@@ -26,12 +26,11 @@ scripts, tests and `runs/naomi_orderer`. `ask.py` never used them.
 |---|---|---|---|---|
 | en closed / open, base form given | 885 / 888 | 1.000 / .999 | .886 / .902 | .994 / .998 |
 | en closed / open, only the point given | | .995 / .999 | .918 / .839 | .994 / .982 |
-| es closed / open, base form given | 2438 / 2137 | 1.000 / .990 | .790 / .818 | .991 / .984 |
-| es closed / open, only the point given | | 1.000 / .970 | .790 / .760 | .989 / .952 |
+| es closed / open, base form given | 2438 / 2137 | 1.000 / .983 | .790 / .797 | .990 / .976 |
+| es closed / open, only the point given | | 1.000 / .964 | .790 / .728 | .989 / .936 |
 
 Easier than it sounds: the form given is read off the spelling itself, and "the point" is all the meanings of the word, not one chosen meaning.
-What is not first in Spanish is mostly agreement ("el, la, los"), which only the tree can tell. (Closed words by point were measured again after the rule
-that a word pointing elsewhere is no option was added, but not after its last wording.)
+What is not first in Spanish is mostly agreement ("el, la, los"), which only the tree can tell.
 
 ## 2. Order, untrained (dev, up to 300 sentences; base forms, tags and relations as people marked them)
 | | whole order right | neighbours | side | form | neighbours with the English table |
@@ -41,6 +40,9 @@ that a word pointing elsewhere is no option was added, but not after its last wo
 | Turkish | .353 | .603 | .873 | .481 | .270 |
 | Welsh | .217 | .743 | .905 | .682 | .407 |
 | Tamil (80) | .162 | .652 | .946 | .647 | .193 |
+
+In the data of the job the words come from two treebanks each for English and Spanish; there the untrained net has .894 and .761 of the forms, the rest is the same.
+Checked on the CPU: the data loads (100,189 sentences, 1.83 million words), three steps run; in a test and on one batch the loss falls over 5 to 8 steps.
 
 **The GPU job** (`colab/decoder_runs.sh`, T4, one-minute trial, then two nets side by side for 25 min: `counts`, and `table` without the counted orders).
 Data: `dec.train` (43 MB) and `dec.dev` (1 MB), built by `UD=/tmp/udmany S=DIR bash colab/decoder_runs.sh build`; ready in
