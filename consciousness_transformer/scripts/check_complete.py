@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 warnings.filterwarnings("ignore")
 from naomi import treebank as TB  # noqa: E402
-from naomi.mind import Grapher  # noqa: E402
+from naomi.mind import RELATIONS as SEEN, Grapher  # noqa: E402
 from naomi.reader import DEFAULT_ENCODER_CKPT, _sense_space  # noqa: E402
 from naomi.tree import walk  # noqa: E402
 from naomi.trees import OFFERED, REL_ROOT, RELATIONS, TAG_ID, TAGS, TreeEncoder  # noqa: E402
@@ -35,7 +35,7 @@ def handed_on(tree, grapher, words, links, tags):
     at = {n.token_index: first + k for k, n in enumerate(nodes) if n.token_index is not None and n.implied is None}
     ways = {}
     for (k, h, r, _w), p in zip(g.edges.tolist(), g.weight.tolist()):
-        ways.setdefault(k, {})[h, RELATIONS[r]] = p
+        ways.setdefault(k, {})[h, SEEN[r - 1]] = p
     many = np.bincount(g.whose, minlength=len(g.words))
     q, bad = {}, []
     for i, (h, r) in links.items():
