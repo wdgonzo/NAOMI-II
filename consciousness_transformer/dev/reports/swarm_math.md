@@ -18,7 +18,7 @@ Nothing was trained. Files: `quantum_parser/lexicons/math.json`, `data/treebank/
 | functions | .00 | .41 | .35 | .72 |
 | every sign SYM, as treebanks mark them | .00 | .00 | .01 | .00 |
 
-- Alone it cannot: half of the reason is that 4 * (2 - 1) makes a sum under a product usual, so the table must allow it everywhere.
+- Alone it cannot: 4 * (2 - 1) makes a sum under a product usual, so the table must allow it everywhere.
 - It can if (1) each level has its own part of speech, (2) each class has its counted sets of dependents, (3) the table is counted apart for "same brackets", "dependent in brackets that the head is not in", "the other way round". The side in the table then gives a - b - c its left-hand reading.
 - (2) is what a trained net learns by itself. **(3) is the smallest general extension**: one more index in the table, for every language (a comma parts like a bracket). It is not built in; `--brackets` measures it.
 
@@ -29,11 +29,11 @@ Nothing was trained. Files: `quantum_parser/lexicons/math.json`, `data/treebank/
 | right parts of speech given, math table | **.813** | .17 | .985 |
 | the same, table with brackets | .841 | .23 | .985 |
 | the same, English table / Japanese table | .612 / .431 | .07 / .00 | .71 / .86 |
-| from the text, nothing given | .252 | .00 | .96 |
+| from the text, nothing given | .255 | .00 | .965 |
 
-So it goes by a table it never met, and by nothing else can it know the signs: from the text it takes numbers for nouns and signs for punctuation. "Nothing missing" is easy here, for the threshold is very low and formulas are short. a - b - c: the right-hand reading has .57 of the second sign's weight, the left-hand one .19 of the first's; with brackets in the table .05 and .19.
+So it goes by a table it never met. From the text it fails: it takes numbers for nouns and signs for punctuation. "Nothing missing" is easy here, for the threshold is very low and formulas are short. a - b - c: the right-hand reading has .57 of the second sign's weight, the left-hand one .19 of the first's; with brackets in the table .05 and .19.
 
-**Meeting.** "Three plus four is seven" and "5 plus 1 is 6" come out as the right tree. Of the 12 English and Spanish sentences those 2 have it first; all 12 have it among what is offered, for "times, por, over, entre" with next to no weight (.00005 to .0006). None of the 6 formulas has it first, all have it offered. "seven", "siete" and "7" are now one name (`base_forms` of the language files), so a fact told in one language is found from the other. "Twenty-one" is not yet a number.
+**Meeting.** "Three plus four is seven" and "5 plus 1 is 6" come out as the right tree. Of the 12 English and Spanish sentences those 2 have it first; all 12 have it among what is offered, for "times, por, over, entre" with next to no weight (.0001 to .0006). None of the 6 formulas has it first, all have it offered. "seven", "siete" and "7" are now one name (`base_forms` of the language files), so a fact told in one language is found from the other. "Twenty-one" is not yet a number.
 
 ## 2. Numbers in USVS
 
