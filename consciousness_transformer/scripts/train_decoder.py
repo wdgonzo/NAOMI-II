@@ -112,7 +112,7 @@ def load(specs, limit, words_from=None, seed=0):
 
 def other_order(s: Sentence, rng) -> Sentence:
     """The same sentence in a language that does not exist (see above): new tables, and new places."""
-    g, o = tables_of(s.lang)
+    g, o, named = tables_of(s.lang)
     shape = (g.shape[1], g.shape[3])
     flip = np.where(rng.random(shape) < 0.7, rng.random(shape[1]) < 0.5, rng.random(shape) < 0.5)
     flip[:, NOT_MOVED] = False
@@ -128,7 +128,7 @@ def other_order(s: Sentence, rng) -> Sentence:
     order = [i for i in put_in_order(s.up, after, np.repeat((np.abs(apart) if back else -np.abs(apart))[:, None], 2, 1)) if spoken[i]]
     pos = np.full(len(s.pos), -1)
     pos[order] = np.arange(len(order))
-    return Sentence(s.tag, s.rel, s.up, s.said, s.name, s.forms, (g, o), s.unsaid, pos, s.gold)
+    return Sentence(s.tag, s.rel, s.up, s.said, s.name, s.forms, (g, o, named), s.unsaid, pos, s.gold)
 
 
 def targets(b: Batch):

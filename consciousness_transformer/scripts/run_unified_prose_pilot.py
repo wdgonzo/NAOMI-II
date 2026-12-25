@@ -1,4 +1,4 @@
-"""Step 1 Local Natural-Prose Pilot: live NaomiEncoder -> ReadingLoop -> UnifiedThoughtLoop -> NaomiDecoder.
+"""Step 1 Local Natural-Prose Pilot: live NaomiEncoder -> ReadingLoop -> UnifiedThoughtLoop -> Decoder.
 
 No ProseBridge, no gold hints, no test.json. Evaluates:
   --part prose : Zero-shot transfer from prose_curriculum entities/templates (plus defeasible prose)
@@ -25,7 +25,7 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from naomi.decoder import NaomiDecoder  # noqa: E402
+from naomi.decoder import Decoder  # noqa: E402
 from naomi.encoder import NaomiEncoder, ReadingBundle  # noqa: E402
 from naomi.reader import _sense_space, normalize  # noqa: E402
 from naomi.reading_loop import ReadingLoop  # noqa: E402
@@ -90,12 +90,12 @@ def _text_metrics(pred_text: str, gold_text: str) -> Tuple[float, float]:
     )
 
 
-def _decode_ws(ws, decoder: Optional[NaomiDecoder]) -> str:
+def _decode_ws(ws, decoder: Optional[Decoder]) -> str:
     ans_tree = ws.answer_tree()
     if ans_tree is None:
         return ""
     if decoder is not None:
-        res = decoder.decode_tree(ans_tree)
+        res = decoder.say(ans_tree)[0]
         if res.text:
             return res.text
     toks = [
@@ -440,7 +440,7 @@ def _expected_steps(trace) -> float:
 
 
 @torch.no_grad()
-def _eval_prose_panel(model: UnifiedThoughtLoop, eval_cases: List[dict], decoder: NaomiDecoder) -> dict:
+def _eval_prose_panel(model: UnifiedThoughtLoop, eval_cases: List[dict], decoder: Decoder) -> dict:
     by_mode: Dict[str, List[int]] = {}
     step_counts: List[float] = []
     sample_failures: List[dict] = []
@@ -491,7 +491,7 @@ def _eval_prose_panel(model: UnifiedThoughtLoop, eval_cases: List[dict], decoder
     }
 
 
-def _eval_ambiguity(model: UnifiedThoughtLoop, bcache: BundleCache, decoder: NaomiDecoder, usvs) -> dict:
+def _eval_ambiguity(model: UnifiedThoughtLoop, bcache: BundleCache, decoder: Decoder, usvs) -> dict:
     b_amb = bcache.get("They saw her duck.")
     b_bird = bcache.get("The duck swam away.")
     b_verb = bcache.get("She bent down quickly.")
@@ -522,11 +522,11 @@ def _eval_ambiguity(model: UnifiedThoughtLoop, bcache: BundleCache, decoder: Nao
 
 
 def run_part_prose(args) -> dict:
-    print("[prose] loading USVS, NaomiEncoder, NaomiDecoder...")
+    print("[prose] loading USVS, NaomiEncoder, Decoder...")
     usvs = _sense_space()
     unk_ax = usvs._axis_index.get("UNKNOWN") if hasattr(usvs, "_axis_index") else None
     enc = NaomiEncoder.load(str(ENCODER_CKPT), usvs=usvs, grammar_weight=0.25)
-    decoder = NaomiDecoder.load(usvs=usvs)
+    decoder = Decoder()
     bcache = BundleCache(enc, k_trees=4)
 
     t_build = time.time()
@@ -815,7 +815,7 @@ def _eval_ftqa(
     model: UnifiedThoughtLoop,
     pos_items: List[dict],
     neg_items: List[dict],
-    decoder: NaomiDecoder,
+    decoder: Decoder,
     usvs,
     max_cf: int = 30,
 ) -> dict:
@@ -934,11 +934,11 @@ def _eval_ftqa(
 
 
 def run_part_ftqa(args) -> dict:
-    print("[ftqa] loading USVS, tree cache, NaomiEncoder, NaomiDecoder...")
+    print("[ftqa] loading USVS, tree cache, NaomiEncoder, Decoder...")
     usvs = _sense_space()
     unk_ax = usvs._axis_index.get("UNKNOWN") if hasattr(usvs, "_axis_index") else None
     enc = NaomiEncoder.load(str(ENCODER_CKPT), usvs=usvs, grammar_weight=0.25)
-    decoder = NaomiDecoder.load(usvs=usvs)
+    decoder = Decoder()
     tree_cache = pickle.loads(FTQA_TREE_CACHE.read_bytes()) if FTQA_TREE_CACHE.exists() else {}
 
     train_rows = _load_diverse_rows("train", args.ftqa_train, max_per_story=8)

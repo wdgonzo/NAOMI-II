@@ -1184,7 +1184,7 @@ def answer_from_trees(model, trees, question, usvs, decoder, max_edits=24):
     tree = ws.answer_tree()
     if tree is None:
         return Answer(None, False), ws
-    decoded = decoder.decode_tree(tree)
+    decoded = decoder.say(tree)[0]
     return Answer(decoded.text, True, support=tree), ws
 
 

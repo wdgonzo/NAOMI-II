@@ -47,7 +47,7 @@ for _v, _p in _form_points().items():
         for _d, _w in (_on.items() if _k is not None else ()):
             OF_DIM[_k, FORM_DIMS.index(_d)] = _w
 SAID = len(FORM_DIMS) + len(DEGREES) + len(FORCES)
-WIDTH = len(TAGS) + len(RELATIONS) + FACTS + 5 + SAID + 2 * len(SAYS) + 2
+WIDTH = len(TAGS) + len(RELATIONS) + FACTS + 5 + SAID + 2 * len(SAYS) + 3
 MOST = 24                       # forms of one word that the network looks at
 CLOSED = [TAG_ID[t] for t in ("DET", "PRON", "AUX", "ADP", "CCONJ", "SCONJ", "PART")]
 
@@ -198,7 +198,7 @@ class Lexicon:
         if n.kind == KIND_NAME:
             return Forms([n.token], np.ones(1, dtype=np.float32), np.zeros((1, len(SAYS)), dtype=np.float32))
         ours = [s for s in n.senses if s.startswith(FN_PREFIX)]
-        if of == self.lang and n.lemma:
+        if of == self.lang and n.lemma and n.implied is None:
             met = self.p.base.get((tag, n.token), ()) if ours else [(n.lemma, 1)]
             bases = {lemma: k / sum(m for _l, m in met) for lemma, k in met}
         elif ours:
@@ -229,23 +229,25 @@ def meant_alike(says: np.ndarray, one: np.ndarray) -> np.ndarray:
 
 # --------------------------------------------------------------------------- order: the counts
 @lru_cache(maxsize=None)
-def counted_orders() -> Dict[str, np.ndarray]:
-    """language -> [head, dependent, relation, (how much rather after than before, how near before, how near after)], as log-odds; 0 if unmet."""
+def counted_orders() -> Dict[str, Tuple[np.ndarray, float]]:
+    """language -> ([head, dependent, relation, (how much rather after than before, how near before, how near after)], how much rather a pronoun that is
+    subject is said than left to the form of the verb), as log-odds; 0 if unmet."""
     with gzip.open(CT_DIR / "data" / "treebank" / "counted_orders.json.gz", "rt") as f:
         d = json.load(f)
     out = {}
-    for name, rows in d["languages"].items():
-        g = out[name] = np.zeros((len(TAGS), len(TAGS), len(RELATIONS), 3), dtype=np.float32)
-        for h, t, r, _n, *p in rows:
+    for name, of in d["languages"].items():
+        g = np.zeros((len(TAGS), len(TAGS), len(RELATIONS), 3), dtype=np.float32)
+        out[name] = g, math.log(of["named"] / (1 - of["named"]))
+        for h, t, r, _n, *p in of["links"]:
             p = np.clip(np.array(p), 0.01, 0.99)
             g[TAG_ID[d["tags"][h]], TAG_ID[d["tags"][t]], RELATIONS.index(d["relations"][r])] = np.log(p / (1 - p))
     return out
 
 
 @lru_cache(maxsize=None)
-def tables_of(lang: str) -> Tuple[np.ndarray, np.ndarray]:
+def tables_of(lang: str) -> Tuple[np.ndarray, np.ndarray, float]:
     name = counted_name(lang)
-    return grammar_table(name), counted_orders()[name.split("-", 1)[1]]
+    return grammar_table(name), *counted_orders()[name.split("-", 1)[1]]
 
 
 # --------------------------------------------------------------------------- numbers for the network
@@ -258,7 +260,7 @@ class Sentence:
     said: np.ndarray                            # [n, SAID] what is to be said beside the meaning
     name: np.ndarray
     forms: List[Optional[Forms]]
-    lang: object                                # a name, or (grammar table, orders)
+    lang: object                                # a name, or its tables (see ``tables_of``)
     unsaid: np.ndarray                          # 1: a somebody that nobody named; it may be said or not
     pos: Optional[np.ndarray] = None            # where it stood; -1 if not said
     gold: Optional[np.ndarray] = None           # which of its forms it had, -1 if there is no choice
@@ -271,7 +273,7 @@ class Batch:
         self.up = np.concatenate([np.where(s.up >= 0, s.up + o, -1) for s, o in zip(sents, off)])
         x, order = [], []
         for s in sents:
-            g, o = tables_of(s.lang) if isinstance(s.lang, str) else s.lang
+            g, o, named = tables_of(s.lang) if isinstance(s.lang, str) else s.lang
             head = s.tag[np.maximum(s.up, 0)]
             top = (s.up < 0)[:, None]
             odds = np.where(top, 0.0, o[head, s.tag, s.rel])
@@ -282,8 +284,8 @@ class Batch:
                     p = f.count / f.count.sum()
                     own[i] = p @ f.says
                     vary[i] = f.says.max(0) - f.says.min(0)
-            x.append(np.concatenate([np.eye(len(TAGS))[s.tag], np.eye(len(RELATIONS))[s.rel], order_facts(g)[s.tag], cells, odds / 4, s.said, own, vary, s.name[:, None], s.unsaid[:, None]], 1))
-            order.append(odds)
+            x.append(np.concatenate([np.eye(len(TAGS))[s.tag], np.eye(len(RELATIONS))[s.rel], order_facts(g)[s.tag], cells, odds / 4, s.said, own, vary, s.name[:, None], s.unsaid[:, None], named / 4 * s.unsaid[:, None]], 1))
+            order.append(np.concatenate([odds, named * s.unsaid[:, None]], 1))
         self.x, self.odds = (torch.from_numpy(np.concatenate(v).astype(np.float32)) for v in (x, order))
         # the forms of all words, one after another
         self.of, says, prior, off_by = [], [], [], []
@@ -318,7 +320,7 @@ class SayNet(nn.Module):
         self.place = nn.Sequential(nn.Linear(2 * hidden, hidden), nn.ReLU(), nn.Linear(hidden, 3))
         self.ask, self.form = nn.Linear(hidden, forms), nn.Sequential(nn.Linear(len(SAYS), forms), nn.ReLU(), nn.Linear(forms, forms))
         self.spoken = nn.Linear(hidden, 1)
-        self.by_count = nn.Parameter(torch.ones(3) * float(counts))             # how much the counts weigh for side and nearness
+        self.by_count = nn.Parameter(torch.ones(4) * float(counts))             # how much the counts weigh for side, nearness, and being said
         self.by_form = nn.Parameter(torch.tensor([1.0, 8.0]))                   # how much being usual, and saying what is meant
         for m in (self.place[2], self.ask, self.spoken):
             nn.init.zeros_(m.weight)
@@ -329,7 +331,7 @@ class SayNet(nn.Module):
         x, odds = b.x, b.odds
         if not self.counts:
             at = len(TAGS) + len(RELATIONS) + FACTS + 2
-            x, odds = torch.cat([x[:, :at], torch.zeros_like(x[:, at:at + 3]), x[:, at + 3:]], 1), torch.zeros_like(odds)
+            x, odds = torch.cat([x[:, :at], torch.zeros_like(x[:, at:at + 3]), x[:, at + 3:-1], torch.zeros_like(x[:, -1:])], 1), torch.zeros_like(odds)
         h, has = F.relu(self.inp(x)), (b.up >= 0)
         kid, head = torch.nonzero(has)[:, 0], b.up[has]
         for lin, norm in zip(self.near, self.norm):
@@ -337,9 +339,10 @@ class SayNet(nn.Module):
             over = torch.zeros_like(h).index_add_(0, kid, h[head])
             h = norm(h + self.drop(F.relu(lin(torch.cat([h, over, under], 1)))))
         over = torch.zeros_like(h).index_add_(0, kid, h[head])
-        place = self.place(torch.cat([h, over], 1)) + self.by_count * odds
+        odds = self.by_count * odds
+        place = self.place(torch.cat([h, over], 1)) + odds[:, :3]
         forms = (self.ask(h)[b.of] * self.form(b.says)).sum(1) / 8 + self.by_form[0] * b.prior - self.by_form[1] * b.off_by
-        return place, forms, self.spoken(h)[:, 0]
+        return place, forms, self.spoken(h)[:, 0] + odds[:, 3]
 
 
 # --------------------------------------------------------------------------- tree -> sentence

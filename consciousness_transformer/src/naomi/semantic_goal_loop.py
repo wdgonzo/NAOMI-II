@@ -96,5 +96,5 @@ def answer_semantic_goal(model, sources, node_vectors, edge_index, edge_vectors,
     tree = workspace.answer_tree()
     if tree is None:
         return Answer(None, False), workspace, trace
-    text = decoder.decode_tree(tree).text if decoder is not None else tree.root.token
+    text = decoder.say(tree)[0].text if decoder is not None else tree.root.token
     return Answer(text, True, support=tree), workspace, trace

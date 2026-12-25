@@ -236,14 +236,6 @@ class SectionNineFixTests(unittest.TestCase):
         rels = ["SUBJECT", "OBJECT", "DESCRIPTION", "COMPLEMENT"]
         return UnifiedThoughtLoop(len(usvs.axes), rels, width=16, max_steps=2, unk_ax=len(usvs.axes) - 1), s, v, qv
 
-    def test_copied_answer_keeps_sentence_order_and_word_forms(self):
-        from naomi.decoder import NaomiDecoder
-        m, s, _v, _q = self._setup([("e1", self._sentence())])
-        tree = m.materialize(s, 0, [1, 2, 3]).answer_tree()
-        self.assertTrue(tree.diagnostics[0]["source_order"])
-        dec = NaomiDecoder(orderer=None, usvs=_StubUSVS(), grammar=None)
-        self.assertEqual(dec.decode_tree(tree).text, "her leg was broken")
-
     def test_unknown_name_can_be_chosen(self):
         name = Node("SUBJECT", "assipattle", 0, "assipattle", "PROPN", kind=KIND_NAME)
         root = Node(REL_ROOT, "box", 1, "box", "NOUN", senses=["s_box"])
@@ -276,12 +268,6 @@ class SectionNineFixTests(unittest.TestCase):
                 for j, _r in s[stack.pop()].links:
                     below.add(j); stack.append(j)
             self.assertEqual(set(kids), below)
-
-    def test_missing_orderer_warns(self):
-        from naomi.decoder import NaomiDecoder
-        with self.assertWarns(RuntimeWarning):
-            NaomiDecoder.load("/nonexistent/orderer.pt", usvs=_StubUSVS(), open_lexicon_path=None)
-
 
 
 if __name__=='__main__': unittest.main()

@@ -22,7 +22,7 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from naomi.decoder import NaomiDecoder  # noqa: E402
+from naomi.decoder import Decoder  # noqa: E402
 from naomi.encoder import NaomiEncoder  # noqa: E402
 from naomi.reader import _sense_space, normalize  # noqa: E402
 from naomi.thought_loop import (  # noqa: E402
@@ -81,12 +81,12 @@ def _text_metrics(pred_text: str, gold_text: str) -> Tuple[float, float]:
     )
 
 
-def _decode_ws(ws, decoder: Optional[NaomiDecoder]) -> str:
+def _decode_ws(ws, decoder: Optional[Decoder]) -> str:
     ans_tree = ws.answer_tree()
     if ans_tree is None:
         return ""
     if decoder is not None:
-        res = decoder.decode_tree(ans_tree)
+        res = decoder.say(ans_tree)[0]
         if res.text:
             return res.text
     toks = [
@@ -405,7 +405,7 @@ def evaluate(
     pos_items: List[dict],
     neg_items: List[dict],
     vec_table: CompactVecTable,
-    decoder: Optional[NaomiDecoder],
+    decoder: Optional[Decoder],
     usvs,
     device: torch.device,
     *,
@@ -605,7 +605,7 @@ def main() -> None:
     print("[init] loading USVS...")
     usvs = _sense_space()
     unk_ax = usvs._axis_index.get("UNKNOWN") if hasattr(usvs, "_axis_index") else None
-    decoder = NaomiDecoder.load(usvs=usvs) if args.with_decoder else None
+    decoder = Decoder() if args.with_decoder else None
 
     args.cache_dir.mkdir(parents=True, exist_ok=True)
     cache_tag = f"t{args.max_train or 'all'}_v{args.max_valid or 'all'}"

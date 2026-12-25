@@ -494,7 +494,7 @@ class ReadingLoop:
             subtypes=list(wnode.subtypes),
         )
         out_tree = Tree("", out_node, source="encoder")
-        text = decoder.decode_tree(out_tree).text if decoder is not None else out_node.token
+        text = decoder.say(out_tree)[0].text if decoder is not None else out_node.token
         return Answer(text, True, support=out_tree)
 
     def reason_with(
@@ -538,7 +538,7 @@ class ReadingLoop:
                 ans_tree = ws.answer_tree()
                 if ans_tree is not None and choice < len(sources):
                     root_vec = vectors[choice].detach().cpu().numpy().astype(np.float32)
-                    text = decoder.decode_tree(ans_tree).text if decoder is not None else (ans_tree.root.token or "")
+                    text = decoder.say(ans_tree)[0].text if decoder is not None else (ans_tree.root.token or "")
                     chosen = (ans_tree, root_vec, text)
                     break
             if chosen is None:
