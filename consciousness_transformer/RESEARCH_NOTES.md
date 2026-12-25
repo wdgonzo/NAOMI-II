@@ -6130,3 +6130,28 @@ It passes if:
 | `check_cheats.py`: words exchanged for others | costs at least .10; it cost .01 |
 | puzzles with words never met | at least .60 (betting gives about .38) |
 | people's story questions, no same-word link | at least .30 (.19 when the link was taken from round 11; .39 with it) |
+
+### Round 12: without the training wheels (2026-12-25; T4, 60 minutes from nothing; `runs/round12_2026-12-25`)
+
+By the marks set before:
+
+| | before | round 12 | mark | |
+|---|---|---|---|---|
+| matched pairs, typed | 81 of 180 | **137** | 130 | met |
+| those that need meaning | 21 of 60 | **50** | 40 | met |
+| a line that says the same to both of a pair | nearly all | before and after: wrong both ways | none | missed |
+| words exchanged for others costs | .01 | .045 (.23 where a word is asked for) | .10 | missed: only a sixth of the puzzles need meaning |
+| puzzles with words never met | | **.72** (`meant`: .92) | .60 | met |
+| people's story questions, no same-word link | .39 with it, .19 when taken away | **.37** | .30 | met |
+| whole story | .34 with it | .354 | | |
+
+Puzzles .86, of which `meant` .97. The puzzles, balanced now, are not those of round 11. The fifth of the story answers that it is surest of is right in .62 to .65.
+
+Still wrong, and it is the thinking, for the trees are right:
+- **Before and after.** "A left before B": yes to "Did A leave before B?", "maybe" to "Did B leave before A?" and "Did B leave after A?", and yes to "Did A leave after B?". It goes by the same word standing there and has not learned that the one is the other turned round. The world `order` never tells a single pair, only chains of three and more.
+- **Elsewhere.** "Tom is in the barn. Is Tom in the school?": "maybe"; after "went to the barn" it holds it to be "no" and says "maybe".
+- **Who a pronoun is**: the two pronoun sets 8 of 28 (15 before). All seven story sets 74 of 130 (83 before), the typed set 29 of 42 (26).
+- **Facts**: with "All mammals breathe air" and "A whale is a mammal" told, "Does a whale breathe air?" is "maybe"; "Is a whale a fish?" is "yes".
+- Choosing among readings: level with the encoder's first choice on places and relations, worse on meanings (.44 to .52; it was .39).
+
+Two faults on the way: the table of how close all words are to all others grew with the square of the vocabulary and no longer fitted (words are now compared when they meet, `Points.alike`); the data builder gave each helper a copy of everything.

@@ -1,0 +1,7 @@
+whole                        right 0.770 | yes/no questions 0.764 | asks for a word 0.795 | says {'yes': 88, 'no': 38, 'not known': 29, 'maybe': 45}
+no story                     right 0.370 | yes/no questions 0.460 | asks for a word 0.000 | says {'not known': 69, 'maybe': 131}
+other story                  right 0.370 | yes/no questions 0.460 | asks for a word 0.000 | says {'not known': 66, 'maybe': 122, 'no': 9, 'yes': 3}
+words mean nothing           right 0.725 | yes/no questions 0.764 | asks for a word 0.564 | says {'yes': 70, 'no': 42, 'not known': 40, 'maybe': 48}
+function words mean nothing  right 0.500 | yes/no questions 0.447 | asks for a word 0.718 | says {'yes': 113, 'no': 32, 'maybe': 52, 'not known': 3}
+no names link                right 0.580 | yes/no questions 0.571 | asks for a word 0.615 | says {'yes': 48, 'no': 13, 'not known': 35, 'maybe': 104}
+without a mind: commonest answer to this form of question 0.503 of yes/no questions; a word of the likest statement 0.476 of those that ask for a word | what is so: {'yes': 79, 'no': 44, 'not known': 30, 'maybe': 47}

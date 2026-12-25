@@ -1,0 +1,62 @@
+has it                     10 of 10   {'yes': 10}
+has something else         10 of 10   {'maybe': 10}
+somebody else has it       10 of 10   {'maybe': 10}
+does not have it           10 of 10   {'no': 10}
+is there                   10 of 10   {'yes': 10}
+      Peter has the hat. Sofia is in the barn. Is Sofia in the school? -> maybe peter 0.44 | wanted no
+      Peter has the umbrella. Tom is in the barn. Is Tom in the garden? -> maybe peter 0.48 | wanted no
+      Anna has the book. Karl is in the kitchen. Is Karl in the garden? -> maybe anna 0.45 | wanted no
+      Emma has the umbrella. Peter is in the school. Is Peter in the kitchen? -> maybe emma 0.32 | wanted no
+      Sofia has the sword. Karl is in the school. Is Karl in the garden? -> maybe sofia 0.41 | wanted no
+      Karl has the lamp. Paul is in the school. Is Paul in the barn? -> maybe karl 0.37 | wanted no
+      Sofia has the book. Mary is in the barn. Is Mary in the school? -> maybe sofia 0.52 | wanted no
+      Emma has the lamp. Tom is in the barn. Is Tom in the garden? -> maybe emma 0.49 | wanted no
+      Karl has the bottle. Sofia is in the garden. Is Sofia in the kitchen? -> maybe karl 0.38 | wanted no
+      Anna has the sword. Tom is in the school. Is Tom in the kitchen? -> maybe anna 0.4 | wanted no
+is elsewhere                0 of 10   {'maybe': 10}
+      Peter left before Sofia. Did Sofia leave after Peter? -> maybe do 0.01 | wanted yes
+      Peter left before Tom. Did Tom leave after Peter? -> maybe do 0.01 | wanted yes
+      Anna left before Karl. Did Karl leave after Anna? -> maybe do 0.01 | wanted yes
+      Emma left before Peter. Did Peter leave after Emma? -> maybe do 0.01 | wanted yes
+      Sofia left before Karl. Did Karl leave after Sofia? -> maybe do 0.01 | wanted yes
+      Karl left before Paul. Did Paul leave after Karl? -> maybe do 0.01 | wanted yes
+      Sofia left before Mary. Did Mary leave after Sofia? -> maybe leave 0.01 | wanted yes
+      Emma left before Tom. Did Tom leave after Emma? -> maybe do 0.01 | wanted yes
+      Karl left before Sofia. Did Sofia leave after Karl? -> maybe do 0.01 | wanted yes
+      Anna left before Tom. Did Tom leave after Anna? -> maybe do 0.01 | wanted yes
+after, so                   0 of 10   {'maybe': 10}
+      Peter left before Sofia. Did Peter leave after Sofia? -> yes do 0.94 | wanted no
+      Peter left before Tom. Did Peter leave after Tom? -> maybe do 0.01 | wanted no
+      Anna left before Karl. Did Anna leave after Karl? -> yes do 0.93 | wanted no
+      Emma left before Peter. Did Emma leave after Peter? -> maybe do 0.01 | wanted no
+      Sofia left before Karl. Did Sofia leave after Karl? -> yes do 0.92 | wanted no
+      Karl left before Paul. Did Karl leave after Paul? -> yes do 0.91 | wanted no
+      Sofia left before Mary. Did Sofia leave after Mary? -> maybe do 0.01 | wanted no
+      Emma left before Tom. Did Emma leave after Tom? -> maybe do 0.01 | wanted no
+      Karl left before Sofia. Did Karl leave after Sofia? -> yes do 0.95 | wanted no
+      Anna left before Tom. Did Anna leave after Tom? -> maybe do 0.01 | wanted no
+after, not so               0 of 10   {'yes': 5, 'maybe': 5}
+      Karl bought a beer. Sofia sold a hawk. Did Karl buy a beverage? -> maybe beer 0.51 | wanted yes
+      Anna bought a owl. Tom sold a pistol. Did Anna buy a bird? -> maybe owl 0.59 | wanted yes
+a kind of it                8 of 10   {'yes': 8, 'maybe': 2}
+      Emma bought a magazine. Tom sold a dog. Did Emma buy a animal? -> yes magazine 0.92 | wanted maybe|not known
+another kind                9 of 10   {'maybe': 9, 'yes': 1}
+      Emma bought a fruit. Did Emma buy a apple? -> yes fruit 0.86 | wanted maybe|not known
+      Karl bought a tool. Did Karl buy a shovel? -> yes tool 0.97 | wanted maybe|not known
+      Sofia bought a garment. Did Sofia buy a shirt? -> yes garment 1.0 | wanted maybe|not known
+      Emma bought a publication. Did Emma buy a magazine? -> yes publication 0.98 | wanted maybe|not known
+      Karl bought a beverage. Did Karl buy a beer? -> yes beverage 0.85 | wanted maybe|not known
+perhaps that kind           5 of 10   {'maybe': 5, 'yes': 5}
+same in another word       10 of 10   {'yes': 10}
+not the same               10 of 10   {'maybe': 10}
+      The umbrella is light. Is the umbrella heavy? -> maybe light 1.0 | wanted no
+      The bottle is heavy. Is the bottle light? -> maybe heavy 1.0 | wanted no
+the opposite                8 of 10   {'no': 8, 'maybe': 2}
+who has it                 10 of 10   {'yes': 10}
+who has what nobody has    10 of 10   {'not known': 10}
+which of two               10 of 10   {'yes': 10}
+      Anna bought a pistol. Karl bought a shovel. Who bought a weapon? -> not known  0.94 | wanted =Anna
+      Emma bought a magazine. Tom bought a dog. Who bought a publication? -> not known  0.52 | wanted =Emma
+      Anna bought a owl. Tom bought a pistol. Who bought a bird? -> not known  0.99 | wanted =Anna
+who bought that kind        7 of 10   {'yes': 7, 'not known': 3}
+all 137 of 180; lines with 8 or more: 13 of 18
