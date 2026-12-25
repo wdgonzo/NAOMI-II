@@ -15,6 +15,7 @@ CORPUS_MAX_PARSE_SECONDS = float(os.environ.get("CORPUS_MAX_PARSE_SECONDS", "10.
 
 _LEXICONS = Path(__file__).resolve().parents[3] / "quantum_parser" / "lexicons"
 _SENT_END_CHARS = ".!?"
+_QUOTES = str.maketrans("‘’“”", "''\"\"")
 
 
 @lru_cache(maxsize=None)
@@ -57,9 +58,13 @@ def _apart(word: str, lang: str) -> tuple:
     return (word,)
 
 
+def _plain_quotes(text: str) -> str:
+    return text.translate(_QUOTES)
+
+
 def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
     """Deterministic sentence splitter over raw (un-tokenized) prose."""
-    normalized = " ".join(text.split())
+    normalized = " ".join(_plain_quotes(text).split())
     if not normalized:
         return []
     parts: List[str] = []
@@ -76,10 +81,11 @@ def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
                 j += 1
             i = j
             word = "".join(buf).strip()
+            stop = word.rstrip('"\'')[-1:]                          # only a full stop can belong to an abbreviation
             last_word = word.rstrip(_SENT_END_CHARS + '"\'').split(" ")[-1].lower()
             at_end = i >= n
             next_is_space = i < n and normalized[i] == " "
-            if last_word in writing(lang)["abbreviations"] and not at_end:
+            if stop == "." and last_word in writing(lang)["abbreviations"] and not at_end:
                 continue
             if at_end or next_is_space:
                 parts.append(word)
@@ -96,8 +102,7 @@ def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
 def _tokenize_words(raw_sentence: str, keep_case: bool = False, lang: str = "en") -> List[str]:
     """Lowercase (unless ``keep_case``) + split off contractions/punctuation/quotation marks as their own tokens."""
     text = raw_sentence if keep_case else raw_sentence.lower()
-    text = text.replace("‘", "'").replace("’", "'")
-    text = text.replace("“", '"').replace("”", '"')
+    text = _plain_quotes(text)
     text = text.replace("--", " -- ")
     for ch in ".,!?;:()\"¿¡«»":
         text = text.replace(ch, f" {ch} ")
