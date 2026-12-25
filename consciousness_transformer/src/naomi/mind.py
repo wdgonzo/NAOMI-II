@@ -597,13 +597,14 @@ class Mind(nn.Module):
                 so = torch.where(b.guess[None], torch.where(hit, honest[0], honest[1]), so)
             table = (worth[0] + b.dials[:, 0, None, None] * (worth[1] - worth[0])).transpose(1, 2)        # [B, so, said]
             gain = table[torch.arange(len(b.how), device=so.device)[None], so]
-            how = how + (o.says - gain).square().mean(-1)
+            pay = (F.smooth_l1_loss(o.says, gain.float(), reduction="none").mean(-1) * o.stop.detach()).sum(0)       # it has no say in how long to think
         t = torch.arange(len(o.stop), device=o.stop.device)
         prior = usual_stop * (1 - usual_stop) ** t
         prior = prior / prior.sum()
         kl = (o.stop * (torch.log(o.stop + 1e-9) - torch.log(prior)[:, None])).sum(0)
         extra = thrift * kl.mean() + sum(0.1 * thrift * r.mean() for r in o.redone)         # going back has a small price too
         if o.says is not None:
+            extra = extra + pay[b.how >= 0].sum() / max(1, len(b.how))
             extra = extra + dialled * haste * ((1 - b.dials[:, 1]) * (o.stop * t[:, None]).sum(0)).mean()
         if b.asks_reading:              # where people marked how a statement is to be read
             for chosen, right, of, at in ((o.ways, b.way_right, b.way_of, b.marked), (o.means, b.meant, b.whose, b.told)):

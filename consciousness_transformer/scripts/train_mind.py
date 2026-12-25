@@ -253,6 +253,8 @@ def main():
     m = Mind(len(usvs.axes), function_axes(usvs), width=a.width, layers=a.layers, thoughts=a.thoughts, carry=not a.written_only, once=a.once, back=a.back, dials=a.dials).to(a.device)
     if a.init:
         m.load_state_dict(Mind.load(a.init, usvs)[0].state_dict())
+        if a.dials:
+            torch.nn.init.zeros_(m.dare[2].weight), torch.nn.init.zeros_(m.dare[2].bias)      # what to say is learned anew
     print("parameters without unused axes:", sum(p.numel() for n, p in m.named_parameters() if n != "point.weight") + len(np.unique(np.concatenate(points.idx))) * a.width, flush=True)
     with torch.no_grad():               # axes never met say nothing
         off = torch.ones(len(usvs.axes), dtype=torch.bool)

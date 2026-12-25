@@ -170,6 +170,14 @@ def _apart(a: Dict[str, float], b: Dict[str, float]) -> float:
     return sum((a.get(k, 0.0) - b.get(k, 0.0)) ** 2 for k in {*a, *b})
 
 
+def _within(a: Node, b: Node) -> bool:
+    """Whether a function word says nothing that another in the same place does not say as well, and more ("no" beside "nunca", "ne" beside "pas")."""
+    if a is b or (a.rel, a.pos) != (b.rel, b.pos) or not all(len(n.senses) == 1 and n.senses[0].startswith(FN_PREFIX) for n in (a, b)):
+        return False
+    p, q = (_sense_space().sense_signature(n.senses[0]) for n in (a, b))
+    return p != q and all(0 < v <= q.get(k, 0.0) for k, v in p.items())
+
+
 def _alike(a: Dict[str, float], b: Dict[str, float]) -> float:
     return sum(v * b.get(k, 0.0) for k, v in a.items()) / math.sqrt(sum(v * v for v in a.values()) * sum(v * v for v in b.values()) + 1e-9)
 
@@ -186,9 +194,10 @@ class Lexicon:
 
     def by_point(self, point: Dict[str, float], tag: str) -> Forms:
         """Function words, by how near their point lies to this one. One that points elsewhere (less alike than HALF) would say something else ("no" for "to").
-        Which class such a word is put in is each language's own custom ("not" is a particle, "pas" an adverb): with none of this class, any that means it."""
+        Which class such a word is put in is each language's own custom ("not" is a particle, "pas" an adverb): a word of another class is taken if it is clearly nearer."""
         rows, near = [], [(w, pos, sig) for w, pos, sig in _function_words(self.lang) if _alike(point, sig) > HALF or point == sig]
-        for w, pos, sig in [x for x in near if tag in x[1]] or near:
+        far = {x: min((_apart(point, sig) for _w, pos, sig in near if x is None or x in pos), default=99.0) for x in (tag, None)}
+        for w, pos, sig in near if far[tag] > far[None] + NEAR_POINT else [x for x in near if tag in x[1]]:
             for tag in [tag if tag in pos else min(pos)]:
                 met = [(n, f) for lemma, n in self.p.base.get((tag, w), ()) for f in [self.p.forms(tag, lemma)]]
                 says = np.mean([f.says[f.words.index(w)] for _n, f in met], axis=0) if met else np.zeros(len(SAYS), dtype=np.float32)
@@ -439,6 +448,8 @@ class Decoder:
                 if tuple(c.senses) in forces and c.implied is not None:
                     continue
                 if c.implied is not None and c.rel != R_SUBJECT and id(c) not in more:
+                    continue
+                if of != lang and any(_within(c, o) for o in n.children):       # "ne ... pas": the one says all that the other does
                     continue
                 go(c, me, c.rel, 0)
                 if id(c) in more:
