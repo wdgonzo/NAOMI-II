@@ -46,7 +46,7 @@ def kinds_of(node, options):
     own = node.originally or node.pos           # "and" stands for what it joins in the finished tree
     left, out = [o for o in options if o.tag != own], [{own}]
     for _p, lemma, senses, *_ in node.also:
-        at = [i for i, o in enumerate(left) if o.lemma == lemma and list(o.senses) == list(senses)]
+        at = [i for i, o in enumerate(left) if o.lemma == lemma and list(o.senses) == list(senses)] or [i for i, o in enumerate(left) if list(o.senses) == list(senses)]
         assert at, (node.token, own, lemma, [(o.tag, o.lemma) for o in options])
         out.append({left.pop(at[0]).tag})
     out[0] |= {o.tag for o in left if list(o.senses) == list(node.senses)}        # one with the same meanings is not handed on twice
@@ -264,7 +264,7 @@ def main():
             docs = [d for d in pool.imap(read_document, jobs[:a.documents or None]) if d]
             got.setdefault(a.read, {}).setdefault(lang, []).extend(docs)
             print(a.read, f, len(docs), "documents", sum(map(len, docs)), f"sentences {time.time() - t0:.0f}s", flush=True)
-    pickle.dump(got, open(a.out, "wb"), protocol=5)
+            pickle.dump(got, open(a.out, "wb"), protocol=5)          # file by file, so that nothing is lost
 
 
 if __name__ == "__main__":
