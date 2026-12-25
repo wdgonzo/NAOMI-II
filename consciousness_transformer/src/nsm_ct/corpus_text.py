@@ -16,6 +16,7 @@ CORPUS_MAX_PARSE_SECONDS = float(os.environ.get("CORPUS_MAX_PARSE_SECONDS", "10.
 
 _LEXICONS = Path(__file__).resolve().parents[3] / "quantum_parser" / "lexicons"
 _SENT_END_CHARS = ".!?"
+_CLOSING = "\"'\u201d\u2019\u00bb"
 
 
 @lru_cache(maxsize=None)
@@ -145,15 +146,17 @@ def _split_raw_sentences(text: str, lang: str = "en") -> List[str]:
         buf.append(ch)
         if ch in _SENT_END_CHARS:
             j = i + 1
-            while j < n and normalized[j] in _SENT_END_CHARS + '"\'':
+            while j < n and normalized[j] in _SENT_END_CHARS + _CLOSING:
                 buf.append(normalized[j])
                 j += 1
             i = j
             word = "".join(buf).strip()
-            last_word = word.rstrip(_SENT_END_CHARS + '"\'').split(" ")[-1].lower()
+            last_word = word.rstrip(_SENT_END_CHARS + _CLOSING).split(" ")[-1].lower()
             at_end = i >= n
             next_is_space = i < n and normalized[i] == " "
             if last_word in writing(lang)["abbreviations"] and not at_end:
+                continue
+            if next_is_space and word[-1] in _CLOSING and normalized[i + 1:i + 2].islower():        # "Who?" he said: what is said belongs to it
                 continue
             if at_end or next_is_space:
                 parts.append(word)

@@ -113,3 +113,25 @@ def test_the_language_comes_in_through_its_files(enc):
 def test_an_unlisted_spelling_changes_nothing(enc):
     a, b = ([(n.token_index, n.rel) for n in token_nodes(enc.readings(f"{name} saw the dog.")[0].tree)] for name in ("Zorblat", "Quixnar"))
     assert a == b
+
+
+def test_nothing_is_lost_on_the_way_to_the_mind(enc):
+    """Made-up sentences, one for each way in which a reading once got lost after the network had seen it."""
+    from naomi.mind import Grapher
+    def at(text, word, lang="en"):
+        tree = enc.readings(text, lang)[0].tree
+        return tree, next(n for n in token_nodes(tree) if n.token == word)
+    tree, rose = at("Rose saw the walks.", "rose")
+    assert rose.kind == "name" or any(not senses for _p, _l, senses, _f in rose.also)               # it may be a name, which has no meaning
+    walks = next(n for n in token_nodes(tree) if n.token == "walks")
+    verb = next(form for _p, _l, senses, form in walks.also if senses and all(".v." in s for s in senses))
+    assert walks.form and verb != walks.form                                # many walks; but "she walks" is not many
+    g = Grapher(_sense_space(), [])([tree], tree)
+    assert len(g.share) and np.isfinite(g.share).all() and (g.share >= 0).all()
+    tree, bread = at("The bread was eaten by a dog.", "bread")
+    assert {"OBJECT", "SUBJECT"} <= {r for i, _h, r, _p in tree.open if i == bread.token_index}
+    tree, dog = at("The bread was eaten by a dog.", "dog")
+    assert {"PREPOSITION", "SUBJECT"} <= {r for i, _h, r, _p in tree.open if i == dog.token_index}
+    assert at("Contemplamos las estrellas.", "contemplamos", "es")[1].senses        # never counted; its ending is
+    tags = {o.tag for o in T.words_of("I blicket it.")[1].options}
+    assert {"VERB", "NOUN", "PRON", "ADP", "PROPN"} <= tags
