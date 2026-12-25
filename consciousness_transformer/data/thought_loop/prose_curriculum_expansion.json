@@ -1,8 +1,0 @@
-{
-  "entities": {
-    "pencil":"object","brush":"object","button":"object","fork":"object","ball":"object","plate":"object",
-    "jar":"container","bottle":"container","bucket":"container","crate":"container","cup":"container","sack":"container",
-    "garage":"room","pantry":"room","closet":"room","parlor":"room","den":"room","basement":"room"
-  },
-  "fact_templates":["In the {target} is the {source}.","The {source} sits in the {target}."]
-}
