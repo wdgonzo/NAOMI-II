@@ -34,6 +34,7 @@ warnings.filterwarnings("ignore")
 
 from naomi import treebank as TB  # noqa: E402
 from naomi.tree import walk  # noqa: E402
+from naomi.words import class_of  # noqa: E402
 
 _ENC = None
 SEMCOR = "semcor"
@@ -45,7 +46,12 @@ def kinds_of(node, options):
     """The parts of speech that each of the word's readings stands for: its own, then those of ``also``, in their order."""
     own = node.originally or node.pos           # "and" stands for what it joins in the finished tree
     left, out = [o for o in options if o.tag != own], [{own}]
-    for _p, lemma, senses, *_ in node.also:
+    for _p, lemma, senses, *_form in node.also:
+        if not senses or class_of(senses[0]):       # all that have no meaning are handed on as one; a meaning that is still open says of what class it is
+            these = {o.tag for o in left if not o.senses and (not senses or o.tag == class_of(senses[0]))}
+            left = [o for o in left if o.tag not in these]
+            out.append(these)
+            continue
         at = [i for i, o in enumerate(left) if o.lemma == lemma and list(o.senses) == list(senses)] or [i for i, o in enumerate(left) if list(o.senses) == list(senses)]
         assert at, (node.token, own, lemma, [(o.tag, o.lemma) for o in options])
         out.append({left.pop(at[0]).tag})
@@ -144,7 +150,7 @@ def choices(grapher, g, s, tree, gold, kinds):
                 ok = {right}
             else:
                 n, means = nodes[k], []
-                named = [t for (p, _l, ss, *_), t in zip(n.also, kinds[w][1:]) if p and not ss]
+                named = [t for (p, _l, ss, *_f), t in zip(n.also, kinds[w][1:]) if p and not ss]
                 for ss, t in [(n.senses if n.kind != "name" else [], kinds[w][0]), *((x[2], t) for x, t in zip(n.also, kinds[w][1:]) if x[2])]:
                     means += [(x, tuple(sorted(t))) for x in ss or [""]]
                 means += [("", tuple(sorted(set().union(*named))))] * bool(named)

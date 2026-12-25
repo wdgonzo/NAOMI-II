@@ -17,16 +17,17 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 warnings.filterwarnings("ignore")
 from naomi import treebank as TB  # noqa: E402
 from naomi.mind import RELATIONS as SEEN, Grapher  # noqa: E402
-from naomi.reader import DEFAULT_ENCODER_CKPT, _sense_space  # noqa: E402
+from naomi.reader import DEFAULT_ENCODER_CKPT, _sense_space, languages  # noqa: E402
 from naomi.tree import walk  # noqa: E402
 from naomi.trees import OFFERED, REL_ROOT, RELATIONS, TAG_ID, TAGS, TreeEncoder  # noqa: E402
 from naomi.types import KIND_NAME  # noqa: E402
+from naomi.words import GIVEN  # noqa: E402
 from train_trees import one  # noqa: E402
 
 CUTS = (0.003, 0.001, 0.0003, 0.0001, OFFERED)
 
 
-def handed_on(tree, grapher, words, links, tags):
+def handed_on(tree, grapher, words, links, tags, lang="en"):
     """-> ({word: weight that its marked place and relation have in the graph}, words whose marked part of speech is not there, (places, places with
     relations, meanings) a word)"""
     g = grapher([], tree)
@@ -59,8 +60,8 @@ def handed_on(tree, grapher, words, links, tags):
             continue
         n = nodes[at[i] - first]
         whole = many[at[i]] >= sum(len(x[2]) for x in n.also) + (0 if n.kind == KIND_NAME else len(n.senses))
-        own = [] if n.kind == KIND_NAME else list(n.senses)
-        if not (whole and (TAGS[t] in (n.pos, n.originally) or list(o.senses) == own or any(list(o.senses) == list(x[2]) for x in n.also))):
+        own, held = [] if n.kind == KIND_NAME else list(n.senses), GIVEN.held(o, words[i], languages(lang)[o.of])
+        if not (whole and (TAGS[t] in (n.pos, n.originally) or held == own or any(held == list(x[2]) for x in n.also))):
             bad.append(i)
     return q, bad, (np.mean([len({h for h, _r in ways[k]}) for k in at.values()]), np.mean([len(ways[k]) for k in at.values()]), np.mean([many[k] for k in at.values()]))
 
@@ -87,7 +88,7 @@ def main():
             if enc is None:
                 bad = [i for i, t in tags.items() if words[i].is_node and t not in {TAG_ID[o.tag] for o in words[i].options}]
             else:
-                q, bad, size = handed_on(enc.readings(s.text, lang, k=1, words=words)[0].tree, grapher, words, links, tags)
+                q, bad, size = handed_on(enc.readings(s.text, lang, k=1, words=words)[0].tree, grapher, words, links, tags, lang)
                 low = {c: min(q.values()) >= 0.9 * c for c in CUTS}         # (the weights of a word were made to sum to 1 after the cut)
                 no_link += [(v, words[i].token, "<-", words[links[i][0] - 1].token if links[i][0] else "ROOT", RELATIONS[links[i][1]], s.text) for i, v in q.items() if not v]
                 low[OFFERED] = all(q.values())

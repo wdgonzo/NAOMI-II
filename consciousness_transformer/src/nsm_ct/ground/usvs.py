@@ -122,21 +122,29 @@ class USVS:
             return self.core_coords[i]
         return None
 
-    def sense_signature(self, sense_id: str) -> Dict[str, float]:
+    def place(self, sense_id: str, point: Dict[str, float]) -> None:
+        """A meaning that was learned gets its point. An id stands for one point for good: what moves is given a new id."""
+        at = sorted((self._axis_index[a], v) for a, v in point.items() if a in self._axis_index)
+        self.placed[sense_id] = np.array([a for a, _v in at], dtype=np.int32), np.array([v for _a, v in at], dtype=np.float32)
+
+    def sparse(self, sense_id: str) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+        """(axes, values) of a meaning, built or learned; None if there is none of that name."""
         i = self._sense_index.get(sense_id)
         if i is None:
-            return {}
+            return self.placed.get(sense_id)
         lo, hi = self.sense_indptr[i], self.sense_indptr[i + 1]
-        return {self.axes[j]: float(v)
-                for j, v in zip(self.sense_axis_idx[lo:hi], self.sense_axis_val[lo:hi])}
+        return self.sense_axis_idx[lo:hi], self.sense_axis_val[lo:hi]
+
+    def sense_signature(self, sense_id: str) -> Dict[str, float]:
+        at = self.sparse(sense_id)
+        return {self.axes[j]: float(v) for j, v in zip(*at)} if at is not None else {}
 
     def sense_dense(self, sense_id: str) -> Optional[np.ndarray]:
-        i = self._sense_index.get(sense_id)
-        if i is None:
+        at = self.sparse(sense_id)
+        if at is None:
             return None
         v = np.zeros(len(self.axes), dtype=np.float32)
-        lo, hi = self.sense_indptr[i], self.sense_indptr[i + 1]
-        v[self.sense_axis_idx[lo:hi]] = self.sense_axis_val[lo:hi]
+        v[at[0]] = at[1]
         return v
 
     def is_a(self, sense_id: str, category: str) -> bool:
@@ -362,6 +370,7 @@ class USVS:
 
     def __post_init__(self) -> None:
         self.named: Dict[str, tuple] = {}       # named axis -> the meanings it was anchored at, the plainest first
+        self.placed: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}      # learned meanings (``place``)
         self._kind_axes: Optional[np.ndarray] = None
         if self.n_base_axes < 0:
             self.n_base_axes = len(self.axes)

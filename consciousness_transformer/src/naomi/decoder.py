@@ -26,7 +26,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .reader import CT_DIR, FN_PREFIX, _WN_POS, _form_points, _sense_space, _wordnet_of
+from .reader import CT_DIR, FN_PREFIX, _WN_POS, _form_points, _sense_space
 from .tree import walk
 from .trees import FACTS, FORCES, GRADED, PRONOUN, R_MODIFIES, R_SPECIFIES, R_SUBJECT, RELATIONS, TAG_ID, TAGS, VERBAL, REPO, _as_helper, counted_name, grammar_table, language, meaning_of, order_facts
 from .types import KIND_NAME, Node, Tree
@@ -140,6 +140,12 @@ class Paradigms:
                         rows[w] = [w, 0.5 * n / total, s]
             self.known[tag, lemma] = self._as(list(rows.values())) if rows else None
         return self.known[tag, lemma]
+
+
+@lru_cache(maxsize=None)
+def _wordnet_of(lang: str) -> str:
+    """Which wordnet has this language's words (its meanings are the same points: they are the same synsets)."""
+    return json.loads((REPO / "quantum_parser" / "lexicons" / f"{lang}.json").read_text(encoding="utf-8")).get("wordnet", "eng")
 
 
 @lru_cache(maxsize=None)

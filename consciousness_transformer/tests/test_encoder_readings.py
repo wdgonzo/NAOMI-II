@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from naomi.grammar import build_grammar_validator  # noqa: E402
-from naomi.reader import _wn_senses  # noqa: E402
+from naomi.words import GIVEN  # noqa: E402
 
 
 class EncoderReadingsTests(unittest.TestCase):
@@ -35,8 +35,8 @@ class EncoderReadingsTests(unittest.TestCase):
         self.assertFalse(gv.allows("VERB", (), "ADV", (), "after", "SUBORDINATION"))
 
     def test_strict_pos_prevents_cross_pos_sense_leaks(self):
-        noun_senses = _wn_senses("duck", "n", strict_pos=True)
-        verb_senses = _wn_senses("duck", "v", strict_pos=True)
+        noun_senses = GIVEN.meanings("duck", "NOUN", "en")[1]
+        verb_senses = GIVEN.meanings("duck", "VERB", "en")[1]
         self.assertTrue(noun_senses)
         self.assertTrue(verb_senses)
         self.assertTrue(all(".n." in s for s in noun_senses))

@@ -210,8 +210,8 @@ def usual_guess(g) -> int:
 
 @lru_cache(maxsize=None)
 def _content(word: str, name: bool) -> bool:
-    from naomi.reader import sense_candidates
-    return name or not any(x.startswith("fn.") for x in sense_candidates(word, word, None))
+    from naomi.words import GIVEN
+    return name or "f" not in GIVEN.of("en").entry(word)
 
 
 def guesses(g) -> Dict[str, int]:

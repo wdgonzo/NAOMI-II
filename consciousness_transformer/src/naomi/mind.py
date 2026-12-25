@@ -37,6 +37,7 @@ class Points:
     def __init__(self, usvs):
         self.usvs, self.at = usvs, {None: 0}
         self.idx, self.val = [np.zeros(0, dtype=np.int64)], [np.zeros(0, dtype=np.float32)]
+        self.sense: List[Optional[str]] = [None]    # the meaning that a row is the point of, in whatever form
         self.compared = {0: 0}                      # row -> its place in ``pairs``, for the rows that whole words have
         self._pairs: Optional[Tuple[np.ndarray, np.ndarray]] = None
         self._there: Optional[tuple] = None         # the same on the device in use
@@ -46,11 +47,10 @@ class Points:
 
     def row(self, sense: Optional[str]) -> int:
         if sense not in self.at:
-            i = self.usvs._sense_index.get(sense)
-            if i is None:
+            at = self.usvs.sparse(sense)
+            if at is None:
                 return 0
-            lo, hi = self.usvs.sense_indptr[i], self.usvs.sense_indptr[i + 1]
-            self._new(sense, self.usvs.sense_axis_idx[lo:hi], self.usvs.sense_axis_val[lo:hi])
+            self._new(sense, *at)
         return self.at[sense]
 
     def mix(self, rows: Sequence[int], share: Sequence[float]) -> int:
@@ -90,6 +90,7 @@ class Points:
 
     def _new(self, key, idx, val) -> None:
         self.at[key] = len(self.idx)
+        self.sense.append(key if isinstance(key, str) else self.sense[key[0]] if isinstance(key[0], int) else None)
         self.idx.append(np.asarray(idx, dtype=np.int64))
         self.val.append(np.asarray(val, dtype=np.float32))
 
@@ -136,6 +137,7 @@ class Graph:
     stmt: np.ndarray            # [N] which statement, -1 for none
     ident: np.ndarray           # [N] the same number for the same word, -1 for none
     words: List[str]
+    nodes: List[Optional[Node]] = field(default_factory=list)       # [N] the word itself, as it stands in its tree: what is written about it goes by its spelling
     how: int = -1               # the right answer, while training
     what: Optional[np.ndarray] = None
     guess: bool = False         # asks for a word, so that a guess is possible
@@ -187,7 +189,7 @@ class Grapher:
         return rows, share, self.points.compare(near[0][0] if len(near) == 1 else self.points.mix([r for r, _x in near], [x / sum(q for q, _p in rough) for _r, x in near]))
 
     def __call__(self, story: Sequence[Tree], question: Tree) -> Graph:
-        rows = [((), (), 0, 0, 0, 0, -1, -1, -1, "")]
+        rows, nodes = [((), (), 0, 0, 0, 0, -1, -1, -1, "")], [None] * (1 + len(self.answers))
         for w, r in self.answers:
             rows.append(((r,), (1.0,), r, 0, 0, 0, -1, -1, -1, w))
         names: Dict[tuple, int] = {}
@@ -198,6 +200,7 @@ class Grapher:
             up: Dict[int, tuple] = {}
             for n, _d, p in walk(t.root):
                 k = pos[id(n)] = len(rows)
+                nodes.append(n)
                 if n.token_index is not None and n.implied is None:
                     place[n.token_index] = k
                 m, share, mixed = self.meaning(n)
@@ -227,7 +230,7 @@ class Grapher:
         # kept small: a word has thirty places and relations, and there are tens of thousands of these in memory at once
         few = (lambda x: x.astype(np.int16 if x.size == 0 or x.max() < 2 ** 15 else np.int32))
         return Graph(np.array([r for m in c[0] for r in m], dtype=np.int32), np.array([p for m in c[1] for p in m], dtype=np.float16),
-                     few(np.repeat(np.arange(len(rows)), [len(m) for m in c[0]])), *(np.array(x, dtype=np.int32) for x in c[2:9]), list(c[9]),
+                     few(np.repeat(np.arange(len(rows)), [len(m) for m in c[0]])), *(np.array(x, dtype=np.int32) for x in c[2:9]), list(c[9]), nodes,
                      edges=few(np.array(edges, dtype=np.int32).reshape(-1, 4)), of=few(np.array(of, dtype=np.int32)), weight=np.array(weight, dtype=np.float16))
 
 

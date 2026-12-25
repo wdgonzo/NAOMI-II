@@ -1,0 +1,12 @@
+{"_doc": "Puzzles about words that nobody knows. Language and things stand here, the making in scripts/new_words.py. {w} the new word, {kind} what it is, {other} another kind, {like} a word that it means the same as, {who} a person, {no} what it is not.",
+ "syllables": [["gl", "br", "z", "sn", "pl", "v", "kr", "m", "f", "tr"], ["o", "a", "i", "u", "e"], ["rp", "nk", "b", "ft", "x", "mp", "zz", "g", "ld", "sk"]],
+ "who": ["Anna", "Peter", "Clara", "Hugo", "Emma"],
+ "kinds": {"animal": ["eats leaves", "sleeps in a nest", "has a tail"], "tool": ["cuts wood", "is made of metal", "has a handle"], "fruit": ["grows on a tree", "tastes sweet", "has seeds"], "vehicle": ["has four wheels", "carries people", "drives fast"]},
+ "acts": {"dance": "sing", "swim": "sleep", "cook": "swim", "shout": "cook"},
+ "like": {"dog": "cat", "house": "tree", "knife": "apple", "boat": "horse"},
+ "stories": [
+  {"name": "told what it is", "tag": "NOUN", "tell": ["A {w} is a {kind}."], "parts": ["{kind}"], "use": ["{who} bought a {w}."], "ask": [["Did {who} buy a {kind}?", "yes"], ["What did {who} buy?", "{w}"]]},
+  {"name": "worked out from use", "tag": "NOUN", "tell": ["The {w} {does1}.", "The {w} {does2}."], "parts": [], "use": ["{who} saw a {w}."], "ask": [["Did {who} see a {kind}?", "maybe"]]},
+  {"name": "means a known word", "tag": "NOUN", "tell": ["{w} means {like}."], "parts": ["{like}"], "use": ["{who} has a {w}."], "ask": [["Does {who} have a {like}?", "yes"], ["Does {who} have a {no}?", "not known"]]},
+  {"name": "a verb by its place", "tag": "VERB", "tell": ["To {w} is to {act}."], "parts": ["{act}"], "use": ["{who} {w}s every day."], "ask": [["Does {who} {act}?", "yes"], ["Does {who} {noact}?", "not known"]]},
+  {"name": "only a name", "tag": "", "tell": ["{W} is a friend of {who}."], "parts": [], "use": ["{W} went home."], "ask": [["Who went home?", "{w}"]]}]}

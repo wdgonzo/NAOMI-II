@@ -32,9 +32,9 @@ class Naomi:
         ``lang``: a language, or several that are all understood at once; it answers in the first."""
         self.usvs, self.lang = _sense_space(), lang
         self.mind, self.meta = Mind.load(model, self.usvs)
-        self.reader, self.graph = Reader(lang=lang), Grapher(self.usvs, answers_of(languages(lang)[0]))
         self.dials = torch.tensor([dials])
         self.memory, self.worth = Memory(), worth_of(care) if care else None
+        self.reader, self.graph = Reader(lang=lang, words=self.memory.words), Grapher(self.usvs, answers_of(languages(lang)[0]))
 
     def tell(self, text: str, layer: str = LAYERS[0]) -> None:
         from nsm_ct.corpus_text import _split_raw_sentences
