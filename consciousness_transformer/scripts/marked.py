@@ -98,7 +98,8 @@ def documents(lang, path):
         from nltk.corpus.reader.wordnet import Lemma
         ids, docs = sorted(semcor.fileids()), []
         random.Random(1).shuffle(ids)
-        for f in ids[:int(path)]:
+        lo, hi = map(int, path.split("-")) if "-" in path else (0, int(path))
+        for f in ids[lo:hi]:
             doc = []
             for s in semcor.tagged_sents(f, tag="sem"):
                 toks = []
@@ -238,7 +239,7 @@ def show(out, back):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("files", nargs="+", help="LANG:FILE.conllu, or semcor:HOW MANY DOCUMENTS; with --check the file that --read wrote")
+    ap.add_argument("files", nargs="+", help="LANG:FILE.conllu, or semcor:HOW MANY DOCUMENTS or semcor:FROM-TO; with --check the file that --read wrote")
     ap.add_argument("--read", default="", help="the name of the part: train, dev, test")
     ap.add_argument("--check", default="", help="a mind")
     ap.add_argument("--out", default="/tmp/marked.pkl", help="parts are added to it")
