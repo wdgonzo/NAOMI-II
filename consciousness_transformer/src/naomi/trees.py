@@ -311,11 +311,11 @@ SPEAKER = "I"
 COUNTED = "x-"
 _OPEN = ("NOUN", "VERB", "ADJ", "ADV")
 _NAME = "PROPN"
-_SIGNS = "&+=%$€£@#<>~°§×÷−"
+_SIGNS = "/&+=%$€£@#<>~°§×÷−"
 _ALSO = {"DET": ("PRON", "NUM"), "PRON": ("DET",), "AUX": ("VERB",), "ADP": ("ADV", "SCONJ"), "SCONJ": ("ADV", "ADP", "CCONJ", "INTJ"), "ADV": ("ADJ", "INTJ"),
          "CCONJ": ("ADV", "SCONJ", "ADP", "INTJ"), "PROPN": ("INTJ", "X"), "PART": ("ADP", "SCONJ")}     # words of a closed class that stand alone or not
 _ALONE = {"DET": ("PRON",), "PROPN": ("X",)}               # that also where it is not the usual reading: "some", "all"; a foreign word has a capital or not
-_DASHES = "\u2013\u2014--\u2015\u2022\u00b7|/\u2026"
+_DASHES = "\u2013\u2014--\u2015\u2022\u00b7|\u2026"
 POSSIBLE = 0.25                 # how much of a word's shares comes from the net that sees the form only
 OFFERED = 0.00003                 # a head with less than this share is not offered to the mind. What a word may BE is never left out: all that the wordnet has
 
