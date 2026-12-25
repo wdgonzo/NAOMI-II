@@ -6,6 +6,7 @@ from __future__ import annotations
 import gzip
 import json
 import os
+import re
 import unicodedata
 from functools import lru_cache
 from pathlib import Path
@@ -27,7 +28,7 @@ def writing(lang: str = "en") -> dict:
     more = _LEXICONS / f"{lang}_together.json"                  # counted (consciousness_transformer/scripts/count_kinds.py)
     counted = json.loads(more.read_text(encoding="utf-8")) if more.exists() else {}
     return {**{k: frozenset(w.get(k, ())) for k in ("endings", "begin_with_apostrophe", "abbreviations")},
-            "written_together": {**counted, **w.get("written_together", {})}, "joined": w.get("joined"), "bare_ending": w.get("bare_ending")}
+            "written_together": {**counted, **w.get("written_together", {})}, "joined": w.get("joined"), "bare_ending": w.get("bare_ending"), "words": w.get("words")}
 
 
 @lru_cache(maxsize=None)
@@ -101,6 +102,8 @@ def _is_mark(ch: str) -> bool:
 
 def _marks_apart(chunk: str, lang: str) -> List[str]:
     """What is written without a space, as words and marks: a mark within a number, an address or a counted spelling is part of it."""
+    if writing(lang)["words"]:                               # the language file says itself what one word is
+        return re.findall(writing(lang)["words"], chunk)
     if len(chunk) < 2 or chunk.isalnum() or _is_one_word(chunk.lower(), lang):
         return [chunk]
     end = next((e for e in writing(lang)["endings"] if chunk.lower().endswith(e) and len(chunk) > len(e)), None)

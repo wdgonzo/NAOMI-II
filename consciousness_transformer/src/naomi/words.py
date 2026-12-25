@@ -57,7 +57,7 @@ class Given:
             about, endings, lines = f.read().split("\n\n")
         self.lang, self.about = lang, json.loads(about)
         self.by_ending = any(isinstance(r, dict) for r in self.about["bases"].values())     # base forms are got by counted endings, not by rules
-        self._endings = dict(x.split("\t", 1) for x in endings.split("\n"))
+        self._endings = dict(x.split("\t", 1) for x in endings.split("\n") if x)
         self._lines = dict(x.split("\t", 1) for x in lines.rstrip("\n").split("\n"))
         self._read: Dict[str, dict] = {}
         self._told: Dict[str, Optional[dict]] = {}
@@ -144,8 +144,8 @@ class Words:
         def make():
             g = self.of(lang)
             e, as_ = g.entry(word), OPEN[1] if tag == HELPER else tag
-            if as_ not in OPEN:
-                return (word,)
+            if as_ not in OPEN:                 # "seven" and "siete" are 7
+                return tuple(e.get("l", {}).get(tag) or (word,))
             if e:
                 got = e.get("l", {})
                 return tuple(got.get(tag) or got.get(as_) or (word,))

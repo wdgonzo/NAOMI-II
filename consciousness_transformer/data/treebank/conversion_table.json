@@ -97,6 +97,16 @@
   }
  },
  "rules": [
+ {"ud": "SUBJECT", "label": "SUBJECT", "name": "own_SUBJECT"},
+ {"ud": "OBJECT", "label": "OBJECT", "name": "own_OBJECT"},
+ {"ud": "INDIRECT_OBJECT", "label": "INDIRECT_OBJECT", "name": "own_INDIRECT_OBJECT"},
+ {"ud": "COMPLEMENT", "label": "COMPLEMENT", "name": "own_COMPLEMENT"},
+ {"ud": "MODIFICATION", "label": "MODIFICATION", "name": "own_MODIFICATION"},
+ {"ud": "DESCRIPTION", "label": "DESCRIPTION", "name": "own_DESCRIPTION"},
+ {"ud": "SPECIFICATION", "label": "SPECIFICATION", "name": "own_SPECIFICATION"},
+ {"ud": "PREPOSITION", "label": "PREPOSITION", "name": "own_PREPOSITION"},
+ {"ud": "SUBORDINATION", "label": "SUBORDINATION", "name": "own_SUBORDINATION"},
+ {"ud": "COORDINATION", "label": "COORDINATION", "name": "own_COORDINATION"},
   {
    "ud": "root",
    "label": "ROOT",

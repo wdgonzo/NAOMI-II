@@ -104,8 +104,8 @@ def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optiona
               book: Optional[Words] = None) -> Node:
     token = (token or "").lower()
     subs = list(subtypes or [])
-    if pos in _NAME_POS:
-        return Node(rel=rel, token=token, token_index=idx, lemma=token, pos=pos, kind=KIND_NAME,
+    if pos in _NAME_POS:                    # "seven", "siete" and "7" are one name, by the language file
+        return Node(rel=rel, token=token, token_index=idx, lemma=(book or GIVEN).lemmas(token, pos, lang)[0], pos=pos, kind=KIND_NAME,
                     label=label, subtypes=subs)
     lemma, senses = (book or GIVEN).meanings(token, pos, lang, subs, strict=strict_pos)
     return Node(rel=rel, token=token, token_index=idx, lemma=lemma, pos=pos, kind=KIND_WORD, senses=senses,
