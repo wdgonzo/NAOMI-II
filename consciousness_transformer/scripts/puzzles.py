@@ -87,7 +87,7 @@ class Draw:
     """Words for one story, none of them twice."""
 
     def __init__(self, words: Words, rng: random.Random):
-        self.w, self.rng, self.used = words, rng, set()
+        self.w, self.rng, self.used, self.like = words, rng, set(), {}
 
     def one(self, xs, key=lambda x: x):
         for _ in range(200):
@@ -110,17 +110,18 @@ class Draw:
 
 
 def say(draw: Draw, key: str, /, **fill) -> Said:
-    return Said(dressed(draw, key, draw.frame(key)), tuple(fill.items()))
+    return Said(dressed(draw, key, draw.frame(key), fill), tuple(fill.items()))
 
 
-def dressed(draw: Draw, key: str, frame: str) -> str:
-    """The same said a little differently: when, how, and what the thing is like. Nothing that changes an answer."""
+def dressed(draw: Draw, key: str, frame: str, fill: dict) -> str:
+    """The same said a little differently: when, how, and what the thing is like. Nothing that changes an answer: a thing is like one
+    thing all through a story ("the golden lamp" and "the red lamp" would be two)."""
     how, rng = draw.w.dress, draw.rng
     if not how or key.startswith("q_"):
         return frame
     for slot, likes in how["nouns"].items():
         if "the {%s}" % slot in frame and rng.random() < 0.12:
-            frame = frame.replace("the {%s}" % slot, "the %s {%s}" % (rng.choice(likes), slot), 1)
+            frame = frame.replace("the {%s}" % slot, "the %s {%s}" % (draw.like.setdefault(fill[slot], rng.choice(likes)), slot), 1)
     if key in how["keys"] and rng.random() < 0.3:
         if rng.random() < 0.5 and frame[0] == "{":
             frame = rng.choice(how["before"]) + frame
@@ -274,7 +275,8 @@ def kinds_and_rules(d: Draw, n: int):
             chain += 1
     also = []
     if not can and "ifhe" in d.w.frames and rng.random() < 0.3:     # what is so of one makes it so of another
-        c, i, j = d.who(), d.one(d.w.states), rng.choice(js[:n + 1])
+        c = Who(d.one(d.w.names), True) if how == "above" else d.who()          # "every animal ...": it would be so of the rabbit as well
+        i, j = d.one(d.w.states), rng.choice(js[:n + 1])
         out.append(tell("ifhe", A=a, j=j, B=c, i=i))
         also = [(tell("q_j", A=c, j=i), YES if holds.get((a, j)) else MAYBE, js.index(j) + 2)] * 2 + [(tell("q_j", A=c, j=j), MAYBE, 1)]
     fake = []
@@ -419,6 +421,30 @@ def unclear(d: Draw, n: int):
     return out, qs
 
 
+def settled(d: Draw, n: int):
+    """A sentence that can be read in two ways, and what settles it is not said but follows: "Anna saw Peter with the lamp. Anna is sad. If
+    someone is sad, they are poor. Nobody who is poor had the lamp." So it was Peter. Which way to read the first sentence is known
+    only after some thinking: a reason to go back to it. In a third of them the rules begin with what neither is said to be, and it stays open."""
+    if "ifunwith" not in d.w.frames:
+        return None
+    rng, v = d.rng, d.one(d.w.acts, lambda x: x[0])[0]
+    a, b, at = d.who(), d.who(), rng.random() < 0.35
+    x = d.one(d.w.places if at else d.w.things)
+    slot, key = ("p", "at") if at else ("x", "with")
+    who, holds = rng.choice([a, b]), rng.random() < 0.67
+    other = b if who is a else a
+    js, idle = ([d.one(d.w.states) for _ in range(min(n, 3) + k)] for k in (0, 1))
+    rest = [say(d, "ifj", j=j, i=i) for q in (js, idle) for j, i in zip(q, q[1:])]
+    rest += [say(d, "ifun" + key, j=js[-1], **{slot: x}), say(d, "isj", A=who, j=js[0] if holds else d.one(d.w.states)), say(d, "isj", A=other, j=idle[0])]
+    rng.shuffle(rest)
+    ask, whose, steps = (lambda w: say(d, "q_did" + key, A=w, **{slot: x})), say(d, "q_who" + key, **{slot: x}), len(js) + 1
+    if holds:
+        qs = [(whose, other, steps)] * 2 + [(ask(other), YES, steps), (ask(who), NO, steps - 1)]
+    else:
+        qs = [(ask(who), MAYBE, steps), (ask(other), MAYBE, steps), (whose, (MAYBE, a, b), steps)]
+    return [say(d, key, A=a, B=b, v=v, **{slot: x})] + rest, qs
+
+
 def deeds(d: Draw, n: int):
     """Who does what, and what follows from doing it: a chain of up to ``n`` rules, beside others that lead nowhere."""
     if not d.w.deeds:
@@ -490,7 +516,7 @@ def answer(a) -> Tuple[int, Tuple[str, ...]]:
     return how, tuple(sorted(w.word if isinstance(w, Who) else w for w in what))
 
 
-WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds, "whom": whom, "unclear": unclear}
+WORLDS = {"things": things_and_places, "rules": kinds_and_rules, "order": order, "acts": acts, "deeds": deeds, "whom": whom, "unclear": unclear, "settled": settled}
 
 
 LEANS = re.compile(r"\b(it|him|her)\b", re.I)          # stands for something in the sentence before
@@ -511,11 +537,11 @@ def pronouns(story: List[Said], rng: random.Random, things: Sequence[str] = ()) 
             before, frame = story[i - 1], s.frame
             had, now = dict(before.fill), dict(story[i].fill)
             x, b = now.get("x"), now.get("B")
-            if (x in things and had.get("x") == x and re.search(r"\bthe (\w+ )?\{x\}", before.frame, re.I) and "{p}" not in before.frame and "the {x}" in frame.lower()
+            if (x in things and had.get("x") == x and re.search(r"\bthe (\w+ )?\{x\}", before.frame, re.I) and "{p}" not in before.frame and "the {x}" in frame.lower() and "{B} the {x}" not in frame
                     and not [w for w in had.values() if w != x and (w in things or isinstance(w, Who) and not w.gender and not w.name)]
                     and rng.random() < 0.5):
                 frame = frame.replace("the {x}", "it").replace("The {x}", "It")
-            if isinstance(b, Who) and b.gender and not frame.startswith("{B}") and "{B}" in frame and b in had.values() and rng.random() < 0.5:
+            if isinstance(b, Who) and b.gender and "{B}" in frame and frame[frame.index("{"):][:3] != "{B}" and b in had.values() and rng.random() < 0.5:
                 if not [w for w in had.values() if isinstance(w, Who) and w != b and w.gender in ("", b.gender)] and dict(s.fill).get("A") != b:
                     frame = frame.replace("{B}", {"he": "him", "she": "her"}[b.gender], 1)
             s = Said(frame, s.fill)
