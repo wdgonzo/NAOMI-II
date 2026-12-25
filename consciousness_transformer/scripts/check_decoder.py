@@ -7,6 +7,7 @@ Each takes --model runs/decoder_X/best.pt; without one the network is untrained 
 from __future__ import annotations
 
 import argparse
+import copy
 import random
 import sys
 import warnings
@@ -64,15 +65,27 @@ def kept(a, b):
     return [sum((x & y).values()) / max(sum(x.values()), 1) for x, y in zip(parts(a), parts(b))]
 
 
+def without_places(tree, rng):
+    """The tree with nothing left of the order in which its words stood: neither their numbers nor the order in which they are listed."""
+    t = copy.deepcopy(tree)
+    ns = [n for n, _d, _p in walk(t.root)]
+    new = dict(zip(range(len(ns)), rng.sample(range(len(ns)), len(ns))))
+    at = {n.token_index: new[k] for k, n in enumerate(ns)}
+    for n in ns:
+        rng.shuffle(n.children)
+        n.token_index, n.implied = at[n.token_index], None if n.implied is None else at.get(n.implied, -1)
+    return t
+
+
 def round_trip(say, lang, path, n):
-    """``say``: tree -> text. The same words in their own order, small and without points, are read again as well: what is lost there is not the decoder's."""
-    rd, out = Reader(lang=lang), []
+    """``say``: tree -> text; it is not shown in which order the words stood. The same words in their own order, small and without points, are read again as well: what is lost there is not the decoder's."""
+    rd, out, rng = Reader(lang=lang), [], random.Random(0)
     for s in sentences(path, n, 25):
         t = rd.read(s.text).tree
         if t is None:
             continue
         plain = " ".join(x.token for x in sorted((x for x, _d, _p in walk(t.root) if x.token_index is not None and x.implied is None), key=lambda x: x.token_index))
-        text = say(t)
+        text = say(without_places(t, rng))
         again, own = rd.read(text).tree, rd.read(plain).tree
         if own is None:
             continue

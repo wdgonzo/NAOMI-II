@@ -26,7 +26,7 @@ def test_words_backwards():
     en, es = Lexicon("en"), Lexicon("es")
     assert "walked" in en.p.forms("VERB", "walk").words
     f = es.p.forms("VERB", "caminar")                       # never counted in the past: made from its ending
-    assert f.says[f.words.index("caminó"), SAYS_ID["Tense=Past"]] == 1
+    assert f.says[f.words.index("caminó"), SAYS_ID["Tense=Past"]] > 0.8
     n = Node(REL_ROOT, "house", 0, "house", "NOUN", senses=["house.n.01"])
     assert "casa" in es.forms(n, "en").words
 

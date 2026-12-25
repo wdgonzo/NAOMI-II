@@ -31,9 +31,10 @@ warnings.filterwarnings("ignore")
 from naomi import treebank as TB  # noqa: E402
 from naomi.decoder import (DEGREES, FORM_DIMS, MOST, SAID, SAYS, SAYS_ID, Batch, Forms, Paradigms, SayNet, Sentence, _pick, meant_alike, paradigms_of, put_in_order, said_by,  # noqa: E402
                            tables_of)
-from naomi.trees import COUNTED, FORCES, IMPLIED, RELATIONS, TAG_ID  # noqa: E402
+from naomi.trees import COUNTED, FORCES, RELATIONS, TAG_ID  # noqa: E402
 
 _TABLE = TB.load_table()
+SUBJECT, OBJECT, INDIRECT = (RELATIONS.index(r) for r in ("SUBJECT", "OBJECT", "INDIRECT_OBJECT"))
 NOT_MOVED = [RELATIONS.index(r) for r in ("ROOT", "COORDINATION", "APPOSITION")]
 SOMEBODY = {"I": "1Sing", "WE": "1Plur", "YOU": "2", "ONE": "3Sing", "HE": "3SingMasc", "SHE": "3SingFem", "THEY": "3Plur"}      # in the treebanks' terms
 
@@ -60,6 +61,17 @@ def sentence_of(s, lang, p: Paradigms, seen: bool):
     row, n = {i: r for r, i in enumerate(ids)}, len(ids)
     rel = [RELATIONS.index(links[i].label) if links[i].label in RELATIONS else RELATIONS.index("MODIFICATION") for i in ids]
     up, tag = [row.get(links[i].head, -1) for i in ids], [TAG_ID[tags[i]] for i in ids]
+    force, passive, agent = TB.how_it_is_said(s)
+    of = {s.toks[i].id: r for r, i in enumerate(ids)}
+    for v in (of[i] for i, yes in passive.items() if yes and i in of):         # "the bread was eaten by a dog": as the encoder hands it on, a dog is the subject
+        kids = [r for r in range(n) if up[r] == v]
+        taken = any(rel[r] == OBJECT for r in kids)
+        for r in kids:
+            below = [k for k in range(n) if up[k] == r]
+            if rel[r] == SUBJECT:
+                rel[r] = INDIRECT if taken else OBJECT
+            elif tag[r] == TAG_ID["ADP"] and len(below) == 1 and agent.get(s.toks[ids[r]].id):
+                up[below[0]], rel[below[0]], up[r], rel[r] = v, SUBJECT, below[0], RELATIONS.index("MODIFICATION")
     said, forms, gold = np.zeros((n, SAID), dtype=np.float32), [], []
     for r, i in enumerate(ids):
         t = s.toks[i]
@@ -81,14 +93,12 @@ def sentence_of(s, lang, p: Paradigms, seen: bool):
             g = g if len(f.words) > 1 else -1
         forms.append(f)
         gold.append(g)
-    force, _passive, _agent = TB.how_it_is_said(s)
-    kinds = {t.id: r for r, i in enumerate(ids) for t in [s.toks[i]]}
-    for i, r in kinds.items():
+    for i, r in of.items():
         said[r, len(FORM_DIMS) + len(DEGREES) + (FORCES.index(force[i]) if i in force else 0)] = 1.0
-    pos, unsaid = list(range(n)), [float(tags[i] == "PRON" and rel[r] == RELATIONS.index("SUBJECT")) for r, i in enumerate(ids)]
+    pos, unsaid = list(range(n)), [float(tags[i] == "PRON" and rel[r] == SUBJECT) for r, i in enumerate(ids)]
     for i, kind in TB.implied_subjects(s).items():               # somebody whom nobody named: one more node, that was not said
-        if kind and i in kinds:
-            up.append(kinds[i]), tag.append(TAG_ID["PRON"]), rel.append(RELATIONS.index("SUBJECT")), pos.append(-1), gold.append(-1), unsaid.append(1.0)
+        if kind and i in of:
+            up.append(of[i]), tag.append(TAG_ID["PRON"]), rel.append(SUBJECT), pos.append(-1), gold.append(-1), unsaid.append(1.0)
             forms.append(Forms([""], np.ones(1, dtype=np.float32), somebody(kind)))
             said = np.concatenate([said, np.eye(SAID, dtype=np.float32)[[len(FORM_DIMS) + len(DEGREES)]]])
     return Sentence(np.array(tag), np.array(rel), np.array(up), said, np.isin(tag, [TAG_ID[t] for t in ("PROPN", "NUM")]).astype(np.float32), forms, COUNTED + lang,
@@ -179,6 +189,7 @@ def score(net, sents, grammar=None, batch=64):
     """By language: sentences whose order is that of the text throughout; words that stand beside the right next word; links on the right side;
     forms that are the ones of the text (of words that have several); somebodies said or not as in the text."""
     net.eval()
+    toss = np.random.default_rng(0)             # what comes out even must not fall back on the order of the rows, which is that of the text
     t = defaultdict(lambda: np.zeros(12))
     for k in range(0, len(sents), batch):
         its = sents[k:k + batch]
@@ -186,7 +197,7 @@ def score(net, sents, grammar=None, batch=64):
             its = [Sentence(**{**s.__dict__, "lang": COUNTED + grammar}) for s in its]
         b = Batch(its)
         place, form, spoken = (v.numpy() for v in net(b))
-        of = b.of.numpy()
+        of, place = b.of.numpy(), place + toss.uniform(-1e-3, 1e-3, place.shape)
         first = {}
         for j, i in enumerate(of.tolist()):
             if i not in first or form[j] > form[first[i]]:

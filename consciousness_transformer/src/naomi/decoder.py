@@ -13,7 +13,6 @@ that base forms with its ending take. All are kept, with weights.
 """
 from __future__ import annotations
 
-import copy
 import gzip
 import json
 import math
@@ -29,7 +28,7 @@ import torch.nn.functional as F
 
 from .reader import CT_DIR, FN_PREFIX, _WN_POS, _form_points, _sense_space, _wordnet_of
 from .tree import walk
-from .trees import ADPOSITION, FACTS, FORCES, GRADED, IMPLIED, PRONOUN, R_MODIFIES, R_SPECIFIES, R_SUBJECT, RELATIONS, TAG_ID, TAGS, VERBAL, REPO, _as_helper, counted_name, grammar_table, language, meaning_of, order_facts
+from .trees import FACTS, FORCES, GRADED, PRONOUN, R_MODIFIES, R_SPECIFIES, R_SUBJECT, RELATIONS, TAG_ID, TAGS, VERBAL, REPO, _as_helper, counted_name, grammar_table, language, meaning_of, order_facts
 from .types import KIND_NAME, Node, Tree
 
 # What a form can say, in the terms of Universal Dependencies.
@@ -154,6 +153,10 @@ def _function_words(lang: str) -> List[Tuple[str, frozenset, Dict[str, float]]]:
     """(word, its parts of speech, its point) for every entry of the language file that is spoken: those in brackets are not."""
     u = _sense_space()
     return [(w, frozenset(pos), u.sense_signature(sid)) for (l, w), rs in u._fn_index.items() if l == lang and "(" not in w for pos, sid in rs]
+
+
+def _point(lang: str, word: str) -> Dict[str, float]:
+    return next((sig for w, _pos, sig in _function_words(lang) if w == word), {})
 
 
 def _apart(a: Dict[str, float], b: Dict[str, float]) -> float:
@@ -375,7 +378,7 @@ class Decoder:
     def spoken(self, tree: Tree, lang: str, of: str) -> Tuple[Sentence, List[Node]]:
         """What of the tree is to be said, and how far its form says it: undoes ``TreeEncoder._finish``, which put into the form of a word what
         helper verbs say, and beside it what no word says."""
-        lex, nodes, rows = Lexicon(lang), [], []
+        lex, nodes, rows, degrees = Lexicon(lang), [], [], list(language(lang)["degree"].values())
         forces = {meaning_of(f)[1]: k for k, f in enumerate(FORCES) if f}
 
         def go(n: Node, up: int, rel: str, force: int) -> None:
@@ -402,18 +405,18 @@ class Decoder:
             more = {}
             for c in silent:
                 if c.rel == R_SPECIFIES and TAGS[tag] in GRADED:        # "taller" is "tall" and "more"
-                    d = next((i for i, w in enumerate(language(lang)["degree"].values()) if lex.by_point(_sense_space().sense_signature(c.senses[0]), c.pos).words[:1] == [w]), None)
-                    if d is not None and f.says[:, DEGREES[d]].max() > SHORT:
+                    word = min(degrees, key=lambda w: _apart(_sense_space().sense_signature(c.senses[0]), _point(lang, w)))
+                    d = degrees.index(word)
+                    if f.says[:, DEGREES[d]].max() > SHORT:
                         said[len(FORM_DIMS) + d] = 1.0
-                    else:
-                        more[id(c)] = c
+                    else:                       # "más alto"
+                        more[id(c)] = word
                 elif tuple(c.senses) in forces:
                     force = forces[tuple(c.senses)]
             said[len(FORM_DIMS) + len(DEGREES) + force] = 1.0
             me = len(rows)
             nodes.append(n)
-            rows.append((tag, RELATIONS.index(rel) if rel in RELATIONS else 0, up, said, n.kind == KIND_NAME, f, n.implied is not None and id(n) not in spoken_too))
-            spoken_too.update(more)
+            rows.append((tag, RELATIONS.index(rel) if rel in RELATIONS else 0, up, said, n.kind == KIND_NAME, f, n.implied is not None))
             if extra:
                 go(Node(R_MODIFIES, "", None, "", VERBAL[1], senses=[]), me, R_MODIFIES, 0)
                 rows[-1] = (*rows[-1][:5], lex.by_point(extra, VERBAL[1]), rows[-1][6])
@@ -422,10 +425,9 @@ class Decoder:
                     continue
                 if c.implied is not None and c.rel != R_SUBJECT and id(c) not in more:
                     continue
-                if n.rel == R_SUBJECT and c.rel == R_MODIFIES and c.pos == ADPOSITION and not c.children:       # "by", of a passive that was turned round
-                    continue
                 go(c, me, c.rel, 0)
-        spoken_too: Dict[int, Node] = {}
+                if id(c) in more:
+                    rows[-1] = (*rows[-1][:5], Forms([more[id(c)]], np.ones(1, dtype=np.float32), np.zeros((1, len(SAYS)), dtype=np.float32)), False)
         go(tree.root, -1, RELATIONS[0], 0)
         tag, rel, up, said, name, forms, unsaid = zip(*rows)
         return Sentence(np.array(tag), np.array(rel), np.array(up), np.stack(said), np.array(name, dtype=np.float32), list(forms), lang, np.array(unsaid, dtype=np.float32)), nodes
