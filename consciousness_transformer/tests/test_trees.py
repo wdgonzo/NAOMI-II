@@ -82,7 +82,8 @@ def test_nothing_is_added_where_somebody_is_named(enc):
 
 
 def test_endings_are_weights_not_rules():
-    from naomi.reader import suggests
+    from naomi.words import GIVEN
+    suggests = GIVEN.suggests
     assert suggests("canturreaba", "es")["person"]["3s"] > 0.1
     assert suggests("mesita", "es")["gender"]["Fem"] > suggests("mesita", "es")["gender"].get("Masc", 0)
     assert len(suggests("mesita", "es")["tag"]) > 1          # several classes stay possible

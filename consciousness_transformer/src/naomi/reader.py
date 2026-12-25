@@ -12,7 +12,6 @@ import json
 import math
 import os
 import signal
-import sys
 import threading
 import time
 from functools import lru_cache
@@ -20,6 +19,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from .tree import ROOT_TOKEN, attach_graph, reading_confidence, tree_from_dict, tree_to_dict
+from .words import GIVEN, Words
 from .types import (KIND_NAME, KIND_WORD, REL_ROOT, REL_UNATTACHED, SOURCE_NONE,
                     SOURCE_PARSER, Node, ReadResult, Tree)
 
@@ -28,15 +28,10 @@ CT_DIR = Path(__file__).resolve().parents[2]  # .../consciousness_transformer
 PARSER_MAX_HYPOTHESES = 4000
 DEFAULT_ENCODER_CKPT = "runs/trees_2026-12-24b/best.pt"
 SOURCE_ENCODER = "encoder"
-# tagger categories (the pipeline's own UPOS names) -> WordNet part-of-speech letters (lexicon access)
-_WN_POS = {"NOUN": "n", "VERB": "v", "ADJ": "a", "ADV": "r"}
 # tagger categories whose tokens are names: variables with no meaning point (owner: numerals too, for now)
 _NAME_POS = ("PROPN", "NUM")
 _PUNCT_POS = "PUNCT"
-_PARSER_DIR, _LEXICON_DIR = "quantum_parser", "lexicons"
-_WORDNET_HAS = ("NOUN", "VERB", "ADJ", "ADV")
 FN_PREFIX = "fn."  # id prefix of closed-class lexicon senses (see nsm_ct.ground.usvs)
-_INFLECTED_SUBS = frozenset({"PAST", "PAST_PARTICIPLE", "PRESENT_PARTICIPLE", "PLURAL"})
 
 
 _PARTICLE, _AUX, NOUN_CLITIC, _OWNER = "PART", "AUX", "NOUN_CLITIC_LEFT", "PREPOSITION"
@@ -58,81 +53,7 @@ def normalize(text: str, keep_case: bool = False, lang: str = "en") -> str:
     return " ".join(_tokenize_words(text, keep_case, lang))
 
 
-def suggests(word: str, lang: str = "en"):
-    """What the spelling of a word makes likely (``quantum_parser``: counted endings), as weights."""
-    tagger(lang)
-    from src.parser.pos_tagger import suggests as by_ending
-    return by_ending(word.lower(), lang)
-
-
-def tagger(lang: str = "en"):
-    """(tag a sentence, every reading of a tagged word) for the language."""
-    if str(CT_DIR.parent / _PARSER_DIR) not in sys.path:
-        sys.path.insert(0, str(CT_DIR.parent / _PARSER_DIR))
-    from src.parser import pos_tagger as T
-    own = {"en": T.tag_sentence, "es": T.tag_spanish_sentence}
-    return own.get(lang) or (lambda text, names=(): T.tag_by_files(text, lang, names)), T.readings_of
-
-
-@lru_cache(maxsize=None)
-def _wordnet_of(lang: str) -> str:
-    """Which wordnet has this language's words (its meanings are the same points: they are the same synsets)."""
-    with open(CT_DIR.parent / _PARSER_DIR / _LEXICON_DIR / f"{lang}.json", encoding="utf-8") as f:
-        return json.load(f).get("wordnet", "eng")
-
-
-# --------------------------------------------------------------------------- wordnet
-@lru_cache(maxsize=None)
-def _bases(lang: str) -> dict:
-    """Base forms that the counted ones lack, by part of speech; all are kept (Spanish "fue" as a verb: of ir, and of ser)."""
-    with open(CT_DIR.parent / _PARSER_DIR / _LEXICON_DIR / f"{lang}.json", encoding="utf-8") as f:
-        return json.load(f).get("base_forms", {})
-
-
-@lru_cache(maxsize=50000)
-def _wn_lemmas(token: str, pos: Optional[str], lang: str = "en") -> Tuple[str, ...]:
-    if _wordnet_of(lang) != "eng":
-        tagger(lang)
-        from src.parser.pos_tagger import forms
-        found = [lem for t, lem, _n in forms(lang).get(token, ()) if pos in (None, _WN_POS.get(t), "v" if t == "AUX" else None)]
-        return tuple(dict.fromkeys(found)) or (token,)
-    try:
-        from nltk.corpus import wordnet as wn
-        out: List[str] = []
-        for p in ([pos] if pos else ["v", "n", "a", "r"]):
-            for m in wn._morphy(token, p):
-                if m not in out:
-                    out.append(m)
-        if out:
-            return tuple(out)
-    except Exception:
-        pass
-    return (token,)
-
-
-@lru_cache(maxsize=50000)
-def _wn_lemma(token: str, pos: Optional[str]) -> str:
-    return _wn_lemmas(token, pos)[0]
-
-
-@lru_cache(maxsize=50000)
-def _wn_senses(lemma: str, pos: Optional[str], strict_pos: bool = False, lang: str = "en") -> Tuple[str, ...]:
-    try:
-        from nltk.corpus import wordnet as wn
-        ss, w = [], _wordnet_of(lang)
-        if pos:
-            ss = list(wn.synsets(lemma, pos=pos, lang=w))
-            if pos == "a":
-                ss += list(wn.synsets(lemma, pos="s", lang=w))
-        # Every meaning of this part of speech; those of others only if it has none (and never with ``strict_pos``).
-        # Nothing is cut off here: which one it is, is decided where the statement is used (naomi.senses).
-        if not ss and not (strict_pos and pos):
-            ss = wn.synsets(lemma, lang=w)
-        return tuple(s.name() for s in ss)
-    except Exception:
-        return ()
-
-
+# --------------------------------------------------------------------------- words
 _SENSE_SPACE = None  # the extended (614-axis) USVS the seam consults, loaded once
 
 
@@ -142,38 +63,6 @@ def _sense_space():
         from nsm_ct.ground.usvs import load_usvs
         _SENSE_SPACE = load_usvs(str(CT_DIR / "data" / "usvs"))
     return _SENSE_SPACE
-
-
-def sense_candidates(token: str, lemma: str, wn_pos: Optional[str], pos: Optional[str] = None,
-                     lang: str = "en", extra_lemmas: Tuple[str, ...] = (), strict_pos: bool = False) -> List[str]:
-    """THE single seam for candidate senses (best-first, uncommitted). Called for every non-name
-    token, function words included; empty list if the lexicon knows nothing.
-
-    The per-language closed-class lexicon is consulted first through USVS (``senses_of_surface``
-    with the node's part of speech as the hint): a word it defines gets its lexicon sense(s)
-    (ids carry the lexicon prefix). Every other word keeps its WordNet candidates across all
-    morphological lemmas, best-first and interleaved when multiple stems apply."""
-    try:
-        cands, _ = _sense_space().senses_of_surface(token, pos, lang)
-        if cands and all(c.startswith(FN_PREFIX) for c in cands):
-            more = _wn_senses(lemma, wn_pos, True, lang) if wn_pos and pos in _WORDNET_HAS else ()     # "have" is ours, and "have lunch" the wordnet's
-            return [*cands, *(s for s in more if s not in cands)]
-    except Exception:
-        pass
-    lemmas: List[str] = []
-    for lm in (lemma, *extra_lemmas):
-        if lm and lm not in lemmas:
-            lemmas.append(lm)
-    if len(lemmas) <= 1:
-        return list(_wn_senses(lemma, wn_pos, strict_pos, lang))
-    per_lemma = [list(_wn_senses(lm, wn_pos, strict_pos, lang)) for lm in lemmas]
-    merged: List[str] = []
-    max_len = max((len(xs) for xs in per_lemma), default=0)
-    for idx in range(max_len):
-        for xs in per_lemma:
-            if idx < len(xs) and xs[idx] not in merged:
-                merged.append(xs[idx])
-    return merged
 
 
 def firsts(tree: Tree):
@@ -189,10 +78,8 @@ def _form_points() -> dict:
 
 @lru_cache(maxsize=100000)
 def _form_of(token: str, pos: str, lang: str) -> Tuple[Tuple[str, float], ...]:
-    tagger(lang)
-    from src.parser.pos_tagger import form_says
     out: Dict[str, float] = {}
-    for value, share in form_says(token, pos, lang).items():
+    for value, share in GIVEN.form_says(token, pos, lang).items():
         for dim, v in _form_points().get(value, {}).items():
             out[dim] = out.get(dim, 0.0) + share * v
     return tuple(sorted((d, round(v, 2)) for d, v in out.items() if v >= 0.05))
@@ -205,22 +92,14 @@ def form_of(token: str, pos: str, senses: List[str], lang: str) -> Dict[str, flo
 
 
 def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optional[str] = None,
-              subtypes: Optional[List[str]] = None, lang: str = "en", strict_pos: bool = False) -> Node:
+              subtypes: Optional[List[str]] = None, lang: str = "en", strict_pos: bool = False,
+              book: Optional[Words] = None) -> Node:
     token = (token or "").lower()
     subs = list(subtypes or [])
     if pos in _NAME_POS:
         return Node(rel=rel, token=token, token_index=idx, lemma=token, pos=pos, kind=KIND_NAME,
                     label=label, subtypes=subs)
-    lemma_pos = _WN_POS.get(pos) or ("v" if pos == "AUX" else None)
-    lemmas = _wn_lemmas(token, lemma_pos, lang) if lemma_pos else (token,)
-    if pos in _bases(lang).get(token, {}):
-        lemmas = tuple(dict.fromkeys((*_bases(lang)[token][pos], *lemmas)))
-    if len(lemmas) > 1 and any(st in _INFLECTED_SUBS for st in subs):
-        non_surf = [lm for lm in lemmas if lm != token]
-        surf = [lm for lm in lemmas if lm == token]
-        lemmas = tuple(non_surf + surf)
-    lemma = lemmas[0]
-    senses = sense_candidates(token, lemma, _WN_POS.get(pos), pos, lang, lemmas[1:], strict_pos=strict_pos)
+    lemma, senses = (book or GIVEN).meanings(token, pos, lang, subs, strict=strict_pos)
     return Node(rel=rel, token=token, token_index=idx, lemma=lemma, pos=pos, kind=KIND_WORD, senses=senses,
                 label=label, subtypes=subs, form=form_of(token, pos, senses, lang))
 
@@ -232,8 +111,8 @@ def synthetic_root() -> Node:
 class Reader:
     def __init__(self, lang: str = "en", encoder_ckpt: str = DEFAULT_ENCODER_CKPT,
                  parser_seconds: Optional[float] = None, cache_path: Optional[str] = None,
-                 use_parser: bool = True, use_encoder: bool = True, surface: bool = False):
-        self.lang, self.surface = lang, surface          # surface: only the spoken words, as in a treebank
+                 use_parser: bool = True, use_encoder: bool = True, surface: bool = False, words: Words = GIVEN):
+        self.lang, self.surface, self.words = lang, surface, words          # surface: only the spoken words, as in a treebank
         self.encoder_ckpt = self._resolve(encoder_ckpt)
         self.parser_seconds = float(parser_seconds if parser_seconds is not None else 5.0)
         self.use_parser, self.use_encoder = use_parser, use_encoder
@@ -317,8 +196,8 @@ class Reader:
 
     @property
     def _uses_case(self) -> bool:
-        """Capitals count only where the language has counted them (lexicons/<lang>_casing.json.gz)."""
-        return (CT_DIR.parent / _PARSER_DIR / _LEXICON_DIR / f"{self.lang}_casing.json.gz").exists()
+        """Capitals count only where the language has counted them (scripts/build_words.py)."""
+        return GIVEN.of(self.lang).about["looks_at"]
 
     # ---- parser path -------------------------------------------------------
     def _raw_graph(self, norm: str) -> dict:
@@ -401,10 +280,10 @@ class Reader:
     def read_encoder(self, sentence: str, sentence_index=None) -> ReadResult:
         """The learned encoder's reading, with the other ways it sees to read the sentence."""
         t0 = time.perf_counter()
-        key = f"te6{self.surface}{self.lang}{self._names_key()}|{sentence}"
+        key = f"te7{self.words.changed or str()}{self.surface}{self.lang}{self._names_key()}|{sentence}"
         if key not in self._cache:
             try:
-                got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface)
+                got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface, book=self.words)
             except FileNotFoundError:
                 got = []
             self._cache_put(key, {"trees": [[tree_to_dict(r.tree), r.prob] for r in got]})
@@ -417,10 +296,7 @@ class Reader:
     def _certain_names(self, words) -> set:
         if not self._uses_case:
             return set()
-        if str(CT_DIR.parent / _PARSER_DIR) not in sys.path:
-            sys.path.insert(0, str(CT_DIR.parent / _PARSER_DIR))
-        from src.parser.pos_tagger import always_a_name
-        return {w for w in words if always_a_name(w, self.lang)}
+        return {w for w in words if GIVEN.always_a_name(w, self.lang)}
 
     def _names_key(self) -> str:
         return "|" + ",".join(self._names) if self._names else ""

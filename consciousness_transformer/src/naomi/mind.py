@@ -46,11 +46,10 @@ class Points:
 
     def row(self, sense: Optional[str]) -> int:
         if sense not in self.at:
-            i = self.usvs._sense_index.get(sense)
-            if i is None:
+            at = self.usvs.sparse(sense)
+            if at is None:
                 return 0
-            lo, hi = self.usvs.sense_indptr[i], self.usvs.sense_indptr[i + 1]
-            self._new(sense, self.usvs.sense_axis_idx[lo:hi], self.usvs.sense_axis_val[lo:hi])
+            self._new(sense, *at)
         return self.at[sense]
 
     def mix(self, rows: Sequence[int], share: Sequence[float]) -> int:
@@ -166,7 +165,7 @@ class Grapher:
         if key not in self._open:
             from .memory import usual
             left = 1.0 - sum(p for p, _l, _s in key[4])
-            all_ = [(left * p, s) for p, s in zip(usual(n.lemma, key[2]), key[2])] * (n.kind != KIND_NAME) + [(q * p, s) for q, lemma, ss in key[4] if ss for p, s in zip(usual(lemma, ss), ss)]
+            all_ = [(left * p, s) for p, s in zip(usual(n.lemma, key[2]), key[2])] * (n.kind != KIND_NAME) + [(q * p, s) for q, lemma, ss in key[4] for p, s in (zip(usual(lemma, ss), ss) if ss else [(1.0, None)])]     # one without a meaning is a name
             ps = [(p, self.points.also(self.points.row(s), n.form) if n.form else self.points.row(s)) for p, s in sorted(all_, key=lambda x: -x[0])]
             bare = n.kind == KIND_NAME or not n.senses          # most likely a name: that it has no meaning is one of the choices
             if bare:

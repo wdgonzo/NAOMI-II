@@ -28,7 +28,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .reader import _PUNCT_POS, FN_PREFIX, Reader, _wn_lemmas, _wn_senses, make_node, normalize
+from .reader import _PUNCT_POS, FN_PREFIX, Reader, make_node, normalize
+from .words import GIVEN
 from .tree import walk
 from .types import KIND_NAME, KIND_WORD, REL_ROOT, REL_UNATTACHED, Node, Tree
 
@@ -1069,7 +1070,6 @@ class NaomiEncoder:
         norm = normalize(sentence)
         words = self._reader._get_parser()._tag(norm)
         from src.parser.pos_tagger import get_possible_tags
-        from nltk.corpus import wordnet as _wn
         toks = [w.text.lower() for w in words]
         def_pos = [w.pos.name for w in words]
         subs = [[getattr(st, "name", str(st)) for st in (w.subtypes or [])] for w in words]
@@ -1097,21 +1097,20 @@ class NaomiEncoder:
             valid_senses = [sid for sid in n_strict.senses if _has_vec(sid)]
             # Hyphenated / clitic compound WordNet fallback (e.g. "wood-cutter" -> "woodcutter" / "cutter")
             if not valid_senses and n.kind != KIND_NAME and p in _wn_map and ("-" in t or "'" in t):
-                wp = _wn_map[p]
                 trials = [t.replace("-", "_"), t.replace("-", ""), t.replace("'", "")]
                 parts = [pt for pt in t.replace("'", "-").split("-") if len(pt) > 1]
                 if parts:
                     trials.extend([parts[-1], parts[0]])
                 for cand_w in trials:
-                    got = [sid for sid in _wn_senses(cand_w, wp, strict_pos=True) if _has_vec(sid)]
+                    got = [sid for sid in GIVEN.meanings(cand_w, p, lang)[1] if _has_vec(sid)]
                     if got:
                         valid_senses = got
                         break
             # Nominalized ADJ fallback via WordNet adjective-to-noun morphy (e.g. "youngest" -> "young.n.01")
             if not valid_senses and n.kind != KIND_NAME and p == "NOUN" and def_pos[i] == "ADJ":
-                base = _wn.morphy(t, "a")
+                base = next((x for x in GIVEN.lemmas(t, def_pos[i], lang)), None)
                 if base:
-                    got = [sid for sid in _wn_senses(base, "n", strict_pos=True) if _has_vec(sid)]
+                    got = [sid for sid in GIVEN.meanings(base, p, lang)[1] if _has_vec(sid)]
                     if got:
                         valid_senses = got
             if n.kind != KIND_NAME and p in ("NOUN", "VERB", "ADJ", "ADV") and not valid_senses:

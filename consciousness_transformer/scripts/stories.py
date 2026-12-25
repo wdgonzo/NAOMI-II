@@ -195,10 +195,10 @@ class Stories:
 def usual_guess(g) -> int:
     """What a reader without understanding would say: the name or noun that takes part most often in the story."""
     from naomi.mind import REL_ID
-    from naomi.reader import sense_candidates
+    from naomi.words import GIVEN
     part = {REL_ID[r] for r in TAKES_PART}
     c = Counter(int(i) for k, (i, r, s, a) in enumerate(zip(g.ident, g.rel, g.stmt, g.asked)) if s >= 0 and not a and r in part
-                and not any(x.startswith("fn.") for x in sense_candidates(g.words[k], g.words[k], None)))
+                and "f" not in GIVEN.of("en").entry(g.words[k]))
     return next((k for k, w in enumerate(g.ident) if c and w == c.most_common(1)[0][0]), 0)
 
 

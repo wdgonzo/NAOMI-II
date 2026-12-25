@@ -39,9 +39,10 @@ import torch.nn.functional as F
 
 from .encoder import AFTER, BEFORE, NEG, TokenInfo, build_tree, decode_heads, tree_score
 from .grammar import REPO, build_grammar_validator, load_grammar
-from .reader import CT_DIR, FN_PREFIX, _PUNCT_POS, _sense_space, form_of, make_node, normalize, suggests, tagger
+from .reader import CT_DIR, FN_PREFIX, _PUNCT_POS, _sense_space, form_of, make_node, normalize
 from .tree import walk
-from .types import KIND_NAME, REL_ROOT, REL_UNATTACHED, Node, Tree
+from .types import KIND_NAME, KIND_WORD, REL_ROOT, REL_UNATTACHED, Node, Tree
+from .words import GIVEN, NEW, Words
 
 RELATIONS = (REL_ROOT, "APPOSITION", "COMPLEMENT", "COORDINATION", "DESCRIPTION", "INDIRECT_OBJECT", "MODIFICATION", "OBJECT", "PREPOSITION",
              "SPECIFICATION", "SUBJECT", "SUBORDINATION")
@@ -90,55 +91,39 @@ class Word:
     def is_node(self) -> bool:
         return self.options[0].tag != _PUNCT_POS
 
-
-@lru_cache(maxsize=None)
-def _counts(senses: Tuple[str, ...]) -> bool:
-    """Whether a word can be a number by its meaning ("seventy")."""
-    from nltk.corpus import wordnet as wn
-    whole = wn.synset("integer.n.01")
-    return any(whole in wn.synset(s).closure(lambda x: x.hypernyms()) for s in senses if not s.startswith(FN_PREFIX))
+    @property
+    def known(self) -> bool:
+        """Whether some meaning of it was given, not learned; what may only be a name, a number or a sign has none to be known."""
+        return all(o.kind == KIND_NAME for o in self.options) or any(s for o in self.options for s in o.senses if not s.startswith(NEW))
 
 
 _ROMAN = re.compile("M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")
-_NO_MARKS = "\0"
-
-
-def _bare(word: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", word) if not unicodedata.combining(c))
-
-
-@lru_cache(maxsize=None)
-def _kinds(lang: str) -> Dict[str, List[str]]:
-    """All that a spelling was marked as in the training treebanks (scripts/count_kinds.py); under _NO_MARKS, by the spelling without accents."""
-    path = REPO / "quantum_parser" / "lexicons" / f"{lang}_kinds.json.gz"
-    if not path.exists():
-        return {}
-    with gzip.open(path, "rt", encoding="utf-8") as f:
-        out = {w: list(c) for w, c in json.load(f).items()}
-    for w, c in list(out.items()):
-        if _bare(w) != w:
-            out.setdefault(_NO_MARKS + _bare(w), []).extend(c)
-    return out
 
 
 def _signs(lang: str) -> Dict[str, str]:
     return language(lang)["signs"]
 
 
-def _all_it_may_be(opts: List[Option], text: str, i: int, lang: str) -> None:
-    """Adds every other part of speech the word may have: all that its spelling was ever counted as, all that the wordnet has it as, what
-    its form allows (a participle is an adjective too, "visiting relatives"), a name if it has a capital, and for a word that nothing is
-    known of, any of the open classes. Nothing is judged here: how likely each is, is the encoder's to say."""
-    from src.parser.pos_tagger import forms
-    low = text.lower()
+def _all_it_may_be(text: str, tag: str, marks: Sequence[str], maybe: Optional[Sequence[str]], lang: str, book: Words) -> List[Option]:
+    """Every part of speech that a word may have, with its meanings: what it is at first sight, what the word lists have it as, all that its
+    spelling was ever counted as, all that the wordnet has it as, what its form allows (a participle is an adjective too, "visiting relatives"),
+    a name if it has a capital, and for a word that nothing is known of, any of the open classes. Nothing is judged here: how likely each is,
+    is the encoder's to say."""
+    low, opts = text.lower(), []
 
-    def add(t, of=None):
+    def add(t, of=None, marks=()):
         if t in TAG_ID and all(o.tag != t for o in opts):
             if t in (_PUNCT_POS, _NAME):
-                opts.append(Option(t, [], low if t == _NAME else text, [], KIND_NAME))
+                opts.append(Option(t, list(marks), text if t == _PUNCT_POS else low, [], KIND_NAME))
                 return
-            n = make_node(REL_UNATTACHED, text, i, t, None, [], lang, strict_pos=True)
-            opts.append(Option(t, [], of.lemma if of and not n.senses else n.lemma, n.senses or list(of.senses if of else ()), n.kind))
+            lemma, senses = (low, []) if t == _NUMBER else book.meanings(low, t, lang, marks)
+            opts.append(Option(t, list(marks), of.lemma if of and not senses else lemma, senses or list(of.senses if of else ()), KIND_NAME if t == _NUMBER else KIND_WORD))
+    add(tag, None, marks)
+    if tag != _PUNCT_POS and not (tag == _NAME and text[:1].isupper() and maybe is None):
+        for t, m in book.may_be(low, lang):
+            add(t, None, m)
+        if maybe is not None:
+            add(_NAME, None, maybe)
     if not any(c.isalnum() for c in text):
         if opts[0].tag != _PUNCT_POS and text in _DASHES:
             opts.insert(0, Option(_PUNCT_POS, [], text, [], KIND_NAME))
@@ -149,61 +134,56 @@ def _all_it_may_be(opts: List[Option], text: str, i: int, lang: str) -> None:
             word = _signs(lang).get(text)
             if word:
                 for t in ("CCONJ", "ADP"):
-                    n = make_node(REL_UNATTACHED, word, i, t, None, [], lang, strict_pos=True)
-                    if n.senses or t == "CCONJ":
-                        add(t, n)
+                    lemma, senses = book.meanings(word, t, lang)
+                    if senses or t == "CCONJ":
+                        add(t, Option(t, [], lemma, senses, KIND_WORD))
             add("NOUN")
-        return
+        return opts
     if any(c.isdigit() for c in text):
-        for t in ("NUM", "NOUN", "ADJ", "SYM", _NAME):
+        for t in (_NUMBER, "NOUN", "ADJ", "SYM", _NAME):
             add(t)
-        return
-    seen = [t for t, _lemma, _n in forms(lang).get(low, ())] + _kinds(lang).get(low, [])
-    if not seen:
-        seen = _kinds(lang).get(_NO_MARKS + _bare(low), [])             # typed without its accents
-    for t in dict.fromkeys(seen):
+        return opts
+    seen = book.seen(low, lang)
+    for t in seen:
         add(t)
     if any(c.isalpha() for c in text):
         for t in _OPEN:
-            if all(o.tag != t for o in opts) and make_node(REL_UNATTACHED, low, i, t, None, [], lang, strict_pos=True).senses:
+            if book.meanings(low, t, lang)[1]:
                 add(t)
-        verb = next((o for o in opts if o.tag == VERBAL[0]), None)
-        form = suggests(low, lang).get("form", {})
+        verb, said = next((o for o in opts if o.tag == VERBAL[0]), None), book.suggests(low, lang)
+        form = said.get("form", {})
         if verb and verb.lemma != low and (form.get("Part", 0) + form.get("Ger", 0) >= 0.05):
             add("ADJ", verb), add("NOUN", verb)
         open_ = any(o.tag in (*_OPEN, _NAME) for o in opts)
-        for t, share in suggests(low, lang).get("tag", {}).items():         # and what words with its ending are, seldom counts too
+        for t, share in said.get("tag", {}).items():         # and what words with its ending are, seldom counts too
             if t in _OPEN and open_ and share >= 0.01:
                 add(t, next((o for o in opts if o.tag in _OPEN and o.senses), None))
-        if not seen and not any(o.senses for o in opts):
-            for t in (*_OPEN, "INTJ", "X"):             # X: a word of another language
+        if book.unknown(low, lang) and not seen:
+            for t in _ANYTHING:
                 add(t)
-        if _counts(tuple(s for o in opts if o.tag == "NOUN" for s in o.senses)):
-            add("NUM", next(o for o in opts if o.tag == "NOUN"))
+        if book.of(lang).entry(low).get("q"):
+            add(_NUMBER, next(o for o in opts if o.tag == "NOUN"))
         for t in _ALSO.get(opts[0].tag, ()):
             add(t, opts[0])
         if text[:1].isupper() or not seen:
             add(_NAME)
         if _ROMAN.fullmatch(text):
-            add("NUM")
+            add(_NUMBER)
+    return opts
 
 
-def words_of(sentence: str, lang: str = "en", known_names=()) -> List[Word]:
-    tag, readings_of = tagger(lang)
-    out = []
-    for i, w in enumerate(tag(normalize(sentence, keep_case=True, lang=lang), tuple(known_names))):
-        opts = []
-        for t, subs in readings_of(w, lang):
-            names = [s.name for s in subs]
-            if t.name == _PUNCT_POS:
-                opts.append(Option(t.name, names, w.text, [], KIND_NAME))
-                continue
-            n = make_node(REL_UNATTACHED, w.text, i, t.name, None, names, lang, strict_pos=True)
-            opts.append(Option(t.name, names, n.lemma, n.senses, n.kind))
-        _all_it_may_be(opts, w.text, i, lang)
-        said = suggests(w.text, lang) if opts[0].tag != _PUNCT_POS and opts[0].kind != KIND_NAME else {}
-        out.append(Word(w.text.lower(), opts, np.array([said.get(k, {}).get(v, 0.0) for k, v in HINTS], dtype=np.float32)))
+def words_of(sentence: str, lang: str = "en", known_names=(), book: Words = GIVEN) -> List[Word]:
+    tokens, out = normalize(sentence, keep_case=True, lang=lang).split(), []
+    for text, (tag, marks, maybe) in zip(tokens, book.in_sentence(tokens, lang, known_names)):
+        opts, hints = book.once(("o", lang, text, tag, tuple(marks), None if maybe is None else tuple(maybe)), lambda: _read_word(text, tag, marks, maybe, lang, book))
+        out.append(Word(text.lower(), [Option(o.tag, list(o.subtypes), o.lemma, list(o.senses), o.kind) for o in opts], hints))
     return out
+
+
+def _read_word(text, tag, marks, maybe, lang, book) -> Tuple[List[Option], np.ndarray]:
+    opts = _all_it_may_be(text, tag, marks, maybe, lang, book)
+    said = book.suggests(text, lang) if opts[0].kind != KIND_NAME else {}
+    return opts, np.array([said.get(k, {}).get(v, 0.0) for k, v in HINTS], dtype=np.float32)
 
 
 @lru_cache(maxsize=None)
@@ -265,7 +245,7 @@ def language(lang: str) -> dict:
 @lru_cache(maxsize=None)
 def degree_of(lang: str, word: str, lemma: str) -> Tuple[str, float]:
     """(the word whose meaning this form of an adjective or adverb adds, how sure): "taller" is "tall" and "more"."""
-    means, likely = language(lang)["degree"], suggests(word, lang).get("degree", {})
+    means, likely = language(lang)["degree"], GIVEN.suggests(word, lang).get("degree", {})
     best = max(means, key=lambda k: likely.get(k, 0.0), default="")
     return (means[best], likely[best]) if best and lemma != word and likely.get(best, 0.0) >= SURE_ENOUGH else ("", 0.0)
 
@@ -290,7 +270,8 @@ def unspoken(lang: str, kind: str) -> Tuple[str, Tuple[str, ...]]:
 SPEAKER = "I"
 COUNTED = "x-"
 _OPEN = ("NOUN", "VERB", "ADJ", "ADV")
-_NAME = "PROPN"
+_NAME, _NUMBER = "PROPN", "NUM"
+_ANYTHING = (*_OPEN, "INTJ", "X")        # what a word that nobody knows may be; X: a word of another language
 _SIGNS = "&+=%$€£@#<>~°§×÷−"
 _ALSO = {"DET": ("PRON", "NUM"), "PRON": ("DET",), "AUX": ("VERB",), "ADP": ("ADV", "SCONJ"), "SCONJ": ("ADV", "ADP", "CCONJ", "INTJ"), "ADV": ("ADJ", "INTJ"),
          "CCONJ": ("ADV", "SCONJ", "ADP", "INTJ"), "PROPN": ("INTJ",), "PART": ("ADP", "SCONJ")}     # words of a closed class that stand alone or not
@@ -623,10 +604,10 @@ class TreeEncoder:
     # ---- sentence -> trees
     @torch.no_grad()
     def readings(self, sentence: str, lang: str = "en", known_names=(), k: int = 6, words: Optional[List[Word]] = None,
-                 grammar: Optional[str] = None, surface: bool = False) -> List[Reading]:
+                 grammar: Optional[str] = None, surface: bool = False, book: Words = GIVEN) -> List[Reading]:
         """The likeliest trees, best first; their probabilities add up to 1. ``surface``: only what is spoken, as it is spoken (to compare
         with a treebank)."""
-        words = words_of(sentence, lang, known_names) if words is None else words
+        words = words_of(sentence, lang, known_names, book) if words is None else words
         if not any(w.is_node for w in words):
             return []
         x, bt, other = self._batches(words, lang if grammar is None else grammar)
@@ -652,16 +633,17 @@ class TreeEncoder:
             infos = []
             for i, w in enumerate(words):
                 o = next(o for o in w.options if TAG_ID[o.tag] == x.tag[pick[i]])
-                infos.append(TokenInfo(w.token, o.tag, list(o.subtypes), o.kind, list(o.senses), o.lemma))
+                infos.append(TokenInfo(w.token, o.tag, list(o.subtypes), o.kind, book.held(o, w, lang), o.lemma))
             tree = build_tree(sentence, infos, heads, rels)
             if not out:
-                self._open(tree, words, x, pick, np.exp(lps), self._links(words, x, lps, pick, lang if grammar is None else grammar), heads)
+                self._open(tree, words, x, pick, np.exp(lps), self._links(words, x, lps, pick, lang if grammar is None else grammar), heads, book, lang)
             self._finish(tree, x, pick, bt if other is None else other, lang, surface)
             out.append(Reading(tree, float(q)))
         return out
 
-    def _open(self, tree: Tree, words, x: Numbers, pick, kinds, share, heads) -> None:
-        """What else every word may hang on, as what, and what else it may be."""
+    def _open(self, tree: Tree, words, x: Numbers, pick, kinds, share, heads, book: Words, lang: str) -> None:
+        """What else every word may hang on, as what, and what else it may be: for a word that nobody knows that is every part of speech, each
+        with a meaning that is still open, and a name."""
         own = {n.token_index: n for n, _d, _p in walk(tree.root) if n.token_index is not None}
         for i in map(int, np.flatnonzero(x.node)):
             first = (heads[i], RELATIONS.index(own[i].rel) if own[i].rel in RELATIONS else 0)
@@ -671,8 +653,9 @@ class TreeEncoder:
             tree.open += [(i, h - 1, RELATIONS[r], round(float(share[i, h, r]) / total, 6)) for h, r in sorted(here, key=lambda q: -share[i][q])]
             for o in words[i].options:
                 t = TAG_ID[o.tag]
-                if t != x.tag[pick[i]] and o.senses and list(o.senses) != list(own[i].senses):
-                    own[i].also.append((round(float(kinds[i, t]), 5), o.lemma, list(o.senses)))
+                senses = book.held(o, words[i], lang)
+                if t != x.tag[pick[i]] and senses != list(own[i].senses) and (senses or o.tag == _NAME and not words[i].known):
+                    own[i].also.append((round(float(kinds[i, t]), 5), o.lemma, senses))
 
     def _finish(self, tree: Tree, x: Numbers, pick, bt: Batch, lang: str, surface: bool) -> None:
         """What the form of the sentence says beyond its words: unspoken subjects, what each clause does, who acts in a passive."""
