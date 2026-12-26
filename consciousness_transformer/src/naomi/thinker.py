@@ -76,7 +76,8 @@ class See(nn.Module):
         B, N, W = x.shape
         y = self.n1(x)
         q, k, v = self.qkv(y).view(B, N, 3, self.h, -1).permute(2, 0, 3, 1, 4)
-        bias = self.link(links.permute(0, 2, 3, 1)).permute(0, 3, 1, 2).masked_fill(~may[:, None], torch.finfo(x.dtype).min / 2)
+        bias = self.link(links.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)
+        bias = bias.masked_fill(~may[:, None], torch.finfo(bias.dtype).min / 2)
         a = F.scaled_dot_product_attention(q, k, v, attn_mask=bias.to(q.dtype))
         n = links.sum(-1, keepdim=True)
         m = torch.cat([links @ self.give(y).view(B, N, len(LINKS), self.along).transpose(1, 2), n], -1) / (n + 1)

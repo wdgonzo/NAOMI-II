@@ -67,3 +67,13 @@ def test_it_can_learn_a_few_talks(made):
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
         opt.step(), seen.append(float(loss.detach()))
     assert seen[-1] < 0.25 * seen[0]
+
+
+def test_it_works_with_numbers_of_half_the_size(made):
+    """As on a GPU, where they are."""
+    num, space, d, _t = made
+    net, b = net_of(num), T.batch(d)
+    net.half = torch.float16
+    loss, _r, _m = net.learn(b, space, 3)
+    (loss * 128).backward()
+    assert torch.isfinite(loss) and all(p.grad is None or torch.isfinite(p.grad).all() for p in net.parameters())
