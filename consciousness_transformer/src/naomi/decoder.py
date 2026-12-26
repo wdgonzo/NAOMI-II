@@ -26,6 +26,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from .blend import Apart, spelled_out
 from .reader import CT_DIR, FN_PREFIX, _WN_POS, _form_points, _sense_space
 from .tree import walk
 from .trees import FACTS, FORCES, GRADED, PRONOUN, R_MODIFIES, R_SPECIFIES, R_SUBJECT, RELATIONS, TAG_ID, TAGS, VERBAL, REPO, _as_helper, counted_name, grammar_table, language, meaning_of, order_facts
@@ -390,7 +391,7 @@ def _helper(lang: str, want: Dict[str, float]) -> Optional[Dict[str, float]]:
 
 class Decoder:
     def __init__(self, net: Optional[SayNet] = None):
-        self.net = (SayNet() if net is None else net).eval()
+        self.net, self.apart = (SayNet() if net is None else net).eval(), Apart()
 
     @classmethod
     def load(cls, path) -> "Decoder":
@@ -462,7 +463,7 @@ class Decoder:
     def say(self, tree: Tree, lang: str = "en", of: Optional[str] = None, k: int = 1) -> List[Said]:
         """The likeliest sentences for the tree in ``lang``, best first: the best, and it with one thing said otherwise. ``of``: the language that the
         tree was read in."""
-        s, nodes = self.spoken(tree, lang, lang if of is None else of)
+        s, nodes = self.spoken(spelled_out(tree, lang, self.apart), lang, lang if of is None else of)
         b = Batch([s])
         place, form, spoken = (v.numpy() for v in self.net(b))
         after, near = place[:, 0] > 0, place[:, 1:]

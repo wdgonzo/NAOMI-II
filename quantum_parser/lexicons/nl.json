@@ -6,47 +6,7 @@
  "structural_classes": {},
  "grammar": "x-dutch",
  "wordnet": "nld",
- "as_helper": {
-  "ben": {
-   "NOW": 0.5
-  },
-  "bent": {
-   "NOW": 0.5
-  },
-  "is": {
-   "NOW": 0.5
-  },
-  "was": {
-   "BEFORE": 1.0
-  },
-  "waren": {
-   "BEFORE": 1.0
-  },
-  "werd": {
-   "BEFORE": 1.0
-  },
-  "werden": {
-   "BEFORE": 1.0
-  },
-  "wordt": {
-   "NOW": 0.5
-  },
-  "word": {
-   "NOW": 0.5
-  },
-  "worden": {
-   "NOW": 0.0
-  },
-  "zijn": {
-   "NOW": 0.0
-  },
-  "geweest": {
-   "BEFORE": 0.5
-  },
-  "geworden": {
-   "BEFORE": 0.5
-  }
- },
+ "as_helper": {"ben": {"NOW": 0.5}, "bent": {"NOW": 0.5}, "is": {"NOW": 0.5}, "was": {"BEFORE": 1.0, "NOW": 1.0}, "waren": {"BEFORE": 1.0, "NOW": 1.0}, "werd": {"BEFORE": 1.0, "NOW": 1.0}, "werden": {"BEFORE": 1.0, "NOW": 1.0}, "wordt": {"NOW": 0.5}, "word": {"NOW": 0.5}, "worden": {"NOW": 0.0}, "zijn": {"NOW": 0.0}, "geweest": {"BEFORE": 0.5, "NOW": 0.5}, "geworden": {"BEFORE": 0.5, "NOW": 0.5}},
  "writing": {
   "_doc": "How this language is written; see en.json.",
   "signs": {
@@ -241,53 +201,53 @@
 "ben": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "NOW": 0.5}}]},
 "bent": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "NOW": 0.5}}]},
 "is": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "NOW": 0.5}}]},
-"was": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0}}]},
-"waren": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0}}]},
-"geweest": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 0.5}}]},
+"was": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0, "NOW": 1.0}}]},
+"waren": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 1.0, "NOW": 1.0}}]},
+"geweest": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0, "BEFORE": 0.5, "NOW": 0.5}}]},
 "wees": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0}}]},
 "weest": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0}}]},
 "ware": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BE_SOMEONE_SOMETHING": 1.0}}]},
 "wordt": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"NOW": 0.5}, "j": true, "j_dims": ["NOW"]}]},
 "word": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"NOW": 0.5}, "j": true, "j_dims": ["NOW"]}]},
 "worden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"NOW": 0.5}, "j": true, "j_dims": ["NOW"]}]},
-"werd": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BEFORE": 1.0}}]},
-"werden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BEFORE": 1.0}}]},
-"geworden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BEFORE": 0.5}}]},
+"werd": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BEFORE": 1.0, "NOW": 1.0}}]},
+"werden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BEFORE": 1.0, "NOW": 1.0}}]},
+"geworden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"BEFORE": 0.5, "NOW": 0.5}}]},
 "heb": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"MINE": 1.0, "NOW": 0.5}}]},
 "hebt": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"MINE": 1.0, "NOW": 0.5}}]},
 "heeft": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"MINE": 1.0, "NOW": 0.5}}]},
-"had": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"MINE": 1.0, "BEFORE": 1.0}}]},
-"hadden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"MINE": 1.0, "BEFORE": 1.0}}]},
+"had": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"MINE": 1.0, "BEFORE": 1.0, "NOW": 1.0}}]},
+"hadden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"MINE": 1.0, "BEFORE": 1.0, "NOW": 1.0}}]},
 "hebben": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"MINE": 1.0}}]},
 "gehad": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"MINE": 1.0}}]},
-"zal": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"AFTER": 1.0}}]},
-"zult": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"AFTER": 1.0}}]},
-"zullen": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"AFTER": 1.0}}]},
-"zou": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["AFTER", "IF"]}]},
-"zouden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"AFTER": 0.5, "IF": 0.5}, "j": true, "j_dims": ["AFTER", "IF"]}]},
+"zal": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"AFTER": 1.0, "NOW": 1.0}}]},
+"zult": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"AFTER": 1.0, "NOW": 1.0}}]},
+"zullen": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"AFTER": 1.0, "NOW": 1.0}}]},
+"zou": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"AFTER": 0.5, "IF": 0.5, "NOW": 0.5}, "j": true, "j_dims": ["AFTER", "IF"]}]},
+"zouden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"AFTER": 0.5, "IF": 0.5, "NOW": 0.5}, "j": true, "j_dims": ["AFTER", "IF"]}]},
 "kan": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0}}]},
 "kun": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0}}]},
 "kunt": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0}}]},
 "kunnen": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0}}]},
-"kon": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0, "BEFORE": 0.5}}]},
-"konden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0, "BEFORE": 0.5}}]},
+"kon": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0, "BEFORE": 0.5, "NOW": 0.5}}]},
+"konden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0, "BEFORE": 0.5, "NOW": 0.5}}]},
 "mag": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0, "MAYBE": 0.3}, "j": true, "j_dims": ["CAN", "MAYBE"]}]},
 "mogen": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0, "MAYBE": 0.3}, "j": true, "j_dims": ["CAN", "MAYBE"]}]},
-"mocht": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0, "BEFORE": 0.5, "IF": 0.3}, "j": true, "j_dims": ["CAN", "BEFORE", "IF"]}]},
-"mochten": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0, "BEFORE": 0.5, "IF": 0.3}, "j": true, "j_dims": ["CAN", "BEFORE", "IF"]}]},
+"mocht": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0, "BEFORE": 0.5, "IF": 0.3, "NOW": 0.5}, "j": true, "j_dims": ["CAN", "BEFORE", "IF"]}]},
+"mochten": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 1.0, "BEFORE": 0.5, "IF": 0.3, "NOW": 0.5}, "j": true, "j_dims": ["CAN", "BEFORE", "IF"]}]},
 "moet": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 0.6, "VERY": 0.4}, "j": true, "j_dims": ["CAN", "VERY"]}]},
 "moeten": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 0.6, "VERY": 0.4}, "j": true, "j_dims": ["CAN", "VERY"]}]},
-"moest": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 0.6, "VERY": 0.4, "BEFORE": 0.5}, "j": true, "j_dims": ["CAN", "VERY"]}]},
-"moesten": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 0.6, "VERY": 0.4, "BEFORE": 0.5}, "j": true, "j_dims": ["CAN", "VERY"]}]},
+"moest": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 0.6, "VERY": 0.4, "BEFORE": 0.5, "NOW": 0.5}, "j": true, "j_dims": ["CAN", "VERY"]}]},
+"moesten": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"CAN": 0.6, "VERY": 0.4, "BEFORE": 0.5, "NOW": 0.5}, "j": true, "j_dims": ["CAN", "VERY"]}]},
 "wil": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"WANT": 1.0}}]},
 "wilt": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"WANT": 1.0}}]},
 "willen": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"WANT": 1.0}}]},
-"wilde": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"WANT": 1.0, "BEFORE": 1.0}}]},
-"wilden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"WANT": 1.0, "BEFORE": 1.0}}]},
-"wou": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"WANT": 1.0, "BEFORE": 1.0}}]},
+"wilde": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"WANT": 1.0, "BEFORE": 1.0, "NOW": 1.0}}]},
+"wilden": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"WANT": 1.0, "BEFORE": 1.0, "NOW": 1.0}}]},
+"wou": {"tag": "AUX", "readings": [{"pos": ["AUX", "VERB"], "dims": {"WANT": 1.0, "BEFORE": 1.0, "NOW": 1.0}}]},
 "en": {"tag": "CCONJ", "readings": [{"pos": ["CCONJ"], "dims": {"AND": 1.0}}]},
 "alsmede": {"tag": "CCONJ", "readings": [{"pos": ["CCONJ"], "dims": {"AND": 1.0}}]},
-"of": {"tag": "CCONJ", "ambiguous": ["CCONJ", "SCONJ"], "readings": [{"pos": ["CCONJ"], "dims": {"MAYBE": 1.0}}, {"pos": ["SCONJ"], "dims": {"IF": 0.6, "MAYBE": 0.4, "UNKNOWN": 0.5}, "j": true, "j_dims": ["IF", "MAYBE", "UNKNOWN"], "note": "whether"}]},
+"of": {"tag": "CCONJ", "ambiguous": ["CCONJ", "SCONJ"], "readings": [{"pos": ["CCONJ"], "dims": {"MAYBE": 1.0, "OTHER": 1.0}}, {"pos": ["SCONJ"], "dims": {"IF": 0.6, "MAYBE": 0.4, "UNKNOWN": 0.5}, "j": true, "j_dims": ["IF", "MAYBE", "UNKNOWN"], "note": "whether"}]},
 "maar": {"tag": "CCONJ", "ambiguous": ["CCONJ", "ADV"], "readings": [{"pos": ["CCONJ"], "dims": {"AND": 1.0, "NOT": 0.5}, "j": true, "j_dims": ["NOT"]}, {"pos": ["ADV"], "dims": {"LITTLE_FEW": 0.5}, "j": true, "j_dims": ["LITTLE_FEW"], "note": "'maar twee': only"}]},
 "doch": {"tag": "CCONJ", "readings": [{"pos": ["CCONJ"], "dims": {"AND": 1.0, "NOT": 0.5}, "j": true, "j_dims": ["NOT"]}]},
 "want": {"tag": "CCONJ", "ambiguous": ["CCONJ", "NOUN"], "readings": [{"pos": ["CCONJ", "SCONJ"], "dims": {"BECAUSE": 1.0}}]},
@@ -384,7 +344,7 @@
 "zeer": {"readings": [{"pos": ["ADV", "ADJ"], "dims": {"VERY": 1.0}}]},
 "heel": {"readings": [{"pos": ["ADV", "ADJ"], "dims": {"VERY": 1.0}}]},
 "erg": {"readings": [{"pos": ["ADV", "ADJ"], "dims": {"VERY": 1.0}}]},
-"ook": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"MORE": 1.0}}]},
+"ook": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"MORE": 1.0, "AND": 1.0}}]},
 "nog": {"tag": "ADV", "readings": [{"pos": ["ADV"], "dims": {"MORE": 0.5, "NOW": 0.5}, "j": true, "j_dims": ["MORE", "NOW"], "note": "still, yet, more"}]},
 "weer": {"readings": [{"pos": ["ADV"], "dims": {"MORE": 1.0, "THE_SAME": 0.5}, "j": true, "j_dims": ["THE_SAME"]}]},
 "opnieuw": {"readings": [{"pos": ["ADV"], "dims": {"MORE": 1.0, "THE_SAME": 0.5}, "j": true, "j_dims": ["THE_SAME"]}]},

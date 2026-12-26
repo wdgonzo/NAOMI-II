@@ -37,7 +37,7 @@ def test_order_from_the_tree_and_its_places():
 
 def test_untrained_it_says_what_the_counts_say():
     dog = Node("SUBJECT", "dog", 1, "dog", "NOUN", children=[Node("DESCRIPTION", "the", 0, "the", "DET", senses=["fn.en.the.1"])])
-    tree = Tree("", Node(REL_ROOT, "saw", 2, "see", "VERB", senses=["see.v.01"], form={"BEFORE": 1.0}, children=[Node("OBJECT", "anna", 3, "anna", "PROPN", kind=KIND_NAME), dog]))
+    tree = Tree("", Node(REL_ROOT, "saw", 2, "see", "VERB", senses=["see.v.01"], form={"BEFORE": 1.0, "NOW": 1.0}, children=[Node("OBJECT", "anna", 3, "anna", "PROPN", kind=KIND_NAME), dog]))
     ways = Decoder().say(tree, "en", k=3)
     assert ways[0].text == "the dog saw anna" and len(ways) == 3 and abs(sum(w.weight for w in ways) - 1) < 0.01
 

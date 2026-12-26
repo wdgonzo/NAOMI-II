@@ -40,6 +40,7 @@ class Node:
     form: Dict[str, float] = field(default_factory=dict)   # what its form says beside its meaning, on USVS dimensions ("walked": BEFORE), as weights
     also: List[tuple] = field(default_factory=list)        # as another part of speech: [(share, lemma, senses, form)], without senses for a name; what is left of 1 is for the node's own
     helpers: List[str] = field(default_factory=list)      # helper verbs whose meaning went into ``form`` ("did", "can")
+    point: Dict[str, float] = field(default_factory=dict)  # a free point that the mind made, which may be of no word or of several at once; then ``senses`` is empty
     instance: Optional[str] = None    # which particular one (two people's dogs share a concept, not an instance)
 
 

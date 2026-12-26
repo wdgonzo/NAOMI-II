@@ -101,7 +101,7 @@
    ]
   ]
  ],
- "forms": {"Past": {"BEFORE": 1.0}, "Imp": {"BEFORE": 1.0}, "Pres": {"NOW": 0.5}, "Fut": {"AFTER": 1.0}, "Plur": {"MUCH_MANY": 0.5}},
+ "forms": {"Past": {"BEFORE": 1.0, "NOW": 1.0}, "Imp": {"BEFORE": 1.0, "NOW": 1.0}, "Pres": {"NOW": 0.5}, "Fut": {"AFTER": 1.0, "NOW": 1.0}, "Plur": {"MUCH_MANY": 0.5}},
  "words": {
   "ONE": "(one)",
   "THEY": "(many)"

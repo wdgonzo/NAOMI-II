@@ -112,7 +112,7 @@ def test_language_selection(ext):
     ("she", "PRON", {"SOMEONE": 1.0, "KNOWN": 1.0, "FEMALE": 1.0}),
     ("to", "ADP", {"GOAL": 1.0}), ("from", "ADP", {"SOURCE": 1.0}), ("in", "ADP", {"INSIDE": 1.0}),
     ("out", "ADV", {"INSIDE": 1.0, "SOURCE": 1.0}), ("and", "CCONJ", {"AND": 1.0}),
-    ("will", "AUX", {"AFTER": 1.0}), ("did", "AUX", {"BEFORE": 1.0}), ("because", "SCONJ", {"BECAUSE": 1.0}),
+    ("will", "AUX", {"AFTER": 1.0, "NOW": 1.0}), ("did", "AUX", {"BEFORE": 1.0, "NOW": 1.0}), ("because", "SCONJ", {"BECAUSE": 1.0}),
     ("i", "PRON", {"I": 1.0}), ("you", "PRON", {"YOU": 1.0}), ("my", "DET", {"I": 1.0, "MINE": 1.0}),
 ])
 def test_entries_land_on_the_right_dimensions(ext, word, pos, dims):
@@ -189,3 +189,9 @@ def test_meaning_labels_are_gone_from_subtypes():
         txt = (_QP / "grammars" / f"{g}.json").read_text(encoding="utf-8")
         for old in ("NEGATIVE", "RELATIVE", "QUESTION", "PROGRESSIVE"):
             assert f'"{old}"' not in txt
+
+
+@pytest.mark.parametrize("lang,a,b", [("en", "did", "before"), ("en", "will", "after"), ("en", "may", "or"), ("en", "also", "more"), ("en", "'s", "have"), ("de", "hatte", "bevor"), ("nl", "zal", "na"), ("fr", "avait", "avant")])
+def test_words_that_mean_different_things_are_not_one_point(ext, lang, a, b):
+    points = [[ext.sense_signature(sid) for _pos, sid in ext._fn_index[lang, w]] for w in (a, b)]
+    assert not any(p == q for p in points[0] for q in points[1])
