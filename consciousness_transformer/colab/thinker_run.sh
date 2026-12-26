@@ -1,6 +1,7 @@
 #!/bin/bash
 # One rented T4, from this machine: rent, send, train, bring back, give back. The machine is given back however this ends.
 #   bash colab/thinker_run.sh PACK OUT 'RUNS'      RUNS: [["w128", 20, "--width", "128"], ...]     (the owner signs in first)
+#   SCRIPT: what trains (scripts/train_thinker.py). LEAST: '["1 to 3 steps", "both", 0.5]', what the first run must score for the rest to be run
 # The training runs by itself over there and is only looked at from here: a connection that breaks costs nothing.
 set -u; PACK=$1; OUT=$2; export RUNS=$3; S=${NAME:-naomi-think}; D=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"
 # one run at a time: stopping a session goes by its name, so a second run must never share one
@@ -14,7 +15,7 @@ GOT=
 for g in ${GPU:-T4}; do timeout 150 colab new -s $S --gpu $g && GOT=$g && break; colab stop -s $S; done        # GPU="L4 T4": the first that can be had
 [ -n "$GOT" ] || exit 1; echo "RENTED $GOT"
 colab upload -s $S "$PACK" /content/talks.gz && colab upload -s $S "$D/thinker_job.py" /content/job.py || exit 1
-python3 -c 'import json,os; open("/tmp/'$S'.json","w").write(os.environ["RUNS"])'; colab upload -s $S /tmp/$S.json /content/runs.json || exit 1
+python3 -c 'import json,os; json.dump({"script": os.environ.get("SCRIPT") or "scripts/train_thinker.py", "runs": json.loads(os.environ["RUNS"]), "least": json.loads(os.environ.get("LEAST") or "null")}, open("/tmp/'$S'.json","w"))'; colab upload -s $S /tmp/$S.json /content/runs.json || exit 1
 look 'import subprocess; subprocess.Popen("nohup python3 -u /content/job.py > /content/job.log 2>&1", shell=True, start_new_session=True)'
 END=$((SECONDS + ${LONGEST:-9900}))                # under 3 hours, whatever happens
 while [ $SECONDS -lt $END ]; do

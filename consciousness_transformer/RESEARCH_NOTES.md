@@ -6294,3 +6294,26 @@ Also: 55 of 1,098 pairs differ in names only. A name is a number, so for the min
 **A small run first** (T4, 12 minutes each: A as it is, mended; B `--direct`; C `--direct --read down`), to see whether each of them learns at all and nothing overflows. It decides only that: a version goes on to the 25-minute run if it learns without a
 batch left out and reaches at least half of what A reaches on new words. The marks above hold for the long run.
 
+
+## Mind: the walker and its puzzle, built and not trained (2026-12-26, afternoon)
+
+After the design review (`dev/design/MODEL_DESIGN_REVIEW.md`) the owner asked for the walker to be built if it is the right model. It is what the published work points to most; whether it is right is what the puzzle is to say.
+
+**The walker** (`src/naomi/walker.py`, 377,100 weights, no table for each dimension). It stands in two places at once, sees at each a node with its children and what it hangs on, and at every step goes along a link (up, down, the same somebody or the same meaning earlier or later, what is stored of its own) or stays,
+then looks round among the places it has come to. No private state: what it goes by is where it stands, stood last and has been. It learns when to stop; there is no price on time. **Not in it yet:** writing notes and saying a whole tree. Its answer is the one meaning or somebody where it stands. That comes only if it wins here.
+
+**The puzzle** (`scripts/steps.py`): 30,000 pairs of 1 to 3 steps to learn from; 1,200 pairs of 1 to 3 and 1,200 of 4 to 6 to be tried on, with words never met. All stories have 12 to 15 sentences whatever the question takes. The answers are checked by a solver of their own. Without thinking at most .16 of pairs (1 to 3) and .02 (4 to 6).
+"The shell is inside the spear. The spear is with Patrick. ... Who has the shell?" -> Patrick.
+
+**What will count**, set before any run; both of a pair right, words never met:
+| | mark |
+|---|---|
+| walker, way shown at first and then no more | .90 on 1 to 3 steps, .80 on 4 to 6 |
+| the same against the better transformer (ordinary, or the same layers over and over), 4 to 6 steps | at least .20 more. Less: the design has not earned its place |
+| walker, told the answers only, 4 to 6 steps | .50: it can find the way by itself. Less: in conversation, where nobody knows the way, it needs another teacher |
+| walker with trees drawn at random, 4 to 6 steps | at least .30 below the one with answers only. Less: the trees bring nothing here |
+If the first run has less than .50 on 1 to 3 steps, the rest is not run. The transformer has 1,271,936 weights, three times as many, and the same minutes.
+
+**Limits.** Seven sentence patterns for what is told; answers of one node; made-up stories. It says nothing yet about conversation.
+
+**Found on the way: the encoder does not know 26 of 136 names** in "X has the box." (Greta, Nora, Olga, Zoe, Dora, Viktor, Harold, Stefan, ...): it takes them for unknown nouns or pronouns. The puzzle reads every sentence with stand-ins, so the mind gets right readings here; in a real talk it would not. To be mended in the encoder.

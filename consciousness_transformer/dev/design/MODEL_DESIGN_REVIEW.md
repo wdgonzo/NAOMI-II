@@ -104,6 +104,8 @@ Not known: whether it can be taught to walk in talks, where nobody knows the rig
 
 ## Proposed, before any long run
 
+Built on 2026-12-26: `src/naomi/walker.py`, `scripts/steps.py`, `scripts/train_walker.py`, `colab/walker_run.sh`; the marks are in `RESEARCH_NOTES.md`.
+
 1. A puzzle with steps that can be counted: questions that need 1 to 3 steps for training and 4 to 6 for the test, with people and things never met before, and some where a fact changes. The right steps are known.
 2. Side by side, same practice: an ordinary transformer of the same size; the mind as it is, without tables; the walker with steps shown at first; the walker with answers only; the walker on scrambled trees.
 3. Replies taught as choices and stopping learned, in all of ours.

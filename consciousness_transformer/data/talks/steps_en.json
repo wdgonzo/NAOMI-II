@@ -1,0 +1,13 @@
+{
+ "_doc": "Puzzles whose answers take a known number of steps (scripts/steps.py): the sentences and the words. Training material, never part of the model. {x} {y}: things, {A} {B}: names, {r}: what somebody is to somebody, {m}: more of something. Words come from worlds_en.json.",
+ "stand": {"x": "ring", "y": "box", "A": "Anna", "B": "Peter", "r": ["doctor", "baker", "judge", "teacher", "farmer", "driver"]},
+ "in": ["The {x} is in the {y}.", "The {x} is inside the {y}."],
+ "has": ["{A} has the {x}.", "The {x} belongs to {A}.", "The {x} is with {A}."],
+ "is of": ["{A} is the {r} of {B}."],
+ "more": ["{A} is {m} than {B}."],
+ "who has": "Who has the {x}?",
+ "who is": ["Who is ", "the {r} of ", "{A}", "?"],
+ "is more": "Is {A} {m} than {B}?",
+ "answers": {"yes": "Yes.", "no": "No.", "unknown": "I don't know."},
+ "things": ["things"], "people": ["she", "he"], "relations": ["people", "fem", "mal"], "more words": "more"
+}
