@@ -14,7 +14,7 @@ def run(name, minutes, *more):
     os.makedirs("/content/out", exist_ok=True)
     with open(f"/content/out/{name}.log", "w") as f:
         for line in p.stdout:
-            f.write(line), f.flush(), print(line[:600], end="", flush=True)
+            f.write(line), f.flush(), print(line[:600].rstrip("\n"), flush=True)          # a line of its own, however long it was: the end is looked for by line
     return p.wait()
 
 

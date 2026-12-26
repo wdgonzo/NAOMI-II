@@ -6245,3 +6245,18 @@ Words of which storage does not know it ("the sailor") no longer have "he" or "s
 
 **Decoder.** Which helper stands with which form, and beside which words an empty helper is needed, is counted (`scripts/count_helpers.py`). 99 practice replies from perfect trees: 80 word for word, 55 before; no training.
 
+### Think: trials 7 and 8, and the fixed test (2026-12-26)
+
+| trial | what was different | known words | new words | new wording |
+|---|---|---|---|---|
+| 7 | male and female in storage, 368 more ways of saying things, four nodes in a step | .84 | .77 (20 min), then fell to .32 | .61 |
+| 8 | "A did it, did B?", if-then, never mentioned; full-size numbers, slower, averaged weights | .99 | **.89** | **.71** |
+
+Trial 8, 110 min on a T4, is `runs/thinker_2026-12-26`. By kind on new words: known 1.0, story 1.0, meaning .98, elsewhere .97, told .97, time .96, change .96, pronouns .93, talk .92, nobody_said .81, two_facts .80; on new wording time falls to .53 and
+two_facts to .60. Several things were changed at once from 6 to 8, so what each was worth is not known. Why trial 7 fell apart is not known either: numbers overflowed, but not where I looked.
+
+Stopping: it stops when it does not expect to be surer, or when it is less sure than it had expected three thoughts before. Of what cannot be answered it says so in .96 (new wording .91), and gives up wrongly in .001 (.033), both after five thoughts.
+
+**Fixed test, scored once: 43 of 100 pairs (automatic), 42 read by hand; mark 50, missed.** Single replies 113 of 200. Round 12 had 15 pairs. Weakest: meaning 0, known 1, change 3 of 10. The practice has .96 on change, so practice that looks finished still says too
+little about free wording.
+

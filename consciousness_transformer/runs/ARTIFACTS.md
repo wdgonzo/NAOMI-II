@@ -6,6 +6,12 @@ for on a side branch. For the branches these came from and their verdicts, see
 `BRANCHES.md` at repo root. For the encoder's full result history, see
 `RESEARCH_NOTES.md`'s dated entries (search for "gold v6", "seed 0"/"seed 1").
 
+## The mind (2026-12-26)
+
+- **`runs/thinker_2026-12-26/best.pt`** (18 MB, half-size numbers): the mind that writes its own trees, trial 8. Talk to it:
+  `PYTHONPATH=src:scripts python scripts/train_thinker.py --talk runs/thinker_2026-12-26/best.pt "Tom has a red ball." "Who has the ball?"`.
+  Fixed test 42 of 100 pairs. `score.json`, `train.log` beside it. It speaks through `runs/decoder_2026-12-25/best.pt`.
+
 ## THE reference encoder checkpoints
 
 - **`runs/arms/v6_all_hard_seed0.pt`** (6.4MB) — **THE reference encoder.**

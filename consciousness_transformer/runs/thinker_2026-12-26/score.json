@@ -1,0 +1,185 @@
+{
+ "seen, as it is": {
+  "right": 0.995,
+  "both": 0.991,
+  "knows": 0.995,
+  "kinds": {
+   "change": 1.0,
+   "elsewhere": 1.0,
+   "known": 1.0,
+   "meaning": 1.0,
+   "nobody_said": 1.0,
+   "pronouns": 1.0,
+   "story": 0.98,
+   "talk": 1.0,
+   "time": 1.0,
+   "told": 1.0,
+   "two_facts": 0.98
+  }
+ },
+ "seen, nothing written": {
+  "right": 0.0,
+  "both": 0.0,
+  "knows": 1.0,
+  "kinds": {
+   "change": 0.0,
+   "elsewhere": 0.0,
+   "known": 0.0,
+   "meaning": 0.0,
+   "nobody_said": 0.0,
+   "pronouns": 0.0,
+   "story": 0.0,
+   "talk": 0.0,
+   "time": 0.0,
+   "told": 0.0,
+   "two_facts": 0.0
+  }
+ },
+ "seen, by itself": {
+  "right": 0.982,
+  "both": 0.971,
+  "never ready": 0.015,
+  "steps": {
+   "change": 2.55,
+   "elsewhere": 4.22,
+   "known": 1.2,
+   "meaning": 3.24,
+   "nobody_said": 4.68,
+   "pronouns": 3.19,
+   "story": 4.0,
+   "talk": 3.81,
+   "time": 3.33,
+   "told": 2.89,
+   "two_facts": 4.22
+  }
+ },
+ "seen, by steps": {
+  "1": 0.991,
+  "2": 0.993,
+  "4": 0.991,
+  "8": 0.991,
+  "12": 0.989
+ },
+ "new, as it is": {
+  "right": 0.939,
+  "both": 0.891,
+  "knows": 0.939,
+  "kinds": {
+   "change": 0.96,
+   "elsewhere": 0.98,
+   "known": 0.99,
+   "meaning": 0.98,
+   "nobody_said": 0.84,
+   "pronouns": 0.93,
+   "story": 1.0,
+   "talk": 0.92,
+   "time": 0.96,
+   "told": 0.97,
+   "two_facts": 0.79
+  }
+ },
+ "new, nothing written": {
+  "right": 0.0,
+  "both": 0.0,
+  "knows": 1.0,
+  "kinds": {
+   "change": 0.0,
+   "elsewhere": 0.0,
+   "known": 0.0,
+   "meaning": 0.0,
+   "nobody_said": 0.0,
+   "pronouns": 0.0,
+   "story": 0.0,
+   "talk": 0.0,
+   "time": 0.0,
+   "told": 0.0,
+   "two_facts": 0.0
+  }
+ },
+ "new, by itself": {
+  "right": 0.925,
+  "both": 0.872,
+  "never ready": 0.012,
+  "steps": {
+   "change": 3.66,
+   "elsewhere": 3.88,
+   "known": 2.69,
+   "meaning": 6.04,
+   "nobody_said": 5.4,
+   "pronouns": 3.96,
+   "story": 4.79,
+   "talk": 4.63,
+   "time": 3.68,
+   "told": 4.48,
+   "two_facts": 4.98
+  }
+ },
+ "new, by steps": {
+  "1": 0.883,
+  "2": 0.893,
+  "4": 0.894,
+  "8": 0.888,
+  "12": 0.893
+ },
+ "new phrasing, as it is": {
+  "right": 0.79,
+  "both": 0.712,
+  "knows": 0.79,
+  "kinds": {
+   "change": 0.93,
+   "elsewhere": 0.81,
+   "known": 0.97,
+   "meaning": 0.9,
+   "nobody_said": 0.68,
+   "pronouns": 0.88,
+   "story": 0.84,
+   "talk": 0.77,
+   "time": 0.48,
+   "told": 0.81,
+   "two_facts": 0.62
+  }
+ },
+ "new phrasing, nothing written": {
+  "right": 0.0,
+  "both": 0.0,
+  "knows": 1.0,
+  "kinds": {
+   "change": 0.0,
+   "elsewhere": 0.0,
+   "known": 0.0,
+   "meaning": 0.0,
+   "nobody_said": 0.0,
+   "pronouns": 0.0,
+   "story": 0.0,
+   "talk": 0.0,
+   "time": 0.0,
+   "told": 0.0,
+   "two_facts": 0.0
+  }
+ },
+ "new phrasing, by itself": {
+  "right": 0.775,
+  "both": 0.691,
+  "never ready": 0.013,
+  "steps": {
+   "change": 3.5,
+   "elsewhere": 4.04,
+   "known": 2.45,
+   "meaning": 5.86,
+   "nobody_said": 6.04,
+   "pronouns": 3.72,
+   "story": 6.08,
+   "talk": 7.95,
+   "time": 2.21,
+   "told": 4.24,
+   "two_facts": 6.49
+  }
+ },
+ "new phrasing, by steps": {
+  "1": 0.689,
+  "2": 0.708,
+  "4": 0.711,
+  "8": 0.706,
+  "12": 0.701
+ }
+}

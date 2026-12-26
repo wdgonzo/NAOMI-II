@@ -39,7 +39,18 @@ Times are the owner's (Chicago).
 - Talking to it (trial 6) showed that it did not know when to stop: it expected to become surer, did not, and thought on. It now stops when thinking on for as long as it was taught to expect did not make it surer.
 - New practice: "A did it. Did B?", if one thing is so then another is, "what do I like?", and questions about what was never mentioned. "Taller" can be said now.
 - 08:18 **Trial 8** started.
+- 08:20 A first start of trial 8 ran out of memory in its one-minute trial (full-size numbers); half the batch.
+- 10:23 **Trial 8, the finished version** (`runs/thinker_2026-12-26`, 110 min on a T4, no batch left out, no swings). Both of a pair right: known words .99, **new words .89, new wording .71** (.44 and .45 for the design that the night began with).
+  Step 3, measured after five thoughts and not with its own stopping: says so in 96% of what cannot be answered (new wording 91%; mark 90%), gives up wrongly in 0.1% (3.3%; mark under 10%). It always came to an end by itself, after 2.5 thoughts on
+  average; harder kinds take a little longer (3 against 2), not much.
+- 10:40 **The fixed test, once: 43 of 100 pairs by the automatic rule, 42 after reading all 200 replies. The mark of 50 is missed.** (Old mind 15, word matcher 11.) By group, automatic, of 10: told 4, elsewhere 7, pronouns 7, time 5, change 3,
+  two facts 7, nobody said 5, meaning 0, known 1, talk 4. Many replies are right but badly put. The test's replies were read to grade them, so I have now seen its questions.
+- The machine stood idle for about 20 min at the end, since the script did not see that the job was done. Mended. Compute units: about 129 before the night, 119.66 after.
 
 ## Questions for the morning
 1. **Stopping.** You said that time running out is no answer. That holds while it is still getting surer. When three steps later it is less sure than it had expected to be, it now stops and says what it had at its surest. Is that right for you, or should it then
    say that it does not know?
+2. **The fixed test.** To grade it I had to read it, and what fails is plain to see. If I now write practice for just those, the next score says less. Three ways: (a) I mend only by group (what words mean, stored facts, what changed) from practice talks of
+   my own; (b) you or I make a second test that is kept closed; (c) both. I would take (c).
+3. **What to mend first.** Weakest: what words mean (0 of 10) and stored facts (1 of 10). There the mind sees only the kinds and the opposite of a word that is asked about, not what it is made of, what it can do or what its definition says. That belongs in storage. All right to
+   have the encoder read the definitions of all words, as it did for people tonight?
