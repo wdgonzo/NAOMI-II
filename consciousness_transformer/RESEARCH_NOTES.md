@@ -6279,3 +6279,18 @@ that nobody said before comes to mind from storage (counted from the practice). 
 - reading down the tree is taken over if C is at most .03 below B on both; D tells whether down or both ways is better
 - the loop counts as used only if one step is at least .15 worse than five. If it is in none, the practice needs questions that take several steps before anything else is built
 
+### Checked before the run: two faults in the mind trained so far, and one thing missing (2026-12-26)
+
+The owner asked for a check of the logic first. Found without a GPU:
+
+1. **What hangs on what in a reply was mixed up over the whole batch** (`Thinker.reply`, since the first version): while learning, every reply saw the links of all replies of its batch at once. Alone, as in a real talk, it had its own. Trial 8 scored
+   again on 400 talks each, all else alike: new words .905 -> .940 both of a pair, new wording .740 -> .745. All trials learned under this. The fixed test and the talks were not touched by it, since there it is always one talk.
+2. **An average divided by a sum that can be nothing** (`See`): meanings that are opposites are linked by less than nothing. In the practice of trials 7 and 8 some words had a divisor within .001 of 0 and down to -.76. Very likely what made numbers
+   overflow and trial 7 fall apart; not proven, since the run was not repeated.
+3. Without tables a thought could find what is like it but not point at it, nor go on from there along the tree. Added for `--direct` (`Made.reach`, `Thinker.along`): from a thought to whatever is linked with what it is made of, by any kind of link.
+
+Also: 55 of 1,098 pairs differ in names only. A name is a number, so for the mind both halves are the same question, and "both right" is no harder there than one.
+
+**A small run first** (T4, 12 minutes each: A as it is, mended; B `--direct`; C `--direct --read down`), to see whether each of them learns at all and nothing overflows. It decides only that: a version goes on to the 25-minute run if it learns without a
+batch left out and reaches at least half of what A reaches on new words. The marks above hold for the long run.
+

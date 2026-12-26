@@ -100,7 +100,7 @@ class See(nn.Module):
         bias = bias.masked_fill(~may[:, None], torch.finfo(bias.dtype).min / 2)
         a = F.scaled_dot_product_attention(q, k, v, attn_mask=bias.to(q.dtype))
         n = links.sum(-1, keepdim=True)
-        m = torch.cat([links.to(g.dtype) @ g, n], -1) / (n + 1)
+        m = torch.cat([links.to(g.dtype) @ g, n], -1) / (links.abs().sum(-1, keepdim=True) + 1)       # opposites are linked by less than nothing: a sum could be -1
         x = x + self.drop(self.out(a.transpose(1, 2).reshape(B, Q, W)) + self.get(m.transpose(1, 2).reshape(B, Q, -1)))
         return x + self.drop(self.ff(self.n2(x))), new
 
@@ -134,6 +134,7 @@ class Made:
     counts: torch.Tensor        # [B, K] how much it still counts
     kept: Optional[list] = None                 # of those already taken in: what others need of them, for every layer, and their states [B, K', W]
     states: Optional[torch.Tensor] = None
+    reach: Optional[torch.Tensor] = None        # [B, K, kinds of links, N] where one gets from what each thought is made of, along every kind of link
     me: Optional[torch.Tensor] = None           # [B, hands, W] where it stands, having looked at everything; None until it has
 
 
@@ -146,7 +147,8 @@ class Begun:
     keys: torch.Tensor          # [B, N, 3 W]
     here: torch.Tensor          # [B, N]
     same: torch.Tensor          # [B, N, N] the same somebody
-    alike: Optional[torch.Tensor] = None        # [B, kinds, N, N]
+    links: Optional[torch.Tensor] = None        # [B, kinds of links, N, N] how all that was heard stands to each other, and
+    alike: Optional[torch.Tensor] = None        # [B, kinds, N, N] how much alike it is
 
 
 class Thinker(nn.Module):
@@ -173,6 +175,8 @@ class Thinker(nn.Module):
         self.rel_t = nn.Linear(W, R)
         self.kind, self.say_rel, self.say_tag = nn.Linear(W, 3), nn.Linear(W, R), nn.Linear(W, tags)
         self.sharp = nn.Parameter(torch.tensor(0.0))
+        if kinds:                               # to go on from a thought: from which one, and along which links
+            self.start, self.along = nn.Linear(W, 2 * W), nn.Linear(W, 3 * (len(LINKS) + kinds))
         nn.init.constant_(self.keep_q.bias, 0.0), nn.init.zeros_(self.keep_q.weight)
 
     # ---- points
@@ -223,8 +227,8 @@ class Thinker(nn.Module):
                 kept.append(new)
         return self.norm(x.float()), kept
 
-    def _choose(self, q, key, may):
-        s = q @ key.transpose(1, 2) / q.shape[-1] ** 0.5
+    def _choose(self, q, key, may, more=0.0):
+        s = q @ key.transpose(1, 2) / q.shape[-1] ** 0.5 + more
         return F.log_softmax(s.float().masked_fill(~may, -1e9), -1)
 
     # ---- the loop
@@ -240,7 +244,7 @@ class Thinker(nn.Module):
         elif self.config["read"] == "down":
             may = may & self._above(b)
         z, kept = self._look(first, links * may[:, None], may)
-        return Begun(seen, seen_out, kept, self.key(z), here, self._same(b), links[:, len(LINKS):] if self.kinds else None)
+        return Begun(seen, seen_out, kept, self.key(z), here, self._same(b), *((links, links[:, len(LINKS):]) if self.kinds else ()))
 
     @staticmethod
     def _above(b: Batch) -> torch.Tensor:
@@ -299,16 +303,25 @@ class Thinker(nn.Module):
         q_blend, q_which, q_hang = self.think(me).chunk(3, -1)
         all_, some = torch.ones(B, K, dtype=torch.bool, device=me.device), b.who >= 0
         much = self.much_t(me)
-        w = self._choose(q_blend, blend, torch.cat([b.row > 0, all_], 1)[:, None]).exp() * F.softplus(much[..., :1].float())
-        who = self._choose(q_which, which[:, :N], some[:, None] | ~some.any(1)[:, None, None]).exp() * torch.sigmoid(much[..., 1:].float()) * some.any(1)[:, None, None]
-        up = self._choose(q_hang, hang, torch.cat([begun.here, all_], 1)[:, None]).exp()
+        on = [0.0] * 3
+        if self.kinds and K:                    # "what is like this", "what hangs on that": found from what a thought is made of, not from what a node looks like
+            first = self._choose(self.start(me).chunk(2, -1)[0], self.start(m.states).chunk(2, -1)[1], all_[:, None]).exp()
+            there = torch.einsum("bhk,bkln->bhln", first, m.reach)
+            on = [F.pad(torch.einsum("bhl,bhln->bhn", a.float(), there), (0, x)) for a, x in zip(self.along(me).chunk(3, -1), (K, 0, K))]
+        w = self._choose(q_blend, blend, torch.cat([b.row > 0, all_], 1)[:, None], on[0]).exp() * F.softplus(much[..., :1].float())
+        who = self._choose(q_which, which[:, :N], some[:, None] | ~some.any(1)[:, None, None], on[1]).exp() * torch.sigmoid(much[..., 1:].float()) * some.any(1)[:, None, None]
+        up = self._choose(q_hang, hang, torch.cat([begun.here, all_], 1)[:, None], on[2]).exp()
         free, thoughts = self.free_t(me).float(), w[:, :, N:] * m.counts[:, None]
         of, free = w[:, :, :N] + thoughts @ m.of, free + thoughts @ m.free          # a thought about thoughts is made of what they are made of
         seen = of @ begun.seen[b.row] + free @ (self.says().T @ self.point) + self.source.weight[THOUGHT] + self.somebody * who.sum(-1, keepdim=True)
         seen = seen + self.rel_t(me).float().softmax(-1) @ self.rel.weight
         keep = torch.sigmoid((self.keep_q(me[:, :1]) * self.keep_k(m.states)).sum(-1).float() / me.shape[-1] ** 0.5 + 3.0)
+        reach = None
+        if self.kinds:
+            reach = torch.einsum("bkm,blmn->bkln", of / of.sum(-1, keepdim=True).clamp(min=1), begun.links)
+            reach = reach if m.reach is None else torch.cat([m.reach, reach], 1)
         return Made(torch.cat([m.of, of], 1), torch.cat([m.free, free], 1), torch.cat([m.who, who], 1), torch.cat([F.pad(m.up, (0, H)), F.pad(up, (0, H))], 1),
-                    torch.cat([m.seen, seen], 1), torch.cat([m.counts * keep, torch.ones(B, H, device=me.device)], 1), m.kept, m.states)
+                    torch.cat([m.seen, seen], 1), torch.cat([m.counts * keep, torch.ones(B, H, device=me.device)], 1), m.kept, m.states, reach)
 
     def ready_now(self, b: Batch, begun: Begun, m: Optional[Made]) -> torch.Tensor:
         """Above 0 when to think on would not make it likelier to be right."""
@@ -375,7 +388,7 @@ class Thinker(nn.Module):
         x = torch.cat([self.mouth.expand(B, 1, -1), known[:, :-1]], 1)
         up = torch.zeros(B, L, L, device=x.device)          # the node at place j is the one before; it hangs on place up + 1, the first on the mouth
         j = torch.arange(1, L, device=x.device)
-        up[:, j, (b.say_up[:, :-1] + 1).clamp(min=0)] = 1.0
+        up[torch.arange(B, device=x.device)[:, None], j, (b.say_up[:, :-1] + 1).clamp(min=0)] = 1.0      # each reply its own
         who = torch.cat([torch.zeros(B, 1, b.who.shape[1], device=x.device), ((b.say_who[:, :-1, None] == b.who[:, None]) & (b.who[:, None] >= 0)).float()], 1)
         who = who / who.sum(-1, keepdim=True).clamp(min=1)
         z, k, r = self._speaking(b, begun, m, (x, up, who))

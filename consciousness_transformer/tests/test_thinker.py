@@ -153,3 +153,55 @@ def test_a_statement_read_by_itself_is_the_same_whatever_else_is_said(direct, re
     assert torch.allclose(one[told], two[told], atol=1e-5)
     top = last & (b.up < 0) & ~leaf
     assert torch.allclose(one[top], two[top], atol=1e-5) != sees_below
+
+
+def test_a_reply_hangs_together_by_its_own_links_only(made):
+    """In one batch each conversation comes out as it does alone."""
+    num, space, d, _t = made
+    net, b = net_of(num).eval(), T.batch(d)
+    begun = net.begin(b, space)
+    every = net.reply(b, begun, net.step(b, begun, None))["kind"]
+    for i in range(3):
+        one = T.batch(d, slice(i, i + 1))
+        g = net.begin(one, space)
+        assert torch.allclose(net.reply(one, g, net.step(one, g, None))["kind"][0], every[i], atol=1e-4)
+
+
+def test_opposites_do_not_make_a_number_that_is_none():
+    from naomi.thinker import LINKS, See
+    torch.manual_seed(0)
+    see = See(16, 2, 0.0)
+    links = torch.zeros(1, len(LINKS), 2, 2)
+    links[0, 9] = torch.tensor([[0.0, -1.0], [-1.0, 0.0]])
+    assert torch.isfinite(see(torch.randn(1, 2, 16), links, torch.ones(1, 2, 2, dtype=torch.bool))[0]).all()
+
+
+def test_from_a_thought_it_gets_to_what_is_like_it(direct):
+    _num, space, b, make = direct
+    net = make("down")
+    with torch.no_grad():
+        begun = net.begin(b, space)
+        m = net.step(b, begun, None)
+        m.of[:] = 0.0
+        m.of[:, 0, 1] = 1.0                      # a thought of the second word only
+        m.reach = torch.einsum("bkm,blmn->bkln", m.of, begun.links)
+        assert torch.allclose(m.reach[:, 0], begun.links[:, :, 1], atol=1e-6)
+        net.along.weight[:], net.along.bias[:] = 0.0, 0.0
+        before = net.step(b, begun, replace(m, me=None)).of[:, -1]
+        net.along.bias[9] = 50.0                 # along "close" in meaning
+        after = net.step(b, begun, replace(m, me=None)).of[:, -1]
+    like = (begun.links[:, 9, 1] > 0.99) & (b.row > 0)
+    known = like.any(1)                         # a word without a meaning is like nothing
+    assert known.any() and ((after * like).sum(1) > (before * like).sum(1))[known].all()
+
+
+def test_without_a_table_it_can_learn_a_few_talks(direct):
+    _num, space, b, make = direct
+    net, seen = make("down").train(), []
+    opt = torch.optim.Adam(net.parameters(), lr=3e-3)
+    for _ in range(240):
+        loss, _right, _m = net.learn(b, space, 4)
+        opt.zero_grad(), loss.backward()
+        torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+        opt.step(), seen.append(float(loss.detach()))
+    assert seen[-1] < 0.25 * seen[0]
