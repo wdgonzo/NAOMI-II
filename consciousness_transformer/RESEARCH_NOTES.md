@@ -6260,3 +6260,22 @@ Stopping: it stops when it does not expect to be surer, or when it is less sure 
 **Fixed test, scored once: 43 of 100 pairs (automatic), 42 read by hand; mark 50, missed.** Single replies 113 of 200. Round 12 had 15 pairs. Weakest: meaning 0, known 1, change 3 of 10. The practice has .96 on change, so practice that looks finished still says too
 little about free wording.
 
+### Audit: what the mind of trial 8 does with USVS, trees and its loop (2026-12-26, asked for by the owner)
+
+On practice pairs of words kept back (both of a pair right; the first 600 talks, .907, or all 1,099 pairs' talks, .891). Things were switched off in the trained mind, so a drop says what it leans on, not what one trained without would do.
+
+- **The loop does next to nothing.** One step .883, five .891. The four nodes of the first step are nearly all of it (each one taken away: .24 to .73). With one node a step (trial 2) it had needed its steps; writing four side by side took that need away, and nobody noticed.
+- **The tree is hardly used.** Without "hangs on" .853. Reading every statement by itself, which it was never trained to do: .84.
+- **Comparing in USVS itself is used**: without how close two meanings are and whether one lies within the other .337. But that is two numbers for 32,577 dimensions, only while reading; a thought does not compare itself with anything there.
+- **Tables**: 8.34 of 9.34 million weights. The 52 named dimensions matter most (.297 without them), then `lex` (45) and `anc` (.67 each); without the rows of `scale`, `mero`, `attr`, `ent` and `cause` it is as good or better.
+- **Writing**: in all practice replies only 23 different meanings are not already in view ("yes", "know", "tell" ...). The 4.17 million weights for writing do little but keep those.
+- 8.9% of the dimensions of a meaning in storage have no row. (Said to the owner before as if it were worse.)
+
+**Built, not trained:** `--direct`: no tables. Kinds of dimensions with at most 100 members have a row each (129 in all), of the rest it is told only how much there is; points are compared in USVS itself by each kind of dimension, thoughts too; what replies say
+that nobody said before comes to mind from storage (counted from the practice). 1.16 million weights. `--read down`: a word sees only what it hangs on, up to the top, so each statement is read by itself.
+
+**Marks, set before the run** (T4, 25 minutes each, one after the other, same data, `w7`): A as it is; B `--direct`; C `--direct --read down`; D `--direct --read own`.
+- no tables is taken over if B is at most .03 below A on new words and not below it on new wording
+- reading down the tree is taken over if C is at most .03 below B on both; D tells whether down or both ways is better
+- the loop counts as used only if one step is at least .15 worse than five. If it is in none, the practice needs questions that take several steps before anything else is built
+

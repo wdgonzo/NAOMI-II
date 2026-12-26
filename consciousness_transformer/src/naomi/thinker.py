@@ -48,10 +48,11 @@ class Space:
     close: torch.Tensor                         # [P, P] the same as an angle, rare dimensions counting more
     within: torch.Tensor                        # [P, P] how much of the column's lies within the row's
     meant: torch.Tensor                         # [R] a meaning; not what is only known of a name
+    alike: Optional[torch.Tensor] = None        # [P, P, kinds of dimensions] as an angle, for every kind of dimension by itself
 
     @classmethod
-    def of(cls, points: Sequence[Dict[int, float]], usual: np.ndarray, meant: np.ndarray, device="cpu", single: Optional[int] = None) -> "Space":
-        """``usual`` [dimensions]: how much a dimension says, for closeness."""
+    def of(cls, points: Sequence[Dict[int, float]], usual: np.ndarray, meant: np.ndarray, device="cpu", single: Optional[int] = None, kind: Optional[np.ndarray] = None) -> "Space":
+        """``usual`` [dimensions]: how much a dimension says, for closeness. ``kind`` [dimensions]: of which kind each is, to compare by."""
         P = single or len(points)
         row = np.repeat(np.arange(len(points)), [len(p) for p in points])
         at = np.array([a for p in points for a in p], dtype=np.int64)
@@ -63,15 +64,20 @@ class Space:
         w[:, :len(dims)] *= torch.from_numpy(usual[dims].astype(np.float32))
         pos, n = w.clamp(min=0), w / (w.norm(dim=1, keepdim=True) + 1e-9)
         within = (m[:P] > 0).float() @ pos.T / (pos.sum(1) + 1e-9)
-        return cls(*(x.to(device) for x in (torch.from_numpy(at), torch.from_numpy(row), torch.from_numpy(value), m[:P] @ m.T, (m * m).sum(1), n @ n.T, within, torch.from_numpy(meant))))
+        alike = None
+        if kind is not None:
+            k = torch.from_numpy(kind[dims])
+            each = [w[:, :len(dims)][:, k == g] for g in range(int(kind.max()) + 1)]
+            alike = torch.stack([(q := x / (x.norm(dim=1, keepdim=True) + 1e-9)) @ q.T for x in each], -1).half().to(device)
+        return cls(*(x.to(device) for x in (torch.from_numpy(at), torch.from_numpy(row), torch.from_numpy(value), m[:P] @ m.T, (m * m).sum(1), n @ n.T, within, torch.from_numpy(meant))), alike)
 
 
 class See(nn.Module):
     """Every node looks at the nodes it may see, by what they mean and along every kind of link at once."""
 
-    def __init__(self, width: int, heads: int, drop: float, along: int = 16):
+    def __init__(self, width: int, heads: int, drop: float, along: int = 16, kinds: int = 0):
         super().__init__()
-        n = len(LINKS)
+        self.n = n = len(LINKS) + kinds
         self.h, self.along = heads, along
         self.qkv, self.link, self.out = nn.Linear(width, 3 * width), nn.Linear(n, heads, bias=False), nn.Linear(width, width)
         self.give, self.get = nn.Linear(width, n * along), nn.Linear(n * (along + 1), width)
@@ -84,7 +90,7 @@ class See(nn.Module):
         B, Q, W = x.shape
         y = self.n1(x)
         q, k, v = self.qkv(y).view(B, Q, 3, self.h, -1).permute(2, 0, 3, 1, 4)
-        g = self.give(y).view(B, Q, len(LINKS), self.along).transpose(1, 2)
+        g = self.give(y).view(B, Q, self.n, self.along).transpose(1, 2)
         new = k, v, g
         if past is not None:
             k, v, g = (torch.cat([a, b], 2) for a, b in zip(past, new))
@@ -140,19 +146,25 @@ class Begun:
     keys: torch.Tensor          # [B, N, 3 W]
     here: torch.Tensor          # [B, N]
     same: torch.Tensor          # [B, N, N] the same somebody
+    alike: Optional[torch.Tensor] = None        # [B, kinds, N, N]
 
 
 class Thinker(nn.Module):
-    def __init__(self, n_axes: int, tags: int, width: int = 128, heads: int = 8, layers: int = 3, drop: float = 0.1, hands: int = 1):
-        """``hands``: how many nodes it writes in one step, side by side."""
+    def __init__(self, n_axes: int, tags: int, width: int = 128, heads: int = 8, layers: int = 3, drop: float = 0.1, hands: int = 1, rows: Optional[list] = None, kinds: int = 0, wide: int = 0, read: str = "all"):
+        """``hands``: how many nodes it writes in one step, side by side. ``rows``: without a row of its own for every dimension: which row stands for each dimension;
+        the last ``wide`` of them only tell how much there is of a kind of dimension. Points are then compared in USVS itself, by each of the ``kinds`` of dimensions. ``read``: what a word sees while what was said
+        is read: "all", its "own" statement, or what it hangs on, "down" from the top."""
         super().__init__()
         self.half: Optional[torch.dtype] = None             # numbers of half the size, on a GPU
-        self.config = dict(tags=tags, width=width, heads=heads, layers=layers, drop=drop, hands=hands)
-        W, R = width, len(RELATIONS) + 1
+        self.config = dict(tags=tags, width=width, heads=heads, layers=layers, drop=drop, hands=hands, rows=rows, kinds=kinds, wide=wide, read=read)
+        W, R, self.kinds, self.wide = width, len(RELATIONS) + 1, kinds, wide
+        if rows is not None:
+            self.register_buffer("stands", torch.tensor(rows), persistent=False)
+            n_axes = max(rows) + 1
         self.point, self.out = nn.Parameter(torch.randn(n_axes, W) * 0.05), nn.Parameter(torch.zeros(n_axes, W))
         self.rel, self.source, self.somebody = nn.Embedding(R, W), nn.Embedding(5, W), nn.Parameter(torch.randn(W) * 0.05)
         self.me, self.mouth = nn.Parameter(torch.randn(hands, W) * 0.05), nn.Parameter(torch.randn(W) * 0.05)
-        self.see, self.norm = nn.ModuleList(See(W, heads, drop) for _ in range(layers)), nn.LayerNorm(W)
+        self.see, self.norm = nn.ModuleList(See(W, heads, drop, kinds=kinds) for _ in range(layers)), nn.LayerNorm(W)
         self.key = nn.Linear(W, 3 * W)          # to be blended in, to be the one meant, to be hung on
         self.think, self.speak = nn.Linear(W, 3 * W), nn.Linear(W, 3 * W)
         self.much_t, self.much_s = nn.Linear(W, 2), nn.Linear(W, 1)             # how much of a blend (and how far it is somebody)
@@ -170,14 +182,19 @@ class Thinker(nn.Module):
         met[used] = True
         i = torch.nonzero(met[s.row])[:, 0]
         row, at, value = s.row[i], s.at[i], s.value[i, None]
+        at = self.stands[at] if self.kinds else at
         add = (lambda of: torch.zeros(len(s.size), of.shape[1], device=of.device).index_add(0, row, of[at].float() * value))
-        return add(self.point), add(self.out)
+        return add(self.point), add(self.says())
+
+    def says(self) -> torch.Tensor:
+        """What ``free`` numbers say on the dimensions: nothing on those that have no row of their own."""
+        return F.pad(self.out[:-self.wide], (0, 0, 0, self.wide)) if self.wide else self.out
 
     def far(self, of, free, b: Batch, s: Space, seen_out, among):
         """(squared distance of each made point to every row of ``among`` [..., C], its own square)"""
         cross = of @ s.gram[b.row[:, :, None], among[None, None]] + free @ seen_out[among].T                  # [B, K, C]
         in_view = of @ s.gram[b.row[:, :, None], b.row[:, None]] + free @ seen_out[b.row].transpose(1, 2)       # [B, K, N] with every point in view
-        own = (of * in_view).sum(-1) + ((of @ seen_out[b.row]) * free).sum(-1) + ((free @ (self.out.T @ self.out)) * free).sum(-1)
+        own = (of * in_view).sum(-1) + ((of @ seen_out[b.row]) * free).sum(-1) + ((free @ (self.says().T @ self.says())) * free).sum(-1)
         return own[..., None] - 2 * cross + s.size[among], own
 
     # ---- reading everything
@@ -195,7 +212,8 @@ class Thinker(nn.Module):
         sib = (b.up[:, :, None] == b.up[:, None]) & (b.up[:, :, None] >= 0)
         none = torch.zeros_like(within)
         return torch.stack([x.float() for x in (up, up.transpose(1, 2), sib, (t == u) & both, same, (t > u) & both, (t < u) & both, (t == u + 1) & both, (t == u - 1) & both,
-                                                s.close[i, j] * some, within, within.transpose(1, 2), none, none)], 1)
+                                                s.close[i, j] * some, within, within.transpose(1, 2), none, none)]
+                           + ([(s.alike[i, j].float() * some[..., None])[..., g] for g in range(self.kinds)] if self.kinds else []), 1)
 
     def _look(self, x, links, may, faded=None, past=None):
         kept = []
@@ -216,8 +234,24 @@ class Thinker(nn.Module):
         seen, seen_out = self.rows(s, used)
         first = seen[b.mix] * (b.mix > 0)[..., None] + self.rel(b.rel) + self.source(b.source) + self.somebody * (b.who >= 0)[..., None]
         here = b.turn >= 0
-        z, kept = self._look(first, self._links(b, s), here[:, None].expand(-1, b.row.shape[1], -1))
-        return Begun(seen, seen_out, kept, self.key(z), here, self._same(b))
+        links, may = self._links(b, s), here[:, None].expand(-1, b.row.shape[1], -1)
+        if self.config["read"] == "own":
+            may = may & (b.turn[:, :, None] == b.turn[:, None])
+        elif self.config["read"] == "down":
+            may = may & self._above(b)
+        z, kept = self._look(first, links * may[:, None], may)
+        return Begun(seen, seen_out, kept, self.key(z), here, self._same(b), links[:, len(LINKS):] if self.kinds else None)
+
+    @staticmethod
+    def _above(b: Batch) -> torch.Tensor:
+        """[B, N, N] whether a node is, or is below, another."""
+        N = b.row.shape[1]
+        out = torch.eye(N, dtype=torch.bool, device=b.up.device).expand(len(b.up), N, N)
+        up = b.up
+        while (up >= 0).any():
+            out = out | ((up[..., None] == torch.arange(N, device=up.device)) & (up >= 0)[..., None])
+            up = torch.where(up >= 0, b.up.gather(1, up.clamp(min=0)), up)
+        return out
 
     def look(self, b: Batch, begun: Begun, m: Optional[Made]) -> Made:
         """Takes in its last thought and looks at everything again, at what was heard and at all that it wrote."""
@@ -229,7 +263,7 @@ class Thinker(nn.Module):
         A = 0 if m.states is None else m.states.shape[1]            # so many it has taken in
         H = len(self.me)
         Q = K - A + H
-        links, name = torch.zeros(B, len(LINKS), Q, N + K + H, device=dev), {n: i for i, n in enumerate(LINKS)}
+        links, name = torch.zeros(B, len(LINKS) + self.kinds, Q, N + K + H, device=dev), {n: i for i, n in enumerate(LINKS)}
         may = torch.cat([begun.here, torch.ones(B, K + H, dtype=torch.bool, device=dev)], 1)[:, None].repeat(1, Q, 1)
         if K > A:
             q, c = slice(0, K - A), slice(0, N)
@@ -238,6 +272,10 @@ class Thinker(nn.Module):
             links[:, name["head"], q, c] = m.up[:, A:, :N]
             links[:, name["head"], q, N:N + K] = m.up[:, A:, N:]
             links[:, name["earlier"], q, N:N + A] = 1.0
+            if self.kinds:                                          # what it wrote is held against everything, as it is
+                of = m.of / m.of.sum(-1, keepdim=True).clamp(min=1)
+                near = of[:, None, A:] @ begun.alike
+                links[:, len(LINKS):, q, c], links[:, len(LINKS):, q, N:N + K] = near, near @ of[:, None].transpose(2, 3)
             may[:, q, -H:] = False                                 # where it stands is seen by none of its thoughts
         faded = torch.cat([torch.ones(B, N, device=dev), m.counts, torch.ones(B, H, device=dev)], 1)
         past = begun.kept if not A else [tuple(torch.cat([x, y], 2) for x, y in zip(p, q)) for p, q in zip(begun.kept, m.kept)]
@@ -266,7 +304,7 @@ class Thinker(nn.Module):
         up = self._choose(q_hang, hang, torch.cat([begun.here, all_], 1)[:, None]).exp()
         free, thoughts = self.free_t(me).float(), w[:, :, N:] * m.counts[:, None]
         of, free = w[:, :, :N] + thoughts @ m.of, free + thoughts @ m.free          # a thought about thoughts is made of what they are made of
-        seen = of @ begun.seen[b.row] + free @ (self.out.T @ self.point) + self.source.weight[THOUGHT] + self.somebody * who.sum(-1, keepdim=True)
+        seen = of @ begun.seen[b.row] + free @ (self.says().T @ self.point) + self.source.weight[THOUGHT] + self.somebody * who.sum(-1, keepdim=True)
         seen = seen + self.rel_t(me).float().softmax(-1) @ self.rel.weight
         keep = torch.sigmoid((self.keep_q(me[:, :1]) * self.keep_k(m.states)).sum(-1).float() / me.shape[-1] ** 0.5 + 3.0)
         return Made(torch.cat([m.of, of], 1), torch.cat([m.free, free], 1), torch.cat([m.who, who], 1), torch.cat([F.pad(m.up, (0, H)), F.pad(up, (0, H))], 1),
@@ -288,7 +326,7 @@ class Thinker(nn.Module):
         B, K, L = len(x), 0 if m is None else m.of.shape[1], x.shape[1]
         T, dev = 1 + K + L, x.device
         k, r = slice(1, 1 + K), slice(1 + K, T)
-        links, may = torch.zeros(B, len(LINKS), T, T, device=dev), torch.ones(B, T, T, dtype=torch.bool, device=dev)
+        links, may = torch.zeros(B, len(LINKS) + self.kinds, T, T, device=dev), torch.ones(B, T, T, dtype=torch.bool, device=dev)
         name = {n: i for i, n in enumerate(LINKS)}
         if K:
             alive = m.counts[:, :, None] * m.counts[:, None]
@@ -298,6 +336,9 @@ class Thinker(nn.Module):
             links[:, name["earlier"], k, k] = torch.ones(K, K, device=dev).tril(-1).expand(B, K, K)
             links[:, name["later"], k, k] = torch.ones(K, K, device=dev).triu(1).expand(B, K, K)
             links[:, name["same_somebody"], r, k] = (who @ begun.same @ m.who.transpose(1, 2)).clamp(max=1) * m.counts[:, None]
+        if K and self.kinds:
+            of = m.of / m.of.sum(-1, keepdim=True).clamp(min=1)
+            links[:, len(LINKS):, k, k] = of[:, None] @ begun.alike @ of[:, None].transpose(2, 3)
         links[:, name["head"], r, r] = up
         links[:, name["earlier"], r, r] = torch.ones(L, L, device=dev).tril(-1).expand(B, L, L)
         may[:, :r.start, r] = False                                     # what is not said yet is seen by nobody
@@ -413,7 +454,7 @@ class Thinker(nn.Module):
                 one[0, 0, int(o["who"].argmax())] = 1.0
                 seen = self.somebody + (one @ (begun.seen[b.row] * (b.row > 0)[..., None]))
             else:
-                seen = o["of"] @ begun.seen[b.row] + o["free"] @ (self.out.T @ self.point)
+                seen = o["of"] @ begun.seen[b.row] + o["free"] @ (self.says().T @ self.point)
             nodes.append(dict(kind=kind, rel=rel, up=on - 1, tag=int(o["tag"].argmax()), who=int(o["who"].argmax()), of=o["of"][0, 0], free=o["free"][0, 0]))
             x = torch.cat([x, seen + self.rel.weight[rel] + self.source.weight[SAID]], 1)
             up = F.pad(up, (0, 1, 0, 1))
@@ -423,7 +464,8 @@ class Thinker(nn.Module):
 
     def point_of(self, node, b: Batch, points: List[Dict[int, float]]) -> Dict[int, float]:
         """The dimensions of a node that it made, for the decoder."""
-        full = (self.out @ node["free"]).detach().cpu().numpy()
+        full = self.says() @ node["free"]
+        full = (full[self.stands] if self.kinds else full).detach().cpu().numpy()
         out = {int(a): float(full[a]) for a in np.flatnonzero(np.abs(full) > 1e-3)}
         for r, w in zip(b.row[0].tolist(), node["of"].tolist()):
             for a, v in points[r].items() if abs(w) > 1e-4 else ():

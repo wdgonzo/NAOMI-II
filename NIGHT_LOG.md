@@ -54,3 +54,6 @@ Times are the owner's (Chicago).
    my own; (b) you or I make a second test that is kept closed; (c) both. I would take (c).
 3. **What to mend first.** Weakest: what words mean (0 of 10) and stored facts (1 of 10). There the mind sees only the kinds and the opposite of a word that is asked about, not what it is made of, what it can do or what its definition says. That belongs in storage. All right to
    have the encoder read the definitions of all words, as it did for people tonight?
+
+## Day of 2026-12-26
+- Correction to the morning's report: step 2 was passed by trial 2, whose mind needed its steps. The finished mind of trial 8 does not: it has .883 after one step and .891 after five. It hardly loops.

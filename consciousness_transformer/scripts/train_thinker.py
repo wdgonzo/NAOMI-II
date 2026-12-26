@@ -15,7 +15,7 @@ import random
 import sys
 import time
 import warnings
-from collections import defaultdict
+from collections import Counter, defaultdict
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -271,6 +271,50 @@ def make_pack(path: str, pairs: int, helpers: int) -> None:
     print(f"{ {k: len(v) for k, v in out.items()} } pairs kept, {len(num.points)} points ({len(single)} single), longest {max(k[0] for k in by)} words; {time.time() - t0:.0f}s", flush=True)
 
 
+def kinds_of(axes) -> tuple:
+    """(kind of every dimension, which row stands for it, how many kinds have no rows of their own): a kind with few dimensions has a row for each, of the others it is only told how much there is."""
+    names = [a.split(":")[0] if ":" in a else "" for a in axes]
+    many = Counter(names)
+    order = sorted(many, key=lambda k: (many[k] > FEW, k))
+    small = [i for i, k in enumerate(names) if many[k] <= FEW]
+    row, wide = {i: n for n, i in enumerate(small)}, [k for k in order if many[k] > FEW]
+    return np.array([order.index(k) for k in names]), [row[i] if i in row else len(small) + wide.index(k) for i, k in enumerate(names)], len(wide)
+
+
+FEW = 100                       # so many dimensions of one kind can each have a row
+
+
+def with_sayings(pack: dict, least: int = 5) -> dict:
+    """What replies say that nobody has said before ("yes", "I don't know") comes to mind from storage in every talk, as single nodes, counted from the practice."""
+    met, points = Counter(), pack["points"]
+    few = lambda a: pack["kind"][a] < pack["kinds"]
+    for d in pack["train"].values():
+        for kinds, says, rows in zip(d["say_kind"].tolist(), d["say_row"].tolist(), d["row"].tolist()):
+            view = {a for r in set(rows) for a in points[r]}
+            met.update(r for k, r in zip(kinds, says) if k == MEANT and any(not few(a) and a not in view for a in points[r]))
+    return sayings_added(pack, [r for r, n in met.most_common() if n >= least])
+
+
+def sayings_added(pack: dict, rows: list) -> dict:
+    order = list(range(pack["single"])) + [r for r in rows if r >= pack["single"]]
+    order += [r for r in range(pack["single"], len(pack["points"])) if r not in set(order)]
+    new = np.empty(len(order), dtype=np.int16)
+    new[order] = np.arange(len(order))
+    pack["single"] += sum(r >= pack["single"] for r in rows)
+    pack["points"], pack["meant"], said = [pack["points"][r] for r in order], pack["meant"][order], new[rows]
+    for d in [*pack["train"].values(), *(pack[k]["numbers"] for k in ("seen", "new", "new phrasing") if k in pack)]:
+        for k in ("row", "mix", "say_row"):
+            d[k] = new[d[k]]
+        n, S = len(d["row"]), len(rows)
+        for k, v in (("row", said), ("mix", said), ("who", -1), ("rel", 0), ("up", -1), ("turn", np.arange(S) + FROM), ("source", STORED)):
+            d[k] = np.concatenate([d[k], np.broadcast_to(np.asarray(v, dtype=np.int16), (n, S))], 1)
+    pack["sayings"] = [pack["points"][r] for r in said]
+    return pack
+
+
+FROM = 500                      # the numbers of the sayings, beyond those of all sentences
+
+
 def batch(d: dict, ids=slice(None)) -> Batch:
     return Batch(**{k: v[ids].long() for k, v in d.items()})
 
@@ -328,6 +372,8 @@ def main():
     ap.add_argument("--width", type=int, default=128), ap.add_argument("--layers", type=int, default=3), ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--think", type=int, default=6, help="while learning it thinks for up to so many steps, a new number each time"), ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--whole", action="store_true", help="numbers of full size on the GPU too")
+    ap.add_argument("--direct", action="store_true", help="no table that translates every dimension: they are compared as they are")
+    ap.add_argument("--read", choices=("all", "own", "down"), default="all", help="what a word sees while what was said is read")
     ap.add_argument("--hands", type=int, default=1, help="nodes that it writes in one step")
     ap.add_argument("--no-write", action="store_true", help="control: it may not write its thoughts down")
     ap.add_argument("--every", type=float, default=2.0, help="minutes between readings"), ap.add_argument("--patience", type=int, default=4)
@@ -341,16 +387,24 @@ def main():
     dev, t0 = a.device, time.time()
     with gzip.open(a.pack, "rb") as f:
         pack = pickle.load(f)
-    space = Space.of(pack["points"], pack["usual"], pack["meant"], dev, pack["single"])
+    kind, rows, wide = np.array(pack["kind"]) if "kind" in pack else None, None, 0
+    if a.direct:
+        from naomi.reader import _sense_space
+        kind, rows, wide = kinds_of(_sense_space().axes)
+        pack.update(kind=kind, kinds=int(kind.max()) + 1 - wide)
+        pack = with_sayings(pack)
+        print(f"{len(pack['sayings'])} sayings; rows for {max(rows) + 1 - wide} dimensions of {len(kind)}", flush=True)
+    space = Space.of(pack["points"], pack["usual"], pack["meant"], dev, pack["single"], kind if a.direct else None)
     to = (lambda d: {k: torch.from_numpy(v).to(dev) for k, v in d.items()})
     train, tests = {k: to(v) for k, v in pack["train"].items()}, {k: to(pack[k]["numbers"]) for k in ("seen", "new", "new phrasing") if k in pack}
-    net = Thinker(len(pack["usual"]), len(TAGS), a.width, layers=a.layers, hands=a.hands).to(dev)
+    net = Thinker(len(pack["usual"]), len(TAGS), a.width, layers=a.layers, hands=a.hands, read=a.read, **(dict(rows=rows, kinds=int(kind.max()) + 1, wide=wide) if a.direct else {})).to(dev)
     met = torch.zeros(len(pack["usual"]), dtype=torch.bool, device=dev)
     for d in train.values():
         for k in ("row", "mix", "say_row"):
             met[space.at[torch.isin(space.row, d[k].unique().long())]] = True
     with torch.no_grad():
-        net.point[~met] = 0.0                   # dimensions never met say nothing
+        if not a.direct:
+            net.point[~met] = 0.0               # dimensions never met say nothing
     if dev != "cpu" and not a.whole:
         net.half = torch.bfloat16 if torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
     fp16 = torch.amp.GradScaler("cuda", enabled=dev != "cpu", init_scale=65536.0 if net.half == torch.float16 else 1.0, growth_interval=200 if net.half == torch.float16 else 10 ** 9)        # a batch that overflows is left out; soon after all is as before
@@ -395,7 +449,7 @@ def main():
             worse = 0 if better > best else worse + 1
             if better > best:
                 best = better
-                torch.save({"config": net.config, "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "args": vars(a), "score": s}, out / "best.pt")
+                torch.save({"config": net.config, "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "args": vars(a), "score": s, "sayings": pack.get("sayings", [])}, out / "best.pt")
             swap()
             if done >= 1 or worse >= a.patience:
                 break

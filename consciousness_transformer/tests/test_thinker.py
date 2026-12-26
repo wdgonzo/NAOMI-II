@@ -109,3 +109,47 @@ def test_looking_twice_changes_nothing_and_a_thought_does(made, hands):
     assert net.look(b, begun, m) is m and m.states.shape[1] == hands
     more = net.look(b, begun, net.step(b, begun, m))
     assert more.states.shape[1] == 2 * hands and torch.equal(more.states[:, :hands], m.states) and not torch.allclose(more.me, m.me, atol=1e-4)
+
+
+@pytest.fixture(scope="module")
+def direct(made):
+    """Without a row for every dimension: (net, space, batch)"""
+    num, _space, d, _t = made
+    kind, rows, wide = T.kinds_of(num.usvs.axes)
+    space = Space.of(num.points, np.ones(len(num.usvs.axes), dtype=np.float32), ~np.array(num.names_only), kind=kind)
+
+    def make(read):
+        net = net_of(num, hands=2, rows=rows, kinds=int(kind.max()) + 1, wide=wide, read=read).eval()
+        torch.nn.init.normal_(net.out, std=0.01)
+        return net
+    return num, space, T.batch(d), make
+
+
+def test_without_a_table_a_free_point_is_still_what_the_dimensions_say(direct):
+    num, space, b, make = direct
+    net = make("all")
+    begun = net.begin(b, space)
+    m = net.step(b, begun, net.step(b, begun, None))
+    far, _own = net.far(m.of, m.free, b, space, begun.seen_out, torch.arange(len(num.points)))
+    for k in range(m.of.shape[1]):
+        p = net.point_of(dict(free=m.free[0, k], of=m.of[0, k]), b, num.points)
+        q = num.points[int(b.row[0, 1])]
+        want = sum((p.get(a, 0.0) - q.get(a, 0.0)) ** 2 for a in {*p, *q})
+        assert abs(want - float(far[0, k, int(b.row[0, 1])])) < 0.05 * want + 0.02
+    assert net.point.numel() + net.out.numel() < 0.01 * 2 * 48 * len(num.usvs.axes)
+
+
+@pytest.mark.parametrize("read, sees_below", [("own", True), ("down", False)])
+def test_a_statement_read_by_itself_is_the_same_whatever_else_is_said(direct, read, sees_below):
+    _num, space, b, make = direct
+    net = make(read)
+    one = net.begin(b, space).keys
+    c = replace(b, row=b.row.clone(), mix=b.mix.clone())
+    last = b.turn == b.turn.max(1, keepdim=True).values
+    leaf = last & ~torch.stack([torch.isin(torch.arange(b.up.shape[1]), u) for u in b.up])            # change what hangs lowest in the last statement
+    c.row[leaf], c.mix[leaf] = 1, 1
+    two = net.begin(c, space).keys
+    told = (b.turn >= 0) & ~last
+    assert torch.allclose(one[told], two[told], atol=1e-5)
+    top = last & (b.up < 0) & ~leaf
+    assert torch.allclose(one[top], two[top], atol=1e-5) != sees_below
