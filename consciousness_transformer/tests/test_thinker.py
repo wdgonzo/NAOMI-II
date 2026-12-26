@@ -92,11 +92,12 @@ def test_what_it_did_not_write_down_it_cannot_say(made):
     assert torch.allclose(one["kind"], net.reply(b, other, m)["kind"], atol=1e-6)
 
 
-def test_looking_twice_changes_nothing_and_a_thought_does(made):
+@pytest.mark.parametrize("hands", [1, 3])
+def test_looking_twice_changes_nothing_and_a_thought_does(made, hands):
     num, space, d, _t = made
-    net, b = net_of(num).eval(), T.batch(d)
+    net, b = net_of(num, hands=hands).eval(), T.batch(d)
     begun = net.begin(b, space)
     m = net.look(b, begun, net.step(b, begun, None))
-    assert net.look(b, begun, m) is m and m.states.shape[1] == 1
+    assert net.look(b, begun, m) is m and m.states.shape[1] == hands
     more = net.look(b, begun, net.step(b, begun, m))
-    assert more.states.shape[1] == 2 and torch.equal(more.states[:, 0], m.states[:, 0]) and not torch.allclose(more.me, m.me, atol=1e-4)
+    assert more.states.shape[1] == 2 * hands and torch.equal(more.states[:, :hands], m.states) and not torch.allclose(more.me, m.me, atol=1e-4)

@@ -7,7 +7,7 @@ as whom. No dimension is named in this file, and nothing here says what one mean
 in none of them. "The red ball" can be one node. A name has no meaning of its own: that a node is this somebody is a link to them, never a guess. Each
 node says what it hangs on and as what, so what is written is a tree like any that was read, and the next step reads it like the rest.
 
-**The loop.** What was said is read once and kept. In every step it looks at all of that again and at its own thoughts, from where it now stands, writes one more, and says
+**The loop.** What was said is read once and kept. In every step it looks at all of that again and at its own thoughts, from where it now stands, writes one or a few more, and says
 how much each earlier one still counts (to correct one is to let go of it and write another). Nothing else is carried on: what is not written down is forgotten. After every step it tells two things: how likely its reply
 would be right now, and how likely if it thought on. It is ready when the second is no more than the first. No price is put on time, and how many steps it takes is not limited here; whoever runs it says when time is up, and then there is no answer rather than a forced one.
 
@@ -125,7 +125,7 @@ class Made:
     counts: torch.Tensor        # [B, K] how much it still counts
     kept: Optional[list] = None                 # of those already taken in: what others need of them, for every layer, and their states [B, K', W]
     states: Optional[torch.Tensor] = None
-    me: Optional[torch.Tensor] = None           # [B, 1, W] where it stands, having looked at everything; None until it has
+    me: Optional[torch.Tensor] = None           # [B, hands, W] where it stands, having looked at everything; None until it has
 
 
 @dataclass
@@ -140,14 +140,15 @@ class Begun:
 
 
 class Thinker(nn.Module):
-    def __init__(self, n_axes: int, tags: int, width: int = 128, heads: int = 8, layers: int = 3, drop: float = 0.1):
+    def __init__(self, n_axes: int, tags: int, width: int = 128, heads: int = 8, layers: int = 3, drop: float = 0.1, hands: int = 1):
+        """``hands``: how many nodes it writes in one step, side by side."""
         super().__init__()
         self.half: Optional[torch.dtype] = None             # numbers of half the size, on a GPU
-        self.config = dict(tags=tags, width=width, heads=heads, layers=layers, drop=drop)
+        self.config = dict(tags=tags, width=width, heads=heads, layers=layers, drop=drop, hands=hands)
         W, R = width, len(RELATIONS) + 1
         self.point, self.out = nn.Parameter(torch.randn(n_axes, W) * 0.05), nn.Parameter(torch.zeros(n_axes, W))
         self.rel, self.source, self.somebody = nn.Embedding(R, W), nn.Embedding(5, W), nn.Parameter(torch.randn(W) * 0.05)
-        self.me, self.mouth = nn.Parameter(torch.randn(W) * 0.05), nn.Parameter(torch.randn(W) * 0.05)
+        self.me, self.mouth = nn.Parameter(torch.randn(hands, W) * 0.05), nn.Parameter(torch.randn(W) * 0.05)
         self.see, self.norm = nn.ModuleList(See(W, heads, drop) for _ in range(layers)), nn.LayerNorm(W)
         self.key = nn.Linear(W, 3 * W)          # to be blended in, to be the one meant, to be hung on
         self.think, self.speak = nn.Linear(W, 3 * W), nn.Linear(W, 3 * W)
@@ -223,9 +224,10 @@ class Thinker(nn.Module):
             return m
         B, N, K, dev = len(b.row), b.row.shape[1], m.of.shape[1], b.row.device
         A = 0 if m.states is None else m.states.shape[1]            # so many it has taken in
-        Q = K - A + 1
-        links, name = torch.zeros(B, len(LINKS), Q, N + K + 1, device=dev), {n: i for i, n in enumerate(LINKS)}
-        may = torch.cat([begun.here, torch.ones(B, K + 1, dtype=torch.bool, device=dev)], 1)[:, None].repeat(1, Q, 1)
+        H = len(self.me)
+        Q = K - A + H
+        links, name = torch.zeros(B, len(LINKS), Q, N + K + H, device=dev), {n: i for i, n in enumerate(LINKS)}
+        may = torch.cat([begun.here, torch.ones(B, K + H, dtype=torch.bool, device=dev)], 1)[:, None].repeat(1, Q, 1)
         if K > A:
             q, c = slice(0, K - A), slice(0, N)
             links[:, name["made_of"], q, c] = m.of[:, A:]
@@ -233,14 +235,14 @@ class Thinker(nn.Module):
             links[:, name["head"], q, c] = m.up[:, A:, :N]
             links[:, name["head"], q, N:N + K] = m.up[:, A:, N:]
             links[:, name["earlier"], q, N:N + A] = 1.0
-            may[:, q, -1] = False                                  # where it stands is seen by none of its thoughts
-        faded = torch.cat([torch.ones(B, N, device=dev), m.counts, torch.ones(B, 1, device=dev)], 1)
+            may[:, q, -H:] = False                                 # where it stands is seen by none of its thoughts
+        faded = torch.cat([torch.ones(B, N, device=dev), m.counts, torch.ones(B, H, device=dev)], 1)
         past = begun.kept if not A else [tuple(torch.cat([x, y], 2) for x, y in zip(p, q)) for p, q in zip(begun.kept, m.kept)]
-        z, new = self._look(torch.cat([m.seen[:, A:], self.me.expand(B, 1, -1)], 1), links, may, faded, past)
-        kept = [tuple(x[:, :, :-1] for x in n) for n in new]
+        z, new = self._look(torch.cat([m.seen[:, A:], self.me.expand(B, -1, -1)], 1), links, may, faded, past)
+        kept = [tuple(x[:, :, :-H] for x in n) for n in new]
         if A:
             kept = [tuple(torch.cat([x, y], 2) for x, y in zip(p, q)) for p, q in zip(m.kept, kept)]
-        return replace(m, kept=kept, states=z[:, :-1] if not A else torch.cat([m.states, z[:, :-1]], 1), me=z[:, -1:])
+        return replace(m, kept=kept, states=z[:, :-H] if not A else torch.cat([m.states, z[:, :-H]], 1), me=z[:, -H:])
 
     def _nothing(self, b: Batch, begun: Begun) -> Made:
         B, N = b.row.shape
@@ -251,7 +253,7 @@ class Thinker(nn.Module):
     def step(self, b: Batch, begun: Begun, m: Optional[Made]) -> Made:
         """One more thought. -> all its thoughts"""
         m = self.look(b, begun, m)
-        B, N, K, me = len(b.row), b.row.shape[1], m.of.shape[1], m.me
+        B, N, K, H, me = len(b.row), b.row.shape[1], m.of.shape[1], len(self.me), m.me
         blend, which, hang = torch.cat([begun.keys, self.key(m.states)], 1).chunk(3, -1)
         q_blend, q_which, q_hang = self.think(me).chunk(3, -1)
         all_, some = torch.ones(B, K, dtype=torch.bool, device=me.device), b.who >= 0
@@ -263,9 +265,9 @@ class Thinker(nn.Module):
         of, free = w[:, :, :N] + thoughts @ m.of, free + thoughts @ m.free          # a thought about thoughts is made of what they are made of
         seen = of @ begun.seen[b.row] + free @ (self.out.T @ self.point) + self.source.weight[THOUGHT] + self.somebody * who.sum(-1, keepdim=True)
         seen = seen + self.rel_t(me).float().softmax(-1) @ self.rel.weight
-        keep = torch.sigmoid((self.keep_q(me) * self.keep_k(m.states)).sum(-1).float() / me.shape[-1] ** 0.5 + 3.0)
-        return Made(torch.cat([m.of, of], 1), torch.cat([m.free, free], 1), torch.cat([m.who, who], 1), torch.cat([F.pad(m.up, (0, 1)), F.pad(up, (0, 1))], 1),
-                    torch.cat([m.seen, seen], 1), torch.cat([m.counts * keep, torch.ones(B, 1, device=me.device)], 1), m.kept, m.states)
+        keep = torch.sigmoid((self.keep_q(me[:, :1]) * self.keep_k(m.states)).sum(-1).float() / me.shape[-1] ** 0.5 + 3.0)
+        return Made(torch.cat([m.of, of], 1), torch.cat([m.free, free], 1), torch.cat([m.who, who], 1), torch.cat([F.pad(m.up, (0, H)), F.pad(up, (0, H))], 1),
+                    torch.cat([m.seen, seen], 1), torch.cat([m.counts * keep, torch.ones(B, H, device=me.device)], 1), m.kept, m.states)
 
     def ready_now(self, b: Batch, begun: Begun, m: Optional[Made]) -> torch.Tensor:
         """Above 0 when to think on would not make it likelier to be right."""
@@ -297,7 +299,7 @@ class Thinker(nn.Module):
         links[:, name["earlier"], r, r] = torch.ones(L, L, device=dev).tril(-1).expand(B, L, L)
         may[:, :r.start, r] = False                                     # what is not said yet is seen by nobody
         may[:, r, r] = torch.ones(L, L, dtype=torch.bool, device=dev).tril()
-        z, _kept = self._look(torch.cat([self.me.expand(B, 1, -1), *([m.seen] if K else []), x], 1), links, may)
+        z, _kept = self._look(torch.cat([self.me[:1].expand(B, 1, -1), *([m.seen] if K else []), x], 1), links, may)
         return z, k, r
 
     @staticmethod

@@ -526,10 +526,10 @@ class Decoder:
         return Sentence(np.array(tag), np.array(rel), np.array(up), np.stack(said), np.array(name, dtype=np.float32), list(forms), lang, np.array(unsaid, dtype=np.float32)), nodes
 
     @torch.no_grad()
-    def say(self, tree: Tree, lang: str = "en", of: Optional[str] = None, k: int = 1) -> List[Said]:
+    def say(self, tree: Tree, lang: str = "en", of: Optional[str] = None, k: int = 1, heard: Optional[dict] = None) -> List[Said]:
         """The likeliest sentences for the tree in ``lang``, best first: the best, and it with one thing said otherwise. ``of``: the language that the
-        tree was read in."""
-        s, nodes = self.spoken(spelled_out(tree, lang, self.apart), lang, lang if of is None else of)
+        tree was read in. ``heard``: see ``spelled_out``."""
+        s, nodes = self.spoken(spelled_out(tree, lang, self.apart, heard), lang, lang if of is None else of)
         b = Batch([s])
         place, form, spoken = (v.numpy() for v in self.net(b))
         after, near = place[:, 0] > 0, place[:, 1:].copy()

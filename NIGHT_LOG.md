@@ -15,5 +15,15 @@ Times are the owner's (Chicago).
 - 03:31 **Trial 3** (T4, more wording; stopped after 21 min for better data): .535 on words kept back and .50 on wording kept back, still rising. The gap between known and new wording is nearly gone, but it learns more slowly; numbers overflowed once on the T4.
 - Mended for trial 4: each word is looked at by all its meanings with their weights (before: the likeliest only, and that is often wrong: "broke" was "interrupted"); 650 ways of saying things; what is told may be told with a narrower verb (whoever tiptoes there, goes there; from the wordnet); L4 instead of T4.
 
+- 04:10 to 04:12 **Trial 4** (old design, T4 since no L4 was free; all meanings, 650 ways of saying things): .455 on new words and .448 on new wording after 25 min, and flattening. Stopped.
+- **Two old faults found in the encoder**, both about time. (1) "kicked" was read as half past and "sang" as no time at all, since such a form is often a participle, or was never met in the
+  counted texts. A verb with a subject and no helper is now read as the finite verb that it is. (2) Folding helper verbs into the verb ("did not break" = break, past, not) had been off
+  without anybody noticing since a threshold was lowered for something else. Both mended; the 250-sentence check of the encoder is as before (.936 complete).
+- **Decoder**: which helper goes with which form ("has caught", "did not catch"), and beside which words a helper is needed at all, is counted from the treebank (`scripts/count_helpers.py`).
+  Of 99 practice replies given as perfect trees it says 80 word for word (55 before); nearly all others are the same thing in another word. No training was needed. It now says a thing
+  again with the word it heard for it.
+- **The mind reads a conversation once and keeps it**; each thought looks at it afresh. Before, everything was read again in every step.
+- 04:55 **Trial 5** (that design, same data as trial 4): new words **.78**, new wording **.66** after 32 min. The old design had .45 and .45.
+
 ## Questions for the morning
 (none yet)

@@ -13,13 +13,14 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from functools import lru_cache
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
 import torch.nn as nn
 from scipy import sparse
 
+from .trees import HAS_A_SUBJECT
 from .reader import FN_PREFIX, _sense_space
 from .types import Node, Tree
 from .words import GIVEN, OPEN, Words, _pairs
@@ -154,14 +155,20 @@ NEAR = 0.3                      # how far a value may be off and still be meant
 MANY = "Plur"                                   # the value of the treebanks that nouns have and verbs do not
 
 
-def spelled_out(tree: Tree, lang: str, apart: Apart) -> Tree:
-    """The tree with every free point said in words: one for the node itself, which keeps the part of speech that the tree gives it, and what is left hanging on it."""
+def spelled_out(tree: Tree, lang: str, apart: Apart, heard: Optional[Dict[Tuple[str, str], str]] = None) -> Tree:
+    """The tree with every free point said in words: one for the node itself, which keeps the part of speech that the tree gives it, and what is left hanging on it.
+    ``heard``: (meaning, part of speech) -> the word that it was last said with in this conversation, which is then said again."""
+    from .trees import FORCES, meaning_of
+    kinds = {meaning_of(f)[1]: _sense_space().sense_signature(meaning_of(f)[1][0]) for f in FORCES if f and f not in HAS_A_SUBJECT}
     say, number = sayable(lang), [10 ** 6]
 
     def go(n: Node) -> Node:
         kids = [go(c) for c in n.children]
         if not n.point:
             return replace(n, children=kids)
+        kind = next((k for k, p in kinds.items() if set(p) <= set(n.point) and sum((n.point.get(d, 0.0) - p.get(d, 0.0)) ** 2 for d in {*p, *n.point}) < NEAR ** 2 * sum(v * v for v in p.values())), None)
+        if kind:                                                # what the clause does (it asks): no word of its own, it is in how the clause is said
+            return replace(n, senses=list(kind), point={}, implied=number[0], children=kids)
         axis = say.usvs._axis_index
         found = take_apart({axis[d]: v for d, v in n.point.items() if d in axis}, say, apart, tag=n.pos)
         if not found:
@@ -179,6 +186,7 @@ def spelled_out(tree: Tree, lang: str, apart: Apart) -> Tree:
                 number[0] += 1
                 more.append(Node(_hangs(lang).get((n.pos, tag), "MODIFICATION"), word, number[0], word, tag, senses=[f.sense]))
         word, tag, _n = as_[top] or found[top].words[0]
+        word = (heard or {}).get((found[top].sense, n.pos), word)
         joins = found[top].sense.startswith(FN_PREFIX) and tag != n.pos             # "or" stands for a noun where it joins two; what it is itself says where it stands
         return replace(n, originally=tag if joins else n.originally, token=word, lemma=word, pos=n.pos or tag, senses=[found[top].sense], form=form, point={}, children=more + kids)
     return replace(tree, root=go(tree.root))

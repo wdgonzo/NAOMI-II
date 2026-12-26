@@ -31,6 +31,7 @@ from naomi.thinker import ASKED, END, MEANT, NAMED, STORED, TOLD, Batch, Space, 
 from naomi.trees import TAG_ID, TAGS  # noqa: E402
 
 FOLDS = "DESCRIPTION"                           # what only says what a thing is like goes into one point with it
+FORCE = "MODIFICATION"          # how what a clause does (asks, orders) hangs on it
 _READER = None
 
 
@@ -186,7 +187,7 @@ class Numbers:
                 n, up = line[at]
                 rows, below = [self.point(n)], []
                 for c in n.children:
-                    if c.implied is not None:
+                    if c.implied is not None and c.rel != FORCE:            # that it asks is part of what is said
                         continue
                     if c.rel == FOLDS and n.pos == "NOUN" and not c.children and not single(c) and not single(n):
                         rows.append(self.point(c))
@@ -318,6 +319,7 @@ def main():
     ap.add_argument("--out", default="runs/thinker"), ap.add_argument("--minutes", type=float, default=25), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
     ap.add_argument("--width", type=int, default=128), ap.add_argument("--layers", type=int, default=3), ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--think", type=int, default=6, help="while learning it thinks for up to so many steps, a new number each time"), ap.add_argument("--lr", type=float, default=1e-3)
+    ap.add_argument("--hands", type=int, default=1, help="nodes that it writes in one step")
     ap.add_argument("--no-write", action="store_true", help="control: it may not write its thoughts down")
     ap.add_argument("--every", type=float, default=2.0, help="minutes between readings"), ap.add_argument("--patience", type=int, default=4)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu"), ap.add_argument("--talk", nargs="*", default=[])
@@ -333,7 +335,7 @@ def main():
     space = Space.of(pack["points"], pack["usual"], pack["meant"], dev, pack["single"])
     to = (lambda d: {k: torch.from_numpy(v).to(dev) for k, v in d.items()})
     train, tests = {k: to(v) for k, v in pack["train"].items()}, {k: to(pack[k]["numbers"]) for k in ("seen", "new", "new phrasing") if k in pack}
-    net = Thinker(len(pack["usual"]), len(TAGS), a.width, layers=a.layers).to(dev)
+    net = Thinker(len(pack["usual"]), len(TAGS), a.width, layers=a.layers, hands=a.hands).to(dev)
     met = torch.zeros(len(pack["usual"]), dtype=torch.bool, device=dev)
     for d in train.values():
         for k in ("row", "mix", "say_row"):
@@ -402,7 +404,7 @@ def load(path) -> Thinker:
 _DECODER = None
 
 
-def spoken(nodes, net, b, points, usvs, called) -> str:
+def spoken(nodes, net, b, points, usvs, called, heard=None) -> str:
     """What it made, as trees, said by the decoder. ``called``: the names, by the number that they have in the conversation."""
     from naomi.decoder import Decoder
     from naomi.types import KIND_NAME, KIND_WORD, REL_ROOT, Node, Tree
@@ -418,7 +420,7 @@ def spoken(nodes, net, b, points, usvs, called) -> str:
         else:
             made.append(Node(rel, "", i, "", tag, KIND_WORD, point={usvs.axes[a]: v for a, v in net.point_of(n, b, points).items()}))
         (made[n["up"]].children if n["up"] >= 0 else tops).append(made[-1])
-    return ". ".join(_DECODER.say(Tree("", t), "en")[0].text for t in tops)
+    return ". ".join(_DECODER.say(Tree("", t), "en", heard=heard)[0].text for t in tops)
 
 
 class Conversation:
@@ -431,6 +433,12 @@ class Conversation:
 
     def hear(self, text: str) -> None:
         self.trees += read(text)
+
+    def heard(self) -> dict:
+        """The words of this conversation by what they mean, the last one for each: it is said with them again."""
+        from naomi.memory import usual
+        from naomi.tree import walk
+        return {(n.senses[int(np.argmax(usual(n.lemma, tuple(n.senses))))], n.pos): n.lemma for t in self.trees for n, _d, _p in walk(t.root) if n.senses and n.implied is None}
 
     def answer(self, budget: int = 1000):
         """(what it says, or None if time was up; steps; [(word that it said a node with, the words in view that this was made of)])"""
@@ -453,7 +461,7 @@ class Conversation:
             return None, steps, []
         words = [""] * (len(t["row"]) - sum(1 for tr in self.trees for _ in walk(tr.root))) + [n.token for tr in self.trees for n, _d, _p in walk(tr.root)]
         rests = [[words[i] or "(stored)" for i in n["of"].topk(min(3, len(words))).indices.tolist() if n["of"][i] > 0.3] if n["kind"] == MEANT else [words[n["who"]]] for n in nodes]
-        return spoken(nodes, self.net, b, self.num.points, self.num.usvs, names), steps, rests
+        return spoken(nodes, self.net, b, self.num.points, self.num.usvs, names, self.heard()), steps, rests
 
 
 def talk(path, said):
