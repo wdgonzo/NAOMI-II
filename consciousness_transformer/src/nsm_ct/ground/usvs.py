@@ -61,6 +61,7 @@ _FUNCTION_POS_TAGS = frozenset({
 
 LEXICON_DIR = DEFAULT_LEXICON_DIR
 EXT_AXES_FILE = "ext_axes.json"
+DEFINITIONS_FILE = "from_definitions.json"
 DEFAULT_LEXICON_LANGS: Tuple[str, ...] = tuple(sorted(p.stem for p in LEXICON_DIR.glob("*.json") if "_" not in p.stem))      # every language file
 _LEXICON_CACHE: Dict[str, Dict] = {}
 
@@ -73,11 +74,17 @@ def _wn_pos_of_sense_id(sense_id: str) -> Optional[str]:
 
 
 def load_ext_axes(in_dir) -> List[Dict[str, str]]:
-    """Load `ext_axes.json` beside a USVS directory, or `[]` when absent."""
+    """Load `ext_axes.json` beside a USVS directory, or `[]` when absent; with what the definitions say (`scripts/read_definitions.py`) among the anchors."""
     f = Path(in_dir) / EXT_AXES_FILE
     if not f.exists():
         return []
-    return json.loads(f.read_text(encoding="utf-8"))["axes"]
+    axes = json.loads(f.read_text(encoding="utf-8"))["axes"]
+    read = Path(in_dir) / DEFINITIONS_FILE
+    told = json.loads(read.read_text(encoding="utf-8")) if read.exists() else {}
+    for a in axes:
+        if a["name"] in told:
+            a["anchors"] = {**a.get("anchors", {}), **{sense: 1 for sense in told[a["name"]] if sense not in a.get("anchors", {})}}
+    return axes
 
 
 def load_lexicon(lang: str) -> Dict:

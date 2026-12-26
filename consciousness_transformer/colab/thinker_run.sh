@@ -3,6 +3,10 @@
 #   bash colab/thinker_run.sh PACK OUT 'RUNS'      RUNS: [["w128", 20, "--width", "128"], ...]     (the owner signs in first)
 # The training runs by itself over there and is only looked at from here: a connection that breaks costs nothing.
 set -u; PACK=$1; OUT=$2; export RUNS=$3; S=${NAME:-naomi-think}; D=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"
+# one run at a time: stopping a session goes by its name, so a second run must never share one
+HELD=$(colab sessions 2>/dev/null) || { echo "CANNOT TELL WHAT IS RUNNING"; exit 1; }
+exec 9> /tmp/naomi-run.lock
+if ! flock -n 9 || ! grep -q "No active sessions" <<< "$HELD"; then echo "ANOTHER RUN IS NOT DONE YET: nothing was started"; exit 1; fi
 trap 'colab stop -s $S; colab sessions' EXIT
 trap 'exit 1' TERM INT
 look() { echo "$1" | timeout 90 colab exec -s $S --timeout 60 2>/dev/null; }

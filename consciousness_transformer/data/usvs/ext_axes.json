@@ -25,11 +25,17 @@
   },
   {
    "name": "MALE",
-   "meaning": "natural gender of a person: male (he, him, his)"
+   "meaning": "natural gender of a person: male (he, him, his)",
+   "anchors": {
+    "male.n.02": 1
+   }
   },
   {
    "name": "FEMALE",
-   "meaning": "natural gender of a person: female (she, her)"
+   "meaning": "natural gender of a person: female (she, her)",
+   "anchors": {
+    "female.n.02": 1
+   }
   },
   {
    "name": "SAY",

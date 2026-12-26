@@ -84,10 +84,15 @@ def _form_points() -> dict:
     return json.loads((CT_DIR / "data" / "usvs" / "unspoken.json").read_text(encoding="utf-8"))["forms"]
 
 
+SELDOM = 0.25                   # a share of the uses of a finite form that is not reckoned with: "drew" is past
+
+
 @lru_cache(maxsize=100000)
 def _form_of(token: str, pos: str, lang: str, finite: bool = False) -> Tuple[Tuple[str, float], ...]:
     out: Dict[str, float] = {}
     says = {k: v for k, v in GIVEN.form_says(token, pos, lang).items() if k in _form_points()}
+    if finite:                                  # one of its uses is meant, and not one that is hardly ever met
+        says = {k: v for k, v in says.items() if v >= SELDOM * sum(says.values())}
     whole = sum(says.values()) if finite else 1.0
     for value, share in says.items():
         share /= whole
@@ -298,7 +303,7 @@ class Reader:
     def read_encoder(self, sentence: str, sentence_index=None) -> ReadResult:
         """The learned encoder's reading, with the other ways it sees to read the sentence."""
         t0 = time.perf_counter()
-        key = f"te9{self.words.changed or str()}{self._which_encoder()}{self.surface}{self.lang}{self._names_key()}|{sentence}"
+        key = f"te10{self.words.changed or str()}{self._which_encoder()}{self.surface}{self.lang}{self._names_key()}|{sentence}"
         if key not in self._cache:
             got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface, book=self.words)
             self._cache_put(key, {"trees": [[tree_to_dict(r.tree), r.prob] for r in got]})

@@ -268,48 +268,65 @@ null
 "Derek"
 ],
 "fem": [
-"queen",
 "princess",
 "witch",
 "waitress",
 "girl",
 "aunt",
-"grandmother",
 "nun",
 "actress",
 "duchess",
 "widow",
 "bride",
-"landlady",
 "niece",
-"heroine",
-"goddess",
 "hostess",
 "maid",
 "nanny",
-"ballerina"
+"ballerina",
+"mother",
+"sister",
+"wife",
+"daughter",
+"lady",
+"woman",
+"girlfriend",
+"countess",
+"granddaughter",
+"stepsister",
+"housewife",
+"baroness",
+"stewardess",
+"spinster",
+"heiress",
+"priestess",
+"bridesmaid"
 ],
 "mal": [
 "king",
 "prince",
-"monk",
-"miller",
 "boy",
 "uncle",
-"grandfather",
-"waiter",
 "duke",
 "knight",
-"priest",
 "groom",
-"landlord",
 "nephew",
-"butcher",
-"sailor",
-"soldier",
-"shepherd",
-"bishop",
-"emperor"
+"emperor",
+"father",
+"brother",
+"husband",
+"son",
+"man",
+"guy",
+"gentleman",
+"earl",
+"bachelor",
+"salesman",
+"boyfriend",
+"stepson",
+"baron",
+"tsar",
+"nobleman",
+"schoolboy"
 ],
 "people": [
 "doctor",
@@ -1841,7 +1858,12 @@ null
 "The {x} belongs to {A}.",
 "It is {A} who has the {x}.",
 "{A} is the one with the {x}.",
-"{A} has the {x} now."
+"{A} has the {x} now.",
+"Right now {A} is holding the {x}.",
+"{A} has got the {x}.",
+"The {x} is in the hands of {A}.",
+"{A} owns the {x}.",
+"You will find the {x} with {A}."
 ],
 "hasa": [
 "{A} has {x.a}.",
@@ -1852,7 +1874,11 @@ null
 "{A} possesses {x.a}.",
 "{A} is the owner of {x.a}.",
 "There is {x.a} in the hand of {A}.",
-"{A} has {x.a} at home."
+"{A} has {x.a} at home.",
+"{A} has got hold of {x.a}.",
+"{A} keeps {x.a} in a box.",
+"{x.a} belongs to {A}.",
+"{A} is the one with {x.a}."
 ],
 "find": [
 "{A} found the {x}.",
@@ -1862,7 +1888,13 @@ null
 "{A} came across the {x}.",
 "{A} noticed the {x} and took it.",
 "{A} got the {x}.",
-"{A} grabbed the {x}."
+"{A} grabbed the {x}.",
+"{A} picked the {x} up.",
+"{A} came upon the {x}.",
+"{A} saw the {x} and picked it up.",
+"{A} got hold of the {x}.",
+"{A} now has the {x}.",
+"The {x} was found by {A}."
 ],
 "give": [
 "{A} gave the {x} to {B}.",
@@ -1874,7 +1906,11 @@ null
 "{A} sent the {x} to {B}.",
 "{B} received the {x} from {A}.",
 "The {x} was given to {B} by {A}.",
-"{A} let {B} have the {x}."
+"{A} let {B} have the {x}.",
+"{A} passed the {x} on to {B}.",
+"{A} offered {B} the {x}, and {B} took it.",
+"{B} took the {x} from {A}.",
+"{A} returned the {x} to {B}."
 ],
 "lose": [
 "{A} lost the {x}.",
@@ -1883,7 +1919,12 @@ null
 "{A} has lost the {x}.",
 "{A} can't find the {x} anymore.",
 "{A} threw the {x} away.",
-"The {x} fell out of the bag of {A}."
+"The {x} fell out of the bag of {A}.",
+"{A} lost the {x} on the way.",
+"The {x} is no longer with {A}.",
+"{A} left the {x} behind.",
+"{A} gave the {x} away.",
+"{A} does not have the {x} anymore."
 ],
 "act": [
 "{A} {v} the {x}.",
@@ -1893,11 +1934,22 @@ null
 "Last night {A} {v} the {x}.",
 "{A} quickly {v} the {x}.",
 "I saw that {A} {v} the {x}.",
-"{A} was the one who {v} the {x}."
+"{A} was the one who {v} the {x}.",
+"{A} {v} the {x} again.",
+"{A} {v} the {x} an hour ago.",
+"In the morning {A} {v} the {x}.",
+"{A} {v} the {x} last week.",
+"What {A} {v} was the {x}.",
+"{A} finally {v} the {x}."
 ],
 "pas": [
 "The {x} was {w} by {A}.",
-"The {x} was {w} by {A} yesterday."
+"The {x} was {w} by {A} yesterday.",
+"Yesterday the {x} was {w} by {A}.",
+"The {x} has been {w} by {A}.",
+"It was by {A} that the {x} was {w}.",
+"This morning the {x} was {w} by {A}.",
+"The {x} got {w} by {A}."
 ],
 "notact": [
 "{A} did not {u} the {x}.",
@@ -1905,21 +1957,31 @@ null
 "{A} never {v} the {x}.",
 "{A} has not {w} the {x}.",
 "{A} refused to {u} the {x}.",
-"It is not true that {A} {v} the {x}."
+"It is not true that {A} {v} the {x}.",
+"{A} has never {w} the {x}.",
+"{A} did not {u} the {x} at all.",
+"{A} decided not to {u} the {x}.",
+"The {x} was not {w} by {A}."
 ],
 "nobody": [
 "Nobody {v} the {x}.",
 "No one {v} the {x}.",
 "The {x} was {w} by nobody.",
 "Not a single person {v} the {x}.",
-"There was nobody who {v} the {x}."
+"There was nobody who {v} the {x}.",
+"Nobody has {w} the {x}.",
+"Nobody at all {v} the {x}.",
+"None of them {v} the {x}."
 ],
 "everybody": [
 "Everybody {v} the {x}.",
 "Everyone {v} the {x}.",
 "All of them {v} the {x}.",
 "Every person {v} the {x}.",
-"They all {v} the {x}."
+"They all {v} the {x}.",
+"Everybody has {w} the {x}.",
+"The {x} was {w} by everybody.",
+"Every one of them {v} the {x}."
 ],
 "somebody": [
 "Somebody {v} the {x}.",
@@ -1930,7 +1992,11 @@ null
 ],
 "mayact": [
 "Maybe {A} {v} the {x}.",
-"Perhaps {A} {v} the {x}."
+"Perhaps {A} {v} the {x}.",
+"It is possible that {A} {v} the {x}.",
+"{A} may have {w} the {x}.",
+"{A} might have {w} the {x}.",
+"{A} probably {v} the {x}."
 ],
 "says": [
 "{B} says that {A} {v} the {x}.",
@@ -1947,11 +2013,19 @@ null
 "{A} {v} {B} yesterday.",
 "This morning {A} {v} {B}.",
 "I saw that {A} {v} {B}.",
-"{A} was the one who {v} {B}."
+"{A} was the one who {v} {B}.",
+"{A} {v} {B} again.",
+"Last night {A} {v} {B}.",
+"{A} finally {v} {B}.",
+"{A} {v} {B} an hour ago."
 ],
 "topas": [
 "{B} was {w} by {A}.",
-"{B} was {w} by {A} yesterday."
+"{B} was {w} by {A} yesterday.",
+"{B} got {w} by {A}.",
+"Yesterday {B} was {w} by {A}.",
+"{B} has been {w} by {A}.",
+"This morning {B} was {w} by {A}."
 ],
 "acta": [
 "{A} {v} {x.a}.",
@@ -1959,7 +2033,11 @@ null
 "Yesterday {A} {v} {x.a}.",
 "This morning {A} {v} {x.a}.",
 "I saw that {A} {v} {x.a}.",
-"It was {x.a} that {A} {v}."
+"It was {x.a} that {A} {v}.",
+"{A} {v} {x.a} last week.",
+"Last night {A} {v} {x.a}.",
+"What {A} {v} was {x.a}.",
+"{A} has {w} {x.a}."
 ],
 "count": [
 "There are {n} {x.s} in the {p}.",
@@ -1967,19 +2045,38 @@ null
 "{A} saw {n} {x.s} in the {p}.",
 "In the {p} there are {n} {x.s}.",
 "I counted {n} {x.s} in the {p}.",
-"{n} {x.s} are in the {p}."
+"{n} {x.s} are in the {p}.",
+"You can see {n} {x.s} in the {p}.",
+"There were {n} {x.s} in the {p}.",
+"Somebody left {n} {x.s} in the {p}."
 ],
 "whylose": [
-"{A} {d} because {A.s} lost the {x}."
+"{A} {d} because {A.s} lost the {x}.",
+"{A} lost the {x}, so {A.s} {d}.",
+"Because {A.s} lost the {x}, {A} {d}.",
+"{A} {d}, because {A.s} had lost the {x}.",
+"{A} {d} since {A.s} lost the {x}."
 ],
 "whyfind": [
-"{A} {d} because {A.s} found the {x}."
+"{A} {d} because {A.s} found the {x}.",
+"{A} found the {x}, so {A.s} {d}.",
+"Because {A.s} found the {x}, {A} {d}.",
+"{A} {d}, because {A.s} had found the {x}.",
+"{A} {d} since {A.s} found the {x}."
 ],
 "whyis": [
-"{A} {d} because {A.s} was {j}."
+"{A} {d} because {A.s} was {j}.",
+"{A} was {j}, so {A.s} {d}.",
+"Because {A.s} was {j}, {A} {d}.",
+"{A} {d}, because {A.s} felt {j}.",
+"{A} {d} since {A.s} was {j}."
 ],
 "did": [
-"{A} {d}."
+"{A} {d}.",
+"{A} {d} yesterday.",
+"This morning {A} {d}.",
+"{A} {d} again.",
+"I saw that {A} {d}."
 ],
 "in": [
 "{A} is in the {p}.",
@@ -1991,7 +2088,12 @@ null
 "{A} stays in the {p}.",
 "You can find {A} in the {p}.",
 "{A} is still in the {p}.",
-"Right now {A} is in the {p}."
+"Right now {A} is in the {p}.",
+"{A} is here in the {p}.",
+"{A} is resting in the {p}.",
+"At the moment {A} is in the {p}.",
+"{A} is working in the {p}.",
+"I can see {A} in the {p}."
 ],
 "go": [
 "{A} went to the {p}.",
@@ -2003,7 +2105,14 @@ null
 "{A} entered the {p}.",
 "{A} left for the {p}.",
 "{A} moved to the {p}.",
-"{A} came to the {p}."
+"{A} came to the {p}.",
+"{A} set off for the {p}.",
+"{A} went into the {p}.",
+"{A} arrived at the {p}.",
+"{A} rushed to the {p}.",
+"{A} travelled to the {p}.",
+"{A} went back to the {p}.",
+"{A} is on the way to the {p}."
 ],
 "then": [
 "Then {A.s} went to the {p}.",
@@ -2014,14 +2123,22 @@ null
 "Afterwards {A.s} went to the {p}.",
 "Now {A.s} is in the {p}.",
 "{A.s} left and went to the {p}.",
-"But then {A.s} moved to the {p}."
+"But then {A.s} moved to the {p}.",
+"Soon {A.s} went to the {p}.",
+"Next {A.s} went to the {p}.",
+"{A.s} then went on to the {p}.",
+"A little later {A.s} was in the {p}.",
+"In the evening {A.s} went to the {p}."
 ],
 "live": [
 "{A} lives in the {p}.",
 "{A} has a home in the {p}.",
 "The home of {A} is in the {p}.",
 "{A} has lived in the {p} for years.",
-"{A} stays in the {p}."
+"{A} stays in the {p}.",
+"{A} is living in the {p}.",
+"{A} has always lived in the {p}.",
+"The {p} is where {A} lives."
 ],
 "xat": [
 "The {x} is {r} the {y}.",
@@ -2031,7 +2148,11 @@ null
 "There is {x.a} {r} the {y}.",
 "{r} the {y} is the {x}.",
 "The {x} was left {r} the {y}.",
-"Somebody put the {x} {r} the {y}."
+"Somebody put the {x} {r} the {y}.",
+"I left the {x} {r} the {y}.",
+"I can see the {x} {r} the {y}.",
+"You will find the {x} {r} the {y}.",
+"Now the {x} is {r} the {y}."
 ],
 "color": [
 "The {x} is {c}.",
@@ -2039,7 +2160,9 @@ null
 "That {x} is {c}.",
 "The {x} has a {c} color.",
 "It is a {c} {x}.",
-"The {x} looks {c}."
+"The {x} looks {c}.",
+"The {x} is all {c}.",
+"The {x} is {c}, as you can see."
 ],
 "wascolor": [
 "The {x} was {c}.",
@@ -2062,7 +2185,11 @@ null
 "On {D} there is a {e}.",
 "We have the {e} on {D}.",
 "{D} is the day of the {e}.",
-"The {e} starts on {D}."
+"The {e} starts on {D}.",
+"The {e} is going to be on {D}.",
+"{D} is when the {e} takes place.",
+"The {e} was moved to {D}.",
+"They planned the {e} for {D}."
 ],
 "is": [
 "{A} is {j}.",
@@ -2071,18 +2198,30 @@ null
 "{A} feels {j}.",
 "{A} is very {j}.",
 "{A} is {j} today.",
-"I think {A} is {j}."
+"I think {A} is {j}.",
+"{A} is so {j}.",
+"{A} is really {j}.",
+"{A} is quite {j}.",
+"{A} has been {j} all day.",
+"{A} must be {j}."
 ],
 "isnot": [
 "{A} is not {j}.",
 "{A} isn't {j}.",
 "{A} is not {j} at all.",
-"{A} does not feel {j}."
+"{A} does not feel {j}.",
+"{A} is hardly {j}.",
+"It is not true that {A} is {j}.",
+"{A} does not seem {j}.",
+"{A} is not {j} today."
 ],
 "was": [
 "{A} was {j}.",
 "{A} looked {j}.",
-"{A} felt {j}."
+"{A} felt {j}.",
+"{A} was very {j}.",
+"{A} seemed {j}.",
+"{A} was really {j}."
 ],
 "xis": [
 "The {x} is {j}.",
@@ -2090,7 +2229,10 @@ null
 "That {x} is {j}.",
 "The {x} is very {j}.",
 "The {x} is {j} now.",
-"This {x} is {j}."
+"This {x} is {j}.",
+"The {x} seems {j}.",
+"The {x} is quite {j}.",
+"Now the {x} is {j}."
 ],
 "xwas": [
 "The {x} was {j}.",
@@ -2103,18 +2245,28 @@ null
 "{A} {m} the {x}.",
 "Then {A} {m} the {x}.",
 "{A} {m} the {x} yesterday.",
-"The {x} was {m} by {A}."
+"The {x} was {m} by {A}.",
+"Later {A} {m} the {x}.",
+"It was {A} who {m} the {x}.",
+"This morning {A} {m} the {x}.",
+"After that {A} {m} the {x}."
 ],
 "wasthen": [
 "{A} was {j} yesterday.",
 "Yesterday {A} was {j}.",
-"{A} was {j} last week."
+"{A} was {j} last week.",
+"Last week {A} was {j}.",
+"{A} felt {j} yesterday.",
+"A year ago {A} was {j}."
 ],
 "isnow": [
 "{A.s} is {j} now.",
 "Now {A.s} is {j}.",
 "Today {A.s} is {j}.",
-"Now {A.s} feels {j}."
+"Now {A.s} feels {j}.",
+"But now {A.s} is {j}.",
+"{A.s} feels {j} today.",
+"These days {A.s} is {j}."
 ],
 "calls": [
 "{A} called {B} because {C.s} was {j}.",
@@ -2140,14 +2292,20 @@ null
 "{B} {d} later than {A}.",
 "First {A} {d}, then {B} {d}.",
 "{A} {d} first, and {B} {d} after that.",
-"Before {B} {d}, {A} {d}."
+"Before {B} {d}, {A} {d}.",
+"{A} {d}, and only then {B} {d}.",
+"{A} {d} first, then {B}.",
+"When {B} {d}, {A} had already {d}."
 ],
 "aft": [
 "{A} {d} after {B}.",
 "{A} {d} later than {B}.",
 "{B} {d}, and then {A} {d}.",
 "{B} {d} first, and {A} {d} after that.",
-"After {B} {d}, {A} {d}."
+"After {B} {d}, {A} {d}.",
+"{A} {d} only after {B}.",
+"First {B} {d}, then {A} {d}.",
+"{B} {d} first, then {A}."
 ],
 "thenact": [
 "Then {A.s} {v} the {x}.",
@@ -2155,7 +2313,10 @@ null
 "Later {A.s} {v} the {x}.",
 "And then {A.s} {v} the {x}.",
 "Finally {A.s} {v} the {x}.",
-"In the end {A.s} {v} the {x}."
+"In the end {A.s} {v} the {x}.",
+"Next {A.s} {v} the {x}.",
+"Soon after that {A.s} {v} the {x}.",
+"Last of all {A.s} {v} the {x}."
 ],
 "wasjob": [
 "{A} was {k.a}. Now {A.s} is {l.a}.",
@@ -2167,25 +2328,41 @@ null
 "will": [
 "{A} will visit {B} tomorrow.",
 "Tomorrow {A} will visit {B}.",
-"{A} is going to visit {B} tomorrow."
+"{A} is going to visit {B} tomorrow.",
+"{A} plans to visit {B} tomorrow.",
+"{A} is visiting {B} tomorrow.",
+"{A} wants to visit {B} tomorrow.",
+"Next week {A} will visit {B}."
 ],
 "did_": [
 "{A} visited {B} yesterday.",
-"Yesterday {A} visited {B}."
+"Yesterday {A} visited {B}.",
+"{A} went to see {B} yesterday.",
+"{A} has already visited {B}.",
+"Last week {A} visited {B}.",
+"{A} was visiting {B} yesterday."
 ],
 "put": [
 "{A} put the {x} in the {y}.",
 "{A} laid the {x} in the {y}.",
 "{A} hid the {x} in the {y}.",
 "{A} dropped the {x} into the {y}.",
-"The {x} was put in the {y} by {A}."
+"The {x} was put in the {y} by {A}.",
+"{A} left the {x} in the {y}.",
+"{A} placed the {x} in the {y}.",
+"{A} threw the {x} into the {y}.",
+"{A} put the {x} into the {y}."
 ],
 "takes": [
 "Then {A.s} took the {y} to the {p}.",
 "Later {A.s} carried the {y} to the {p}.",
 "Then {A.s} brought the {y} to the {p}.",
 "Then the {y} was taken to the {p}.",
-"{A} moved the {y} to the {p}."
+"{A} moved the {y} to the {p}.",
+"After that {A.s} took the {y} to the {p}.",
+"Somebody carried the {y} to the {p}.",
+"The {y} was carried to the {p}.",
+"Then {A.s} left the {y} in the {p}."
 ],
 "every": [
 "Every {k} is {j}.",
@@ -2195,21 +2372,31 @@ null
 "Any {k} is {j}.",
 "If someone is {k.a}, they are {j}.",
 "A {k} is always {j}.",
-"Everyone who is {k.a} is {j}."
+"Everyone who is {k.a} is {j}.",
+"Everybody who is {k.a} is {j}.",
+"You cannot be {k.a} without being {j}.",
+"{k.s} are {j}, all of them.",
+"Whoever is {k.a} is {j}."
 ],
 "no": [
 "No {k} is {j}.",
 "No {k.s} are {j}.",
 "{k.s} are never {j}.",
 "There is no {k} that is {j}.",
-"A {k} is never {j}."
+"A {k} is never {j}.",
+"Nobody who is {k.a} is {j}.",
+"Not one {k} is {j}.",
+"{k.s} are not {j}, none of them."
 ],
 "some": [
 "Some {k.s} are {j}.",
 "A few {k.s} are {j}.",
 "Not all {k.s} are {j}.",
 "Many {k.s} are {j}.",
-"There are {k.s} that are {j}."
+"There are {k.s} that are {j}.",
+"One {k} is {j}.",
+"Several {k.s} are {j}.",
+"Most {k.s} are {j}."
 ],
 "isa": [
 "{A} is {k.a}.",
@@ -2217,7 +2404,11 @@ null
 "{A} is one of the {k.s}.",
 "{A} became {k.a}.",
 "I know that {A} is {k.a}.",
-"By profession {A} is {k.a}."
+"By profession {A} is {k.a}.",
+"{A} is really {k.a}.",
+"{A} has been {k.a} for years.",
+"{A} is {k.a} now.",
+"{A} is a true {k}."
 ],
 "ifj": [
 "If {A} is {j}, {A.s} is {i}.",
@@ -2233,7 +2424,10 @@ null
 "{A} left the {x} in the {y}.",
 "There is {x.a} in the {y}.",
 "The {y} contains the {x}.",
-"In the {y} lies the {x}."
+"In the {y} lies the {x}.",
+"{A} put the {x} into the {y}.",
+"You can find the {x} in the {y}.",
+"I saw the {x} in the {y}."
 ],
 "yin": [
 "The {y} is in the {p}.",
@@ -2241,22 +2435,35 @@ null
 "You can find the {y} in the {p}.",
 "The {y} was brought to the {p}.",
 "In the {p} stands the {y}.",
-"The {p} has the {y} in it."
+"The {p} has the {y} in it.",
+"Somebody put the {y} in the {p}.",
+"I saw the {y} in the {p}.",
+"Now the {y} is in the {p}."
 ],
 "more": [
 "{A} is {c} than {B}.",
 "{A} is much {c} than {B}.",
 "{A} is a little {c} than {B}.",
-"Compared with {B}, {A} is {c}."
+"Compared with {B}, {A} is {c}.",
+"{A} is clearly {c} than {B}.",
+"{A} is even {c} than {B}.",
+"{A} has always been {c} than {B}."
 ],
 "only": [
 "Only {k.s} can enter the {p}.",
 "Nobody but {k.s} can enter the {p}.",
-"The {p} is only for {k.s}."
+"The {p} is only for {k.s}.",
+"Just {k.s} may enter the {p}.",
+"You can enter the {p} only if you are {k.a}.",
+"Nobody can enter the {p} except {k.s}.",
+"To enter the {p} you must be {k.a}."
 ],
 "nota": [
 "{A} is not {k.a}.",
-"{A} isn't {k.a}."
+"{A} isn't {k.a}.",
+"{A} has never been {k.a}.",
+"{A} does not work as {k.a}.",
+"It is not true that {A} is {k.a}."
 ],
 "either": [
 "Either {A} or {B} {v} the {x}.",
@@ -2294,7 +2501,10 @@ null
 "Perhaps {A} is in the {p}.",
 "{A} is probably in the {p}.",
 "{A} might be in the {p}.",
-"I think {A} is in the {p}, but I am not sure."
+"I think {A} is in the {p}, but I am not sure.",
+"It is possible that {A} is in the {p}.",
+"{A} could be in the {p}.",
+"Somebody thinks that {A} is in the {p}."
 ],
 "hello": [
 "Hello!",
@@ -2327,12 +2537,19 @@ null
 "left": [
 "{A.s} left.",
 "{A.s} went away.",
-"{A.s} disappeared."
+"{A.s} disappeared.",
+"{A.s} has left.",
+"{A.s} is gone.",
+"{A.s} just left."
 ],
 "leftn": [
 "{A} left.",
 "{A} went away.",
-"{A} disappeared."
+"{A} disappeared.",
+"{A} has left.",
+"{A} left early.",
+"{A} is gone.",
+"{A} just left."
 ],
 "sorry": [
 "No, sorry, {A} has the {x}.",
@@ -2356,10 +2573,17 @@ null
 "{A} bought {z.a}.",
 "Yesterday {A} bought {z.a}.",
 "{A} bought {z.a} yesterday.",
-"It was {A} who bought {z.a}."
+"It was {A} who bought {z.a}.",
+"Last week {A} bought {z.a}.",
+"{A} has bought {z.a}.",
+"Today {A} bought {z.a}."
 ],
 "tells": [
-"{A} is in the {p}. {A.s} is {j}."
+"{A} is in the {p}. {A.s} is {j}.",
+"{A} is waiting in the {p}. {A.s} feels {j}.",
+"{A} is {j}, and {A.s} is in the {p}.",
+"You can find {A} in the {p}. {A.s} is {j} today.",
+"{A} went to the {p}. {A.s} is {j}."
 ],
 "ilike": [
 "I like the {x}.",
@@ -2380,7 +2604,12 @@ null
 "Who owns the {x}?",
 "Whose is the {x}?",
 "Which person has the {x}?",
-"Can you tell me who has the {x}?"
+"Can you tell me who has the {x}?",
+"Who is carrying the {x}?",
+"Who has the {x} at the moment?",
+"Where is the {x}, who has it?",
+"Do you remember who has the {x}?",
+"Who keeps the {x}?"
 ],
 "has": [
 "Does {A} have the {x}?",
@@ -2389,7 +2618,12 @@ null
 "Is {A} holding the {x}?",
 "Does {A} still have the {x}?",
 "Does {A} own the {x}?",
-"Does the {x} belong to {A}?"
+"Does the {x} belong to {A}?",
+"Do you know if {A} has the {x}?",
+"{A} has the {x}, right?",
+"Is it {A} who has the {x}?",
+"Can you tell me if {A} has the {x}?",
+"Is the {x} still with {A}?"
 ],
 "hasa": [
 "Does {A} have {x.a}?",
@@ -2397,7 +2631,10 @@ null
 "Is {A} holding {x.a}?",
 "Does {A} own {x.a}?",
 "Do you know if {A} has {x.a}?",
-"Is there {x.a} with {A}?"
+"Is there {x.a} with {A}?",
+"Is it true that {A} has {x.a}?",
+"{A} has {x.a}, right?",
+"Does {A} possess {x.a}?"
 ],
 "whathas": [
 "What does {A} have?",
@@ -2405,7 +2642,11 @@ null
 "What has {A} got?",
 "What does {A} own?",
 "Can you tell me what {A} has?",
-"Which thing does {A} have?"
+"Which thing does {A} have?",
+"What is {A} carrying?",
+"Do you know what {A} has?",
+"Tell me what {A} has.",
+"What is it that {A} has?"
 ],
 "whodid": [
 "Who {v} the {x}?",
@@ -2415,7 +2656,11 @@ null
 "Who was the one who {v} the {x}?",
 "Which person {v} the {x}?",
 "Can you tell me who {v} the {x}?",
-"Who has {w} the {x}?"
+"Who has {w} the {x}?",
+"Tell me who {v} the {x}.",
+"Do you remember who {v} the {x}?",
+"The {x} was {w} by whom?",
+"Who {v} the {x} yesterday?"
 ],
 "whatdid": [
 "What did {A} {u}?",
@@ -2424,7 +2669,11 @@ null
 "Tell me what {A} {v}.",
 "What has {A} {w}?",
 "Which thing did {A} {u}?",
-"Can you tell me what {A} {v}?"
+"Can you tell me what {A} {v}?",
+"Do you remember what {A} {v}?",
+"What was {w} by {A}?",
+"What exactly did {A} {u}?",
+"What did {A} {u} yesterday?"
 ],
 "did": [
 "Did {A} {u} the {x}?",
@@ -2433,28 +2682,41 @@ null
 "Is it true that {A} {v} the {x}?",
 "Do you know if {A} {v} the {x}?",
 "{A} {v} the {x}, right?",
-"Can you tell me if {A} {v} the {x}?"
+"Can you tell me if {A} {v} the {x}?",
+"Did {A} really {u} the {x}?",
+"Was it {A} who {v} the {x}?",
+"Did {A} ever {u} the {x}?",
+"Would you say that {A} {v} the {x}?"
 ],
 "dida": [
 "Did {A} {u} {x.a}?",
 "Has {A} {w} {x.a}?",
 "Is it true that {A} {v} {x.a}?",
 "Do you know if {A} {v} {x.a}?",
-"{A} {v} {x.a}, right?"
+"{A} {v} {x.a}, right?",
+"Did {A} really {u} {x.a}?",
+"Can you tell me if {A} {v} {x.a}?",
+"Did {A} ever {u} {x.a}?"
 ],
 "whoto": [
 "Who {v} {B}?",
 "Do you know who {v} {B}?",
 "By whom was {B} {w}?",
 "Which person {v} {B}?",
-"Who was the one who {v} {B}?"
+"Who was the one who {v} {B}?",
+"Tell me who {v} {B}.",
+"Who was it that {v} {B}?",
+"Can you tell me who {v} {B}?"
 ],
 "whowas": [
 "Who was {w}?",
 "Who got {w}?",
 "Do you know who was {w}?",
 "Which person was {w}?",
-"Can you tell me who was {w}?"
+"Can you tell me who was {w}?",
+"Tell me who was {w}.",
+"Who was it that was {w}?",
+"Who has been {w}?"
 ],
 "howmany": [
 "How many {x.s} are in the {p}?",
@@ -2462,7 +2724,10 @@ null
 "What is the number of {x.s} in the {p}?",
 "Do you know how many {x.s} are in the {p}?",
 "Can you tell me how many {x.s} there are?",
-"How many {x.s} did you count?"
+"How many {x.s} did you count?",
+"Count the {x.s} in the {p} for me.",
+"How many {x.s} does the {p} have?",
+"Tell me how many {x.s} there are."
 ],
 "why": [
 "Why did {A} {e}?",
@@ -2471,7 +2736,11 @@ null
 "For what reason did {A} {e}?",
 "Why was it that {A} {d}?",
 "Can you tell me why {A} {d}?",
-"What was the reason that {A} {d}?"
+"What was the reason that {A} {d}?",
+"Tell me why {A} {d}.",
+"Why has {A} {d}?",
+"Do you remember why {A} {d}?",
+"How come {A} {d}?"
 ],
 "where": [
 "Where is {A}?",
@@ -2482,7 +2751,11 @@ null
 "Where did {A} go?",
 "Where is {A} now?",
 "Can you tell me where {A} is?",
-"Which place is {A} in?"
+"Which place is {A} in?",
+"Where is {A} at the moment?",
+"Do you remember where {A} is?",
+"Where can {A} be found?",
+"Where is {A} right now?"
 ],
 "in": [
 "Is {A} in the {p}?",
@@ -2492,13 +2765,20 @@ null
 "Is {A} still in the {p}?",
 "Do you know if {A} is in the {p}?",
 "{A} is in the {p}, right?",
-"Did {A} go to the {p}?"
+"Did {A} go to the {p}?",
+"Is {A} inside the {p}?",
+"Is it true that {A} is in the {p}?",
+"Can you tell me if {A} is in the {p}?",
+"Is {A} in the {p} now?"
 ],
 "live": [
 "Does {A} live in the {p}?",
 "Is the home of {A} in the {p}?",
 "Do you know if {A} lives in the {p}?",
-"Is {A} from the {p}?"
+"Is {A} from the {p}?",
+"Is it true that {A} lives in the {p}?",
+"{A} lives in the {p}, right?",
+"Is the {p} where {A} lives?"
 ],
 "wherex": [
 "Where is the {x}?",
@@ -2507,44 +2787,70 @@ null
 "Tell me where the {x} is.",
 "Where did the {x} go?",
 "Where is the {x} now?",
-"Can you tell me where the {x} is?"
+"Can you tell me where the {x} is?",
+"Do you remember where the {x} is?",
+"Where can the {x} be found?",
+"Where is the {x} at the moment?",
+"Which place is the {x} in?"
 ],
 "xat": [
 "Is the {x} {r} the {y}?",
 "Can you see the {x} {r} the {y}?",
 "Is the {x} standing {r} the {y}?",
 "Do you know if the {x} is {r} the {y}?",
-"Is there {x.a} {r} the {y}?"
+"Is there {x.a} {r} the {y}?",
+"The {x} is {r} the {y}, right?",
+"Is it true that the {x} is {r} the {y}?",
+"Can I find the {x} {r} the {y}?"
 ],
 "xin": [
 "Is the {x} in the {p}?",
 "Can I find the {x} in the {p}?",
 "Is the {p} where the {x} is?",
 "Do you know if the {x} is in the {p}?",
-"Is the {x} now in the {p}?"
+"Is the {x} now in the {p}?",
+"The {x} is in the {p}, right?",
+"Is it true that the {x} is in the {p}?",
+"Is the {x} inside the {p}?"
 ],
 "color": [
 "Is the {x} {c}?",
 "Is the color of the {x} {c}?",
 "Does the {x} look {c}?",
-"Do you know if the {x} is {c}?"
+"Do you know if the {x} is {c}?",
+"Is it true that the {x} is {c}?",
+"The {x} is {c}, right?",
+"Does the {x} have a {c} color?",
+"Is the {x} {c} now?"
 ],
 "whatcolor": [
 "What color is the {x}?",
 "What is the color of the {x}?",
 "Which color does the {x} have?",
 "What color does the {x} have now?",
-"Can you tell me the color of the {x}?"
+"Can you tell me the color of the {x}?",
+"Do you know what color the {x} is?",
+"Tell me the color of the {x}.",
+"What color is the {x} now?"
 ],
 "event": [
 "Is the {e} on {D}?",
 "Will the {e} be on {D}?",
 "Does the {e} take place on {D}?",
 "Do we have the {e} on {D}?",
-"Do you know if the {e} is on {D}?"
+"Do you know if the {e} is on {D}?",
+"The {e} is on {D}, right?",
+"Is it true that the {e} is on {D}?",
+"Is {D} the day of the {e}?"
 ],
 "when": [
-"When is the {e}?"
+"When is the {e}?",
+"On what day is the {e}?",
+"When does the {e} take place?",
+"Do you know when the {e} is?",
+"What day is the {e} on?",
+"Can you tell me when the {e} is?",
+"When will the {e} be?"
 ],
 "is": [
 "Is {A} {j}?",
@@ -2552,7 +2858,11 @@ null
 "Is it true that {A} is {j}?",
 "Do you know if {A} is {j}?",
 "Is {A} {j} now?",
-"Would you say that {A} is {j}?"
+"Would you say that {A} is {j}?",
+"Can you tell me if {A} is {j}?",
+"{A} is {j}, right?",
+"Does {A} seem {j}?",
+"Is {A} really {j}?"
 ],
 "xis": [
 "Is the {x} {j}?",
@@ -2560,20 +2870,30 @@ null
 "Is it true that the {x} is {j}?",
 "Do you know if the {x} is {j}?",
 "Is the {x} {j} now?",
-"Is the {x} still {j}?"
+"Is the {x} still {j}?",
+"The {x} is {j}, right?",
+"Can you tell me if the {x} is {j}?",
+"Is the {x} really {j}?"
 ],
 "whowasj": [
 "Who was {j}?",
 "Who felt {j}?",
 "Do you know who was {j}?",
 "Which of them was {j}?",
-"Who exactly was {j}?"
+"Who exactly was {j}?",
+"Can you tell me who was {j}?",
+"Who was the one who was {j}?",
+"Tell me who was {j}."
 ],
 "wasj": [
 "Was {A} {j}?",
 "Did {A} feel {j}?",
 "Do you know if {A} was {j}?",
-"Was {A} also {j}?"
+"Was {A} also {j}?",
+"Is it true that {A} was {j}?",
+"{A} was {j}, right?",
+"Was it {A} who was {j}?",
+"Can you tell me if {A} was {j}?"
 ],
 "didbef": [
 "Did {A} {e} before {B}?",
@@ -2594,24 +2914,37 @@ null
 "Who was the first who {d}?",
 "Who {d} before everybody else?",
 "Which person {d} first?",
-"Can you tell me who {d} first?"
+"Can you tell me who {d} first?",
+"Who was first to {e}?",
+"Tell me who {d} first.",
+"Do you know who {d} first?"
 ],
 "last": [
 "Who {d} last?",
 "Who was the last who {d}?",
 "Which person {d} last?",
 "Who was it that {d} last?",
-"Can you tell me who {d} last?"
+"Can you tell me who {d} last?",
+"Tell me who {d} last.",
+"Do you know who {d} last?",
+"Who was the last one who {d}?"
 ],
 "lastdid": [
 "What did {A} do last?",
 "What was the last thing that {A} did?",
 "What did {A} do in the end?",
-"What did {A} finally do?"
+"What did {A} finally do?",
+"Can you tell me what {A} did last?",
+"Do you know what {A} did in the end?",
+"Which thing did {A} do last?"
 ],
 "firstdid": [
 "What did {A} do first?",
-"What was the first thing that {A} did?"
+"What was the first thing that {A} did?",
+"Do you know what {A} did first?",
+"Which thing did {A} do first?",
+"Can you tell me what {A} did first?",
+"What did {A} do at the beginning?"
 ],
 "job": [
 "What is {A} now?",
@@ -2619,40 +2952,61 @@ null
 "What is the job of {A}?",
 "What is {A} these days?",
 "What does {A} do for a living?",
-"Can you tell me what {A} is now?"
+"Can you tell me what {A} is now?",
+"Do you know what {A} is now?",
+"What does {A} work as?",
+"What kind of work does {A} do now?"
 ],
 "visited": [
 "Has {A} visited {B} yet?",
 "Did {A} visit {B}?",
 "Has {A} been to see {B}?",
 "Has {A} already visited {B}?",
-"Do you know if {A} has visited {B}?"
+"Do you know if {A} has visited {B}?",
+"Is it true that {A} has visited {B}?",
+"{A} has visited {B}, right?",
+"Has {A} seen {B} already?"
 ],
 "isa": [
 "Is {A} {k.a}?",
 "Does {A} work as {k.a}?",
-"Do you know if {A} is {k.a}?"
+"Do you know if {A} is {k.a}?",
+"Is it true that {A} is {k.a}?",
+"{A} is {k.a}, right?",
+"Is {A} really {k.a}?",
+"Would you say that {A} is {k.a}?",
+"Can you tell me if {A} is {k.a}?"
 ],
 "more": [
 "Is {A} {c} than {B}?",
 "Is it true that {A} is {c} than {B}?",
 "Do you know if {A} is {c} than {B}?",
 "Would you say that {A} is {c} than {B}?",
-"{A} is {c} than {B}, right?"
+"{A} is {c} than {B}, right?",
+"Can you tell me if {A} is {c} than {B}?",
+"Is {A} really {c} than {B}?",
+"Which is true, is {A} {c} than {B}?"
 ],
 "enter": [
 "Can {A} enter the {p}?",
 "May {A} enter the {p}?",
 "Is {A} allowed in the {p}?",
 "Is it possible for {A} to enter the {p}?",
-"Do you know if {A} can enter the {p}?"
+"Do you know if {A} can enter the {p}?",
+"Is {A} able to enter the {p}?",
+"Would they let {A} into the {p}?",
+"Can {A} go into the {p}?"
 ],
 "wherego": [
 "Where did {A} go?",
 "Do you know where {A} went?",
 "To what place did {A} go?",
 "Where is {A}?",
-"Can you tell me where {A} went?"
+"Can you tell me where {A} went?",
+"Where has {A} gone?",
+"Tell me where {A} went.",
+"Do you remember where {A} went?",
+"Which place did {A} go to?"
 ],
 "kin": [
 "What is {A} to {C}?",
@@ -2662,7 +3016,11 @@ null
 "Can you tell me what {A} is to {C}?"
 ],
 "whatlike": [
-"What does {A} like?"
+"What does {A} like?",
+"What is it that {A} likes?",
+"Do you know what {A} likes?",
+"Tell me what {A} likes.",
+"Which thing does {A} like?"
 ],
 "isbeing": [
 "Is {x.a} {k.a}?",
@@ -2670,7 +3028,10 @@ null
 "Would you call {x.a} {k.a}?",
 "Do you know if {x.a} is {k.a}?",
 "{x.A} is {k.a}, right?",
-"Can {x.a} be {k.a}?"
+"Can {x.a} be {k.a}?",
+"Can you tell me if {x.a} is {k.a}?",
+"Is {x.a} really {k.a}?",
+"Does {x.a} count as {k.a}?"
 ],
 "whatis": [
 "What is {x.a}?",
@@ -2679,7 +3040,10 @@ null
 "Tell me what {x.a} is.",
 "What does the word {x} mean?",
 "Can you tell me what {x.a} is?",
-"{x.A} is what?"
+"{x.A} is what?",
+"Can you explain what {x.a} is?",
+"What would you call {x.a}?",
+"What exactly is {x.a}?"
 ],
 "opp": [
 "What is the opposite of {j}?",
@@ -2687,10 +3051,17 @@ null
 "Which word is the opposite of {j}?",
 "Can you tell me the opposite of {j}?",
 "What do you call something that is not {j}?",
-"If something is not {j}, what is it?"
+"If something is not {j}, what is it?",
+"Do you know the opposite of {j}?",
+"What is the very opposite of {j}?",
+"Tell me the opposite of {j}."
 ],
 "isopp": [
-"Is {j} the opposite of {i}?"
+"Is {j} the opposite of {i}?",
+"Is it true that {j} is the opposite of {i}?",
+"Do you know if {j} is the opposite of {i}?",
+"{j} is the opposite of {i}, right?",
+"Would you say that {j} is the opposite of {i}?"
 ],
 "myname": [
 "What is my name?",
@@ -2707,7 +3078,10 @@ null
 "Who has left?",
 "Tell me who left.",
 "Which person left?",
-"Can you tell me who left?"
+"Can you tell me who left?",
+"Do you remember who left?",
+"Who was it that left?",
+"Who is gone?"
 ],
 "about": [
 "Tell me about {A}.",
@@ -2715,7 +3089,11 @@ null
 "What can you tell me about {A}?",
 "Can you say something about {A}?",
 "What have I told you about {A}?",
-"How is {A}, and where?"
+"How is {A}, and where?",
+"What do you remember about {A}?",
+"Do you know anything about {A}?",
+"Say something about {A}.",
+"What is {A} doing, and where?"
 ],
 "know": [
 "How do you know?",
@@ -2724,7 +3102,11 @@ null
 "Are you sure?",
 "Why do you say that?",
 "Where did you hear that?",
-"How can you be sure?"
+"How can you be sure?",
+"Who says so?",
+"What makes you think that?",
+"How do you know that?",
+"Why do you think that?"
 ],
 "bought": [
 "What did {A} buy?",
@@ -2732,7 +3114,10 @@ null
 "Tell me what {A} bought.",
 "What was it that {A} bought?",
 "Which thing did {A} buy?",
-"Can you tell me what {A} bought?"
+"Can you tell me what {A} bought?",
+"Do you remember what {A} bought?",
+"What has {A} bought?",
+"What exactly did {A} buy?"
 ]
 },
 "reply": {
@@ -3027,5 +3412,58 @@ null
 "quietly",
 "really",
 "often"
+],
+"openers": {
+"_doc": "What may stand before anything that is told or asked; every fourth is kept back.",
+"said": [
+"By the way, ",
+"Listen, ",
+"You know, ",
+"In fact, ",
+"Well, ",
+"Of course ",
+"As you know, ",
+"Yes, ",
+"I heard that ",
+"I know that ",
+"It is true that ",
+"Believe me, ",
+"Look, ",
+"Okay, ",
+"Remember that ",
+"You see, "
+],
+"asked": [
+"So, ",
+"Tell me, ",
+"One more question: ",
+"Okay, ",
+"By the way, ",
+"Listen, ",
+"Well, ",
+"Now, ",
+"Hey, ",
+"Please tell me, ",
+"I have a question: ",
+"And "
+],
+"not": [
+"hello",
+"bye",
+"sorry",
+"know",
+"myname",
+"then",
+"thenact",
+"isnow",
+"left",
+"mayact",
+"says",
+"maybein",
+"calls",
+"tells",
+"meets",
+"about"
 ]
+}
 }

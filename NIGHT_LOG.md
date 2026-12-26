@@ -24,6 +24,15 @@ Times are the owner's (Chicago).
   again with the word it heard for it.
 - **The mind reads a conversation once and keeps it**; each thought looks at it afresh. Before, everything was read again in every step.
 - 04:55 **Trial 5** (that design, same data as trial 4): new words **.78**, new wording **.66** after 32 min. The old design had .45 and .45.
+- 05:48 **My mistake, trial 5's end was lost.** I started trial 6 while trial 5 was still being scored, under the same session name; the clean-up of the new one stopped the machine of the old one
+  before its files were copied. Gone: its last weights and its score by kind and by steps. Kept: the readings every 4 minutes (at 40 min: known words .82, new words .78, new wording .64) and
+  the weights of minute 24. The two never trained at once. `colab/thinker_run.sh` now takes a lock and starts nothing while another run holds a machine.
+- 05:49 **Trial 6**: three nodes written in one step instead of one: learns about twice as fast (.69 on new words after 12 min; trial 5: .39) but ends at the same place (.74 to .77, new wording .60). 256 wide with one
+  node: slower (.45 after 36 min), stopped. So neither speed nor size was what held it back.
+- 06:00 **What did: storage never said that a king is a he.** Three quarters of the mistakes on known words were he or she for "the prince", "the maid". The encoder has now read the definitions of 6,728 kinds of
+  person and put male or female where a definition says so (339 of them). In the practice talks only those have he or she as the right reply.
+- 368 more ways of telling and asking, and openers ("By the way, ..."). Two tests said that no everyday word may lie on a named dimension; they now say: only where an anchor or a definition accounts for it.
+- 07:25 **Trial 7** started on all of that.
 
 ## Questions for the morning
 (none yet)

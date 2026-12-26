@@ -230,9 +230,10 @@ def make_pack(path: str, pairs: int, helpers: int) -> None:
     with Pool(helpers) as pool:
         for k, (s, t) in enumerate(zip(more, pool.imap(read, more, chunksize=50)), 1):
             trees[s] = t
-            if k % 1000 == 0 or k == len(more):
-                with gzip.open(kept, "wb", compresslevel=1) as f:
+            if k % 3000 == 0 or k == len(more):
+                with gzip.open(f"{kept}.new", "wb", compresslevel=1) as f:
                     pickle.dump(trees, f, protocol=5)
+                Path(f"{kept}.new").replace(kept)               # whole or not at all
                 print(f"{k} of {len(more)} read, {time.time() - t0:.0f}s", flush=True)
     from worlds import data
     num, out, reads, words, rng = Numbers(), {}, Read(trees), data(), random.Random(5)

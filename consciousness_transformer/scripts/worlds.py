@@ -189,7 +189,13 @@ class Worlds:
         kept = frames[3::4]
         frames = kept if kept and self.phrasing == "new" else [x for i, x in enumerate(frames) if i % 4 != 3]
         k = self.chosen.setdefault((where, key), self.r.randrange(len(frames)))         # said the same way in both of a pair
-        return S(frames[k], tuple(sorted(fill.items())), key)
+        frame, openers = frames[k], self.d["openers"].get(where)
+        if openers and key not in self.d["openers"]["not"]:         # "By the way, ...": changes nothing
+            openers = openers[3::4] if self.phrasing == "new" else [x for i, x in enumerate(openers) if i % 4 != 3]
+            o = self.chosen.setdefault((where, key, "opener"), self.r.choice(openers) if self.r.random() < 0.1 else "")
+            if o:
+                frame = o + (frame if frame[:2] in ("I ", "I'") else frame[0].lower() + frame[1:])
+        return S(frame, tuple(sorted(fill.items())), key)
 
     def s(self, key, **f):
         return self._say("said", key, f)

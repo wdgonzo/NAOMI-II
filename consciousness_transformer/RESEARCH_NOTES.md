@@ -6219,3 +6219,29 @@ A check on eight talks found two faults before any GPU was rented: free points g
 - with nothing written down: at least .15 less. If not, its thoughts are not what it answers from
 - 256 is taken over 128 only if it is better by .05
 If .70 is not reached: its thoughts are marked at first (the world knows which sentences the reply rests on), and that is taken away again. After two failed trials the design is talked over with the owner.
+
+### Think: six trials in one night; what held it back was what it was given (2026-12-26)
+
+Both of a pair right, whole reply trees, 1,100 pairs each of words never trained on ("new words") and of those in wording never trained on either ("new wording").
+
+| trial | what was different | new words | new wording |
+|---|---|---|---|
+| 1 | 40 people and things, may look at the conversation while speaking | .57 | - |
+| 2 | 700 words, speaks from its thoughts alone | .88 | **.27** |
+| 3 | more wording | .535 (21 min) | .50 |
+| 4 | all meanings of a word seen, 650 ways of saying things | .455 (25 min) | .448 |
+| 5 | reads the conversation once, each thought looks at it afresh | .78 | .64 |
+| 6 | writes three nodes in a step, forms of verbs mended | .77 (.69 after 12 min) | .61 |
+| 6b | 256 wide, one node in a step | .42 (18 min) | .44 |
+
+Trial 2's .88 was on about 225 patterns and said little. The runs differ in their data as well, so only 4 against 5 (same data) is a clean comparison. Trial 5's last weights were lost by a mistake (`NIGHT_LOG.md`).
+
+**The ceiling at .78 was in storage.** Of 131 mistakes on known words in trial 5, 99 were "he" or "she" for "the prince", "the maid" and so on: no noun in USVS said male or female, so it could only be learned word by word.
+`scripts/read_definitions.py` lets the encoder read the definitions of 6,728 kinds of person; where the main word or what describes it is male or female, so is the meaning (145 and 194 found, beside all kinds of man and woman).
+Words of which storage does not know it ("the sailor") no longer have "he" or "she" as the right reply. Many of the other mistakes were none: "drew" as past .91 against past 1.
+
+**Time in the encoder.** A verb with a subject and no helper is read as finite, so "kicked" is past and not half past; irregular forms never met take what irregular forms say; helper verbs are folded into the verb again
+(this had been switched off unnoticed when `OFFERED` was lowered), and kept beside it with all they may be. GUM test, 250 sentences: .936 all complete, as before.
+
+**Decoder.** Which helper stands with which form, and beside which words an empty helper is needed, is counted (`scripts/count_helpers.py`). 99 practice replies from perfect trees: 80 word for word, 55 before; no training.
+

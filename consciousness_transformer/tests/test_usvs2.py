@@ -28,13 +28,16 @@ def usvs():
 
 
 def test_open_class_content_senses_have_zero_block_a_weight(usvs):
-    """No NSM prime dumping on content senses: all Block A operator axes must be strictly 0.0."""
+    """No NSM prime dumping on content senses: a Block A operator axis is strictly 0.0 unless an anchor (``ext_axes.json``, or a definition that was read:
+    "frump: a dull unattractive WOMAN") accounts for it."""
     n_a = int(usvs.meta["blocks"]["block_a"])
     for word in ("dog", "punch", "happy", "unhappy", "run", "justice", "hot", "cold", "eat"):
         sids = usvs.senses_of(word)
         assert sids, word
         for sid in sids[:4]:
             v = usvs.sense_dense(sid)
+            told = [k for k, a in enumerate(usvs.axes[:n_a]) if any(sid == x or usvs.is_a(sid, x) for x in usvs.named.get(a, ()))]
+            v[told] = 0.0
             assert not v[:n_a].any(), f"{sid} leaked onto Block A axes: {usvs.sense_signature(sid)}"
 
 
