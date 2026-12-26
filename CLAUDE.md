@@ -1,5 +1,8 @@
 # NAOMI — working agreement
 
+**`RULES_AND_GOALS.md` comes first (owner, 2026-12-26).** Where this file differs from it, that one holds: no subagents, the branch is
+`Claude_Redemption`, `main` is never touched, no training on the CPU. Much below describes code that is gone.
+
 ## Orchestration model (user directive, 2026-08-11)
 - The main session (Fable/Opus) is the DIRECTOR: makes design decisions,
   writes specs and prompts, coordinates agents, reviews results, handles
