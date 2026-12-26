@@ -6164,3 +6164,22 @@ Only two worlds: `order` (who came before whom; now in a third of the cases just
 - As it is reaches it: it was the examples. One long run with them.
 - Only another one does, or is better by .10: it is the design.
 - None does: something is missing. The layer for rules comes first.
+
+**What came out (T4, 2026-12-25 evening; one run each, what the mind believes, words never shown, about 400 puzzles).**
+
+| run | minutes | all | `facts` | `order` | long |
+|---|---|---|---|---|---|
+| as it is | 12 | .745 | .91 | .61 | .657 |
+| reread after every step | 12 | .70 | .86 | .57 | .568 |
+| old way | 18 | .785 | .87 | .71 | .693 |
+| as it is, the past said as "before now" (added afterwards) | 12 | .78 | .87 | .71 | .708 |
+
+- **`facts`: learned, by every design.** It was the examples.
+- **`order`: no run reaches .80.** By the letter of the marks it is not learned. The old way is better there by .10, but it had half as many minutes again, and .04 better over all; that does not settle design against time. Rereading after every step is no better.
+- **The marks give no clean verdict**, and the runs were short: the scores on `pick` were still rising in the last minutes of all four.
+
+**Where `order` fails** (new and usual words together): comparatives ("older than") .76 as it is, time ("before", "after") .52. The word "did" and the past form had the very point that "before" has (`BEFORE` 1.0): "Did Karl leave after Peter?" said both. In the fourth run every past also says `NOW` (before *now*); nothing else differs from the first. Time goes .52 -> .70 (n = 250), comparatives .76 -> .78 (n = 175), facts stay. The run was thought of after seeing the first ones, on the same test puzzles and with one seed: a strong hint, to be confirmed on new puzzles. The points are changed in that run's data only (`runs/trial_2026-12-25/before_now_points.py`), not yet in the lexicons.
+
+**What is left in every run: "it cannot be known".** With comparatives and time, about half of those are answered with yes or no (28 of 63 right in time, 33 of 58 in comparatives, fourth run). The answers were checked in a dozen of these and are right as the story has it. A few in `facts` are debatable: "a gack is an insect; is a gack a scientist?" is marked maybe, and a person would say no.
+
+**What it says is not what it believes.** With the dials where they stand by default the first and the fourth run say "maybe" or "not known" to most questions about time, also where they believe the right answer. All scores above are beliefs. A long run has to be judged by both.
