@@ -33,9 +33,9 @@ NAOMI  > i do not know. you only said that peter ate the cake
 | Goes well | Goes badly so far |
 |---|---|
 | who has what, who did what: "Emma gave the book to Jack. Who has the book now?" | open questions: "Why is the sky blue?" |
-| where somebody is, also after moving | general knowledge beyond "a dog is an animal" and opposites |
+| where somebody is, also after moving | general knowledge beyond "a rose is a flower" and opposites |
 | kinds: "Mike bought a car. Did he buy a vehicle?" | changing the subject within a conversation (type `new`) |
-| rules: "Every glorp is green. Zib is a glorp. Is Zib green?" | long or unusual sentences |
+| rules: "Every baker is kind. Nora is a baker. Is Nora kind?" | long or unusual sentences |
 | saying that it does not know | its own grammar, now and then |
 
 On a fixed test of 100 pairs of short conversations, where both of a pair have to be right, it gets 42 (2026-12-26).
