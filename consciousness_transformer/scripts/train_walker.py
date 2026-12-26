@@ -1,6 +1,6 @@
 """Train a mind on the step puzzles (scripts/steps.py): the walker (naomi.walker), or what it has to be better than, on the same puzzles and for the same time.
 
-  python scripts/train_walker.py --pack FILE --out runs/X --minutes 12 --mind walker --shown      the right way is shown at first, and no more from the middle on
+  python scripts/train_walker.py --pack FILE --out runs/X --minutes 12 --mind walker --shown      the right way is shown at first, and no more for the last part (--alone)
   python scripts/train_walker.py --pack FILE --out runs/X --minutes 12 --mind walker              it is told the answer and nothing else
   ... --mind walker --scramble        control: which word hangs on which is drawn at random
   ... --mind transformer --layers 6   an ordinary transformer;  --mind transformer --layers 2 --loops 4   the same layers over and over
@@ -29,21 +29,23 @@ from train_thinker import ROOT, batch, kinds_of
 from naomi.mind import RELATIONS
 from naomi.thinker import Space, Thinker
 from naomi.trees import TAGS
-from naomi.walker import Walker
+from naomi.walker import WAYS, Walker
 
 
 class Transformer(nn.Module):
     """An ordinary transformer, given the same: every node as a token with what it means, what it is to what it hangs on, where it was said, and where that is on which it hangs. Things and people never met
     can be told apart by a mark drawn anew for every story. It says which node is the answer."""
 
-    def __init__(self, rows, wide, kinds, width=128, layers=6, loops=1, heads=8):
+    def __init__(self, rows, wide, kinds, width=128, layers=6, loops=1, heads=8, links=False):
         super().__init__()
-        self.config, W = dict(rows=rows, wide=wide, kinds=kinds, width=width, layers=layers, loops=loops, heads=heads), width
+        self.config, W = dict(rows=rows, wide=wide, kinds=kinds, width=width, layers=layers, loops=loops, heads=heads, links=links), width
         self.register_buffer("stands", torch.tensor(rows), persistent=False)
         self.point, self.loops = nn.Parameter(torch.randn(max(rows) + 1, W) * 0.05), loops
         self.rel, self.source, self.somebody, self.ask = nn.Embedding(len(RELATIONS) + 1, W), nn.Embedding(5, W), nn.Parameter(torch.randn(W) * 0.05), nn.Parameter(torch.randn(W) * 0.05)
         self.mark, self.place = nn.Linear(W, W), nn.Linear(3 * 32, W)
         self.layers = nn.ModuleList(nn.TransformerEncoderLayer(W, heads, 4 * W, 0.0, "gelu", batch_first=True, norm_first=True) for _ in range(layers))
+        self.heads, self.strict = heads, nn.Parameter(torch.tensor(3.0))
+        self.link = nn.Parameter(torch.zeros(heads, WAYS)) if links else None               # how much every head cares for each kind of link that the walker goes along
         self.norm, self.q, self.k = nn.LayerNorm(W), nn.Linear(W, W), nn.Linear(W, W)
 
     def forward(self, b, s, loops=None):
@@ -63,9 +65,13 @@ class Transformer(nn.Module):
         x = points[b.mix] * (b.mix > 0)[..., None] + self.rel(b.rel) + self.source(b.source) + self.somebody * (b.who >= 0)[..., None] + self.mark(marks) + self.place(torch.cat([wave(n), wave(b.up.float()), wave(b.turn.clamp(max=40).float())], -1))
         x = torch.cat([self.ask.expand(B, 1, -1), x], 1)
         gone = torch.cat([torch.zeros(B, 1, dtype=torch.bool, device=dev), ~here], 1)
+        how = dict(src_key_padding_mask=gone)
+        if self.link is not None:
+            to = F.pad(torch.einsum("hl,blxy->bhxy", self.link, Walker.links(b, s, self.strict)[0]), (1, 0, 1, 0))
+            how = dict(src_mask=to.masked_fill(gone[:, None, None], -1e9).reshape(B * self.heads, N + 1, N + 1))
         for _ in range(loops or self.loops):
             for f in self.layers:
-                x = f(x, src_key_padding_mask=gone)
+                x = f(x, **how)
         x = self.norm(x)
         return ((self.q(x[:, :1]) @ self.k(x[:, 1:]).transpose(1, 2))[:, 0] / x.shape[-1] ** 0.5).float().masked_fill(~here, -1e9).log_softmax(-1)
 
@@ -98,7 +104,9 @@ FIELDS = ("way", "side")
 
 
 def heard(d, ids):
-    return batch({k: v for k, v in d.items() if k not in FIELDS}, ids), torch.stack([d[f][ids].long() for f in FIELDS], 1)
+    """The puzzles as a batch, no wider than the longest of them, and the way through each."""
+    n = int((d["turn"][ids] >= 0).sum(1).max())
+    return batch({k: v if k.startswith("say_") else v[:, :n] for k, v in d.items() if k not in FIELDS}, ids), torch.stack([d[f][ids].long() for f in FIELDS], 1)
 
 
 @torch.no_grad()
@@ -127,7 +135,7 @@ def make_net(a, kind, rows, wide):
     if a.mind == "walker":
         return Walker(rows, wide, int(kind.max()) + 1, a.width, a.hands)
     if a.mind == "transformer":
-        return Transformer(rows, wide, int(kind.max()) + 1, a.width, a.layers, a.loops)
+        return Transformer(rows, wide, int(kind.max()) + 1, a.width, a.layers, a.loops, links=a.links)
     return Thinker(len(rows), len(TAGS), a.width, hands=4, rows=rows, kinds=int(kind.max()) + 1, wide=wide)
 
 
@@ -135,8 +143,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack", required=True), ap.add_argument("--out", default="runs/walker"), ap.add_argument("--minutes", type=float, default=12), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
     ap.add_argument("--mind", choices=("walker", "transformer", "thinker"), default="walker"), ap.add_argument("--width", type=int, default=128), ap.add_argument("--hands", type=int, default=2)
-    ap.add_argument("--layers", type=int, default=6), ap.add_argument("--loops", type=int, default=1)
-    ap.add_argument("--shown", action="store_true", help="the right way is shown for the first part of the training"), ap.add_argument("--scramble", action="store_true")
+    ap.add_argument("--layers", type=int, default=6), ap.add_argument("--loops", type=int, default=1), ap.add_argument("--links", action="store_true", help="the transformer is told of the same links as the walker")
+    ap.add_argument("--shown", action="store_true", help="the right way is shown for the first part of the training"), ap.add_argument("--alone", type=float, default=0.3, help="the last part of the time, without any help"), ap.add_argument("--scramble", action="store_true")
     ap.add_argument("--batch", type=int, default=128), ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--every", type=float, default=2.0), ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu"), ap.add_argument("--watch", default="")
     a = ap.parse_args()
@@ -154,12 +162,15 @@ def main():
     if a.shown and (a.scramble or a.mind != "walker"):
         raise SystemExit("the way is known only for the walker, through trees as they are")
     net = make_net(a, kind, rows, wide).to(dev)
+    if dev != "cpu" and torch.cuda.is_bf16_supported(including_emulation=False):
+        net.half = torch.bfloat16
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, betas=(0.9, 0.95), weight_decay=0.01)
     out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
     out.mkdir(parents=True, exist_ok=True)
     print(f"{a.mind}: {sum(p.numel() for p in net.parameters())} weights; {len(train['row'])} puzzles; ready after {time.time() - t0:.0f}s", flush=True)
-    long = (train["way"] >= 0).sum(-1).cpu().numpy() - 1                       # puzzles whose way is about as long go together
-    order, rng = np.argsort(long, kind="stable"), random.Random(a.seed)
+    long, wide_ = ((train[f] >= 0).sum(-1).cpu().numpy() for f in ("way", "turn"))
+    long -= 1                                                                  # puzzles whose way is as long go together, and among them those of about as many words
+    order, rng = np.lexsort((wide_, long)), random.Random(a.seed)
     live = [p.data for p in net.parameters()]
     calm = [p.clone() for p in live]                                           # the average over the last thousand updates or so is what is scored and kept
 
@@ -178,8 +189,9 @@ def main():
         ids = torch.from_numpy(order[lo:lo + size].copy()).to(dev)
         b, way = heard(train, ids)
         if a.mind == "walker":
-            shown = max(0.0, min(1.0, (0.5 - done) / 0.1)) if a.shown else 0.0      # whole for two fifths of the time, gone by the middle
-            loss, more = net.learn(b, space, int(long[order[lo + size - 1]]) + rng.randint(1, 6), way, shown)
+            shown = max(0.0, min(1.0, (1 - a.alone - done) / 0.1)) if a.shown else 0.0
+            most = int(long[order[lo + size - 1]]) if a.shown else int(long.max())                  # told the answers only, it is not told either how long the way is
+            loss, more = net.learn(b, space, most + rng.randint(1, 6), way, shown)
             more = dict(zip(("answer", "way"), more))
         elif a.mind == "transformer":
             loss, more = net.learn(b, space, rng.randint(1, 2 * a.loops) if a.loops > 1 else None)

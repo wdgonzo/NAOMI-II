@@ -111,7 +111,8 @@ def test_what_was_said_in_another_talk_changes_nothing(made):
     _t, _p, d, space, net = made
     net.eval()
     one, many = (torch.stack(net.walk(net.ground(W.heard(d, ids)[0], space), 6).at, 1) for ids in (slice(3, 4), slice(0, 8)))
-    assert torch.allclose(one[0].exp(), many[3].exp(), atol=1e-4)
+    n = one.shape[-1]
+    assert torch.allclose(one[0].exp(), many[3, ..., :n].exp(), atol=1e-4) and many[3, ..., n:].exp().sum() < 1e-6
 
 
 def test_without_an_end_there_is_no_answer(made):
@@ -121,6 +122,15 @@ def test_without_an_end_there_is_no_answer(made):
     right, took, _way, _says = net.answers(b, space, budget=5)
     del net.stopping
     assert not right.any() and (took == -1).all()
+
+
+def test_not_to_stop_is_no_answer_while_learning_either(made):
+    import copy
+    _t, _p, d, space, net = made
+    b, _w = W.heard(d, slice(0, 4))
+    n = copy.deepcopy(net)
+    n.stopping = lambda _s: torch.full((4,), -50.0)
+    assert float(n.learn(b, space, 5)[0]) > 40
 
 
 def test_it_learns_with_and_without_being_shown(made):

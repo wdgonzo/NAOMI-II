@@ -6320,3 +6320,26 @@ If the first run has less than .50 on 1 to 3 steps, the rest is not run. The tra
 
 **First try, 2026-12-26 15:35: did not train.** The one-minute trial ran out of memory (15.3 GB needed for 25 steps, 14.6 there); the machine was given back after about 5 minutes. The memory had not been measured before renting. Mended: only where it stood is kept of every step, and the step is worked out again when it is learned from
 (the same loss and gradients; at most 1.4 GB, 1.5 times the work). The rivals need 0.9 to 2.1 GB. The script no longer asks for files of runs that never began. The marks are as they were.
+
+### Mind: the walker's first run (2026-12-26, one T4, 95 minutes): perfect on two kinds of four, no mark for the walker itself met
+
+Both of a pair right, words never met:
+| | 1 to 3 steps | 4 to 6 steps | who has it / changed / who is it / more than, 4 to 6 |
+|---|---|---|---|
+| walker, way shown at first | .50 | .50 | 1.0 / 1.0 / 0 / 0 |
+| walker, answers only | 0 | 0 | never stops |
+| the same, trees drawn at random | 0 | 0 | never stops |
+| transformer, 6 layers | .10 | .10 | .01 / .01 / 0 / .38 |
+| transformer, 2 layers 4 times over | .07 | .07 | .01 / .02 / 0 / .27 |
+| the mind of trial 8 without tables | .39 | .12 | .01 / .12 / .01 / .32 (1 step .92, 2 steps .15, 3 steps .11) |
+
+**Against the marks.** Walker .90 and .80: **missed** (.50, .50). At least .20 above the better transformer: met in number (.40), **but it proves little**, since both transformers hardly learned one step. Answers only .50: **missed** (0). Trees .30 better than random ones: **missed** as it was set (0 against 0); see below.
+
+**What it does show.** "Who has it" and "changed": 1.0 on 1 to 3 steps and 1.0 on 4 to 6, without help for the second half. It goes "button > sandwich > necklace > book > Daisy" in 17 moves, each along a link that is there. The mind before it falls from .92 at one step to .15 at two.
+
+**Why the rest failed**, looked up in the walks:
+1. *Help taken away by the clock, too early* (from minute 6.4 to 8, after about 600 updates). The two kinds with the longest ways were not learned by then; left alone it went to "yes" and "no" at once, or round in a circle. The same on words of the training, so it is not the words. That more help mends it is likely, not shown.
+2. *No reason to stop.* While learning, whoever had not stopped when the steps ran out was asked there and got the credit. Told the answers only, it leaned on that. Made to stop after 25 moves (the best of six numbers tried, on 320 puzzles) it has .41 on 4 to 6 steps (who has it .72, changed .92); with random trees .21. So it does find such ways by itself, and the trees help on long ones, by less than the mark.
+
+**Mended for the next run:** it is right only if it stops and is right there, and not to have stopped is no answer, while learning too; told the answers only, it is not given the length of the way either; help stays until .6 of the time and is gone for the last .3; batches no wider than they need to be and numbers of half the size on a GPU that can (about half the work); `--links`: a
+transformer that is told of the same links as the walker, as a fair opponent. The marks stay. The models of both transformers were not brought back (the script looked for their names in a log cut to its end; mended), their scores were.

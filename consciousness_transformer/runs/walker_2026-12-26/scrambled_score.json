@@ -1,0 +1,36 @@
+{
+ "1 to 3 steps": {
+  "right": 0.0,
+  "both": 0.0,
+  "never stops": 1.0,
+  "1 steps": 0.0,
+  "2 steps": 0.0,
+  "3 steps": 0.0,
+  "changed": 0.0,
+  "more than": 0.0,
+  "who has it": 0.0,
+  "who is it": 0.0,
+  "goes": {
+   "1 steps": -1.0,
+   "2 steps": -1.0,
+   "3 steps": -1.0
+  }
+ },
+ "4 to 6 steps": {
+  "right": 0.0,
+  "both": 0.0,
+  "never stops": 1.0,
+  "4 steps": 0.0,
+  "5 steps": 0.0,
+  "6 steps": 0.0,
+  "changed": 0.0,
+  "more than": 0.0,
+  "who has it": 0.0,
+  "who is it": 0.0,
+  "goes": {
+   "4 steps": -1.0,
+   "5 steps": -1.0,
+   "6 steps": -1.0
+  }
+ }
+}

@@ -1,0 +1,58 @@
+{
+ "1 to 3 steps": {
+  "right": 0.667,
+  "both": 0.393,
+  "never stops": 0.0,
+  "1 steps": 0.92,
+  "2 steps": 0.15,
+  "3 steps": 0.11,
+  "changed": 0.47,
+  "more than": 0.52,
+  "who has it": 0.23,
+  "who is it": 0.35,
+  "goes": {
+   "1 steps": 0.0,
+   "2 steps": 0.0,
+   "3 steps": 0.0
+  }
+ },
+ "4 to 6 steps": {
+  "right": 0.52,
+  "both": 0.115,
+  "never stops": 0.0,
+  "4 steps": 0.12,
+  "5 steps": 0.1,
+  "6 steps": 0.12,
+  "changed": 0.12,
+  "more than": 0.32,
+  "who has it": 0.01,
+  "who is it": 0.01,
+  "goes": {
+   "4 steps": 0.0,
+   "5 steps": 0.0,
+   "6 steps": 0.0
+  }
+ },
+ "by steps": {
+  "1": {
+   "1 to 3 steps": 0.261,
+   "4 to 6 steps": 0.034
+  },
+  "3": {
+   "1 to 3 steps": 0.391,
+   "4 to 6 steps": 0.115
+  },
+  "6": {
+   "1 to 3 steps": 0.393,
+   "4 to 6 steps": 0.115
+  },
+  "12": {
+   "1 to 3 steps": 0.392,
+   "4 to 6 steps": 0.117
+  },
+  "24": {
+   "1 to 3 steps": 0.391,
+   "4 to 6 steps": 0.116
+  }
+ }
+}

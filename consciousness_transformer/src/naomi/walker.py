@@ -59,6 +59,7 @@ class Walker(nn.Module):
         super().__init__()
         self.config = dict(rows=rows, wide=wide, kinds=kinds, width=width, hands=hands, drop=drop)
         W, H = width, hands
+        self.half: Optional[torch.dtype] = None                     # the networks reckon in numbers of half the size, on a GPU that can; shares are always whole
         self.register_buffer("stands", torch.tensor(rows), persistent=False)
         self.point = nn.Parameter(torch.randn(max(rows) + 1, W) * 0.05)
         self.rel, self.source, self.somebody, self.hand = nn.Embedding(len(RELATIONS) + 1, W), nn.Embedding(5, W), nn.Parameter(torch.randn(W) * 0.05), nn.Parameter(torch.randn(H, W) * 0.05)
@@ -76,7 +77,9 @@ class Walker(nn.Module):
         nn.init.constant_(self.done[-1].bias, -2.0)
 
     # ---- once
-    def ground(self, b: Batch, s: Space) -> Ground:
+    @staticmethod
+    def links(b: Batch, s: Space, strict):
+        """(ways, fits) of ``Ground``: how everything that was heard stands to everything else."""
         B, N = b.row.shape
         here, some = b.turn >= 0, b.who >= 0
         both = here[:, :, None] & here[:, None]
@@ -85,7 +88,7 @@ class Walker(nn.Module):
         i, j = b.mix[:, :, None], b.mix[:, None]
         thing = ~some & (b.mix > 0) & here                          # somebody goes by who it is, all else by what it means
         things = thing[:, :, None] & thing[:, None]
-        like = torch.exp(self.strict.exp() * (s.close[i, j].float().clamp(max=1) - 1)) * things
+        like = torch.exp(strict.exp() * (s.close[i, j].float().clamp(max=1) - 1)) * things
         before, after = (b.turn[:, :, None] > b.turn[:, None]) & both, (b.turn[:, :, None] < b.turn[:, None]) & both
         said = b.source != STORED
         known = said[:, :, None] & said[:, None]
@@ -93,17 +96,25 @@ class Walker(nn.Module):
         stay = torch.eye(N, device=up.device).expand(B, N, N) * here[:, None]
         ways = torch.stack([stay, up.float(), up.transpose(1, 2).float(), (same & before).float(), (same & after).float(), like * (before & known), like * (after & known), mind.float()], 1)
         fits = torch.cat([same[:, None].float(), like[:, None], (s.alike[i, j].float() * things[..., None]).permute(0, 3, 1, 2)], 1)
+        return ways, fits
 
+    def ground(self, b: Batch, s: Space) -> Ground:
+        up = b.up
+        ways, fits = self.links(b, s, self.strict)
+        here, some = b.turn >= 0, b.who >= 0
         used = torch.zeros(len(s.size), dtype=torch.bool, device=up.device)
         used[b.mix.flatten()] = True
         e = torch.nonzero(used[s.row])[:, 0]
         points = torch.zeros(len(s.size), self.point.shape[1], device=up.device).index_add(0, s.row[e], self.point[self.stands[s.at[e]]] * s.value[e, None])
         node = points[b.mix] * (b.mix > 0)[..., None] + self.rel(b.rel) + self.source(b.source) + self.somebody * some[..., None]
-        hung = up.float()
+        hung = ways[:, UP]
         view = node + self.around(torch.cat([node, hung @ node, hung.transpose(1, 2) @ torch.tanh(self.child(node))], -1))
         root = (b.source == ASKED) & (b.up < 0) & here
-        says = torch.where(some[:, :, None] | some[:, None], same, (b.row[:, :, None] == b.row[:, None]) & (b.row[:, :, None] > 0))
+        says = torch.where(some[:, :, None] | some[:, None], (b.who[:, :, None] == b.who[:, None]) & some[:, :, None], (b.row[:, :, None] == b.row[:, None]) & (b.row[:, :, None] > 0))
         return Ground(ways, fits, self.see(view) * here[..., None], here, b.up.clamp(min=0), (b.up >= 0)[..., None].float(), root.float() / root.sum(-1, keepdim=True).clamp(min=1), says.float())
+
+    def _short(self, x):
+        return torch.autocast(x.device.type, dtype=self.half or torch.bfloat16, enabled=self.half is not None)
 
     # ---- a step
     def _state(self, g: Ground, p, last, been):
@@ -113,7 +124,10 @@ class Walker(nn.Module):
         to = g.up[..., None].expand_as(fit)
         fit = torch.cat([fit, fit.gather(1, to) * g.hangs, torch.zeros_like(fit).scatter_add(1, to, fit * g.hangs)], -1)[:, None].expand(-1, H, -1, -1)
         came, leads = torch.einsum("bhx,blxy->bhyl", last, g.ways), torch.einsum("bhx,blxy->bhyl", p, g.ways)
-        x = self.look(torch.cat([g.view[:, None].expand(-1, H, -1, -1), fit, torch.log1p(came), torch.log1p(leads), been[..., None], last[..., None]], -1))
+        seen = torch.cat([g.view[:, None].expand(-1, H, -1, -1), fit, torch.log1p(came), torch.log1p(leads), been[..., None], last[..., None]], -1)
+        with self._short(p):
+            x = self.look(seen)
+        x = x.float()
         all_ = self.whole(torch.einsum("bhn,bhnw->bhw", p, x).reshape(B, 1, -1)) + self.hand
         return x, all_
 
@@ -121,13 +135,17 @@ class Walker(nn.Module):
         """From what it can tell where it stands -> (its share in every place after the step, its log)"""
         x, all_ = state
         z = torch.cat([x, all_[:, :, None].expand_as(x)], -1)
-        out = p[..., None] * F.softplus(self.along(z))                                              # from each place along each kind of way
+        with self._short(p):
+            along, fit = self.along(z), self.fit(z)[..., 0]
+        out = p[..., None] * F.softplus(along.float())                                              # from each place along each kind of way
         flow = torch.einsum("bhxl,blxy->bhy", out, g.ways)
-        gone = (flow.clamp(min=1e-20).log() + self.fit(z)[..., 0]).masked_fill(~g.here[:, None], -1e4)
+        gone = (flow.clamp(min=1e-20).log() + fit.float()).masked_fill(~g.here[:, None], -1e4)
         q = gone.softmax(-1)
         rivals, others = torch.einsum("bhx,blxy->bhyl", q, g.ways), torch.einsum("bhx,blyx->bhyl", q, g.ways)          # those that lead here, and those that this one leads to
-        w = self.weigh(torch.cat([z, torch.log1p(rivals), torch.log1p(others)], -1))[..., 0]
-        logs = (gone.log_softmax(-1) + w).masked_fill(~g.here[:, None], -1e4).log_softmax(-1)
+        round_ = torch.cat([z, torch.log1p(rivals), torch.log1p(others)], -1)
+        with self._short(p):
+            w = self.weigh(round_)[..., 0]
+        logs = (gone.log_softmax(-1) + w.float()).masked_fill(~g.here[:, None], -1e4).log_softmax(-1)
         return logs.exp(), logs
 
     def stopping(self, state) -> torch.Tensor:
@@ -166,10 +184,8 @@ class Walker(nn.Module):
         at, stop = torch.stack(w.at, 1).float(), torch.stack(w.stop, 1).float()                     # [B, T, H, N], [B, T]
         right = self.rightly(b)
         said = -torch.logsumexp(at[:, :, 0].masked_fill(~right[:, None], -1e4), -1)
-        go_on = F.logsigmoid(-stop).cumsum(1)
-        here = F.logsigmoid(stop) + F.pad(go_on[:, :-1], (1, 0))
-        here = torch.cat([here[:, :-1], F.pad(go_on[:, :-1], (1, 0))[:, -1:]], 1).exp()             # out of steps while learning: what it would say there counts
-        loss = answer = (here * said).sum(1).mean()
+        stops = F.logsigmoid(stop) + F.pad(F.logsigmoid(-stop).cumsum(1)[:, :-1], (1, 0))
+        loss = answer = -torch.logsumexp(stops - said, 1).mean()                                    # how likely it is to stop somewhere and be right there. Not to have stopped is no answer
         told = torch.zeros((), device=at.device)
         if way is not None and shown > 0:
             way = way[:, :, :steps + 1]
