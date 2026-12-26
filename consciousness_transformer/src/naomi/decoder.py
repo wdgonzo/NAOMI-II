@@ -57,10 +57,12 @@ def said_by(says: np.ndarray, tag: int) -> np.ndarray:
     if tag == TAG_ID["NOUN"]:
         return says @ OF_DIM * (OF_DIM[SAYS_ID["Number=Plur"]] > 0)
     if TAGS[tag] in VERBAL:
-        return says[..., [FINITE]] * ((says * TIME) @ OF_DIM)
+        may = says / (says + SELDOM)        # what it can say, not how often: "found" is a participle as well and "put" is now as well, and both are past
+        return may[..., [FINITE]] * ((may * TIME) @ OF_DIM)
     return np.zeros((*says.shape[:-1], len(FORM_DIMS)), dtype=np.float32)
 
 
+SELDOM = 0.1                    # a form that is finite less often than this hardly counts as one
 TIME = np.array([k == "Tense" for k, _v in SAYS], dtype=np.float32)
 
 

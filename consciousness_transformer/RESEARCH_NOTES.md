@@ -6183,3 +6183,23 @@ Only two worlds: `order` (who came before whom; now in a third of the cases just
 **What is left in every run: "it cannot be known".** With comparatives and time, about half of those are answered with yes or no (28 of 63 right in time, 33 of 58 in comparatives, fourth run). The marked answers of all 366 yes/no questions about order were worked out again from the stories by a separate script (`check_labels.py`): all agree. A few in `facts` are debatable: "a gack is an insect; is a gack a scientist?" is marked maybe, and a person would say no.
 
 **What it says is not what it believes.** With the dials where they stand by default the first and the fourth run say "maybe" or "not known" to most questions about time, also where they believe the right answer. All scores above are beliefs. A long run has to be judged by both.
+
+### Speak: one free point is said with several words, without training (2026-12-26)
+
+Agreed with the owner on 2026-12-25: the mind is to build its reply as a tree of free points, and the decoder says it. The plan: decoder, a small mind that writes trees, knowing when to stop, the whole mind, real text. A fixed test of 100 pairs of short talks is kept out of the repository's training material; the mind of round 12 has 15 pairs (61 of 200 single ones; a word matcher 11 and 55). It was measured on the points as they were at `fbea7d6`.
+
+**Points put apart.** "did" and "before", "will" and "after", "may" and "or", "also" and "more", "'s" and "have" were one point each. Past and future now also say `NOW` (before now), in all eight language files. The encoder reads as before: GUM test, 250 sentences, all complete .936 before and after (strict .900). That is below the .976 noted on 2026-12-24 for an earlier encoder; the treebank is today's public copy.
+
+**`naomi/blend.py`.** A point is taken apart against the 92,996 meanings that English has a word for; how many words is not told. On adjective + noun phrases that people wrote (GUM test), each word's commonest meaning, summed:
+
+| a part of a near meaning leaks into every word | none | .1 | .2 | .3 | .4 |
+|---|---|---|---|---|---|
+| right (818 phrases kept apart; 300 of them asked) | .997 | .993 | .990 | .987 | .643 |
+
+What made the difference is whether a word is there with most of its own weight; without that the leak of .2 gave 0. The three thresholds were set by hand on 150 other phrases and are not trained. The leak is made up: what the mind will really get wrong is not known yet.
+
+**The decoder as it is (`runs/decoder_2026-12-25`), 50 replies of the practice talks, words kept back:** word for word 32 from the encoder's trees, 27 from free points alone; read by hand, "he loses" for "he lost" is the one that says something else from trees. From points "whistling" stands for "whistle" in several (the point given was the sound). So it needs no training yet.
+
+**`scripts/talks.py`, `data/talks/en.json`.** Practice talks in pairs with whole replies: where, who has what, she and he, what changed, not known, asking back.
+
+**Training that does not make the GPU wait.** A step of `train_decoder.py` spent about as long on making the batch as this CPU needs for the whole network, so a GPU mostly waited. All batches are now made beforehand (`--pack`), lie on the GPU, and the run stops by itself when it gets no better. Dry run only: three steps.

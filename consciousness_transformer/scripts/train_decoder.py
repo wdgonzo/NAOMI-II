@@ -168,23 +168,49 @@ def targets(b: Batch):
     return pair(side, L, R), pair(list(zip(one, far, by)), L, L, L), pair(gold, L, L), pair(said, L, R)
 
 
-def loss_of(net, sents, dev="cpu"):
+def ready(sents):
+    """A batch as nothing but numbers, all worked out: what is learned from it costs the GPU no waiting."""
     b = Batch(sents)
-    (si, sy), (one, far, by), (gi, gy), (ui, uy) = [[t.to(dev) for t in ts] for ts in targets(b)]
-    b.to(dev)
+    return {**{k: getattr(b, k) for k in PARTS}, **dict(zip(ASKED, [t for ts in targets(b) for t in ts]))}
+
+
+PARTS, ASKED = ("up", "x", "odds", "of", "says", "prior", "off_by"), ("si", "sy", "one", "far", "by", "gi", "gy", "ui", "uy")
+
+
+def loss_of(net, sents, dev="cpu"):
+    from types import SimpleNamespace
+    b = SimpleNamespace(**{k: v.to(dev, non_blocking=True) for k, v in (sents if isinstance(sents, dict) else ready(sents)).items()})
+    b.x, b.says = b.x.float(), b.says.float()
     place, form, spoken = net(b)
-    loss = F.binary_cross_entropy_with_logits(place[si, 0], sy)
-    if len(one):                                # the nearest first, among all that are left: a probability for every order
+    loss = F.binary_cross_entropy_with_logits(place[b.si, 0], b.sy)
+    if len(b.one):                              # the nearest first, among all that are left: a probability for every order
         s = 15 * torch.tanh(place[:, 1:] / 15)
-        rest = torch.zeros(len(place), device=dev).index_add_(0, one, torch.exp(s[far, by] - s[one, by]))
-        loss = loss + torch.log1p(rest[one.unique()]).mean()
-    if len(gi):
+        rest = torch.zeros(len(place), device=dev).index_add_(0, b.one, torch.exp(s[b.far, b.by] - s[b.one, b.by]))
+        loss = loss + torch.log1p(rest[b.one.unique()]).mean()
+    if len(b.gi):
         top = torch.zeros(len(place), device=dev).index_reduce_(0, b.of, form.detach(), "amax", include_self=False)
         total = torch.zeros(len(place), device=dev).index_add_(0, b.of, torch.exp(form - top[b.of]))
-        loss = loss + (torch.log(total[gi]) + top[gi] - form[gy]).mean()
-    if len(ui):
-        loss = loss + 0.5 * F.binary_cross_entropy_with_logits(spoken[ui], uy)
+        loss = loss + (torch.log(total[b.gi]) + top[b.gi] - form[b.gy]).mean()
+    if len(b.ui):
+        loss = loss + 0.5 * F.binary_cross_entropy_with_logits(spoken[b.ui], b.uy)
     return loss
+
+
+def pack(train, words_each, other_orders, times, seed=0):
+    """All batches of ``times`` passes over the sentences, each time with other made-up orders. Made before a GPU is rented."""
+    rng, toss, out = random.Random(seed), np.random.default_rng(seed), []
+    for _ in range(times):
+        ids, n, its = rng.sample(range(len(train)), len(train)), 0, []
+        for k, i in enumerate(ids):
+            s = train[i]
+            its.append(other_order(s, toss) if toss.random() < other_orders else s)
+            n += len(s.tag)
+            if n >= words_each or k == len(ids) - 1:
+                r = ready(its)
+                r["x"], r["says"] = r["x"].half(), r["says"].half()
+                out.append(r)
+                n, its = 0, []
+    return out
 
 
 @torch.no_grad()
@@ -238,6 +264,10 @@ def main():
     ap.add_argument("--batch", type=int, default=6000, help="words")
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--other-orders", type=float, default=0.5)
+    ap.add_argument("--pack", default="", help="FILE: all batches ready made. If it is not there it is made, and nothing is trained")
+    ap.add_argument("--times", type=int, default=2, help="how often the sentences are packed, each time with other made-up orders")
+    ap.add_argument("--patience", type=int, default=3, help="stop when so many readings in a row were no better")
+    ap.add_argument("--init", default="", help="go on from this net")
     ap.add_argument("--no-counts", action="store_true", help="only the grammar table, not how usual each order is")
     ap.add_argument("--score", default=None)
     ap.add_argument("--grammar", default=None)
@@ -269,56 +299,66 @@ def main():
         for k, v in score(net, dev, a.grammar).items():
             print(k, json.dumps(v))
         return
-    train = cached("train", lambda: load(a.train, a.limit, words, a.more, a.most))
-    if a.build:
-        return
+    if a.build or not a.pack or not Path(a.pack).exists():
+        train = cached("train", lambda: load(a.train, a.limit, words, a.more, a.most))
+        t0, met = time.time(), sorted({s.lang for s in train})
+        print(f"{len(train)} sentences, {sum(len(s.tag) for s in train)} words", flush=True)
+        batches = pack(train, a.batch, a.other_orders, a.times)
+        print(f"{len(batches)} batches made in {time.time() - t0:.0f}s", flush=True)
+        if a.pack:
+            with gzip.open(a.pack, "wb", compresslevel=1) as f:         # mostly noughts: a small part of the size
+                pickle.dump({"met": met, "n": len(batches)}, f, protocol=5)
+                for b in batches:
+                    pickle.dump({k: v.numpy() for k, v in b.items()}, f, protocol=4)
+            return
+    else:
+        with gzip.open(a.pack, "rb") as f:
+            head = pickle.load(f)
+            met, batches = head["met"], [{k: torch.from_numpy(v).to(a.device) for k, v in pickle.load(f).items()} for _ in range(head["n"])]
+        print(f"{len(batches)} batches", flush=True)
+    if a.init:
+        net.load_state_dict(torch.load(a.init, map_location="cpu", weights_only=False)["state"])
     net.to(a.device).train()
+    batches = [{k: v.to(a.device) for k, v in b.items()} for b in batches]          # all of it fits on the GPU: nothing is carried back and forth
     opt = torch.optim.Adam(net.parameters(), lr=a.lr, betas=(0.9, 0.95))
-    out = ROOT / a.out
+    out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
     out.mkdir(parents=True, exist_ok=True)
-    print(f"{len(train)} sentences, {sum(len(s.tag) for s in train)} words; {sum(p.numel() for p in net.parameters())} parameters", flush=True)
-    rng, toss, t0, step, best = random.Random(0), np.random.default_rng(0), time.time(), 0, 0.0
+    rng, t0, step, best, worse, waited = random.Random(0), time.time(), 0, 0.0, 0, 0.0
 
-    met = {s.lang for s in train}
-
-    def measure(ep, tot):
-        nonlocal best
+    def measure(ep, loss):
+        """Whether it is the best so far."""
+        nonlocal best, waited
+        t = time.time()
         cpu = SayNet(**config)
         cpu.load_state_dict({k: v.cpu() for k, v in net.state_dict().items()})
         got = score(cpu, dev)
         mean = float(np.mean([v["neighbours"] + v["form"] for k, v in got.items() if k in met])) / 2       # languages kept apart do not choose the net
-        print(f"pass {ep:.2f} step {step} {(time.time() - t0) / 60:.1f} min loss {tot:.3f} mean {mean:.4f} " + json.dumps(got), flush=True)
-        if mean > best:
-            best = mean
-            torch.save({"config": config, "state": cpu.state_dict()}, out / "best.pt")
+        waited += time.time() - t
+        print(f"pass {ep} step {step} {(time.time() - t0) / 60:.1f} min loss {loss:.3f} mean {mean:.4f} " + json.dumps(got), flush=True)
+        if mean <= best:
+            return False
+        best = mean
+        torch.save({"config": config, "state": cpu.state_dict()}, out / "best.pt")
+        return True
     measure(0, 0.0)
-    last, tot, ep = time.time(), [], 0
-    while True:
-        ids = list(range(len(train)))
-        rng.shuffle(ids)
-        at = 0
-        while at < len(ids):
-            n, its = 0, []
-            while at < len(ids) and n < a.batch:
-                s = train[ids[at]]
-                its.append(other_order(s, toss) if toss.random() < a.other_orders else s)
-                n, at = n + len(s.tag), at + 1
+    for ep in range(1, 10 ** 6):
+        tot = torch.zeros((), device=a.device)
+        for k in rng.sample(range(len(batches)), len(batches)):
             step += 1
             done = max((time.time() - t0) / 60 / a.minutes, step / a.steps if a.steps else 0)
             opt.param_groups[0]["lr"] = a.lr * min(1.0, step / 200) * max(1 - done, 0.02)
-            loss = loss_of(net, its, a.device)
+            loss = loss_of(net, batches[k], a.device)
             opt.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
             opt.step()
-            tot.append(float(loss.detach()))
+            tot += loss.detach()                # (asking for the number at every step would make the GPU wait)
             if done >= 1:
-                measure(ep + at / len(ids), float(np.mean(tot[-100:])))
-                return
-            if time.time() - last > 300:
-                measure(ep + at / len(ids), float(np.mean(tot[-100:])))
-                last = time.time()
-        ep += 1
+                break
+        worse = 0 if measure(ep, float(tot) / len(batches)) else worse + 1
+        if done >= 1 or worse >= a.patience:
+            print(f"stopped: {'time is up' if done >= 1 else 'no better any more'}; {waited:.0f}s went into reading off", flush=True)
+            return
 
 
 if __name__ == "__main__":

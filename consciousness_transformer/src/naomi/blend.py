@@ -2,7 +2,8 @@
 
 The point is taken apart against what the word store has (``naomi.words``: the given words and those learned since): the meaning that explains most of
 what is left, all weights worked out again, and on until nothing worth a word is left. How many words that takes is not given and has no limit;
-when to stop is learned (``Apart``, four numbers), and before training it goes by whether the next word explains any real part of the rest.
+when to stop is learned (``Apart``, a few numbers), and before training it goes by whether the next word explains any real part of the rest and is there with
+most of its own weight: a word that is meant is there whole, a trace of a near meaning is not.
 
 What a point cannot hold is who did what: "the dog saw the man" and "the man saw the dog" would be the same sum. So only what describes a thing is
 in one point with it (``fold``); whatever has a part of its own in what happens stays a branch of the tree.
@@ -48,7 +49,8 @@ class Sayable:
                 called[s][base, t] = 1.0
         for (l, w), rs in self.usvs._fn_index.items():
             for pos, s in rs if l == lang and "(" not in w else ():
-                called[s][w, min(pos)] = 1.0
+                for tag in pos:
+                    called[s][w, tag] = 1.0 + np.log1p(met.get(w, 0))
         self.senses, rows = [], []
         for s in sorted(called):
             at = self.usvs.sparse(s)
@@ -67,24 +69,26 @@ def sayable(lang: str) -> Sayable:
 
 
 class Apart(nn.Module):
-    """Whether to take one more word: by how much of what is left the best next one explains, and how much is left of the whole."""
+    """Whether to take one more word: by how much of what is left the best next one explains, how much is left of the whole, and how much of the
+    word itself is there."""
 
     def __init__(self):
         super().__init__()
-        self.slope, self.at = nn.Parameter(torch.tensor([4.0, 4.0])), nn.Parameter(torch.log(torch.tensor([0.05, 0.005])))
+        self.slope, self.at = nn.Parameter(torch.tensor([4.0, 4.0, 4.0])), nn.Parameter(torch.log(torch.tensor([0.05, 0.005, 0.3])))
 
-    def forward(self, gain: torch.Tensor, left: torch.Tensor) -> torch.Tensor:
-        """Log-probability of going on."""
-        x = torch.stack([gain, left], -1).clamp(min=1e-9).log()
-        return torch.nn.functional.logsigmoid(self.slope * (x - self.at)).sum(-1)
+    def forward(self, seen: torch.Tensor) -> torch.Tensor:
+        """``seen`` [..., 3]. Log-odds of going on."""
+        x = seen.clamp(min=1e-9).log()
+        p = torch.nn.functional.logsigmoid(self.slope * (x - self.at)).sum(-1)
+        return p - torch.log(-torch.expm1(p.clamp(max=-1e-6)))
 
     @torch.no_grad()
-    def on(self, gain: float, left: float) -> bool:
-        return float(self(torch.tensor(gain), torch.tensor(left))) > -0.6931
+    def on(self, seen: Sequence[float]) -> bool:
+        return float(self(torch.tensor(seen))) > 0
 
 
-def take_apart(point, say: Sayable, apart: Apart, trace: list = None) -> List[Found]:
-    """``point``: {dimension's number: value} or a dense vector. ``trace`` gets (explained, left) before each choice, to learn from."""
+def take_apart(point, say: Sayable, apart: Apart, trace: list = None, tag: str = "") -> List[Found]:
+    """``point``: {dimension's number: value} or a dense vector. ``tag``: the part of speech of its node, for words that mean the same. ``trace`` gets what it saw before each choice, and the meaning, to learn from."""
     x = np.zeros(say.m.shape[1])
     if isinstance(point, dict):
         x[list(point)] = list(point.values())
@@ -96,10 +100,13 @@ def take_apart(point, say: Sayable, apart: Apart, trace: list = None) -> List[Fo
         s = say.unit @ rest
         s[got] = 0.0
         k = int(s.argmax())
+        same = np.flatnonzero(s >= s[k] - 1e-6 * abs(s[k]))         # "do" and "now" point the same way, one half as far: the one that is there whole
+        k = int(min(same, key=lambda j: (round(abs(float(np.log(max(s[j], 1e-9) / say.size[j]))), 3), all(t != tag for _w, t, _n in say.called[say.senses[j]]))))
         gain = max(float(s[k]), 0.0) ** 2 / max(left, 1e-12)
+        seen = gain, left / whole, float(s[k]) / say.size[k]
         if trace is not None:
-            trace.append((gain, left / whole))
-        if not apart.on(gain, left / whole):
+            trace.append((seen, say.senses[k]))
+        if not apart.on(seen):
             break
         got.append(k)
         b = say.m[got].toarray()
@@ -134,7 +141,7 @@ def _hangs(lang: str) -> Dict[Tuple[str, str], str]:
 
 
 def spelled_out(tree: Tree, lang: str, apart: Apart) -> Tree:
-    """The tree with every free point said in words: one of the part of speech that the node has, and what is left hanging on it."""
+    """The tree with every free point said in words: one for the node itself, which keeps the part of speech that the tree gives it, and what is left hanging on it."""
     say, number = sayable(lang), [10 ** 6]
 
     def go(n: Node) -> Node:
@@ -142,7 +149,7 @@ def spelled_out(tree: Tree, lang: str, apart: Apart) -> Tree:
         if not n.point:
             return replace(n, children=kids)
         axis = say.usvs._axis_index
-        found = take_apart({axis[d]: v for d, v in n.point.items() if d in axis}, say, apart)
+        found = take_apart({axis[d]: v for d, v in n.point.items() if d in axis}, say, apart, tag=n.pos)
         if not found:
             return replace(n, children=kids)
         as_ = [next((w for w in f.words if w[1] == n.pos), None) for f in found]
@@ -154,5 +161,5 @@ def spelled_out(tree: Tree, lang: str, apart: Apart) -> Tree:
                 number[0] += 1
                 more.append(Node(_hangs(lang).get((n.pos, tag), "MODIFICATION"), word, number[0], word, tag, senses=[f.sense]))
         word, tag, _n = as_[top] or found[top].words[0]
-        return replace(n, token=word, lemma=word, pos=tag, senses=[found[top].sense], point={}, children=more + kids)
+        return replace(n, token=word, lemma=word, pos=n.pos or tag, senses=[found[top].sense], point={}, children=more + kids)
     return replace(tree, root=go(tree.root))

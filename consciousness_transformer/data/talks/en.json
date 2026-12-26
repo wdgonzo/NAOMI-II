@@ -1,0 +1,28 @@
+{
+ "_doc": "Practice conversations (scripts/talks.py): words, sentences and replies. Training material, never part of the model. {A}, {B}: somebody; {A.s}/{A.o}: she/her, he/him, for somebody spoken of already. before_a_subject: the words of these sentences that a subject comes after, so that it is she and not her. Every fourth word of a list is kept back for testing. No name and no conversation of the fixed test is in here.",
+ "she": ["Anna", "Greta", "Irene", "Laura", "Nora", "Paula", "Sonia", "Marta", "the queen", "the nurse", "the witch", "the aunt", "the waitress", "the princess", "the grandmother", "the girl"],
+ "he": ["Boris", "David", "Jonas", "Karl", "Martin", "Oscar", "Robert", "Viktor", "the king", "the monk", "the miller", "the uncle", "the sailor", "the prince", "the grandfather", "the boy"],
+ "pronouns": {"she": ["she", "her"], "he": ["he", "him"]},
+ "before_a_subject": ["Then", "Is", "is", "Does", "where", "Yes,", "No,"],
+ "things": ["lamp", "ring", "violin", "hammer", "blanket", "mirror", "rope", "candle", "helmet", "teapot", "ladder", "whistle", "red ball", "small knife", "old map", "golden key", "wooden spoon", "broken clock", "heavy box", "blue vase"],
+ "places": ["castle", "forest", "church", "library", "harbor", "museum", "tower", "stable", "cave", "bakery", "theater", "tent", "old mill", "small chapel", "dark cellar", "empty house"],
+ "say": {
+  "be": ["{A} is in the {p}.", "{A} is waiting in the {p}."],
+  "go": ["{A} went to the {p}.", "{A} walked to the {p}.", "Then {A} went to the {p}."],
+  "have": ["{A} has the {x}."],
+  "find": ["{A} found the {x}.", "{A} picked up the {x}."],
+  "give": ["{A} gave the {x} to {B}.", "{A} gave {B} the {x}."],
+  "lose": ["{A} lost the {x}."]
+ },
+ "ask": {
+  "where": ["Where is {A}?"], "in": ["Is {A} in the {p}?"], "whohas": ["Who has the {x}?"], "has": ["Does {A} have the {x}?"], "wherex": ["Where is the {x}?"]
+ },
+ "reply": {
+  "where": ["{A} is in the {p}."], "where?": ["I don't know where {A} is."],
+  "in yes": ["Yes, {A} is in the {p}."], "in no": ["No, {A} is in the {q}."], "in ?": ["I don't know where {A} is."],
+  "whohas": ["{A} has the {x}."], "whohas?": ["I don't know who has the {x}."],
+  "has yes": ["Yes, {A} has the {x}."], "has no": ["No, {B} has the {x}."], "has lost": ["No, {A} lost the {x}."], "has ?": ["I don't know who has the {x}."],
+  "wherex": ["{A} has the {x} in the {p}."], "wherex?": ["{A} has the {x}, but I don't know where {A.s} is."], "wherex??": ["I don't know where the {x} is."],
+  "which": ["Do you mean {A} or {B}?"], "whom": ["Who do you mean?"]
+ }
+}
