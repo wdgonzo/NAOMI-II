@@ -382,15 +382,17 @@ class Thinker(nn.Module):
     @torch.no_grad()
     def answer(self, b: Batch, s: Space, budget: int = 1000):
         """One conversation: thinks until it is ready and says its tree. -> ([node], steps), or (None, steps) if time was up.
-        It is ready when it does not expect to be surer after thinking on, or when it did, thought on for as long as that was about (``AHEAD``), and was not."""
+        It is ready when it does not expect to be surer after thinking on, or when it did, thought on for as long as that was about (``AHEAD``), and is
+        less sure than it had expected."""
         begun, m = self.begin(b, s), None
-        N, t, best = b.row.shape[1], 0, None
+        N, t, best, expected = b.row.shape[1], 0, None, []
         while True:
             m = self.look(b, begun, m)
             now, later = self.sure(m)[0].tolist()
             if best is None or now > best[0]:
                 best = now, t, m
-            if now >= later or t - best[1] >= AHEAD:
+            expected.append(later)
+            if now >= later or t >= AHEAD and now < expected[t - AHEAD]:
                 break
             if t >= budget:
                 return None, t

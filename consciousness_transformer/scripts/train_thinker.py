@@ -296,15 +296,16 @@ def alone(net, d, space, budget=64, size=100):
         b = batch(d, slice(lo, lo + size))
         begun, m, B = net.begin(b, space), None, len(b.row)
         right, took = torch.zeros(B, dtype=torch.bool, device=b.row.device), torch.full((B,), -1, device=b.row.device)
-        best, at, good = torch.full((B,), -1e9, device=b.row.device), torch.zeros(B, dtype=torch.long, device=b.row.device), right.clone()
+        best, good, expected = torch.full((B,), -1e9, device=b.row.device), right.clone(), []
         for t in range(budget + 1):
             m = net.look(b, begun, m)
             now, later = net.sure(m).unbind(-1)
             up = (now > best) & (took < 0)
             if up.any():
                 _e, r, _m = net.loss(net.reply(b, begun, m), b, space, begun)
-                best, at, good = torch.where(up, now, best), torch.where(up, t, at), torch.where(up, r, good)
-            done = ((now >= later) | (t - at >= AHEAD)) & (took < 0)
+                best, good = torch.where(up, now, best), torch.where(up, r, good)
+            expected.append(later)
+            done = ((now >= later) | ((now < expected[t - AHEAD]) if t >= AHEAD else False)) & (took < 0)
             right, took = torch.where(done, good, right), torch.where(done, t, took)
             if (took >= 0).all():
                 break

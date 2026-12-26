@@ -41,5 +41,5 @@ Times are the owner's (Chicago).
 - 08:18 **Trial 8** started.
 
 ## Questions for the morning
-1. **Stopping.** You said that time running out is no answer. That holds while it is still getting surer. When it expected to get surer and three steps later was not, it now says what it had at its surest. Is that right for you, or should it then
+1. **Stopping.** You said that time running out is no answer. That holds while it is still getting surer. When three steps later it is less sure than it had expected to be, it now stops and says what it had at its surest. Is that right for you, or should it then
    say that it does not know?

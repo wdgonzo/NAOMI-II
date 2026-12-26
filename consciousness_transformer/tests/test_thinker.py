@@ -54,7 +54,7 @@ def test_a_reply_is_not_seen_before_it_is_said(made):
 def test_time_up_is_no_answer(made):
     num, space, d, _t = made
     net = net_of(num).eval()
-    said = iter([[-3.0, 5.0], [-2.0, 5.0], [-1.0, 5.0], [0.0, 5.0], [1.0, 5.0]])            # surer with every step, and expecting more
+    said = iter([[k - 3.0, k - 3.0 + AHEAD] for k in range(5)])            # surer with every step, as much as it expected, and expecting more
     net.sure = lambda m: torch.tensor([next(said)])
     assert net.answer(T.batch(d, slice(0, 1)), space, budget=4) == (None, 4)
 
