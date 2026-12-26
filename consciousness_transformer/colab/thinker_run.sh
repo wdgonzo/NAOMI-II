@@ -23,4 +23,5 @@ while [ $SECONDS -lt $END ]; do
   look 'print(open("/content/job.log").read()[-6000:])' > "$OUT/now" && [ -s "$OUT/now" ] && mv "$OUT/now" "$OUT/run.log"
   grep -q "^ALL DONE\|DID NOT TRAIN" "$OUT/run.log" 2>/dev/null && break
 done
-for n in $(python3 -c 'import json,os; print(*[r[0] for r in json.loads(os.environ["RUNS"])])'); do for f in $n/best.pt $n/score.json $n.log; do for try in 1 2 3; do colab download -s $S /content/out/$f "$OUT/$(echo $f | tr / _)" && break; sleep 5; done; done; done
+# only what was begun is there to fetch: the machine costs while it is asked for what is not
+for n in $(grep "^## " "$OUT/run.log" | cut -c4- | grep -v "^trial$"); do for f in $n/best.pt $n/score.json $n.log; do for try in 1 2 3; do colab download -s $S /content/out/$f "$OUT/$(echo $f | tr / _)" && break; sleep 5; done; done; done

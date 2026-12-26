@@ -6317,3 +6317,6 @@ If the first run has less than .50 on 1 to 3 steps, the rest is not run. The tra
 **Limits.** Seven sentence patterns for what is told; answers of one node; made-up stories. It says nothing yet about conversation.
 
 **Found on the way: the encoder does not know 26 of 136 names** in "X has the box." (Greta, Nora, Olga, Zoe, Dora, Viktor, Harold, Stefan, ...): it takes them for unknown nouns or pronouns. The puzzle reads every sentence with stand-ins, so the mind gets right readings here; in a real talk it would not. To be mended in the encoder.
+
+**First try, 2026-12-26 15:35: did not train.** The one-minute trial ran out of memory (15.3 GB needed for 25 steps, 14.6 there); the machine was given back after about 5 minutes. The memory had not been measured before renting. Mended: only where it stood is kept of every step, and the step is worked out again when it is learned from
+(the same loss and gradients; at most 1.4 GB, 1.5 times the work). The rivals need 0.9 to 2.1 GB. The script no longer asks for files of runs that never began. The marks are as they were.

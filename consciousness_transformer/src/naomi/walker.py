@@ -25,6 +25,7 @@ from typing import List, Optional
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 from .mind import RELATIONS
 from .thinker import ASKED, NAMED, STORED, Batch, Space
@@ -139,14 +140,16 @@ class Walker(nn.Module):
 
     def walk(self, g: Ground, steps: int) -> Walk:
         """``steps`` steps, whether or not it would have stopped before."""
-        p, last, been = self.begin(g)
-        state = self._state(g, p, last, been)
-        w = Walk([p.clamp(min=1e-9).log()], [self.stopping(state)])
-        for _ in range(steps):
-            (new, logs), been = self.step(g, p, state), torch.maximum(been, p)
-            p, last = new, p
+        def on(p, last, been):
             state = self._state(g, p, last, been)
-            w.at.append(logs), w.stop.append(self.stopping(state))
+            return (*self.step(g, p, state), self.stopping(state))
+        p, last, been = self.begin(g)
+        w = Walk([p.clamp(min=1e-9).log()], [])
+        for _ in range(steps):              # only where it stood is kept; the rest of a step is worked out again when it is learned from, or 25 steps would fill a whole GPU
+            new, logs, stop = checkpoint(on, p, last, been, use_reentrant=False) if torch.is_grad_enabled() else on(p, last, been)
+            been, p, last = torch.maximum(been, p), new, p
+            w.at.append(logs), w.stop.append(stop)
+        w.stop.append(self.stopping(self._state(g, p, last, been)))
         return w
 
     # ---- learning and answering
