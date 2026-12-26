@@ -63,7 +63,7 @@ their links, 1,203 words 81 MB. The encoder reads one sentence at a time, so it 
 ## Start here (new agent? read in this order)
 
 1. This file: repo map and setup.
-2. [`RULES_AND_GOALS.md`](RULES_AND_GOALS.md): the goals, the rules and the marks; it comes before all else. [`NAOMI_MODEL.md`](consciousness_transformer/dev/design/NAOMI_MODEL.md) describes the parts, with the mind as it was before 2026-12-26.
+2. [`RULES_AND_GOALS.md`](RULES_AND_GOALS.md): the goals, the rules and the marks; it comes before all else. [`NAOMI_MODEL.md`](consciousness_transformer/dev/design/NAOMI_MODEL.md) describes the parts, with the mind as it was before 2026-12-26. [`MODEL_DESIGN_REVIEW.md`](consciousness_transformer/dev/design/MODEL_DESIGN_REVIEW.md): what published work says about the design.
 3. The top of [`GOALS.md`](GOALS.md) (what it is for, the dials, the status table). The sections below the table describe code that is mostly gone.
 4. The last 200 lines of `consciousness_transformer/RESEARCH_NOTES.md`: what was measured most recently, negatives included.
 5. `consciousness_transformer/runs/ARTIFACTS.md`: which trained files are in use.
