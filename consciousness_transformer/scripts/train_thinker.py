@@ -27,22 +27,24 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 warnings.filterwarnings("ignore")
 
 from naomi.mind import REL_ID, RELATIONS  # noqa: E402
-from naomi.thinker import ASKED, END, MEANT, NAMED, SAID, TOLD, Batch, Space, Thinker  # noqa: E402
+from naomi.thinker import ASKED, END, MEANT, NAMED, STORED, TOLD, Batch, Space, Thinker  # noqa: E402
 from naomi.trees import TAG_ID, TAGS  # noqa: E402
 
 FOLDS = "DESCRIPTION"                           # what only says what a thing is like goes into one point with it
 _READER = None
 
 
-def read(sentence: str):
+def read(text: str) -> list:
+    """[Tree], one a sentence."""
     global _READER
     if _READER is None:
         from naomi.reader import Reader
         torch.set_num_threads(1)
         _READER = Reader()
-    t = _READER.read(sentence).tree
+    from nsm_ct.corpus_text import _split_raw_sentences
+    out = [_READER.read(x).tree for x in _split_raw_sentences(text, "en")]
     _READER._cache.clear()
-    return t
+    return [t for t in out if t is not None]
 
 
 class Numbers:
@@ -52,7 +54,8 @@ class Numbers:
         from naomi.reader import _sense_space
         self.usvs, self.points, self.at, self.names_only = _sense_space(), [{}], {}, [True]
         self.names = json.loads((ROOT / "data" / "names.json").read_text(encoding="utf-8"))["names"]
-        self.trees = {}
+        from naomi.words import GIVEN
+        self.known, self.often = {}, GIVEN.of("en").in_text()
 
     def row(self, key, make) -> int:
         if key not in self.at:
@@ -90,6 +93,24 @@ class Numbers:
             return dict(p)
         return rows[0] if len(rows) == 1 else self.row(tuple(sorted(rows)), make)
 
+    def stored(self, sense: str) -> list:
+        """What the wordnet has stored of a meaning, as statements like any other: [[(point, relation, what it hangs on)]]. "A bee is an insect, an animal, ...";
+        "the opposite of hot is cold". Only what people have a usual word for."""
+        from nltk.corpus import wordnet as wn
+        from naomi.blend import sayable
+        if sense not in self.known:
+            said, s, one = sayable("en").called, wn.synset(sense), (lambda x: self.row((x, ()), lambda: {int(a): float(v) for a, v in zip(*(self.usvs.sparse(x) or ((), ())))}))
+            seen, out = self.often, []
+            usual = (lambda x: x in said and max(seen.get(w, 0) for w, _t, _n in said[x]) > 0)
+            up = [x.name() for x in s.closure(lambda y: y.hypernyms()) if usual(x.name())]
+            if up:
+                out.append([(one("fn.en.is.1"), REL_ID["ROOT"], -1), (one(sense), REL_ID["SUBJECT"], 0), *((one(x), REL_ID["OBJECT"], 0) for x in up)])
+            for x in {a.synset().name() for l in s.lemmas() for a in l.antonyms()}:
+                if usual(x):
+                    out.append([(one("fn.en.is.1"), REL_ID["ROOT"], -1), (one(x), REL_ID["OBJECT"], 0), (one("antonym.n.01"), REL_ID["SUBJECT"], 0), (one(sense), REL_ID["PREPOSITION"], 2)])
+            self.known[sense] = out
+        return self.known[sense]
+
     def talk(self, trees, reply=None) -> dict:
         """``trees``: what was said, the question last."""
         from naomi.tree import walk
@@ -97,16 +118,26 @@ class Numbers:
         from naomi.words import is_open
         who, out = {}, defaultdict(list)
         single = (lambda n: n.kind == KIND_NAME or is_open(n.senses))
-        for t, tree in enumerate(trees):
+        from naomi.memory import usual
+        told, asked = [], [n for n, _d, _p in walk(trees[-1].root) if n.kind != KIND_NAME and n.senses and not is_open(n.senses)]
+        for n in asked:                         # what is stored of the words that are asked about comes to mind
+            best = n.senses[int(np.argmax(usual(n.lemma, tuple(n.senses))))]
+            if best.split(".")[1] in "nas" and not best.startswith("fn."):
+                told += self.stored(best)
+        for t, fact in enumerate(told):
+            first = len(out["row"])
+            for row, rel, up in fact:
+                out["row"].append(row), out["who"].append(-1), out["rel"].append(rel), out["up"].append(first + up if up >= 0 else -1), out["turn"].append(t), out["source"].append(STORED)
+        for t, tree in enumerate(trees, len(told)):
             at = {}
             for n, _d, p in walk(tree.root):
                 at[id(n)] = len(out["row"])
                 out["row"].append(self.point(n))
                 out["who"].append(who.setdefault(n.lemma, len(who)) if single(n) else -1)
                 out["rel"].append(REL_ID.get(n.rel, 0)), out["up"].append(at[id(p)] if p is not None else -1)
-                out["turn"].append(t), out["source"].append(ASKED if t == len(trees) - 1 else TOLD)
+                out["turn"].append(t), out["source"].append(ASKED if tree is trees[-1] else TOLD)
         if reply is not None:
-            line, at = [(reply.root, -1)], 0
+            line, at = [(t.root, -1) for t in reply], 0
             while at < len(line):               # what others hang on comes first
                 n, up = line[at]
                 rows, below = [self.point(n)], []
@@ -138,41 +169,53 @@ def together(talks, n=None, k=None) -> dict:
 
 
 def make_pack(path: str, pairs: int, helpers: int) -> None:
-    from talks import Maker
+    from worlds import Read, Worlds, text_of
     t0, sets = time.time(), {}
-    for name, part, n, seed in (("train", "train", pairs, 1), ("seen", "train", 300, 2), ("new", "new", 300, 3)):
-        m, rng, had = Maker(part), random.Random(seed), set()
-        sets[name] = [m.pair(rng) for _ in range(n)]
-    known = {(*t.said, t.asked) for p in sets["train"] for t in p}
-    sets["seen"] = [p for p in sets["seen"] if not any((*t.said, t.asked) in known for t in p)]
-    todo = sorted({s for ps in sets.values() for p in ps for t in p for s in (*t.said, t.asked, t.reply)})
-    print(f"{ {k: len(v) for k, v in sets.items()} } pairs, {len(todo)} different sentences", flush=True)
+    for name, part, n, seed in (("train", "train", pairs, 1), ("seen", "train", 600, 2), ("new", "new", 1100, 3)):
+        w, rng = Worlds(part), random.Random(seed)
+        sets[name] = [w.pair(rng) for _ in range(n)]
+    full = (lambda t: " ".join(map(text_of, (*t.said, t.asked))))
+    known = {full(t) for p in sets["train"] for t in p}
+    sets["seen"] = [p for p in sets["seen"] if not any(full(t) in known for t in p)]
+    todo = sorted({text_of(Read.shape(s)[0]) for ps in sets.values() for p in ps for t in p for s in (*t.said, t.asked, t.reply)})
+    print(f"{ {k: len(v) for k, v in sets.items()} } pairs, {len(todo)} sentences to read", flush=True)
     kept = Path(path + ".read")                 # what was read once
     trees = pickle.load(gzip.open(kept, "rb")) if kept.exists() else {}
     more = [s for s in todo if s not in trees]
     with Pool(helpers) as pool:
         for k, (s, t) in enumerate(zip(more, pool.imap(read, more, chunksize=50)), 1):
             trees[s] = t
-            if k % 3000 == 0 or k == len(more):
+            if k % 1000 == 0 or k == len(more):
                 with gzip.open(kept, "wb", compresslevel=1) as f:
                     pickle.dump(trees, f, protocol=5)
                 print(f"{k} of {len(more)} read, {time.time() - t0:.0f}s", flush=True)
-    print(f"read in {time.time() - t0:.0f}s", flush=True)
-    num, out = Numbers(), {}
+    num, out, reads = Numbers(), {}, Read(trees)
     for name, ps in sets.items():
-        got = [[num.talk([trees[s] for s in (*t.said, t.asked)], trees[t.reply]) for t in p] for p in ps]
-        out[name] = [(p, g) for p, g in zip(ps, got) if all(g)]
+        out[name] = []
+        for p in ps:
+            got = [num.talk([x for s in (*t.said, t.asked) for x in reads(s)], reads(t.reply)) for t in p]
+            if all(got):
+                out[name].append((p, got))
+    # the points of single words first: only those are ever in view
+    every = [t for v in out.values() for _p, g in v for t in g]
+    single = sorted({r for t in every for r in t["row"]} | {0})
+    order = single + sorted(set(range(len(num.points))) - set(single))
+    new = np.empty(len(order), dtype=np.int64)
+    new[order] = np.arange(len(order))
+    for t in every:
+        for k in ("row", "say_row"):
+            t[k] = new[t[k]].tolist()
     df = np.bincount(num.usvs.sense_axis_idx, minlength=len(num.usvs.axes)).astype(np.float64)
     usual = np.log((len(num.usvs.sense_ids) + 1.0) / (df + 1.0)).astype(np.float32)
     by = defaultdict(list)                      # of about the same length together
     for _p, g in out["train"]:
         for t in g:
-            by[-(-len(t["row"]) // 8) * 8, -(-len(t["say_kind"]) // 4) * 4].append(t)
-    pack = {"train": {k: together(v, *k) for k, v in by.items()}, "points": num.points, "usual": usual, "meant": ~np.array(num.names_only),
-            **{k: {"numbers": together([t for _p, g in out[k] for t in g]), "talks": [t for p, _g in out[k] for t in p]} for k in ("seen", "new")}}
+            by[-(-len(t["row"]) // 12) * 12, -(-len(t["say_kind"]) // 6) * 6].append(t)
+    pack = {"train": {k: together(v, *k) for k, v in by.items()}, "points": [num.points[i] for i in order], "usual": usual, "meant": ~np.array(num.names_only)[order], "single": len(single),
+            **{k: {"numbers": together([t for _p, g in out[k] for t in g]), "talks": [(t.kind, " ".join(map(text_of, t.said)), text_of(t.asked), text_of(t.reply)) for p, _g in out[k] for t in p]} for k in ("seen", "new")}}
     with gzip.open(path, "wb", compresslevel=3) as f:
         pickle.dump(pack, f, protocol=4)
-    print(f"{sum(len(v) for v in by.values())} talks to learn from, {len(num.points)} points, longest {max(k[0] for k in by)} words; {time.time() - t0:.0f}s", flush=True)
+    print(f"{ {k: len(v) for k, v in out.items()} } pairs kept, {len(num.points)} points ({len(single)} single), longest {max(k[0] for k in by)} words; {time.time() - t0:.0f}s", flush=True)
 
 
 def batch(d: dict, ids=slice(None)) -> Batch:
@@ -194,7 +237,7 @@ def score(net, d, space, steps, write=True, size=100):
 def by_kind(r, talks):
     got = defaultdict(list)
     for x, t in zip(r.tolist(), talks):
-        got[t.kind].append(x)
+        got[t[0]].append(x)
     return {k: round(sum(v) / len(v), 2) for k, v in sorted(got.items())}
 
 
@@ -204,6 +247,7 @@ def main():
     ap.add_argument("--out", default="runs/thinker"), ap.add_argument("--minutes", type=float, default=25), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
     ap.add_argument("--width", type=int, default=128), ap.add_argument("--layers", type=int, default=3), ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--think", type=int, default=6, help="while learning it thinks for up to so many steps, a new number each time"), ap.add_argument("--lr", type=float, default=1e-3)
+    ap.add_argument("--own", action="store_true", help="it speaks from what it wrote alone")
     ap.add_argument("--no-write", action="store_true", help="control: it may not write its thoughts down")
     ap.add_argument("--every", type=float, default=2.0, help="minutes between readings"), ap.add_argument("--patience", type=int, default=4)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu"), ap.add_argument("--talk", nargs="*", default=[])
@@ -216,10 +260,10 @@ def main():
     dev, t0 = a.device, time.time()
     with gzip.open(a.pack, "rb") as f:
         pack = pickle.load(f)
-    space = Space.of(pack["points"], pack["usual"], pack["meant"], dev)
+    space = Space.of(pack["points"], pack["usual"], pack["meant"], dev, pack["single"])
     to = (lambda d: {k: torch.from_numpy(v).to(dev) for k, v in d.items()})
     train, tests = {k: to(v) for k, v in pack["train"].items()}, {k: to(pack[k]["numbers"]) for k in ("seen", "new")}
-    net = Thinker(len(pack["usual"]), len(TAGS), a.width, layers=a.layers).to(dev)
+    net = Thinker(len(pack["usual"]), len(TAGS), a.width, layers=a.layers, own=a.own).to(dev)
     met = torch.zeros(len(pack["usual"]), dtype=torch.bool, device=dev)
     for d in train.values():
         for k in ("row", "say_row"):
@@ -302,7 +346,7 @@ def spoken(nodes, net, b, points, usvs, called) -> str:
 
 def talk(path, said):
     net, num = load(path), Numbers()
-    trees = [read(s) for s in said]
+    trees = [t for s in said for t in read(s)]
     from naomi.tree import walk
     t = num.talk(trees)
     df = np.bincount(num.usvs.sense_axis_idx, minlength=len(num.usvs.axes)).astype(np.float64)

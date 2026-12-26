@@ -1,5 +1,5 @@
 # Runs on the rented machine (colab exec -f). Everything it learns from was made beforehand; it stops by itself when it gets no better.
-import os, subprocess, sys
+import json, os, subprocess, sys
 os.chdir("/content")
 if not os.path.exists("N"):
     subprocess.run("git clone -q --depth 1 -b Claude_Redemption https://github.com/wdgonzo/NAOMI-II.git N", shell=True, check=True)
@@ -18,8 +18,9 @@ def run(name, minutes, *more):
     return p.wait()
 
 
-if run("trial", 1, "--every", "0.5"):
+runs = json.loads(os.environ["RUNS"])           # [[name, minutes, more ...]]
+if run("trial", 1, "--every", "0.5", *runs[0][2:]):
     raise SystemExit("THE TRIAL DID NOT TRAIN: nothing else is run")
-for width in (128, 256):
-    run(f"w{width}", float(os.environ.get("MINUTES", "20")), "--width", str(width))
+for name, minutes, *more in runs:
+    run(name, minutes, *more)
 print("ALL DONE")

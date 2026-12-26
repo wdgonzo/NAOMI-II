@@ -1,0 +1,544 @@
+"""Practice conversations of ten kinds, in pairs: one thing is changed, and the right reply changes with it (data/talks/worlds_<lang>.json has every word).
+
+What is taught is what follows from what was told; every participant is drawn at random, so what is likely says nothing. A sentence is a frame and what
+fills it. The encoder reads each frame once for each kind of filler, with stand-ins, and the words are then exchanged in the tree (``Read``): so hundreds of
+words cost no reading, and the trees keep the encoder's faults.
+
+  python scripts/worlds.py --show 2            python scripts/worlds.py --count 3000"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import re
+import sys
+from collections import Counter
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src")]
+
+
+@lru_cache(maxsize=None)
+def data(lang: str = "en") -> dict:
+    return json.loads((ROOT / "data" / "talks" / f"worlds_{lang}.json").read_text(encoding="utf-8"))
+
+
+@dataclass(frozen=True)
+class P:
+    """Somebody."""
+    word: str
+    cat: str                    # she, he: names; fem, mal, people: "the queen"
+    sex: str = ""
+
+
+@dataclass(frozen=True)
+class N:
+    """A thing, a place, a kind, or a word for what something is like."""
+    word: str
+    cat: str
+    like: str = ""              # "red" in "the red ball"
+
+
+@dataclass(frozen=True)
+class S:
+    frame: str
+    fill: Tuple[Tuple[str, object], ...]
+
+
+@dataclass
+class Talk:
+    said: List[S]
+    asked: S
+    reply: S
+    kind: str
+
+
+@lru_cache(maxsize=None)
+def many(w: str, lang: str = "en") -> str:
+    from naomi.decoder import SAYS_ID, paradigms
+    f = paradigms(lang).forms("NOUN", w)
+    k = SAYS_ID["Number=Plur"]
+    best = [(f.says[i][k] > 0.5, f.count[i], x) for i, x in enumerate(f.words)] if f else []
+    return max(best)[2] if best and max(best)[0] else w
+
+
+def text_of(s: S, lang: str = "en") -> str:
+    d, fill = data(lang), dict(s.fill)
+
+    def put(m):
+        v, how = fill[m[1]], m[2] or ""
+        if isinstance(v, P):
+            if how in ("s", "o"):
+                return d["pronouns"][v.sex][how == "o"]
+            return v.word if v.cat in d["pronouns"] else f"{d['spelling']['the']} {v.word}"
+        if isinstance(v, N):
+            w = " ".join(x for x in (v.like, many(v.word, lang) if how == "s" else v.word) if x)
+            if how in ("a", "A"):
+                a = d["spelling"]["a"][w[0] in d["spelling"]["an"]]
+                return f"{a.capitalize() if how == 'A' else a} {w}"
+            return w
+        return v
+    t = re.sub(r"\{(\w)(?:\.(\w))?\}", put, s.frame)
+    return re.sub(r"(^|[.!?] )(\w)", lambda m: m[1] + m[2].upper(), t)
+
+
+class Read:
+    """S -> Tree. ``frames``: what has to be read by the encoder, once."""
+
+    def __init__(self, trees: Dict[str, object], lang: str = "en"):
+        self.trees, self.lang = trees, lang
+
+    @staticmethod
+    def shape(s: S, lang: str = "en") -> Tuple[S, Dict[str, tuple]]:
+        """(the sentence with stand-ins, {word that stands in: (the word itself, how it stands there)})"""
+        stand, met, fill, swap = data(lang)["stand"], Counter(), {}, {}
+        for slot, v in s.fill:
+            used = re.findall(r"\{%s(?:\.(\w))?\}" % slot, s.frame)
+            if not used:
+                continue
+            if isinstance(v, (P, N)):
+                c = stand[v.cat][met[v.cat]]
+                met[v.cat] += 1
+                if isinstance(v, P):
+                    fill[slot] = P(c, v.cat, v.sex)
+                else:
+                    a = ""
+                    if v.like:
+                        a = stand["adj"][met["adj"]]
+                        met["adj"] += 1
+                        swap[a] = v.like
+                    fill[slot] = N(c, v.cat, a)
+                    if "s" in used:
+                        swap[many(c, lang)] = many(v.word, lang)
+                swap[c.lower()] = v.word.lower()
+            else:
+                fill[slot] = v
+        return S(s.frame, tuple(sorted(fill.items()))), swap
+
+    def __call__(self, s: S) -> list:
+        """[Tree], one for each sentence of the frame."""
+        from naomi.reader import make_node
+        from naomi.tree import copy_tree, walk
+        shape, swap = self.shape(s, self.lang)
+        out = []
+        for t in self.trees[text_of(shape, self.lang)]:
+            t = copy_tree(t)
+            for n, _d, _p in walk(t.root):
+                if n.implied is None and n.token in swap:
+                    m = make_node(n.rel, swap[n.token], n.token_index, n.pos, None, list(n.subtypes), self.lang, strict_pos=True)
+                    n.token, n.lemma, n.senses, n.kind, n.form, n.also = m.token, m.lemma, m.senses, m.kind, {**m.form, **{d: v for d, v in n.form.items() if n.helpers and d not in m.form}}, []
+            out.append(t)
+        return out
+
+
+class Worlds:
+    """``part``: "train", or "new" for the quarter of the words that training never shows."""
+
+    def __init__(self, part: str = "train", lang: str = "en"):
+        d = data(lang)
+        self.d, self.lang = d, lang
+
+        def cut(x):
+            if isinstance(x, dict):
+                return {k: cut(v) for k, v in x.items()}
+            new = x[3::4] or x
+            return new if part == "new" else [y for i, y in enumerate(x) if i % 4 != 3]
+        self.w = cut({k: v for k, v in d["words"].items() if k not in ("number", "day", "color", "more", "verb", "doing", "job")})
+        self.w.update({k: d["words"][k] for k in ("number", "day", "color", "more", "verb", "doing", "job")})
+        self.groups = [getattr(self, g) for g in ("told", "elsewhere", "pronouns", "time", "change", "two_facts", "nobody_said", "meaning", "known", "talk", "story")]
+
+    # ---- drawing: nothing twice in one pair
+    def start(self, rng):
+        self.r, self.used, self.chosen = rng, set(), {}
+
+    def one(self, xs, key=str):
+        for _ in range(500):
+            x = self.r.choice(xs)
+            if key(x) not in self.used:
+                self.used.add(key(x))
+                return x
+        raise RuntimeError("out of words")
+
+    def who(self, sex="", plain=0.3) -> P:
+        sex = sex or self.r.choice(("she", "he"))
+        cat = sex if self.r.random() > plain else {"she": "fem", "he": "mal"}[sex]
+        return P(self.one(self.w[cat]), cat, sex)
+
+    def thing(self, like=0.3) -> N:
+        return N(self.one(self.w["things"] + self.w["animals"]), "thing", self.one(self.w["adj"]) if self.r.random() < like else "")
+
+    def place(self, like=0.0) -> N:
+        return N(self.one(self.w["places"]), "place", self.one(self.w["adj"]) if self.r.random() < like else "")
+
+    def state(self) -> N:
+        return N(self.one(self.w["state"]), "state")
+
+    def kind(self) -> Tuple[N, N]:
+        """(a kind, one of it)"""
+        k = self.one(list(self.w["kinds"]))
+        return N(k, "kind"), N(self.one(self.w["kinds"][k]), "kind")
+
+    def _say(self, where, key, fill) -> S:
+        frames = self.d[where][key]
+        k = self.chosen.setdefault((where, key), self.r.randrange(len(frames)))         # said the same way in both of a pair
+        return S(frames[k], tuple(sorted(fill.items())))
+
+    def s(self, key, **f):
+        return self._say("said", key, f)
+
+    def q(self, key, **f):
+        return self._say("asked", key, f)
+
+    def a(self, key, **f):
+        return self._say("reply", key, f)
+
+    # ---- the ten kinds; each gives two (said, asked, reply)
+    def told(self):
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B, x, y = self.who(), self.who(), self.thing(), self.thing()
+        v, u, w = self.one(self.w["verb"], lambda t: t[0])
+        f, turn = dict(v=v, u=u, w=w), r.randrange(9)
+        if turn == 0:
+            i, j = self.one(self.w["adj"]), self.one(self.w["adj"])
+            p, z = N(x.word, "thing", i), N(x.word, "thing", j)
+            return [([s("hasa", A=c, x=p), s("hasa", A=d, x=z)], q("whohas", x=p), a("has", A=c, x=p)) for c, d in ((A, B), (B, A))]
+        if turn == 1:
+            how = r.choice(("act", "pas"))
+            return [([s(how, A=c, x=x, **f)], q("whodid", x=x, **f), a("did", A=c, x=x, **f)) for c in (A, B)]
+        if turn == 2:
+            how = r.choice(("act", "pas"))
+            return [([s(how, A=A, x=z, **f)], q("whatdid", A=A, **f), a("sdid", A=A, x=z, **f)) for z in (x, y)]
+        if turn == 3:
+            return [([s("notact", A=A, x=x, **f)], q("did", A=A, x=x, **f), a("no did", A=A, x=x, **f)), ([s("act", A=A, x=x, **f)], q("did", A=A, x=x, **f), a("yes did", A=A, x=x, **f))]
+        if turn == 4:
+            how = r.choice(("to", "topas"))
+            if r.random() < 0.5:
+                return [([s(how, A=c, B=d, **f)], q("whowas", **f), a("was", B=d, **f)) for c, d in ((A, B), (B, A))]
+            C = self.who()
+            return [([s(how, A=c, B=C, **f)], q("whoto", B=C, **f), a("to", A=c, B=C, **f)) for c in (A, B)]
+        if turn == 5:
+            p, (n, _), (m, _) = self.place(), *r.sample(self.w["number"][1:], 2)
+            return [([s("count", n=c, x=x, p=p)], q("howmany", x=x, p=p), a("count", n=c, x=x)) for c in (n, m)]
+        if turn == 6:
+            g, e = self.one(self.w["doing"], lambda t: t[0])
+            two = [("whylose", "lost", dict(x=x)), ("whyfind", "found", dict(x=x)), ("whyis", "wasj", dict(j=self.state())), ("whylose", "lost", dict(x=y)), ("whyis", "wasj", dict(j=self.state()))]
+            return [([s(k, A=A, d=g, **more)], q("why", A=A, e=e), a(b, A=A, **more)) for k, b, more in r.sample(two, 2)]
+        if turn == 7:
+            return [([s("nobody", x=x, **f)], q("did", A=A, x=x, **f), a("no nobody", x=x, **f)), ([s("everybody", x=x, **f)], q("did", A=A, x=x, **f), a("yes all", x=x, **f))]
+        v2 = self.one(self.w["verb"], lambda t: t[0])
+        g = dict(v=v2[0], u=v2[1], w=v2[2])
+        return [([s("act", A=c, x=x, **f), S(self.d["said"]["act"][0], tuple(sorted(dict(A=d, x=y, **g).items())))], q("whatdid", A=c, **f), a("sdid", A=c, x=x, **f)) if c is A else
+                ([s("act", A=c, x=x, **f), S(self.d["said"]["act"][0], tuple(sorted(dict(A=d, x=x, **f).items())))][:1] + [s("act", A=d, x=y, **f)], q("whatdid", A=A, **f), a("sdid", A=A, x=y, **f)) for c, d in ((A, B), (B, A))]
+
+    def elsewhere(self):
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, x, y, p, z = self.who(), self.thing(), self.thing(), self.place(0.2), self.place(0.2)
+        turn = r.randrange(7)
+        if turn < 2:
+            how = r.choice(("in", "go"))
+            return [([s(how, A=A, p=c)], q("in", A=A, p=p), a("yes in" if c is p else "no in", A=A, p=c)) for c in (z, p)]
+        if turn == 2:
+            return [([s("live", A=A, p=c)], q("live", A=A, p=p), a("yes live" if c is p else "no live", A=A, p=c)) for c in (z, p)]
+        if turn == 3:
+            i, j = r.sample(self.d["where"], 2)
+            return [([s("xat", x=x, r=c, y=y)], q("xat", x=x, r=i, y=y), a("yes xat" if c is i else "no xat", x=x, r=c, y=y)) for c in (j, i)]
+        if turn == 4:
+            i, j = (N(c, "adj") for c in r.sample(self.w["color"], 2))
+            x = N(x.word, "thing")
+            return [([s("color", x=x, c=c)], q("color", x=x, c=i), a("yes xis" if c is i else "no xis", x=x, j=c)) for c in (j, i)]
+        if turn == 5:
+            e, (i, j) = r.choice(self.d["events"]), r.sample(self.w["day"], 2)
+            return [([s("event", e=e, D=c)], q("event", e=e, D=i), a("yes event" if c is i else "no event", e=e, D=c)) for c in (j, i)]
+        i, j = self.opposite()
+        x = N(x.word, "thing")
+        return [([s("xis", x=x, j=c)], q("xis", x=x, j=i), a("yes xis" if c is i else "no xis", x=x, j=c)) for c in (j, i)]
+
+    def opposite(self):
+        pair = list(self.one(self.w["opposite"], lambda t: t[0]))
+        self.r.shuffle(pair)
+        return tuple(N(w, "state") for w in pair)
+
+    def pronouns(self):
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A = self.who()
+        B, x, y, p, z = self.who("he" if A.sex == "she" else "she"), self.thing(), self.thing(), self.place(), self.place()
+        pro, turn = (lambda t: S(t.frame.replace("{A}", "{A.s}"), t.fill)), r.randrange(9)
+        if turn == 0:
+            return [([s("in", A=A, p=c)], pro(q("in", A=A, p=p)), a("yes in" if c is p else "no in", A=A, p=c)) for c in (p, z)]
+        if turn == 1:
+            return [([s("in" if r.random() < 0 else "go", A=A, p=c)], pro(q("where", A=A)), a("in", A=A, p=c)) for c in (p, z)]
+        if turn == 2:
+            v, u, w = self.one(self.w["verb"], lambda t: t[0])
+            f = dict(v=v, u=u, w=w)
+            return [([s("act", A=A, x=c, **f)], pro(q("whatdid", A=A, **f)), a("sdid", A=A, x=c, **f)) for c in (x, y)]
+        if turn == 3:
+            C = self.who(B.sex)
+            return [([s("find", A=A, x=x), pro(s("give", A=A, B=c, x=x))], q("whohas", x=x), a("has", A=c, x=x)) for c in (B, C)]
+        if turn == 4:
+            j, how = self.state(), r.choice(("calls", "meets"))
+            return [([s(how, A=A, B=B, C=c, j=j)], q("whowasj", j=j), a("nwasj", A=c, j=j)) for c in (A, B)]
+        if turn == 5:
+            return [([s("hasa", A=A, x=c)], pro(q("hasa", A=A, x=x)), a("yes hasa", A=A, x=x) if c is x else a("? hasa", A=A, y=c)) for c in (x, y)]
+        if turn == 6:
+            return [([s("hasa", A=A, x=c)], pro(q("whathas", A=A)), a("hasa", A=A, x=c)) for c in (x, y)]
+        if turn == 7:
+            C, j = self.who(A.sex), self.state()
+            return [([s("both", A=A, B=B, p=p, j=j)], q("wasj", A=B, j=j), a("yes were", j=j)), ([s("go", A=A, p=p), pro(s("was", A=A, j=j)), s("go", A=B, p=z)], q("wasj", A=B, j=j), a("? j", A=A, j=j))]
+        C = self.who(A.sex)
+        return [([s("in", A=A, p=p), s("in", A=C, p=z)], pro(q("where", A=A)), a("that", A=A, B=C)), ([s("in", A=A, p=p), s("in", A=B, p=z)], pro(q("where", A=A)), a("in", A=A, p=p))]
+
+    def time(self):
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B, x, y = self.who(), self.who(), self.thing(), self.thing()
+        d, e = self.one(self.w["doing"], lambda t: t[0])
+        turn = r.randrange(8)
+
+        def order(first, then):                 # said either way round
+            return s("bef", A=first, B=then, d=d) if way else s("aft", A=then, B=first, d=d)
+        way = r.random() < 0.5
+        if turn < 3:
+            how = r.choice(("didbef", "didaft"))
+            return [([order(f, t)], q(how, A=A, B=B, e=e), a("yes bef" if (f is A) == (how == "didbef") else "no bef", A=f, B=t, d=d)) for f, t in ((A, B), (B, A))]
+        if turn == 3:
+            how = r.choice(("first", "last"))
+            return [([order(f, t)], q(how, d=d), a(how, A=f if how == "first" else t, d=d)) for f, t in ((A, B), (B, A))]
+        if turn == 4:
+            v, w = self.one(self.w["verb"], lambda t: t[0]), self.one(self.w["verb"], lambda t: t[0])
+            how = r.choice(("lastdid", "firstdid"))
+            out = []
+            for (g, m), (h, n) in (((v, x), (w, y)), ((w, y), (v, x))):
+                k, z = (h, n) if how == "lastdid" else (g, m)
+                out.append(([s("act", A=A, x=m, v=g[0]), s("thenact", A=A, x=n, v=h[0])], q(how, A=A), a("sdid", A=A, x=z, v=k[0])))
+            return out
+        if turn == 5:
+            i, j = (N(c, "people") for c in r.sample(self.w["job"], 2))
+            return [([s("wasjob", A=A, k=c, l=g)], q("job", A=A), a("job", A=A, k=g)) for c, g in ((i, j), (j, i))]
+        if turn == 6:
+            return [([s("will", A=A, B=B)], q("visited", A=A, B=B), a("no visited", A=A, B=B)), ([s("did_", A=A, B=B)], q("visited", A=A, B=B), a("yes visited", A=A, B=B))]
+        C, how = self.who(), r.choice(("first", "last"))
+        return [([order(f, t), order(t, C)] if way else [order(t, C), order(f, t)], q(how, d=d), a(how, A=f if how == "first" else C, d=d)) if how == "first" else
+                ([order(C, f), order(f, t)], q(how, d=d), a(how, A=t, d=d)) for f, t in ((A, B), (B, A))]
+
+    def change(self):
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A = self.who()
+        B, C, x, y, p, z = self.who(), self.who(), self.thing(), self.thing(), self.place(), self.place()
+        turn = r.randrange(9)
+        if turn < 2:
+            how = r.choice(("where", "in"))
+            out = []
+            for c, g in ((p, z), (z, p)):
+                out.append(([s("in" if turn else "go", A=A, p=c), s("then", A=A, p=g)], q("where", A=A) if how == "where" else q("in", A=A, p=p), a("in", A=A, p=g) if how == "where" else a("yes in" if g is p else "no in", A=A, p=g)))
+            return out
+        if turn == 2:
+            return [([s("give", A=A, B=c, x=x), S(self.d["said"]["give"][0], tuple(sorted(dict(A=c, B=g, x=x).items())))], q("whohas", x=x), a("has", A=g, x=x)) for c, g in ((B, C), (C, B))]
+        if turn == 3:
+            k = S(self.d["said"]["lose"][0].replace("{A}", "{A.s}"), (("A", A), ("x", x)))
+            g = S(self.d["said"]["find"][0].replace("{A}", "{A.s}"), (("A", A), ("x", x)))
+            return [([s("has", A=A, x=x), k], q("has", A=A, x=x), a("no lost", A=A, x=x)), ([s("lose", A=A, x=x), g], q("has", A=A, x=x), a("yes has", A=A, x=x))]
+        if turn == 4:
+            m = r.choice([m for m in self.d["make"] if m[3]])
+            i, j, x = N(m[0], "state"), N(m[1], "state"), N(x.word, "thing")
+            ask = r.choice((i, j))
+            return [([s("xwas", x=x, j=was), s("make", A=A, m=done, x=x)], q("xis", x=x, j=ask), a("yes xis" if now is ask else "no xis", x=x, j=now)) for was, done, now in ((i, m[2], j), (j, m[3], i))]
+        if turn == 5:
+            i, j = (N(c, "adj") for c in r.sample(self.w["color"], 2))
+            x = N(x.word, "thing")
+            return [([s("wascolor", x=x, c=c), s("paint", A=A, x=x, c=g)], q("whatcolor", x=x), a("xis", x=x, j=g)) for c, g in ((i, j), (j, i))]
+        if turn == 6:
+            i, j = self.state(), self.state()
+            return [([s("wasthen", A=A, j=c), s("isnow", A=A, j=g)], q("is", A=A, j=i), a("yes is" if g is i else "no is", A=A, j=g)) for c, g in ((i, j), (j, i))]
+        if turn == 7:
+            return [([s("put", A=A, x=x, y=y), s("takes", A=A, y=y, p=c)], q("wherex", x=x), a("xinp", x=x, p=c)) for c in (p, z)]
+        return [([s("find", A=A, x=x), S(self.d["said"]["give"][0].replace("{A}", "{A.s}"), tuple(sorted(dict(A=A, B=B, x=x).items())))], q("has", A=A, x=x), a("no has", B=B, x=x)), ([s("find", A=A, x=x), S(self.d["said"]["give"][0].replace("{A}", "{A.s}"), tuple(sorted(dict(A=A, B=B, x=y).items())))], q("has", A=A, x=x), a("yes has", A=A, x=x))]
+
+    def two_facts(self):
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B, C, x, y, p, z = self.who(), self.who(), self.who(), self.thing(), self.thing(), self.place(), self.place()
+        turn = r.randrange(10)
+        k = N(self.one(self.w["made_up"]), "made") if r.random() < 0.4 else N(self.one(self.w["people"]), "people")
+        if turn < 3:
+            j, l = self.state(), N(self.one(self.w["people"]), "people")
+            two = r.sample([("every", k, a("yes is", A=A, j=j)), ("no", k, a("no isnot", A=A, j=j)), ("some", k, a("? all", k=k, j=j)), ("every", l, a("?"))], 2)
+            return [(self.mixed([s(how, k=g, j=j), s("isa", A=A, k=k)]), q("is", A=A, j=j), out) for how, g, out in two]
+        if turn == 3:
+            i, j = self.state(), self.state()
+            return [([s("ifj", A=A, j=j, i=i), s("is", A=A, j=j)], q("is", A=A, j=i), a("yes is", A=A, j=i)), ([s("ifj", A=A, j=j, i=i), s("isnot", A=A, j=j)], q("is", A=A, j=i), a("?"))]
+        if turn == 4:
+            return [(self.mixed([s("xin", x=x, y=y), s("yin", y=y, p=c)]), q("xin", x=x, p=p), a("yes xinp" if c is p else "no xinp", x=x, p=c)) for c in (p, z)]
+        if turn == 5:
+            c = r.choice(self.w["more"])
+            return [(self.mixed([s("more", A=f, B=B, c=c), S(self.d["said"]["more"][0], tuple(sorted(dict(A=B, B=t, c=c).items())))]), q("more", A=A, B=C, c=c), a("yes more" if f is A else "no more", A=f, B=t, c=c)) for f, t in ((A, C), (C, A))]
+        if turn == 6:
+            return [(self.mixed([s("only", k=k, p=p), s(how, A=A, k=k)]), q("enter", A=A, p=p), a(b, A=A, k=k)) for how, b in (("isa", "yes enter"), ("nota", "no enter"))]
+        if turn == 7:
+            v, u, w = self.one(self.w["verb"], lambda t: t[0])
+            f = dict(v=v, u=u, w=w)
+            return [([s("either", A=A, B=B, x=x, **f), s("notact", A=c, x=x, **f)], q("whodid", x=x, **f), a("did", A=g, x=x, **f)) for c, g in ((A, B), (B, A))]
+        if turn == 8:
+            return [(self.mixed([s("goes", A=A, B=B), S(self.d["said"]["go"][0], tuple(sorted(dict(A=B, p=c).items())))]), q("wherego", A=A), a("went", A=A, p=c)) for c in (p, z)]
+        A, B = self.who("he", 0), self.who("she", 0)
+        C = self.who("", 0)
+        return [(self.mixed([s(how, A=A, B=B), s("mother", B=B, C=C)]), q("kin", A=A, C=C), a(b, A=A, C=C)) for how, b in (("father", "grandfather"), ("brother", "uncle"))]
+
+    def mixed(self, xs):
+        """Either may be told first; the same way in both of a pair."""
+        return xs[::-1] if self.chosen.setdefault("turned", self.r.random() < 0.4) else xs
+
+    def nobody_said(self):
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B, x, y, p = self.who(), self.who(), self.thing(), self.thing(), self.place()
+        v, u, w = self.one(self.w["verb"], lambda t: t[0])
+        f, turn = dict(v=v, u=u, w=w), r.randrange(8)
+        if turn < 2:                            # a fruit is not said to be a pear
+            k, m = self.kind()
+            return [([s("acta", A=A, x=k, **f)], q("dida", A=A, x=m, **f), a("? does", A=A, y=k, **f)), ([s("acta", A=A, x=m, **f)], q("dida", A=A, x=m, **f), a("yes acta", A=A, x=m, **f))]
+        if turn == 2:
+            k, m = self.kind()
+            return [([s("hasa", A=A, x=k)], q("hasa", A=A, x=m), a("? hasa", A=A, y=k)), ([s("hasa", A=A, x=m)], q("hasa", A=A, x=m), a("yes hasa", A=A, x=m))]
+        if turn == 3:
+            return [([s("act", A=A, x=x, **f)], q("whodid", x=y, **f), a("? who", x=y, **f)), ([s("act", A=A, x=x, **f), S(self.d["said"]["act"][0], tuple(sorted(dict(A=B, x=y, **f).items())))], q("whodid", x=y, **f), a("did", A=B, x=y, **f))]
+        if turn == 4:
+            return [([s("says", A=A, B=B, x=x, **f)], q("did", A=A, x=x, **f), a("? says", B=B)), ([s("act", A=A, x=x, **f)], q("did", A=A, x=x, **f), a("yes did", A=A, x=x, **f))]
+        if turn == 5:
+            return [([s("maybein", A=A, p=p)], q("in", A=A, p=p), a("? maybe", A=A, p=p)), ([s("in", A=A, p=p)], q("in", A=A, p=p), a("yes in", A=A, p=p))]
+        if turn == 6:
+            return [([s("somebody", x=x, **f)], q("whodid", x=x, **f), a("? some", x=x, **f)), ([s("act", A=A, x=x, **f)], q("whodid", x=x, **f), a("did", A=A, x=x, **f))]
+        d, e = self.one(self.w["doing"], lambda t: t[0])
+        j = self.state()
+        return [([s("did", A=A, d=d)], q("why", A=A, e=e), a("?")), ([s("whyis", A=A, d=d, j=j)], q("why", A=A, e=e), a("wasj", A=A, j=j))]
+
+    def meaning(self):
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B, x = self.who(), self.who(), self.thing(0)
+        v, u, w = self.one(self.w["verb"], lambda t: t[0])
+        f, turn = dict(v=v, u=u, w=w), r.randrange(6)
+        if turn < 2:                            # a puppy is a dog, and no vegetable
+            k, m = self.kind()
+            _l, n = self.kind()
+            return [([s("acta", A=A, x=c, **f)], q("dida", A=A, x=k, **f), a("yes acta", A=A, x=c, **f) if c is m else a("? does", A=A, y=c, **f)) for c in (m, n)]
+        if turn == 2:                           # the same in another word
+            i, j = (N(c, "kind") for c in r.sample(self.one(self.w["same"], lambda t: t[0]), 2))
+            return [([s("act", A=A, x=c, **f)], q("did", A=A, x=j, **f), a("yes did", A=A, x=j, **f) if c is i else a("? does", A=A, y=c, **f)) for c in (i, N(x.word, "kind"))]
+        i, j = self.opposite()
+        if turn < 5:
+            ask = r.choice((i, j))
+            return [([s("xis", x=x, j=c)], q("xis", x=x, j=ask), a("yes xis" if c is ask else "no xis", x=x, j=c)) for c in (i, j)]
+        p, z = N(x.word, "thing", i.word), N(x.word, "thing", j.word)
+        return [([s("hasa", A=c, x=p), s("hasa", A=d, x=z)], q("whohas", x=p), a("has", A=c, x=p)) for c, d in ((A, B), (B, A))]
+
+    def known(self):
+        s, q, a, r = self.s, self.q, self.a, self.r
+        k, m = self.kind()
+        l, n = self.kind()
+        turn = r.randrange(5)
+        if turn < 3:
+            return [([], q("isbeing", x=m, k=c), a("yes being" if c is k else "no being", x=m, k=k)) for c in (k, l)]
+        if turn == 3:
+            return [([], q("whatis", x=c), a("being", x=c, k=g)) for c, g in ((m, k), (n, l))]
+        i, j = self.opposite()
+        g, h = self.opposite()
+        return [([], q("opp", j=c), a("opp", j=c, i=o)) for c, o in ((i, j), (g, h))]
+
+    def talk(self):
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A = self.who()
+        B, x, y, p, z = self.who(A.sex), self.thing(), self.thing(), self.place(), self.place()
+        turn = r.randrange(9)
+        if turn == 0:
+            return [([], s("hello"), a("hello")), ([], s("bye"), a("bye"))]
+        if turn < 3:
+            A, B = self.who("", 0), self.who("", 0)
+            more = [s("ilike", x=x)] if r.random() < 0.5 else []
+            if turn == 1:
+                return [([s("myname", A=c), *more], q("myname"), a("name", A=c)) for c in (A, B)]
+            return [([s("ilike", x=x)], q("myname"), a("? name")), ([s("myname", A=A), s("ilike", x=x)], q("myname"), a("name", A=A))]
+        if turn == 3:
+            return [([s("left", A=A)], q("wholeft"), a("whom")), ([s("leftn", A=A)], q("wholeft"), a("left", A=A))]
+        if turn == 4:
+            j = self.state()
+            return [([s("tells", A=A, p=c, j=j)], q("about", A=A), a("about", A=A, p=c, j=j)) for c in (p, z)]
+        if turn == 5:
+            return [([s("has", A=A, x=c), s("sorry", A=A, x=g)], q("whathas", A=A), a("hasthe", A=A, x=g)) for c, g in ((x, y), (y, x))]
+        if turn == 6:
+            w = N(self.one(self.w["made_up"]), "made")
+            return [([s("wordis", z=w, x=c), s("built", A=A, z=w)], q("bought", A=A), a("bought", A=A, x=c)) for c in (x, y)]
+        if turn == 7:
+            return [([s("in", A=A, p=c), q("in", A=A, p=g)], q("know"), a("told in", A=A, p=c)) for c, g in ((p, z), (z, p))]
+        k, l = self.state(), self.state()
+        return [([s("in", A=A, p=p), s("in", A=B, p=z)], S(self.d["asked"]["is"][0].replace("{A}", "{A.s}"), (("A", A), ("j", k))), a("that", A=A, B=B)), ([s("in", A=A, p=p)], S(self.d["asked"]["is"][0].replace("{A}", "{A.s}"), (("A", A), ("j", k))), a("?"))]
+
+    def story(self):
+        """Several people and things over a while; what counts is what happened last."""
+        from talks import happens, holds
+        r = self.r
+        who, things, places = [self.who() for _ in range(3)], [self.thing(0.2) for _ in range(2)], [self.place() for _ in range(3)]
+        ev, long = [], r.randint(3, 8)
+        while len(ev) < long:
+            k, A = r.choice(("go", "go", "find", "give", "lose")), r.choice(who)
+            e = k, A, r.choice([w for w in who if w != A]) if k == "give" else None, None if k == "go" else r.choice(things), r.choice(places) if k == "go" else None
+            if holds([*ev, e]):
+                ev.append(e)
+        for _ in range(200):
+            i, how, A, x = r.randrange(long), r.choice(("where", "whohas")), r.choice(who), r.choice(things)
+            k, c, b, y, p = ev[i]
+            other = [*ev]
+            other[i] = (k, c, b, y, r.choice(places)) if p else r.choice(((k, r.choice(who), b, y, p), (k, c, b, r.choice(things), p), ("find", c, None, y, None)))
+            if other[i] == ev[i] or other[i][1] == other[i][2] or not holds(other):
+                continue
+            out = []
+            for e in (ev, other):
+                at, has, _l, _b = happens(e)
+                said = [self.s(k, A=c, B=b, x=y) if k == "give" else self.s(k, A=c, p=p) if k == "go" else self.s(k, A=c, x=y) for k, c, b, y, p in e]
+                out.append((said, self.q("where", A=A), self.a("in", A=A, p=at[A]) if A in at else self.a("? where", A=A)) if how == "where" else
+                           (said, self.q("whohas", x=x), self.a("has", A=has[x], x=x) if has.get(x) else self.a("? whohas", x=x)))
+            if out[0][2] != out[1][2]:
+                return out
+        raise RuntimeError("nothing changes")
+
+    # ---- a pair, with things beside the point around it
+    def pair(self, rng: random.Random) -> Tuple[Talk, Talk]:
+        while True:
+            self.start(rng)
+            g = rng.choice(self.groups)
+            try:
+                two = g()
+                beside = []
+                for _ in range(rng.choice((0, 0, 0, 1, 1, 2)) if g.__name__ not in ("known", "talk", "story") else 0):
+                    x, y = self.thing(0.2), self.thing(0)
+                    beside.append(rng.choice((self.s("xat", x=x, r=rng.choice(self.d["where"]), y=y), self.s("yin", y=x, p=self.place()), self.s("xis", x=y, j=self.opposite()[0]))))
+            except RuntimeError:
+                continue
+            k = rng.randint(0, len(beside))
+            out = tuple(Talk([*beside[:k], *said, *beside[k:]], asked, reply, g.__name__) for said, asked, reply in two)
+            if text_of(out[0].reply) != text_of(out[1].reply):
+                return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--show", type=int, default=0), ap.add_argument("--count", type=int, default=0), ap.add_argument("--part", default="train")
+    a = ap.parse_args()
+    w, rng = Worlds(a.part), random.Random(1)
+    for g in w.groups if a.show else ():
+        print("##", g.__name__)
+        for _ in range(a.show):
+            w.start(rng)
+            for said, asked, reply in g():
+                print("  ", " ".join(map(text_of, said)), "|", text_of(asked), "->", text_of(reply))
+    if a.count:
+        frames, kinds, said = set(), Counter(), set()
+        for _ in range(a.count):
+            for t in w.pair(rng):
+                kinds[t.kind] += 1
+                said.add(" ".join(map(text_of, (*t.said, t.asked))))
+                frames |= {text_of(Read.shape(s)[0]) for s in (*t.said, t.asked, t.reply)}
+        print(dict(kinds), "different talks", len(said), "of", 2 * a.count, "; sentences to read:", len(frames))
+
+
+if __name__ == "__main__":
+    main()

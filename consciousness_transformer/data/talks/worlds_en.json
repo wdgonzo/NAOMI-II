@@ -1,0 +1,2495 @@
+{
+"_doc": "Practice worlds (scripts/worlds.py): all words, sentences, questions and replies, by what they are for. Training material, never part of the model. {A}: somebody by name or as 'the queen'; .s she/he, .a with a/an, .s of a thing: many. Every fourth word of a list is kept back for testing. No conversation of the fixed test is in here.",
+"stand": {
+"she": [
+"Anna",
+"Maria",
+"Emma"
+],
+"he": [
+"Peter",
+"David",
+"Karl"
+],
+"fem": [
+"queen",
+"witch",
+"nun"
+],
+"mal": [
+"king",
+"monk",
+"prince"
+],
+"people": [
+"doctor",
+"baker",
+"judge"
+],
+"thing": [
+"lamp",
+"ring",
+"box"
+],
+"place": [
+"garden",
+"barn",
+"tower"
+],
+"adj": [
+"red",
+"old",
+"small"
+],
+"state": [
+"sad",
+"happy",
+"angry"
+],
+"kind": [
+"horse",
+"apple",
+"truck"
+],
+"made": [
+"glorb",
+"fleem",
+"snorp"
+]
+},
+"pronouns": {
+"she": [
+"she",
+"her"
+],
+"he": [
+"he",
+"him"
+]
+},
+"spelling": {
+"an": "aeiou",
+"a": [
+"a",
+"an"
+],
+"the": "the"
+},
+"make": [
+[
+"open",
+"closed",
+"closed",
+"opened"
+],
+[
+"full",
+"empty",
+"emptied",
+"filled"
+],
+[
+"dirty",
+"clean",
+"cleaned",
+null
+],
+[
+"wet",
+"dry",
+"dried",
+null
+],
+[
+"whole",
+"broken",
+"broke",
+"repaired"
+]
+],
+"where": [
+"in",
+"on",
+"under",
+"behind",
+"near",
+"above",
+"beside"
+],
+"events": [
+"party",
+"meeting",
+"wedding",
+"concert",
+"race",
+"dinner",
+"lesson",
+"match"
+],
+"words": {
+"she": [
+"Anna",
+"Greta",
+"Irene",
+"Laura",
+"Nora",
+"Paula",
+"Sonia",
+"Marta",
+"Mary",
+"Emma",
+"Emily",
+"Sarah",
+"Julia",
+"Maria",
+"Lucy",
+"Kate",
+"Alice",
+"Helen",
+"Susan",
+"Linda",
+"Eva",
+"Rosa",
+"Sofia",
+"Carol",
+"Diana",
+"Ellen",
+"Fiona",
+"Gloria",
+"Hannah",
+"Ingrid",
+"Jane",
+"Karen",
+"Lena",
+"Megan",
+"Naomi",
+"Olga",
+"Petra",
+"Rachel",
+"Sally",
+"Tina",
+"Vera",
+"Wendy",
+"Yvonne",
+"Zoe",
+"Amy",
+"Bella",
+"Chloe",
+"Daisy",
+"Edith",
+"Frieda",
+"Grace",
+"Hilda",
+"Isabel",
+"Joan",
+"Lisa",
+"Molly",
+"Nancy",
+"Olivia",
+"Pamela",
+"Rebecca",
+"Stella",
+"Teresa",
+"Ursula",
+"Victoria",
+"Agnes",
+"Bridget",
+"Cora",
+"Dora"
+],
+"he": [
+"Boris",
+"David",
+"Jonas",
+"Karl",
+"Martin",
+"Oscar",
+"Robert",
+"Viktor",
+"Tom",
+"John",
+"Paul",
+"James",
+"George",
+"William",
+"Henry",
+"Thomas",
+"Jack",
+"Ben",
+"Sam",
+"Max",
+"Adam",
+"Simon",
+"Daniel",
+"Michael",
+"Albert",
+"Bruno",
+"Carl",
+"Dennis",
+"Edward",
+"Frank",
+"Gustav",
+"Harold",
+"Igor",
+"Jacob",
+"Kevin",
+"Louis",
+"Marco",
+"Nathan",
+"Otto",
+"Peter",
+"Ralph",
+"Stefan",
+"Tim",
+"Victor",
+"Walter",
+"Alan",
+"Brian",
+"Charles",
+"Donald",
+"Eric",
+"Fred",
+"Gerald",
+"Howard",
+"Ivan",
+"Jerry",
+"Kurt",
+"Lars",
+"Matthew",
+"Neil",
+"Patrick",
+"Richard",
+"Steven",
+"Theo",
+"Vincent",
+"Arthur",
+"Bernard",
+"Conrad",
+"Derek"
+],
+"fem": [
+"queen",
+"princess",
+"witch",
+"waitress",
+"girl",
+"aunt",
+"grandmother",
+"nun",
+"actress",
+"duchess",
+"widow",
+"bride",
+"landlady",
+"niece",
+"heroine",
+"goddess",
+"hostess",
+"maid",
+"nanny",
+"ballerina"
+],
+"mal": [
+"king",
+"prince",
+"monk",
+"miller",
+"boy",
+"uncle",
+"grandfather",
+"waiter",
+"duke",
+"knight",
+"priest",
+"groom",
+"landlord",
+"nephew",
+"butcher",
+"sailor",
+"soldier",
+"shepherd",
+"bishop",
+"emperor"
+],
+"people": [
+"doctor",
+"teacher",
+"student",
+"driver",
+"farmer",
+"baker",
+"lawyer",
+"artist",
+"guard",
+"pilot",
+"singer",
+"dancer",
+"judge",
+"cook",
+"painter",
+"writer",
+"thief",
+"tourist",
+"neighbor",
+"manager",
+"clerk",
+"plumber",
+"carpenter",
+"barber",
+"tailor",
+"hunter",
+"gardener",
+"poet",
+"scientist",
+"mayor",
+"coach",
+"patient",
+"guest",
+"stranger",
+"champion",
+"child",
+"baby"
+],
+"animals": [
+"horse",
+"cat",
+"dog",
+"snake",
+"wolf",
+"rabbit",
+"rat",
+"mouse",
+"pig",
+"monkey",
+"lion",
+"crab",
+"deer",
+"eagle",
+"bee",
+"elephant",
+"giraffe",
+"lamb",
+"sheep",
+"fox",
+"goat",
+"bear",
+"duck",
+"frog",
+"tiger",
+"cow",
+"owl",
+"turtle",
+"spider",
+"donkey",
+"camel",
+"parrot",
+"goose",
+"hen",
+"squirrel",
+"lizard",
+"hamster",
+"beetle",
+"whale",
+"dolphin"
+],
+"things": [
+"car",
+"phone",
+"key",
+"box",
+"computer",
+"chair",
+"desk",
+"boat",
+"bag",
+"ball",
+"cup",
+"camera",
+"fan",
+"flag",
+"pan",
+"bowl",
+"shirt",
+"wheel",
+"bottle",
+"shell",
+"tire",
+"truck",
+"shelf",
+"button",
+"cake",
+"lamp",
+"ring",
+"violin",
+"hammer",
+"blanket",
+"mirror",
+"rope",
+"candle",
+"helmet",
+"teapot",
+"ladder",
+"whistle",
+"knife",
+"map",
+"spoon",
+"clock",
+"vase",
+"basket",
+"book",
+"letter",
+"coin",
+"shoe",
+"hat",
+"umbrella",
+"bucket",
+"broom",
+"pillow",
+"towel",
+"plate",
+"fork",
+"kettle",
+"carpet",
+"curtain",
+"drum",
+"flute",
+"guitar",
+"piano",
+"trumpet",
+"bell",
+"sword",
+"shield",
+"arrow",
+"spear",
+"cannon",
+"rifle",
+"saw",
+"axe",
+"nail",
+"screw",
+"needle",
+"brush",
+"comb",
+"razor",
+"soap",
+"sponge",
+"jar",
+"barrel",
+"crate",
+"suitcase",
+"wallet",
+"purse",
+"belt",
+"glove",
+"scarf",
+"coat",
+"jacket",
+"dress",
+"skirt",
+"sock",
+"boot",
+"necklace",
+"bracelet",
+"crown",
+"wagon",
+"bicycle",
+"sled",
+"canoe",
+"raft",
+"anchor",
+"sail",
+"tent",
+"stove",
+"oven",
+"toaster",
+"freezer",
+"battery",
+"magnet",
+"telescope",
+"compass",
+"calendar",
+"notebook",
+"pencil",
+"envelope",
+"stamp",
+"newspaper",
+"magazine",
+"photograph",
+"statue",
+"puppet",
+"doll",
+"kite",
+"balloon",
+"toy",
+"puzzle",
+"apple",
+"orange",
+"banana",
+"pear",
+"lemon",
+"peach",
+"melon",
+"carrot",
+"onion",
+"potato",
+"tomato",
+"cabbage",
+"loaf",
+"pie",
+"sandwich",
+"sausage",
+"egg",
+"biscuit"
+],
+"places": [
+"city",
+"room",
+"airport",
+"house",
+"office",
+"lake",
+"town",
+"hotel",
+"restaurant",
+"store",
+"field",
+"station",
+"beach",
+"park",
+"hospital",
+"river",
+"shop",
+"camp",
+"bank",
+"kitchen",
+"valley",
+"bathroom",
+"garden",
+"mosque",
+"museum",
+"palace",
+"garage",
+"barn",
+"cafe",
+"theater",
+"zoo",
+"gym",
+"tower",
+"bedroom",
+"supermarket",
+"hill",
+"castle",
+"forest",
+"church",
+"library",
+"harbor",
+"stable",
+"cave",
+"bakery",
+"cellar",
+"village",
+"desert",
+"school",
+"factory",
+"farm",
+"prison",
+"temple",
+"chapel",
+"attic",
+"balcony",
+"courtyard",
+"meadow",
+"orchard",
+"swamp",
+"canyon",
+"island",
+"bridge",
+"tunnel",
+"warehouse",
+"laundry",
+"pharmacy",
+"cinema",
+"stadium",
+"gallery",
+"university",
+"monastery",
+"cottage",
+"cabin",
+"mansion",
+"hut",
+"mine",
+"quarry",
+"lighthouse",
+"market",
+"mill",
+"basement",
+"corridor",
+"lobby",
+"pantry",
+"porch",
+"terrace"
+],
+"adj": [
+"red",
+"blue",
+"green",
+"yellow",
+"black",
+"white",
+"brown",
+"grey",
+"golden",
+"silver",
+"old",
+"new",
+"small",
+"big",
+"heavy",
+"light",
+"long",
+"short",
+"round",
+"wooden",
+"broken",
+"clean",
+"dirty",
+"cheap",
+"expensive",
+"beautiful",
+"ugly",
+"strange",
+"plain",
+"thin",
+"thick",
+"soft",
+"hard",
+"sharp",
+"empty",
+"wet",
+"dry"
+],
+"state": [
+"hungry",
+"angry",
+"sad",
+"happy",
+"tired",
+"brave",
+"afraid",
+"proud",
+"thirsty",
+"lazy",
+"calm",
+"lonely",
+"jealous",
+"clever",
+"rich",
+"poor",
+"sick",
+"strong",
+"weak",
+"quiet",
+"rude",
+"wise",
+"famous",
+"cruel",
+"honest",
+"generous",
+"nervous",
+"curious",
+"loyal",
+"shy",
+"busy",
+"bored",
+"drunk",
+"excited",
+"friendly",
+"greedy",
+"grateful",
+"healthy",
+"innocent",
+"patient",
+"polite",
+"serious",
+"silly",
+"stubborn",
+"stupid",
+"surprised",
+"worried"
+],
+"color": [
+"red",
+"blue",
+"green",
+"yellow",
+"black",
+"white",
+"brown",
+"grey",
+"purple",
+"pink"
+],
+"number": [
+[
+"one",
+1
+],
+[
+"two",
+2
+],
+[
+"three",
+3
+],
+[
+"four",
+4
+],
+[
+"five",
+5
+],
+[
+"six",
+6
+],
+[
+"seven",
+7
+],
+[
+"eight",
+8
+],
+[
+"nine",
+9
+],
+[
+"ten",
+10
+]
+],
+"verb": [
+[
+"ate",
+"eat",
+"eaten"
+],
+[
+"chased",
+"chase",
+"chased"
+],
+[
+"kicked",
+"kick",
+"kicked"
+],
+[
+"washed",
+"wash",
+"washed"
+],
+[
+"painted",
+"paint",
+"painted"
+],
+[
+"stole",
+"steal",
+"stolen"
+],
+[
+"hid",
+"hide",
+"hidden"
+],
+[
+"pushed",
+"push",
+"pushed"
+],
+[
+"carried",
+"carry",
+"carried"
+],
+[
+"broke",
+"break",
+"broken"
+],
+[
+"burned",
+"burn",
+"burned"
+],
+[
+"bought",
+"buy",
+"bought"
+],
+[
+"sold",
+"sell",
+"sold"
+],
+[
+"cleaned",
+"clean",
+"cleaned"
+],
+[
+"dropped",
+"drop",
+"dropped"
+],
+[
+"touched",
+"touch",
+"touched"
+],
+[
+"watched",
+"watch",
+"watched"
+],
+[
+"repaired",
+"repair",
+"repaired"
+],
+[
+"pulled",
+"pull",
+"pulled"
+],
+[
+"followed",
+"follow",
+"followed"
+],
+[
+"helped",
+"help",
+"helped"
+],
+[
+"caught",
+"catch",
+"caught"
+],
+[
+"threw",
+"throw",
+"thrown"
+],
+[
+"lifted",
+"lift",
+"lifted"
+],
+[
+"wanted",
+"want",
+"wanted"
+],
+[
+"drew",
+"draw",
+"drawn"
+],
+[
+"copied",
+"copy",
+"copied"
+],
+[
+"saved",
+"save",
+"saved"
+]
+],
+"doing": [
+[
+"arrived",
+"arrive"
+],
+[
+"slept",
+"sleep"
+],
+[
+"sang",
+"sing"
+],
+[
+"danced",
+"dance"
+],
+[
+"laughed",
+"laugh"
+],
+[
+"cried",
+"cry"
+],
+[
+"jumped",
+"jump"
+],
+[
+"prayed",
+"pray"
+],
+[
+"swam",
+"swim"
+],
+[
+"shouted",
+"shout"
+],
+[
+"left",
+"leave"
+],
+[
+"coughed",
+"cough"
+],
+[
+"smiled",
+"smile"
+],
+[
+"fell",
+"fall"
+],
+[
+"ran",
+"run"
+],
+[
+"cooked",
+"cook"
+],
+[
+"worked",
+"work"
+],
+[
+"waited",
+"wait"
+],
+[
+"spoke",
+"speak"
+],
+[
+"knocked",
+"knock"
+]
+],
+"more": [
+"taller",
+"older",
+"stronger",
+"faster",
+"heavier",
+"richer",
+"younger",
+"smaller",
+"louder",
+"braver",
+"happier",
+"smarter"
+],
+"job": [
+"teacher",
+"farmer",
+"baker",
+"lawyer",
+"driver",
+"painter",
+"singer",
+"judge",
+"cook",
+"writer",
+"pilot",
+"nurse",
+"carpenter",
+"tailor",
+"hunter",
+"gardener",
+"poet",
+"scientist",
+"soldier",
+"sailor"
+],
+"day": [
+"Monday",
+"Tuesday",
+"Wednesday",
+"Thursday",
+"Friday",
+"Saturday",
+"Sunday"
+],
+"made_up": [
+"zirm",
+"trat",
+"gronk",
+"blemp",
+"glep",
+"nemp",
+"glert",
+"marm",
+"klark",
+"brib",
+"vorm",
+"plub",
+"snam",
+"korm",
+"trink",
+"snarm",
+"derk",
+"trurm",
+"gink",
+"teck",
+"durt",
+"brerm",
+"klosk",
+"gack",
+"timp",
+"brop",
+"trozz",
+"nonk",
+"mort",
+"gart",
+"vezz",
+"tirm"
+],
+"kinds": {
+"animal": [
+"horse",
+"dog",
+"bird",
+"cattle",
+"hen",
+"bee",
+"cow",
+"snake",
+"cat",
+"female",
+"anaconda",
+"queen",
+"mouse",
+"sheep",
+"bumblebee",
+"fish"
+],
+"bird": [
+"duck",
+"vulture",
+"owl",
+"goose",
+"pigeon",
+"rooster",
+"dove",
+"hawk",
+"chick",
+"falcon",
+"turkey",
+"pheasant",
+"woodpecker",
+"nightingale",
+"fowl",
+"swan"
+],
+"insect": [
+"andrena",
+"ant",
+"honeybee",
+"grasshopper",
+"moth",
+"louse",
+"locust",
+"mosquito",
+"flea",
+"beetle",
+"cicada",
+"cricket",
+"cockroach",
+"leafhopper"
+],
+"fruit": [
+"avocado",
+"seed",
+"pear",
+"berry",
+"grape",
+"melon",
+"blackberry",
+"apple",
+"citron",
+"citrus",
+"walnut",
+"currant",
+"seedpod",
+"strawberry"
+],
+"vegetable": [
+"radish",
+"pea",
+"bean",
+"potato",
+"tomato",
+"rhubarb",
+"lentil",
+"cabbage",
+"eggplant",
+"rutabaga"
+],
+"beverage": [
+"coffee",
+"milk",
+"beer",
+"wine",
+"whiskey",
+"champagne",
+"tea",
+"brandy",
+"sherry",
+"alcohol",
+"martini",
+"booze",
+"toddy",
+"vintage",
+"daiquiri",
+"lemonade"
+],
+"tool": [
+"axe",
+"razor",
+"chisel",
+"plow",
+"shovel",
+"pitchfork",
+"hoe",
+"corkscrew",
+"triphammer",
+"screwdriver"
+],
+"weapon": [
+"rifle",
+"gun",
+"bullet",
+"pistol",
+"missile",
+"sword",
+"musket",
+"firearm",
+"bayonet",
+"revolver",
+"carbine",
+"shotgun",
+"scimitar",
+"projectile",
+"spear",
+"dagger"
+],
+"vehicle": [
+"car",
+"ship",
+"wagon",
+"truck",
+"aircraft",
+"boat",
+"bomber",
+"skiff",
+"submarine",
+"cart",
+"jeep",
+"taxi",
+"barge",
+"boxcar",
+"bicycle",
+"airplane"
+],
+"garment": [
+"coat",
+"shirt",
+"suit",
+"jacket",
+"greatcoat",
+"slacks",
+"robe",
+"poncho",
+"trouser",
+"undershirt",
+"veil",
+"vest",
+"scarf",
+"shawl",
+"necktie",
+"slicker"
+],
+"building": [
+"house",
+"hotel",
+"hospital",
+"barn",
+"cafeteria",
+"garage",
+"chapel",
+"theater",
+"restaurant",
+"temple",
+"cafe",
+"feedlot",
+"cottage",
+"tenement",
+"cathedral",
+"stable"
+],
+"container": [
+"bottle",
+"pocket",
+"tray",
+"vase",
+"canteen",
+"suitcase",
+"dish",
+"envelope",
+"safe",
+"basket",
+"drawer",
+"flask",
+"dipper",
+"mailbox",
+"knapsack",
+"coffin"
+],
+"tree": [
+"willow",
+"pine",
+"sloe",
+"beech",
+"elm",
+"ginkgo",
+"dogwood",
+"sapling"
+],
+"flower": [
+"verbena",
+"peony",
+"poppy",
+"daisy",
+"orchid",
+"gentian",
+"larkspur",
+"columbine",
+"snapdragon",
+"wallflower"
+],
+"publication": [
+"dictionary",
+"book",
+"magazine",
+"periodical",
+"glossary",
+"manual",
+"weekly",
+"catalog",
+"primer",
+"reissue",
+"archives",
+"directory",
+"encyclopedia"
+],
+"machine": [
+"machinery",
+"engine",
+"motor",
+"computer",
+"turbine",
+"typewriter",
+"loom",
+"combine",
+"jukebox",
+"windmill",
+"gristmill",
+"phonograph"
+],
+"worker": [
+"soldier",
+"officer",
+"employee",
+"lieutenant",
+"general",
+"colonel",
+"official",
+"salesman",
+"editor",
+"maid",
+"private",
+"redcoat",
+"commander",
+"cowboy",
+"servant",
+"trooper"
+],
+"scientist": [
+"linguist",
+"psychologist",
+"chemist",
+"economist",
+"physicist",
+"researcher",
+"experimenter",
+"herpetologist",
+"anthropologist",
+"geologist",
+"biologist",
+"geneticist",
+"grammarian",
+"sociologist",
+"biophysicist",
+"statistician"
+],
+"artist": [
+"composer",
+"painter",
+"conductor",
+"watercolorist",
+"sculptor",
+"cartoonist",
+"songwriter",
+"illustrator",
+"stylist",
+"symbolist",
+"classicist",
+"impressionist"
+],
+"relative": [
+"wife",
+"mother",
+"father",
+"husband",
+"son",
+"brother",
+"parent",
+"daughter",
+"sister",
+"baby",
+"nephew",
+"mama",
+"uncle",
+"cousin",
+"housewife",
+"aunt"
+]
+},
+"same": [
+[
+"effect",
+"consequence"
+],
+[
+"city",
+"metropolis"
+],
+[
+"car",
+"automobile"
+],
+[
+"animal",
+"creature"
+],
+[
+"letter",
+"missive"
+],
+[
+"building",
+"edifice"
+],
+[
+"clothes",
+"apparel"
+],
+[
+"district",
+"territory"
+],
+[
+"steps",
+"stairs"
+],
+[
+"bullet",
+"slug"
+],
+[
+"store",
+"shop"
+],
+[
+"throat",
+"pharynx"
+],
+[
+"cattle",
+"oxen"
+],
+[
+"telephone",
+"phone"
+],
+[
+"basement",
+"cellar"
+],
+[
+"cloth",
+"fabric"
+],
+[
+"hospital",
+"infirmary"
+],
+[
+"leaf",
+"foliage"
+],
+[
+"snake",
+"serpent"
+],
+[
+"corpse",
+"cadaver"
+],
+[
+"bedroom",
+"bedchamber"
+],
+[
+"factory",
+"mill"
+],
+[
+"coast",
+"seacoast"
+],
+[
+"laboratory",
+"lab"
+],
+[
+"collage",
+"montage"
+],
+[
+"pistol",
+"handgun"
+],
+[
+"steeple",
+"spire"
+],
+[
+"sweat",
+"perspiration"
+],
+[
+"dice",
+"die"
+],
+[
+"ammunition",
+"ammo"
+],
+[
+"magazine",
+"mag"
+],
+[
+"universe",
+"cosmos"
+],
+[
+"belly",
+"abdomen"
+],
+[
+"creek",
+"brook"
+],
+[
+"curtain",
+"drapery"
+],
+[
+"gadget",
+"contraption"
+],
+[
+"locality",
+"vicinity"
+],
+[
+"sofa",
+"couch"
+],
+[
+"beard",
+"whiskers"
+],
+[
+"lobby",
+"foyer"
+],
+[
+"rag",
+"tatter"
+],
+[
+"sunlight",
+"sunshine"
+],
+[
+"tub",
+"bathtub"
+],
+[
+"wine",
+"vino"
+],
+[
+"classroom",
+"schoolroom"
+],
+[
+"freeway",
+"superhighway"
+],
+[
+"fur",
+"pelt"
+],
+[
+"greatcoat",
+"overcoat"
+],
+[
+"harbor",
+"seaport"
+],
+[
+"knapsack",
+"haversack"
+],
+[
+"tears",
+"weeping"
+],
+[
+"cemetery",
+"graveyard"
+],
+[
+"freight",
+"cargo"
+],
+[
+"lid",
+"eyelid"
+],
+[
+"luggage",
+"baggage"
+],
+[
+"meadow",
+"hayfield"
+],
+[
+"pail",
+"bucket"
+],
+[
+"restaurant",
+"eatery"
+],
+[
+"rug",
+"carpet"
+],
+[
+"breeze",
+"zephyr"
+],
+[
+"cafe",
+"coffeehouse"
+],
+[
+"champagne",
+"bubbly"
+],
+[
+"cooling",
+"chilling"
+],
+[
+"debris",
+"junk"
+],
+[
+"feather",
+"plumage"
+],
+[
+"housing",
+"lodging"
+],
+[
+"ivory",
+"tusk"
+],
+[
+"jeep",
+"landrover"
+],
+[
+"mercury",
+"quicksilver"
+],
+[
+"mustache",
+"moustache"
+],
+[
+"nightclub",
+"cabaret"
+]
+],
+"opposite": [
+[
+"large",
+"small"
+],
+[
+"big",
+"little"
+],
+[
+"old",
+"young"
+],
+[
+"high",
+"low"
+],
+[
+"long",
+"short"
+],
+[
+"difficult",
+"easy"
+],
+[
+"black",
+"white"
+],
+[
+"alive",
+"dead"
+],
+[
+"hot",
+"cold"
+],
+[
+"full",
+"empty"
+],
+[
+"strong",
+"weak"
+],
+[
+"wide",
+"narrow"
+],
+[
+"warm",
+"cool"
+],
+[
+"safe",
+"dangerous"
+],
+[
+"heavy",
+"light"
+],
+[
+"fast",
+"slow"
+],
+[
+"open",
+"shut"
+],
+[
+"thick",
+"thin"
+],
+[
+"wet",
+"dry"
+],
+[
+"ordinary",
+"extraordinary"
+],
+[
+"busy",
+"idle"
+],
+[
+"serious",
+"frivolous"
+],
+[
+"clean",
+"dirty"
+],
+[
+"beautiful",
+"ugly"
+],
+[
+"nice",
+"nasty"
+],
+[
+"smooth",
+"rough"
+],
+[
+"useful",
+"useless"
+],
+[
+"careful",
+"careless"
+],
+[
+"expensive",
+"cheap"
+],
+[
+"glad",
+"sad"
+]
+],
+"opposed": [
+[
+"open",
+"closed"
+],
+[
+"full",
+"empty"
+],
+[
+"wet",
+"dry"
+],
+[
+"clean",
+"dirty"
+],
+[
+"hot",
+"cold"
+],
+[
+"dark",
+"bright"
+]
+]
+},
+"said": {
+"has": [
+"{A} has the {x}.",
+"{A} is holding the {x}."
+],
+"hasa": [
+"{A} has {x.a}.",
+"{A} owns {x.a}."
+],
+"find": [
+"{A} found the {x}."
+],
+"give": [
+"{A} gave the {x} to {B}.",
+"{A} gave {B} the {x}."
+],
+"lose": [
+"{A} lost the {x}."
+],
+"act": [
+"{A} {v} the {x}."
+],
+"pas": [
+"The {x} was {w} by {A}."
+],
+"notact": [
+"{A} did not {u} the {x}.",
+"{A} didn't {u} the {x}."
+],
+"nobody": [
+"Nobody {v} the {x}."
+],
+"everybody": [
+"Everybody {v} the {x}."
+],
+"somebody": [
+"Somebody {v} the {x}."
+],
+"mayact": [
+"Maybe {A} {v} the {x}."
+],
+"says": [
+"{B} says that {A} {v} the {x}."
+],
+"to": [
+"{A} {v} {B}."
+],
+"topas": [
+"{B} was {w} by {A}."
+],
+"acta": [
+"{A} {v} {x.a}."
+],
+"count": [
+"There are {n} {x.s} in the {p}."
+],
+"whylose": [
+"{A} {d} because {A.s} lost the {x}."
+],
+"whyfind": [
+"{A} {d} because {A.s} found the {x}."
+],
+"whyis": [
+"{A} {d} because {A.s} was {j}."
+],
+"did": [
+"{A} {d}."
+],
+"in": [
+"{A} is in the {p}."
+],
+"go": [
+"{A} went to the {p}."
+],
+"then": [
+"Then {A.s} went to the {p}."
+],
+"live": [
+"{A} lives in the {p}."
+],
+"xat": [
+"The {x} is {r} the {y}."
+],
+"color": [
+"The {x} is {c}."
+],
+"wascolor": [
+"The {x} was {c}."
+],
+"paint": [
+"{A} painted the {x} {c}."
+],
+"event": [
+"The {e} is on {D}."
+],
+"is": [
+"{A} is {j}."
+],
+"isnot": [
+"{A} is not {j}."
+],
+"was": [
+"{A} was {j}."
+],
+"xis": [
+"The {x} is {j}."
+],
+"xwas": [
+"The {x} was {j}."
+],
+"make": [
+"{A} {m} the {x}."
+],
+"wasthen": [
+"{A} was {j} yesterday."
+],
+"isnow": [
+"{A.s} is {j} now.",
+"Now {A.s} is {j}."
+],
+"calls": [
+"{A} called {B} because {C.s} was {j}."
+],
+"meets": [
+"{A} met {B}. {C.s} was {j}."
+],
+"both": [
+"{A} and {B} went to the {p}. They were {j}."
+],
+"bef": [
+"{A} {d} before {B}."
+],
+"aft": [
+"{A} {d} after {B}."
+],
+"thenact": [
+"Then {A.s} {v} the {x}."
+],
+"wasjob": [
+"{A} was {k.a}. Now {A.s} is {l.a}."
+],
+"will": [
+"{A} will visit {B} tomorrow."
+],
+"did_": [
+"{A} visited {B} yesterday."
+],
+"put": [
+"{A} put the {x} in the {y}."
+],
+"takes": [
+"Then {A.s} took the {y} to the {p}."
+],
+"every": [
+"Every {k} is {j}.",
+"All {k.s} are {j}."
+],
+"no": [
+"No {k} is {j}."
+],
+"some": [
+"Some {k.s} are {j}."
+],
+"isa": [
+"{A} is {k.a}."
+],
+"ifj": [
+"If {A} is {j}, {A.s} is {i}."
+],
+"xin": [
+"The {x} is in the {y}."
+],
+"yin": [
+"The {y} is in the {p}."
+],
+"more": [
+"{A} is {c} than {B}."
+],
+"only": [
+"Only {k.s} can enter the {p}."
+],
+"nota": [
+"{A} is not {k.a}."
+],
+"either": [
+"Either {A} or {B} {v} the {x}."
+],
+"goes": [
+"{A} goes wherever {B} goes."
+],
+"father": [
+"{A} is the father of {B}."
+],
+"brother": [
+"{A} is the brother of {B}."
+],
+"mother": [
+"{B} is the mother of {C}."
+],
+"maybein": [
+"Maybe {A} is in the {p}.",
+"{A} may be in the {p}."
+],
+"hello": [
+"Hello!",
+"Good morning!",
+"Hi!"
+],
+"bye": [
+"Goodbye!",
+"Good night!"
+],
+"myname": [
+"My name is {A}.",
+"I am {A}."
+],
+"left": [
+"{A.s} left."
+],
+"leftn": [
+"{A} left."
+],
+"sorry": [
+"No, sorry, {A} has the {x}."
+],
+"isbeing": [
+"{x.A} is {k.a}."
+],
+"wordis": [
+"{z.A} is {x.a}."
+],
+"built": [
+"{A} bought {z.a}."
+],
+"tells": [
+"{A} is in the {p}. {A.s} is {j}."
+],
+"ilike": [
+"I like the {x}."
+]
+},
+"asked": {
+"whohas": [
+"Who has the {x}?"
+],
+"has": [
+"Does {A} have the {x}?"
+],
+"hasa": [
+"Does {A} have {x.a}?"
+],
+"whathas": [
+"What does {A} have?"
+],
+"whodid": [
+"Who {v} the {x}?"
+],
+"whatdid": [
+"What did {A} {u}?"
+],
+"did": [
+"Did {A} {u} the {x}?"
+],
+"dida": [
+"Did {A} {u} {x.a}?"
+],
+"whoto": [
+"Who {v} {B}?"
+],
+"whowas": [
+"Who was {w}?"
+],
+"howmany": [
+"How many {x.s} are in the {p}?",
+"How many {x.s} are there?"
+],
+"why": [
+"Why did {A} {e}?"
+],
+"where": [
+"Where is {A}?"
+],
+"in": [
+"Is {A} in the {p}?"
+],
+"live": [
+"Does {A} live in the {p}?"
+],
+"wherex": [
+"Where is the {x}?"
+],
+"xat": [
+"Is the {x} {r} the {y}?"
+],
+"xin": [
+"Is the {x} in the {p}?"
+],
+"color": [
+"Is the {x} {c}?"
+],
+"whatcolor": [
+"What color is the {x}?"
+],
+"event": [
+"Is the {e} on {D}?"
+],
+"when": [
+"When is the {e}?"
+],
+"is": [
+"Is {A} {j}?"
+],
+"xis": [
+"Is the {x} {j}?"
+],
+"whowasj": [
+"Who was {j}?"
+],
+"wasj": [
+"Was {A} {j}?"
+],
+"didbef": [
+"Did {A} {e} before {B}?"
+],
+"didaft": [
+"Did {A} {e} after {B}?"
+],
+"first": [
+"Who {d} first?"
+],
+"last": [
+"Who {d} last?"
+],
+"lastdid": [
+"What did {A} do last?"
+],
+"firstdid": [
+"What did {A} do first?"
+],
+"job": [
+"What is {A} now?"
+],
+"visited": [
+"Has {A} visited {B} yet?"
+],
+"isa": [
+"Is {A} {k.a}?"
+],
+"more": [
+"Is {A} {c} than {B}?"
+],
+"enter": [
+"Can {A} enter the {p}?"
+],
+"wherego": [
+"Where did {A} go?"
+],
+"kin": [
+"What is {A} to {C}?"
+],
+"how old": [
+"How old is {A}?"
+],
+"whatlike": [
+"What does {A} like?"
+],
+"isbeing": [
+"Is {x.a} {k.a}?"
+],
+"whatis": [
+"What is {x.a}?"
+],
+"opp": [
+"What is the opposite of {j}?"
+],
+"isopp": [
+"Is {j} the opposite of {i}?"
+],
+"myname": [
+"What is my name?",
+"Do you know my name?"
+],
+"wholeft": [
+"Do you know who left?",
+"Who left?"
+],
+"about": [
+"Tell me about {A}."
+],
+"know": [
+"How do you know?"
+],
+"bought": [
+"What did {A} buy?"
+]
+},
+"reply": {
+"has": [
+"{A} has the {x}."
+],
+"yes has": [
+"Yes, {A.s} has the {x}."
+],
+"no has": [
+"No, {B} has the {x}."
+],
+"yes hasa": [
+"Yes, {A.s} has {x.a}."
+],
+"hasa": [
+"{A.s} has {x.a}."
+],
+"hasthe": [
+"{A.s} has the {x}."
+],
+"? hasa": [
+"I don't know. You only said that {A.s} has {y.a}."
+],
+"did": [
+"{A} {v} the {x}."
+],
+"sdid": [
+"{A.s} {v} the {x}."
+],
+"yes did": [
+"Yes, {A.s} {v} the {x}."
+],
+"no did": [
+"No, {A.s} did not {u} the {x}."
+],
+"no nobody": [
+"No, nobody {v} the {x}."
+],
+"yes all": [
+"Yes, everybody {v} the {x}."
+],
+"nobody": [
+"Nobody {v} the {x}."
+],
+"everybody": [
+"Everybody {v} the {x}."
+],
+"to": [
+"{A} {v} {B}."
+],
+"was": [
+"{B} was {w}."
+],
+"count": [
+"There are {n} {x.s}."
+],
+"lost": [
+"{A.s} lost the {x}."
+],
+"found": [
+"{A.s} found the {x}."
+],
+"wasj": [
+"{A.s} was {j}."
+],
+"in": [
+"{A.s} is in the {p}."
+],
+"yes in": [
+"Yes, {A.s} is in the {p}."
+],
+"no in": [
+"No, {A.s} is in the {p}."
+],
+"yes live": [
+"Yes, {A.s} lives in the {p}."
+],
+"no live": [
+"No, {A.s} lives in the {p}."
+],
+"xat": [
+"The {x} is {r} the {y}."
+],
+"yes xat": [
+"Yes, the {x} is {r} the {y}."
+],
+"no xat": [
+"No, the {x} is {r} the {y}."
+],
+"xinp": [
+"The {x} is in the {p}."
+],
+"yes xinp": [
+"Yes, the {x} is in the {p}."
+],
+"no xinp": [
+"No, the {x} is in the {p}."
+],
+"xis": [
+"The {x} is {j}."
+],
+"yes xis": [
+"Yes, the {x} is {j}."
+],
+"no xis": [
+"No, the {x} is {j}."
+],
+"yes event": [
+"Yes, the {e} is on {D}."
+],
+"no event": [
+"No, the {e} is on {D}."
+],
+"event": [
+"The {e} is on {D}."
+],
+"yes is": [
+"Yes, {A.s} is {j}."
+],
+"no is": [
+"No, {A.s} is {j}."
+],
+"no isnot": [
+"No, {A.s} is not {j}."
+],
+"nwasj": [
+"{A} was {j}."
+],
+"yes were": [
+"Yes, they were {j}."
+],
+"yes was": [
+"Yes, {A.s} was {j}."
+],
+"? j": [
+"I don't know. You only said that {A} was {j}."
+],
+"first": [
+"{A} {d} first."
+],
+"last": [
+"{A} {d} last."
+],
+"yes bef": [
+"Yes, {A} {d} before {B}."
+],
+"no bef": [
+"No, {A} {d} before {B}."
+],
+"job": [
+"{A.s} is {k.a} now."
+],
+"yes visited": [
+"Yes, {A.s} visited {B} yesterday."
+],
+"no visited": [
+"No, {A.s} will visit {B} tomorrow."
+],
+"yes isa": [
+"Yes, {A.s} is {k.a}."
+],
+"no isa": [
+"No, {A.s} is {k.a}."
+],
+"yes more": [
+"Yes, {A} is {c} than {B}."
+],
+"no more": [
+"No, {A} is {c} than {B}."
+],
+"yes enter": [
+"Yes, {A.s} is {k.a}."
+],
+"no enter": [
+"No, {A.s} is not {k.a}."
+],
+"went": [
+"{A.s} went to the {p}."
+],
+"grandfather": [
+"{A} is the grandfather of {C}."
+],
+"uncle": [
+"{A} is the uncle of {C}."
+],
+"?": [
+"I don't know. You did not tell me."
+],
+"? who": [
+"I don't know who {v} the {x}."
+],
+"? does": [
+"I don't know. You only said that {A.s} {v} {y.a}."
+],
+"? all": [
+"I don't know. Some {k.s} are {j}."
+],
+"? says": [
+"I don't know. {B} says so."
+],
+"? maybe": [
+"I don't know. Maybe {A.s} is in the {p}."
+],
+"? some": [
+"I don't know. Somebody {v} the {x}."
+],
+"yes acta": [
+"Yes, {A.s} {v} {x.a}."
+],
+"yes being": [
+"Yes, {x.a} is {k.a}."
+],
+"no being": [
+"No, {x.a} is {k.a}."
+],
+"being": [
+"{x.A} is {k.a}."
+],
+"opp": [
+"The opposite of {j} is {i}."
+],
+"yes opp": [
+"Yes, it is."
+],
+"no opp": [
+"No, the opposite of {i} is {j}."
+],
+"hello": [
+"Hello!"
+],
+"bye": [
+"Goodbye!"
+],
+"name": [
+"Your name is {A}."
+],
+"? name": [
+"I don't know your name."
+],
+"whom": [
+"Who do you mean?"
+],
+"left": [
+"{A} left."
+],
+"told in": [
+"You told me that {A.s} is in the {p}."
+],
+"about": [
+"{A.s} is in the {p} and {A.s} is {j}."
+],
+"bought": [
+"{A.s} bought {x.a}."
+],
+"that": [
+"Do you mean {A} or {B}?"
+],
+"no lost": [
+"No, {A.s} lost the {x}."
+],
+"? where": [
+"I don't know where {A} is."
+],
+"? whohas": [
+"I don't know who has the {x}."
+]
+}
+}

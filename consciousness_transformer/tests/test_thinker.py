@@ -15,7 +15,7 @@ from naomi.trees import TAGS
 def made():
     m, rng, num = Maker(), random.Random(0), T.Numbers()
     talks = [t for _ in range(4) for t in m.pair(rng)]
-    got = [num.talk([T.read(s) for s in (*t.said, t.asked)], T.read(t.reply)) for t in talks]
+    got = [num.talk([x for s in (*t.said, t.asked) for x in T.read(s)], T.read(t.reply)) for t in talks]
     assert all(got)
     space = Space.of(num.points, np.ones(len(num.usvs.axes), dtype=np.float32), ~np.array(num.names_only))
     return num, space, {k: torch.from_numpy(v) for k, v in T.together(got).items()}, talks
@@ -33,7 +33,7 @@ def test_how_far_a_free_point_lies_is_what_the_dimensions_say(made):
     begun = net.begin(b, space)
     m, _r = net.step(b, begun, None)
     m, _r = net.step(b, begun, m)
-    far, own = net.far(m.of, m.free, b, space, begun[1])
+    far, own = net.far(m.of, m.free, b, space, begun[1], torch.arange(len(num.points)))
     full = torch.zeros(len(num.points), len(num.usvs.axes))
     full[space.row, space.at] = space.value
     v = m.of[0] @ full[b.row[0]] + m.free[0] @ net.out.T
@@ -57,12 +57,13 @@ def test_time_up_is_no_answer(made):
     assert net.answer(T.batch(d, slice(0, 1)), space, budget=3) == (None, 3)
 
 
-def test_it_can_learn_a_few_talks(made):
+@pytest.mark.parametrize("own", [False, True])
+def test_it_can_learn_a_few_talks(made, own):
     num, space, d, _t = made
-    net, b = net_of(num), T.batch(d)
+    net, b = net_of(num, own=own), T.batch(d)
     opt, seen = torch.optim.Adam(net.parameters(), lr=3e-3), []
-    for k in range(100):
-        loss, right, _m = net.learn(b, space, 2)
+    for k in range(240 if own else 100):
+        loss, right, _m = net.learn(b, space, 4 if own else 2)
         opt.zero_grad(), loss.backward()
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
         opt.step(), seen.append(float(loss.detach()))
@@ -77,3 +78,14 @@ def test_it_works_with_numbers_of_half_the_size(made):
     loss, _r, _m = net.learn(b, space, 3)
     (loss * 128).backward()
     assert torch.isfinite(loss) and all(p.grad is None or torch.isfinite(p.grad).all() for p in net.parameters())
+
+
+def test_what_it_did_not_write_down_it_cannot_say(made):
+    """Speaking from its thoughts alone, the conversation makes no difference but through them."""
+    num, space, d, _t = made
+    net, b = net_of(num, own=True).eval(), T.batch(d)
+    begun = net.begin(b, space)
+    m, _r = net.step(b, begun, None)
+    one = net.reply(b, begun, m)
+    other = (begun[0], begun[1], begun[2].flip(0), begun[3].flip(0))
+    assert torch.allclose(one["kind"], net.reply(b, other, m)["kind"], atol=1e-6)

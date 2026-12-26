@@ -1,240 +1,725 @@
 {
- "_doc": "What is known of a name beside whose it is: storage, as points on named USVS dimensions. A name that is not here is only somebody. It is a guess about whoever bears it, so it is no certainty: 0.9.",
- "names": {
-  "anna": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "greta": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "irene": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "laura": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "nora": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "paula": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "sonia": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "marta": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "mary": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "emma": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "emily": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "sarah": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "julia": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "maria": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "lucy": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "kate": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "alice": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "helen": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "susan": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "linda": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "eva": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "rosa": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "sofia": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "FEMALE": 0.9
-  },
-  "boris": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "david": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "jonas": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "karl": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "martin": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "oscar": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "robert": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "viktor": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "tom": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "john": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "paul": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "james": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "george": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "william": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "henry": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "thomas": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "jack": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "ben": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "sam": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "max": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "adam": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "simon": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "daniel": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  },
-  "michael": {
-   "SOMEONE": 1.0,
-   "KNOWN": 1.0,
-   "MALE": 0.9
-  }
- }
+"_doc": "What is known of a name beside whose it is: storage, as points on named USVS dimensions. A name that is not here is only somebody. It is a guess about whoever bears it, so it is no certainty: 0.9.",
+"names": {
+"agnes": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"alice": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"amy": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"anna": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"bella": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"bridget": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"carol": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"chloe": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"clara": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"cora": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"daisy": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"diana": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"dora": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"edith": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"ellen": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"emily": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"emma": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"eva": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"fiona": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"frieda": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"gloria": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"grace": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"greta": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"hannah": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"helen": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"hilda": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"ingrid": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"irene": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"isabel": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"ivy": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"jane": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"joan": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"julia": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"karen": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"kate": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"laura": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"lena": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"linda": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"lisa": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"lucy": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"maria": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"marta": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"mary": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"megan": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"molly": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"nancy": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"naomi": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"nina": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"nora": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"olga": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"olivia": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"pamela": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"paula": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"petra": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"rachel": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"rebecca": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"rosa": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"ruth": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"sally": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"sarah": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"sofia": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"sonia": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"stella": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"susan": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"teresa": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"tina": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"ursula": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"vera": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"victoria": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"wendy": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"yvonne": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"zoe": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"FEMALE": 0.9
+},
+"adam": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"alan": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"albert": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"arthur": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"ben": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"bernard": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"boris": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"brian": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"bruno": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"carl": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"charles": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"conrad": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"daniel": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"david": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"dennis": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"derek": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"donald": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"edward": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"eric": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"felix": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"frank": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"fred": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"george": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"gerald": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"gustav": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"harold": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"henry": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"howard": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"hugo": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"igor": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"ivan": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"jack": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"jacob": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"james": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"jerry": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"john": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"jonas": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"karl": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"kevin": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"kurt": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"lars": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"leo": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"louis": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"marco": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"martin": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"matthew": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"max": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"michael": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"nathan": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"neil": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"omar": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"oscar": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"otto": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"patrick": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"paul": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"peter": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"ralph": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"richard": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"robert": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"sam": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"simon": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"stefan": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"steven": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"theo": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"thomas": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"tim": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"tom": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"victor": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"viktor": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"vincent": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"walter": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+},
+"william": {
+"SOMEONE": 1.0,
+"KNOWN": 1.0,
+"MALE": 0.9
+}
+}
 }
