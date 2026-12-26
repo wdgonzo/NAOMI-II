@@ -28,7 +28,7 @@ def walk(node: Node, depth: int = 0) -> Iterator[Tuple[Node, int, Optional[Node]
 
 def copy_node(n: Node) -> Node:
     return Node(n.rel, n.token, n.token_index, n.lemma, n.pos, n.kind, list(n.senses), n.sense, n.label, list(n.subtypes),
-                [copy_node(c) for c in n.children], n.originally, instance=n.instance, implied=n.implied, sure=n.sure, form=dict(n.form), helpers=list(n.helpers), also=list(n.also))
+                [copy_node(c) for c in n.children], n.originally, instance=n.instance, implied=n.implied, sure=n.sure, form=dict(n.form), helpers=list(n.helpers), also=list(n.also), folded=[copy_node(c) for c in n.folded])
 
 
 def copy_tree(t: Tree) -> Tree:
@@ -66,6 +66,8 @@ def node_to_dict(n: Node) -> dict:
         d["also"] = [list(x) for x in n.also]
     if n.helpers:
         d["helpers"] = list(n.helpers)
+    if n.folded:
+        d["folded"] = [node_to_dict(c) for c in n.folded]
     if n.implied is not None:
         d["implied"], d["sure"] = n.implied, n.sure
     return d
@@ -75,7 +77,7 @@ def node_from_dict(d: dict) -> Node:
     return Node(rel=d["rel"], token=d["token"], token_index=d["token_index"], lemma=d["lemma"], pos=d["pos"],
                 kind=d["kind"], senses=list(d["senses"]), sense=d["sense"], label=d["label"],
                 subtypes=list(d["subtypes"]), children=[node_from_dict(c) for c in d["children"]],
-                originally=d.get("originally"), instance=d.get("instance"), implied=d.get("implied"), sure=d.get("sure", 1.0), form=dict(d.get("form", {})), helpers=list(d.get("helpers", ())), also=[tuple(x) for x in d.get("also", ())])
+                originally=d.get("originally"), instance=d.get("instance"), implied=d.get("implied"), sure=d.get("sure", 1.0), form=dict(d.get("form", {})), helpers=list(d.get("helpers", ())), folded=[node_from_dict(c) for c in d.get("folded", ())], also=[tuple(x) for x in d.get("also", ())])
 
 
 def tree_to_dict(t: Tree) -> dict:

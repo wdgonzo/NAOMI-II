@@ -141,5 +141,5 @@ def test_nothing_is_lost_on_the_way_to_the_mind(enc):
 def test_a_name_that_is_not_the_likeliest_reading_is_handed_on(enc):
     words = T.words_of("Did Anna see Will?")
     tree = enc.readings("", words=words)[0].tree
-    (will,) = [n for n in token_nodes(tree) if n.token == "will"]
+    (will,) = [x for n in token_nodes(tree) for x in (n, *n.folded) if x.token == "will"]         # read as a helper it is folded in, and kept beside
     assert will.kind == "name" or any(not senses for _p, _l, senses, _f in will.also)

@@ -20,7 +20,7 @@ import torch
 import torch.nn as nn
 from scipy import sparse
 
-from .reader import _sense_space
+from .reader import FN_PREFIX, _sense_space
 from .types import Node, Tree
 from .words import GIVEN, OPEN, Words, _pairs
 
@@ -49,8 +49,9 @@ class Sayable:
                 called[s][base, t] = 1.0
         for (l, w), rs in self.usvs._fn_index.items():
             for pos, s in rs if l == lang and "(" not in w else ():
+                as_ = given.entry(w).get("n", {})               # how often it was met as what
                 for tag in pos:
-                    called[s][w, tag] = 1.0 + np.log1p(met.get(w, 0))
+                    called[s][w, tag] = (1.0 + np.log1p(met.get(w, 0))) * (as_.get(tag, 0) + 0.1) / (sum(as_.values()) + 0.1)
         self.senses, rows = [], []
         for s in sorted(called):
             at = self.usvs.sparse(s)
@@ -178,5 +179,6 @@ def spelled_out(tree: Tree, lang: str, apart: Apart) -> Tree:
                 number[0] += 1
                 more.append(Node(_hangs(lang).get((n.pos, tag), "MODIFICATION"), word, number[0], word, tag, senses=[f.sense]))
         word, tag, _n = as_[top] or found[top].words[0]
-        return replace(n, token=word, lemma=word, pos=n.pos or tag, senses=[found[top].sense], form=form, point={}, children=more + kids)
+        joins = found[top].sense.startswith(FN_PREFIX) and tag != n.pos             # "or" stands for a noun where it joins two; what it is itself says where it stands
+        return replace(n, originally=tag if joins else n.originally, token=word, lemma=word, pos=n.pos or tag, senses=[found[top].sense], form=form, point={}, children=more + kids)
     return replace(tree, root=go(tree.root))

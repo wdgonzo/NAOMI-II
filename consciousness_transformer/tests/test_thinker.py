@@ -1,5 +1,6 @@
 """The mind that writes: its free points are what it says they are, it cannot see ahead, and it can learn."""
 import random
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -33,7 +34,7 @@ def test_how_far_a_free_point_lies_is_what_the_dimensions_say(made):
     begun = net.begin(b, space)
     m = net.step(b, begun, None)
     m = net.step(b, begun, m)
-    far, own = net.far(m.of, m.free, b, space, begun[1], torch.arange(len(num.points)))
+    far, own = net.far(m.of, m.free, b, space, begun.seen_out, torch.arange(len(num.points)))
     full = torch.zeros(len(num.points), len(num.usvs.axes))
     full[space.row, space.at] = space.value
     v = m.of[0] @ full[b.row[0]] + m.free[0] @ net.out.T
@@ -58,13 +59,12 @@ def test_time_up_is_no_answer(made):
     assert net.answer(T.batch(d, slice(0, 1)), space, budget=3) == (None, 3)
 
 
-@pytest.mark.parametrize("own", [False, True])
-def test_it_can_learn_a_few_talks(made, own):
+def test_it_can_learn_a_few_talks(made):
     num, space, d, _t = made
-    net, b = net_of(num, own=own), T.batch(d)
+    net, b = net_of(num), T.batch(d)
     opt, seen = torch.optim.Adam(net.parameters(), lr=3e-3), []
-    for k in range(240 if own else 100):
-        loss, right, _m = net.learn(b, space, 4 if own else 2)
+    for k in range(240):
+        loss, right, _m = net.learn(b, space, 4)
         opt.zero_grad(), loss.backward()
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
         opt.step(), seen.append(float(loss.detach()))
@@ -84,9 +84,19 @@ def test_it_works_with_numbers_of_half_the_size(made):
 def test_what_it_did_not_write_down_it_cannot_say(made):
     """Speaking from its thoughts alone, the conversation makes no difference but through them."""
     num, space, d, _t = made
-    net, b = net_of(num, own=True).eval(), T.batch(d)
+    net, b = net_of(num).eval(), T.batch(d)
     begun = net.begin(b, space)
     m = net.step(b, begun, None)
     one = net.reply(b, begun, m)
-    other = (begun[0], begun[1], begun[2].flip(0), begun[3].flip(0))
+    other = replace(begun, keys=begun.keys.flip(0), kept=[tuple(x.flip(0) for x in k) for k in begun.kept])
     assert torch.allclose(one["kind"], net.reply(b, other, m)["kind"], atol=1e-6)
+
+
+def test_looking_twice_changes_nothing_and_a_thought_does(made):
+    num, space, d, _t = made
+    net, b = net_of(num).eval(), T.batch(d)
+    begun = net.begin(b, space)
+    m = net.look(b, begun, net.step(b, begun, None))
+    assert net.look(b, begun, m) is m and m.states.shape[1] == 1
+    more = net.look(b, begun, net.step(b, begun, m))
+    assert more.states.shape[1] == 2 and torch.equal(more.states[:, 0], m.states[:, 0]) and not torch.allclose(more.me, m.me, atol=1e-4)

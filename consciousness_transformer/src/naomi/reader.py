@@ -85,18 +85,22 @@ def _form_points() -> dict:
 
 
 @lru_cache(maxsize=100000)
-def _form_of(token: str, pos: str, lang: str) -> Tuple[Tuple[str, float], ...]:
+def _form_of(token: str, pos: str, lang: str, finite: bool = False) -> Tuple[Tuple[str, float], ...]:
     out: Dict[str, float] = {}
-    for value, share in GIVEN.form_says(token, pos, lang).items():
+    says = {k: v for k, v in GIVEN.form_says(token, pos, lang).items() if k in _form_points()}
+    whole = sum(says.values()) if finite else 1.0
+    for value, share in says.items():
+        share /= whole
         for dim, v in _form_points().get(value, {}).items():
             out[dim] = out.get(dim, 0.0) + share * v
     return tuple(sorted((d, round(v, 2)) for d, v in out.items() if v >= 0.05))
 
 
-def form_of(token: str, pos: str, senses: List[str], lang: str) -> Dict[str, float]:
+def form_of(token: str, pos: str, senses: List[str], lang: str, finite: bool = False) -> Dict[str, float]:
     """What the form of an open-class word says beside its meaning, as a soft point on USVS dimensions: "walked" lies on BEFORE,
-    "kings" on MUCH_MANY. A word of the language file has all of that on its own point already."""
-    return {} if any(s.startswith(FN_PREFIX) for s in senses) else dict(_form_of(token, pos, lang))
+    "kings" on MUCH_MANY. A word of the language file has all of that on its own point already. ``finite``: a verb that is known to be the finite one
+    of its clause; "saved" is a participle more often than not, and with a subject and no helper it is past all the same."""
+    return {} if any(s.startswith(FN_PREFIX) for s in senses) else dict(_form_of(token, pos, lang, finite))
 
 
 def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optional[str] = None,
@@ -294,7 +298,7 @@ class Reader:
     def read_encoder(self, sentence: str, sentence_index=None) -> ReadResult:
         """The learned encoder's reading, with the other ways it sees to read the sentence."""
         t0 = time.perf_counter()
-        key = f"te8{self.words.changed or str()}{self._which_encoder()}{self.surface}{self.lang}{self._names_key()}|{sentence}"
+        key = f"te9{self.words.changed or str()}{self._which_encoder()}{self.surface}{self.lang}{self._names_key()}|{sentence}"
         if key not in self._cache:
             got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface, book=self.words)
             self._cache_put(key, {"trees": [[tree_to_dict(r.tree), r.prob] for r in got]})

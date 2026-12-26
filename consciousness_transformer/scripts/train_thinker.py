@@ -318,7 +318,6 @@ def main():
     ap.add_argument("--out", default="runs/thinker"), ap.add_argument("--minutes", type=float, default=25), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
     ap.add_argument("--width", type=int, default=128), ap.add_argument("--layers", type=int, default=3), ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--think", type=int, default=6, help="while learning it thinks for up to so many steps, a new number each time"), ap.add_argument("--lr", type=float, default=1e-3)
-    ap.add_argument("--own", action="store_true", help="it speaks from what it wrote alone")
     ap.add_argument("--no-write", action="store_true", help="control: it may not write its thoughts down")
     ap.add_argument("--every", type=float, default=2.0, help="minutes between readings"), ap.add_argument("--patience", type=int, default=4)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu"), ap.add_argument("--talk", nargs="*", default=[])
@@ -334,7 +333,7 @@ def main():
     space = Space.of(pack["points"], pack["usual"], pack["meant"], dev, pack["single"])
     to = (lambda d: {k: torch.from_numpy(v).to(dev) for k, v in d.items()})
     train, tests = {k: to(v) for k, v in pack["train"].items()}, {k: to(pack[k]["numbers"]) for k in ("seen", "new", "new phrasing") if k in pack}
-    net = Thinker(len(pack["usual"]), len(TAGS), a.width, layers=a.layers, own=a.own).to(dev)
+    net = Thinker(len(pack["usual"]), len(TAGS), a.width, layers=a.layers).to(dev)
     met = torch.zeros(len(pack["usual"]), dtype=torch.bool, device=dev)
     for d in train.values():
         for k in ("row", "mix", "say_row"):

@@ -833,18 +833,29 @@ class TreeEncoder:
 
         def is_said_by_form(n: Node, c: Node) -> bool:
             """A helper verb: what it says ("did", "will", "can") is what other languages say in the form of the verb itself."""
-            return c.pos == VERBAL[1] and c.rel == R_MODIFIES and not c.children and verb(n) and any(s.startswith(FN_PREFIX) for s in c.senses) and sum(w for w, *_ in c.also) < OFFERED
+            return c.pos == VERBAL[1] and c.rel == R_MODIFIES and not c.children and verb(n) and any(s.startswith(FN_PREFIX) for s in c.senses) and sum(w for w, *_ in c.also) <= 1 - SURE_ENOUGH
 
-        def go(n: Node, shared: bool) -> None:
-            if n.kind != KIND_NAME:
-                n.form = form_of(n.token.lower(), n.pos, n.senses, lang_of(n))
+        def go(n: Node, shared: bool, each: bool = False) -> None:
             has = any(c.rel == R_SUBJECT for c in n.children)
             joined = has and n.originally is not None           # "and" with a subject of its own: it holds for all it joins
+            helped = any(is_said_by_form(n, c) for c in n.children)
+            if n.kind != KIND_NAME:
+                token, lang = n.token.lower(), lang_of(n)
+                alone = form_of(token, n.pos, n.senses, lang)
+                if verb(n) and helped:                          # the helper is the finite one and says the time
+                    n.form = {}
+                elif verb(n) and (has or each):
+                    n.form = form_of(token, n.pos, n.senses, lang, finite=True)
+                else:
+                    n.form = alone
+                n.also = [(p, w, ss, dict(n.form) if f and f == alone else f) for p, w, ss, f in n.also]
+            finite = joined and not any(c.pos == VERBAL[1] for x in (n, *n.children) for c in x.children)       # "did she come and go": the helper holds for both
             for c in list(n.children):
-                go(c, joined)
+                go(c, joined, finite)
             for c in [c for c in n.children if is_said_by_form(n, c)]:
                 n.children.remove(c)
                 n.helpers.append(c.token)
+                n.folded.append(c)
                 tree.open = [(i, n.token_index if h == c.token_index else h, r, p) for i, h, r, p in tree.open if i != c.token_index]
                 for dim, v in (_as_helper(lang_of(c)).get(c.token.lower()) or _sense_space().sense_signature(c.senses[0])).items():
                     for form in (n.form, *(f for _p, _l, senses, f in n.also if senses)):

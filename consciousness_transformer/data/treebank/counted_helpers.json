@@ -1,0 +1,507 @@
+{
+"en": {
+"beside": {
+"()": [
+4809,
+0.124
+],
+"(WHETHER)": [
+118,
+0.576
+],
+"actually": [
+33,
+0.152
+],
+"again": [
+25,
+0.08
+],
+"already": [
+16,
+0.062
+],
+"also": [
+125,
+0.04
+],
+"always": [
+30,
+0.167
+],
+"around": [
+15,
+0.133
+],
+"away": [
+18,
+0.167
+],
+"back": [
+31,
+0.032
+],
+"even": [
+35,
+0.314
+],
+"finally": [
+14,
+0.214
+],
+"first": [
+34,
+0.118
+],
+"here": [
+55,
+0.145
+],
+"home": [
+10,
+0.2
+],
+"how": [
+68,
+0.588
+],
+"however": [
+30,
+0.233
+],
+"just": [
+90,
+0.178
+],
+"later": [
+16,
+0.062
+],
+"long": [
+11,
+0.545
+],
+"n't": [
+280,
+0.975
+],
+"never": [
+24,
+0.25
+],
+"not": [
+115,
+0.809
+],
+"now": [
+67,
+0.119
+],
+"n’t": [
+54,
+0.981
+],
+"often": [
+17,
+0.294
+],
+"once": [
+12,
+0.083
+],
+"only": [
+26,
+0.231
+],
+"probably": [
+15,
+0.467
+],
+"really": [
+43,
+0.326
+],
+"so": [
+154,
+0.162
+],
+"sometimes": [
+17,
+0.118
+],
+"soon": [
+13,
+0.231
+],
+"still": [
+24,
+0.125
+],
+"then": [
+133,
+0.12
+],
+"there": [
+53,
+0.132
+],
+"together": [
+15,
+0.2
+],
+"too": [
+12,
+0.25
+],
+"usually": [
+11,
+0.455
+],
+"well": [
+17,
+0.176
+],
+"when": [
+204,
+0.054
+],
+"where": [
+81,
+0.086
+],
+"why": [
+36,
+0.75
+]
+},
+"empty": {
+"'ll": 90,
+"did": 169,
+"do": 352,
+"does": 92,
+"shall": 10,
+"will": 254
+},
+"after": {
+"'d": [
+56,
+{
+"Tense=Past": 0.179,
+"VerbForm=Part": 0.179,
+"VerbForm=Inf": 0.821
+}
+],
+"'ll": [
+97,
+{
+"VerbForm=Inf": 0.979,
+"Tense=Pres": 0.01,
+"VerbForm=Fin": 0.01,
+"Tense=Past": 0.01,
+"VerbForm=Part": 0.01
+}
+],
+"'m": [
+111,
+{
+"Tense=Pres": 0.919,
+"VerbForm=Part": 0.991,
+"Tense=Past": 0.072,
+"VerbForm=Inf": 0.009
+}
+],
+"'re": [
+172,
+{
+"Tense=Pres": 0.843,
+"VerbForm=Part": 0.994,
+"Tense=Past": 0.151,
+"VerbForm=Ger": 0.006
+}
+],
+"'s": [
+145,
+{
+"Tense=Past": 0.469,
+"VerbForm=Part": 0.828,
+"VerbForm=Fin": 0.159,
+"Tense=Pres": 0.503,
+"VerbForm=Inf": 0.014
+}
+],
+"'ve": [
+93,
+{
+"Tense=Past": 1.0,
+"VerbForm=Part": 1.0
+}
+],
+"am": [
+27,
+{
+"Tense=Pres": 0.778,
+"VerbForm=Part": 0.963,
+"VerbForm=Inf": 0.037,
+"Tense=Past": 0.185
+}
+],
+"are": [
+349,
+{
+"Tense=Past": 0.547,
+"VerbForm=Part": 0.983,
+"VerbForm=Inf": 0.006,
+"Tense=Pres": 0.447,
+"VerbForm=Fin": 0.011
+}
+],
+"be": [
+327,
+{
+"Tense=Past": 0.85,
+"VerbForm=Part": 0.976,
+"Tense=Pres": 0.138,
+"VerbForm=Fin": 0.012,
+"VerbForm=Inf": 0.009,
+"VerbForm=Ger": 0.003
+}
+],
+"been": [
+171,
+{
+"Tense=Past": 0.667,
+"VerbForm=Part": 0.994,
+"Tense=Pres": 0.327,
+"VerbForm=Inf": 0.006
+}
+],
+"being": [
+51,
+{
+"Tense=Past": 0.961,
+"VerbForm=Part": 0.98,
+"VerbForm=Inf": 0.02,
+"Tense=Pres": 0.02
+}
+],
+"ca": [
+69,
+{
+"VerbForm=Inf": 0.971,
+"VerbForm=Fin": 0.014
+}
+],
+"can": [
+432,
+{
+"VerbForm=Inf": 0.988,
+"Tense=Pres": 0.005,
+"VerbForm=Fin": 0.012,
+"Tense=Past": 0.002
+}
+],
+"could": [
+134,
+{
+"VerbForm=Inf": 0.993,
+"Tense=Past": 0.007,
+"VerbForm=Part": 0.007
+}
+],
+"did": [
+187,
+{
+"VerbForm=Inf": 0.968,
+"Tense=Past": 0.027,
+"VerbForm=Fin": 0.027,
+"Tense=Pres": 0.005,
+"VerbForm=Part": 0.005
+}
+],
+"do": [
+422,
+{
+"VerbForm=Inf": 0.983,
+"Tense=Past": 0.005,
+"VerbForm=Part": 0.002,
+"Tense=Pres": 0.009,
+"VerbForm=Fin": 0.014
+}
+],
+"does": [
+106,
+{
+"VerbForm=Inf": 0.972,
+"Tense=Past": 0.009,
+"VerbForm=Fin": 0.028,
+"Tense=Pres": 0.019
+}
+],
+"get": [
+14,
+{
+"Tense=Past": 1.0,
+"VerbForm=Part": 1.0
+}
+],
+"had": [
+152,
+{
+"Tense=Past": 1.0,
+"VerbForm=Part": 0.98,
+"VerbForm=Fin": 0.02
+}
+],
+"has": [
+165,
+{
+"Tense=Past": 0.994,
+"VerbForm=Part": 0.988,
+"VerbForm=Fin": 0.006,
+"VerbForm=Inf": 0.006
+}
+],
+"have": [
+282,
+{
+"Tense=Past": 0.989,
+"VerbForm=Part": 0.989,
+"VerbForm=Fin": 0.011,
+"Tense=Pres": 0.011
+}
+],
+"is": [
+504,
+{
+"Tense=Past": 0.575,
+"VerbForm=Part": 0.798,
+"Tense=Pres": 0.304,
+"VerbForm=Fin": 0.081,
+"VerbForm=Inf": 0.113,
+"VerbForm=Ger": 0.008
+}
+],
+"may": [
+93,
+{
+"VerbForm=Inf": 1.0
+}
+],
+"might": [
+48,
+{
+"VerbForm=Inf": 1.0
+}
+],
+"must": [
+43,
+{
+"VerbForm=Inf": 1.0
+}
+],
+"shall": [
+12,
+{
+"VerbForm=Inf": 1.0
+}
+],
+"should": [
+101,
+{
+"VerbForm=Inf": 1.0
+}
+],
+"was": [
+480,
+{
+"VerbForm=Inf": 0.023,
+"Tense=Past": 0.725,
+"VerbForm=Part": 0.948,
+"Tense=Pres": 0.248,
+"VerbForm=Fin": 0.027,
+"VerbForm=Ger": 0.002
+}
+],
+"were": [
+170,
+{
+"Tense=Past": 0.7,
+"VerbForm=Part": 0.953,
+"Tense=Pres": 0.271,
+"VerbForm=Fin": 0.018,
+"VerbForm=Inf": 0.029
+}
+],
+"will": [
+276,
+{
+"VerbForm=Inf": 0.996,
+"VerbForm=Fin": 0.004
+}
+],
+"wo": [
+14,
+{
+"VerbForm=Inf": 1.0
+}
+],
+"would": [
+235,
+{
+"VerbForm=Inf": 0.987,
+"Tense=Past": 0.009,
+"VerbForm=Fin": 0.009,
+"VerbForm=Part": 0.004,
+"Tense=Pres": 0.004
+}
+],
+"’d": [
+17,
+{
+"VerbForm=Inf": 0.471,
+"Tense=Past": 0.529,
+"VerbForm=Part": 0.529
+}
+],
+"’ll": [
+15,
+{
+"VerbForm=Inf": 1.0
+}
+],
+"’m": [
+20,
+{
+"Tense=Pres": 0.95,
+"VerbForm=Part": 1.0,
+"Tense=Past": 0.05
+}
+],
+"’re": [
+23,
+{
+"Tense=Pres": 0.957,
+"VerbForm=Part": 1.0,
+"Tense=Past": 0.043
+}
+],
+"’s": [
+39,
+{
+"Tense=Past": 0.333,
+"VerbForm=Part": 0.923,
+"Tense=Pres": 0.641,
+"VerbForm=Fin": 0.051,
+"VerbForm=Ger": 0.026
+}
+],
+"’ve": [
+22,
+{
+"Tense=Past": 1.0,
+"VerbForm=Part": 1.0
+}
+]
+}
+}
+}

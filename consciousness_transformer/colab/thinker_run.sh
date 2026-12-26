@@ -6,7 +6,9 @@ set -u; PACK=$1; OUT=$2; export RUNS=$3; S=${NAME:-naomi-think}; D=$(cd "$(dirna
 trap 'colab stop -s $S; colab sessions' EXIT
 trap 'exit 1' TERM INT
 look() { echo "$1" | timeout 90 colab exec -s $S --timeout 60 2>/dev/null; }
-colab new -s $S --gpu ${GPU:-T4} || exit 1
+GOT=
+for g in ${GPU:-T4}; do timeout 150 colab new -s $S --gpu $g && GOT=$g && break; colab stop -s $S; done        # GPU="L4 T4": the first that can be had
+[ -n "$GOT" ] || exit 1; echo "RENTED $GOT"
 colab upload -s $S "$PACK" /content/talks.gz && colab upload -s $S "$D/thinker_job.py" /content/job.py || exit 1
 python3 -c 'import json,os; open("/tmp/'$S'.json","w").write(os.environ["RUNS"])'; colab upload -s $S /tmp/$S.json /content/runs.json || exit 1
 look 'import subprocess; subprocess.Popen("nohup python3 -u /content/job.py > /content/job.log 2>&1", shell=True, start_new_session=True)'

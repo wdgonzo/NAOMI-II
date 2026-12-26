@@ -29,7 +29,7 @@ import torch.nn.functional as F
 from .blend import Apart, spelled_out
 from .reader import CT_DIR, FN_PREFIX, _WN_POS, _form_points, _sense_space
 from .tree import walk
-from .trees import FACTS, FORCES, GRADED, PRONOUN, R_MODIFIES, R_SPECIFIES, R_SUBJECT, RELATIONS, TAG_ID, TAGS, VERBAL, REPO, _as_helper, counted_name, grammar_table, language, meaning_of, order_facts
+from .trees import FACTS, FORCES, GRADED, PRONOUN, R_JOINED, R_MODIFIES, R_SPECIFIES, R_SUBJECT, RELATIONS, TAG_ID, TAGS, VERBAL, REPO, _as_helper, counted_name, grammar_table, language, meaning_of, order_facts
 from .types import KIND_NAME, Node, Tree
 
 # What a form can say, in the terms of Universal Dependencies.
@@ -38,7 +38,7 @@ SAYS = ([("Person", k) for k in "123"] + [("Number", k) for k in ("Sing", "Plur"
         + [("VerbForm", k) for k in ("Fin", "Inf", "Part", "Ger", "Conv", "Vnoun")] + [("Mood", k) for k in ("Ind", "Imp", "Sub", "Cnd", "Opt")]
         + [("Tense", k) for k in ("Past", "Pres", "Fut", "Imp")] + [("Degree", k) for k in ("Cmp", "Sup")] + [("Definite", k) for k in ("Def", "Ind")] + [("Poss", "Yes")])
 SAYS_ID = {f"{k}={v}": i for i, (k, v) in enumerate(SAYS)}
-FINITE, DEGREES = SAYS_ID["VerbForm=Fin"], [SAYS_ID["Degree=Cmp"], SAYS_ID["Degree=Sup"]]
+FINITE, PARTICIPLE, DEGREES = SAYS_ID["VerbForm=Fin"], SAYS_ID["VerbForm=Part"], [SAYS_ID["Degree=Cmp"], SAYS_ID["Degree=Sup"]]
 MEANT = [i for i, (k, _v) in enumerate(SAYS) if k in ("Person", "Number", "Gender")]        # of a pronoun these are its meaning, not its form
 FORM_DIMS = sorted({d for p in _form_points().values() for d in p})
 OF_DIM = np.zeros((len(SAYS), len(FORM_DIMS)), dtype=np.float32)                            # what a form says -> the USVS dimensions it lies on
@@ -57,13 +57,17 @@ def said_by(says: np.ndarray, tag: int) -> np.ndarray:
     if tag == TAG_ID["NOUN"]:
         return says @ OF_DIM * (OF_DIM[SAYS_ID["Number=Plur"]] > 0)
     if TAGS[tag] in VERBAL:
-        may = says / (says + SELDOM)        # what it can say, not how often: "found" is a participle as well and "put" is now as well, and both are past
-        return may[..., [FINITE]] * ((may * TIME) @ OF_DIM)
+        fin, part = says[..., [FINITE]], says[..., [PARTICIPLE]]
+        # what it says where it is a finite verb: "saved" is more often a participle, and is past all the same; "saving" is never one
+        return np.minimum(fin / SELDOM, 1.0) * ((says * TIME / np.maximum(fin + part, SELDOM)).clip(max=1.0) @ OF_DIM)
     return np.zeros((*says.shape[:-1], len(FORM_DIMS)), dtype=np.float32)
 
 
-SELDOM = 0.1                    # a form that is finite less often than this hardly counts as one
+SELDOM = 0.1                    # a form that is a finite verb less often than this hardly counts as one
 TIME = np.array([k == "Tense" for k, _v in SAYS], dtype=np.float32)
+
+
+FEW = 2.0                       # how many times having met a form what others so made say is worth
 
 
 # --------------------------------------------------------------------------- words: the files backwards
@@ -141,6 +145,9 @@ class Paradigms:
                     w = lemma[:len(lemma) - cut] + put
                     if w not in rows:
                         rows[w] = [w, 0.5 * n / total, s]
+                    elif rows[w][1] >= 1:       # met a few times only: what others so made say counts too ("chased" was only met as a participle)
+                        k = rows[w][1]
+                        rows[w] = [w, k, {f: (k * rows[w][2].get(f, 0.0) + FEW * s.get(f, 0.0)) / (k + FEW) for f in {**rows[w][2], **s}}]
             self.known[tag, lemma] = self._as(list(rows.values())) if rows else None
         return self.known[tag, lemma]
 
@@ -220,6 +227,11 @@ class Lexicon:
         total = sum(out.values()) or 1.0
         return {l: v / total for l, v in sorted(out.items(), key=lambda x: -x[1])}
 
+    def own(self, tag: str, lemma: str, words: Sequence[str]) -> np.ndarray:
+        """How much of the use of each spelling is this word's: "there" is hardly ever a way to write "they"."""
+        met = [dict(self.p.base.get((tag, w), ())) for w in words]
+        return np.array([(m.get(lemma, 0) + 0.01) / (sum(m.values()) + 0.01) if m else 1.0 for m in met], dtype=np.float32)
+
     def forms(self, n: Node, of: str) -> Forms:
         """All that the node can be called. ``of``: the language it was read in; its base form counts only there."""
         tag = n.originally or n.pos
@@ -240,6 +252,7 @@ class Lexicon:
         if not got:                             # nothing is known of it: it is said as it is
             words = list(bases)[:1] or [n.token if of == self.lang else "" if ours else n.lemma]        # or this language has no word for it
             return Forms(words, np.ones(1, dtype=np.float32), np.zeros((1, len(SAYS)), dtype=np.float32))
+        got = [(v, Forms(f.words, f.count * self.own(tag, l, f.words), f.says)) for (v, f), l in zip(got, [l for l, _v in list(bases.items())[:MOST] if self.p.forms(tag, l) is not None])]
         f = Forms([w for _v, f in got for w in f.words], np.concatenate([v * f.count / f.count.sum() for v, f in got]), np.concatenate([f.says for _v, f in got]))
         if tag == PRONOUN and of == self.lang and n.token in f.words:
             return _pick(f, meant_alike(f.says, f.says[f.words.index(n.token)]))
@@ -248,6 +261,25 @@ class Lexicon:
 
 def _pick(f: Forms, at) -> Forms:
     return Forms([f.words[i] for i in at], f.count[at], f.says[at])
+
+
+def _each_use(f: Forms) -> Forms:
+    """A form that is now a finite verb, now a participle, now an infinitive ("chased", "come"), as each of the verb forms that it is."""
+    kinds = [i for i, (k, _v) in enumerate(SAYS) if k == "VerbForm"]
+    time, of_finite = TIME.astype(bool), np.array([k in ("Person", "Number", "Mood") for k, _v in SAYS])
+    words, count, says = [], [], []
+    for w, n, x in zip(f.words, f.count, f.says):
+        used = [k for k in kinds if x[k] > 0]
+        timed = max(x[FINITE] + x[PARTICIPLE], 1e-9)
+        for k in used if len(used) > 1 else [None]:
+            y = x.copy()
+            if k is not None:
+                y[kinds] = 0.0
+                y[k] = 1.0
+                y[time] = x[time] / timed if k in (FINITE, PARTICIPLE) else 0.0
+                y[of_finite] = x[of_finite] / x[k] if k == FINITE else 0.0
+            words.append(w), count.append(n if k is None else n * x[k] / x[used].sum()), says.append(y.clip(max=1.0))
+    return Forms(words, np.array(count, dtype=np.float32), np.array(says, dtype=np.float32).reshape(len(words), len(SAYS)))
 
 
 def meant_alike(says: np.ndarray, one: np.ndarray) -> np.ndarray:
@@ -384,6 +416,29 @@ class Said:
     nodes: List[Node] = field(default_factory=list)
 
 
+def says_only_time(sig: Dict[str, float]) -> bool:
+    """Whether a helper says no more than the form of a verb can: "did", "do"."""
+    return any(_apart(sig, p) < NEAR_POINT for k, p in _form_points().items() if k in {v for f, v in SAYS if f == "Tense"})
+
+
+@lru_cache(maxsize=None)
+def _helped(lang: str) -> dict:
+    """"beside": word, or kind of clause -> how often it was met with a verb whose form could say the time, and the share of those where a helper said it.
+    "empty": such helpers. "after": helper -> how often it was met, and what the form of the verb beside it said."""
+    f = CT_DIR / "data" / "treebank" / "counted_helpers.json"
+    return json.loads(f.read_text(encoding="utf-8")).get(lang, {}) if f.exists() else {}
+
+
+def beside_helper(lang: str, word: str, says: np.ndarray) -> np.ndarray:
+    """How well forms of a verb go with this helper beside them, by what was counted: log-odds against each other."""
+    n, met = _helped(lang).get("after", {}).get(word, (0, {}))
+    if not n:
+        return np.zeros(len(says))
+    at = [i for i, (k, _v) in enumerate(SAYS) if k in ("VerbForm", "Tense")]
+    p = (np.array([met.get("=".join(SAYS[i]), 0.0) for i in at]) * n + 0.5) / (n + 1)
+    return says[:, at] @ np.log(p) + (1 - says[:, at]) @ np.log(1 - p)
+
+
 def _helper(lang: str, want: Dict[str, float]) -> Optional[Dict[str, float]]:
     """The point of the helper verb of the language that says most of what is wanted, or none if none says any of it."""
     ways = [sig for w, pos, sig in _function_words(lang) if VERBAL[1] in pos] + list(_as_helper(lang).values())
@@ -417,16 +472,22 @@ class Decoder:
                 return
             said = np.zeros(SAID, dtype=np.float32)
             tag, f = TAG_ID.get(n.originally or n.pos, TAG_ID["X"]), lex.forms(n, of)
+            f = _each_use(f) if TAGS[tag] in VERBAL else f
             ours = [x for x in n.senses if x.startswith(FN_PREFIX)]
             for d, v in (_sense_space().sense_signature(ours[0]) if ours and TAGS[tag] in VERBAL else n.form).items():     # "was" has its time on its own point
                 if d in FORM_DIMS:
                     said[FORM_DIMS.index(d)] = v
-            extra = None
+            extra = empty = None
             if TAGS[tag] in VERBAL and n.form and not ours:
                 got = said_by(f.says, tag)
                 best = got[int(((got - said[:len(FORM_DIMS)]) ** 2).sum(1).argmin())]
                 left = {d: v for d, v in n.form.items() if d not in FORM_DIMS or abs(best[FORM_DIMS.index(d)] - v) > SHORT}
-                extra = _helper(lang, left) if left else None
+                extra = _helper(lang, n.form) if left else None
+                kind = next((forces[tuple(c.senses)] for c in silent if tuple(c.senses) in forces), force)
+                beside = [f"({FORCES[kind]})"] + [c.token for c in n.children if c.implied is None and c.kind != KIND_NAME]
+                if not extra and any(_helped(lang).get("beside", {}).get(w, (0, 0.0))[1] > HALF for w in beside) and not any(c.pos == VERBAL[1] and c.implied is None for c in n.children):
+                    empty = _helped(lang)["empty"]
+                    extra = min((sig for _w, pos, sig in _function_words(lang) if VERBAL[1] in pos and says_only_time(sig)), key=lambda sig: _apart(n.form, sig), default=None)
                 if extra:                       # the helper says it, not the verb
                     said[:len(FORM_DIMS)] = 0.0
             more = {}
@@ -446,7 +507,10 @@ class Decoder:
             rows.append((tag, RELATIONS.index(rel) if rel in RELATIONS else 0, up, said, n.kind == KIND_NAME, f, n.implied is not None))
             if extra:
                 go(Node(R_MODIFIES, "", None, "", VERBAL[1], senses=[]), me, R_MODIFIES, 0)
-                rows[-1] = (*rows[-1][:5], lex.by_point(extra, VERBAL[1]), rows[-1][6])
+                f = lex.by_point(extra, VERBAL[1])
+                f = _each_use(_pick(f, [i for i, w in enumerate(f.words) if empty is None or w in empty] or np.arange(len(f.words))))
+                rows[-1][3][:len(FORM_DIMS)] = said_by(f.says[int(f.count.argmax())], TAG_ID[VERBAL[1]])        # "has" is a form of now
+                rows[-1] = (*rows[-1][:5], f, rows[-1][6])
             for c in n.children:
                 if tuple(c.senses) in forces and c.implied is not None:
                     continue
@@ -468,14 +532,27 @@ class Decoder:
         s, nodes = self.spoken(spelled_out(tree, lang, self.apart), lang, lang if of is None else of)
         b = Batch([s])
         place, form, spoken = (v.numpy() for v in self.net(b))
-        after, near = place[:, 0] > 0, place[:, 1:]
+        after, near = place[:, 0] > 0, place[:, 1:].copy()
+        joined = defaultdict(list)
+        for i in np.flatnonzero((s.rel == RELATIONS.index(R_JOINED)) & (s.up >= 0)):
+            joined[int(s.up[i])].append(int(i))
+        for kids in joined.values():            # what is joined looks the same to the network, which says how many stand after "and": they come as they are told
+            if len(kids) > 1:
+                late = int(round(float((1 / (1 + np.exp(-place[kids, 0]))).sum())))
+                after[kids] = np.arange(len(kids)) >= len(kids) - late
+                near[kids] = near[kids].mean(0) + np.arange(len(kids))[:, None] * np.array([1e-3, -1e-3])
         pick, ways = np.zeros(len(nodes), dtype=int), []
-        for i, f in enumerate(s.forms):
+        helper = {}
+        for i, f in reversed(list(enumerate(s.forms))):         # what hangs on a word comes after it: the helper is chosen first
             if len(f.words) > 1:
                 sc = form[b.start[i]:b.start[i] + len(f.words)]
+                if i in helper and TAGS[s.tag[i]] == VERBAL[0]:
+                    sc = sc + beside_helper(lang, helper[i], f.says)
                 top = np.argsort(-sc, kind="stable")
                 pick[i] = top[0]
                 ways += [(float(sc[top[0]] - sc[j]), "form", i, int(j)) for j in top[1:k]]
+            if TAGS[s.tag[i]] == VERBAL[1] and s.up[i] >= 0:
+                helper.setdefault(int(s.up[i]), f.words[pick[i]])
         ways += [(abs(float(place[i, 0])), "side", i, not after[i]) for i in range(len(nodes)) if s.up[i] >= 0]
         silent = s.unsaid.astype(bool) & (spoken < 0)
         ways += [(abs(float(spoken[i])), "said", i, not silent[i]) for i in np.flatnonzero(s.unsaid)]
@@ -520,13 +597,15 @@ def put_in_order(up: np.ndarray, after: np.ndarray, near: np.ndarray) -> List[in
 def _writing(lang: str) -> dict:
     with open(REPO / "quantum_parser" / "lexicons" / f"{lang}.json", encoding="utf-8") as f:
         w = json.load(f).get("writing", {})
-    return {"together": {tuple(v): k for k, v in w.get("written_together", {}).items()}, "endings": set(w.get("endings", ()))}
+    return {"together": {tuple(v): k for k, v in w.get("written_together", {}).items()}, "endings": set(w.get("endings", ())), "before": w.get("before", {})}
 
 
 def written(words: Sequence[str], lang: str) -> str:
     """As the language is written: "de el" as "del", "did n't" as "didn't"."""
     w, out = _writing(lang), []
-    for x in filter(None, words):
+    words = [x for x in words if x]
+    words = [w["before"][x][0] if x in w["before"] and y and y[0] in w["before"][x][1] else x for x, y in zip(words, [*words[1:], ""])]       # "an owl"
+    for x in words:
         if out and (out[-1], x) in w["together"]:
             out[-1] = w["together"][out[-1], x]
         elif out and x in w["endings"]:

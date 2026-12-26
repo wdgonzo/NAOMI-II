@@ -218,13 +218,36 @@ class Words:
         return self.once(("h", lang, word), lambda: self._says(word, lang, g.entry(word).get("h"), lambda x: g.ending("*" + x), lambda e, whole: [
             k for k in _KINDS if not (whole and k == _KINDS[0]) and (k in e or k not in _KINDS[5:])]))     # a listed word's classes are counted by themselves
 
+    def _built(self, word: str, tag: str, lang: str) -> bool:
+        """Whether the spelling is a base form or one with an ending put on: "walked", not "sang"."""
+        base = self.lemmas(word, tag, lang)
+        return word in base or bool(set(base) & set(self._taken_apart(word, tag, lang, lambda w: w in base)))
+
+    def _odd(self, tag: str, lang: str) -> Optional[dict]:
+        """What the forms say together that are made in no usual way ("sang", "went"), counted from those that were met."""
+        def make():
+            n, says, g = 0, defaultdict(float), self.of(lang)
+            for w in g.spellings():
+                y = g.entry(w).get("y", {}).get(tag)
+                if y and tag in OPEN and not self._built(w, tag, lang):
+                    n += y["n"]
+                    for k, v in y.items():
+                        if k != "n":
+                            says[k] += y["n"] * v
+            return {"n": n, tag: {k: v / n for k, v in says.items()}} if n else None
+        return self.once(("odd", lang, tag), make)
+
     def form_says(self, word: str, tag: str, lang: str) -> Dict[str, float]:
         """What the form says beside the meaning: "walked" {"Past": 0.7}, "kings" {"Plur": 1.0}."""
         g = self.of(lang)
 
         def flat(e):
             return e and {"n": e["n"], tag: {k: v for k, v in e.items() if k != "n"}}
-        return self.once(("y", lang, word, tag), lambda: self._says(word, lang, flat(g.entry(word).get("y", {}).get(tag)), lambda x: flat(g.ending(f"{tag}*{x}")), lambda e, _w: [tag]).get(tag, {}))
+
+        def make():
+            odd = tag in OPEN and word in g and not self._built(word, tag, lang) and self._odd(tag, lang)       # its ending tells nothing
+            return self._says(word, lang, flat(g.entry(word).get("y", {}).get(tag)), lambda x: (odd if x == word[-1:] else None) if odd else flat(g.ending(f"{tag}*{x}")), lambda e, _w: [tag]).get(tag, {})
+        return self.once(("y", lang, word, tag), make)
 
     def always_a_name(self, word: str, lang: str) -> bool:
         inside, _start, lower = self.of(lang).entry(word).get("c", (0, 0, 0))
