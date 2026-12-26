@@ -30,13 +30,18 @@ NAOMI  > i do not know. you only said that peter ate the cake
 
 **What to expect.** This is research, not a product. Short plain English sentences work best.
 
-| Goes well | Goes badly so far |
-|---|---|
-| who has what, who did what: "Emma gave the book to Jack. Who has the book now?" | open questions: "Why is the sky blue?" |
-| where somebody is, also after moving | general knowledge beyond "a rose is a flower" and opposites |
-| kinds: "Mike bought a car. Did he buy a vehicle?" | changing the subject within a conversation (type `new`) |
-| rules: "Every baker is kind. Nora is a baker. Is Nora kind?" | long or unusual sentences |
-| saying that it does not know | its own grammar, now and then |
+Tried on 38 new examples on 2026-12-26, right in substance (the wording is often off):
+
+| Kind | Right | For instance |
+|---|---|---|
+| who has what | 5 of 6 | "Ben gave the key to Rita. Who has the key now?" -> rita has the key |
+| rules | 6 of 6 | "All pilots are tired. Ben is a pilot. Is Ben tired?" -> yes he is tired |
+| where | 5 of 6 | "Ben went to the school. Then he went to the park. Where is Ben?" -> he is in the park |
+| not known | 5 of 6 | "Sam has a dog. Does Sam have a cat?" -> i do not know. you only said that he has a dog |
+| kinds, of what was told | 4 of 6 | "Max sold a truck. Did Max sell a vehicle?" -> yes he sold a truck |
+| kinds, from what it has stored | 4 of 8 | "Is a rose a flower?" -> no a flower is a flower |
+
+It does badly so far at open questions ("Why is the sky blue?"), at long or unusual sentences, and when the subject changes within a conversation (type `new`).
 
 On a fixed test of 100 pairs of short conversations, where both of a pair have to be right, it gets 42 (2026-12-26).
 
