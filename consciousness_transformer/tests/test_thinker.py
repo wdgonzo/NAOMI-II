@@ -7,7 +7,7 @@ import pytest
 import torch
 
 import train_thinker as T
-from naomi.thinker import Batch, Space, Thinker
+from naomi.thinker import AHEAD, Batch, Space, Thinker
 from talks import Maker
 from naomi.trees import TAGS
 
@@ -54,9 +54,17 @@ def test_a_reply_is_not_seen_before_it_is_said(made):
 def test_time_up_is_no_answer(made):
     num, space, d, _t = made
     net = net_of(num).eval()
-    torch.nn.init.zeros_(net.ready.weight)
-    net.ready.bias.data = torch.tensor([-5.0, 5.0])
-    assert net.answer(T.batch(d, slice(0, 1)), space, budget=3) == (None, 3)
+    said = iter([[-3.0, 5.0], [-2.0, 5.0], [-1.0, 5.0], [0.0, 5.0], [1.0, 5.0]])            # surer with every step, and expecting more
+    net.sure = lambda m: torch.tensor([next(said)])
+    assert net.answer(T.batch(d, slice(0, 1)), space, budget=4) == (None, 4)
+
+
+def test_it_stops_when_thinking_on_did_not_make_it_surer(made):
+    num, space, d, _t = made
+    net = net_of(num).eval()
+    net.sure = lambda m: torch.tensor([[-1.0, 5.0]])
+    nodes, steps = net.answer(T.batch(d, slice(0, 1)), space, budget=50)
+    assert nodes is not None and steps == AHEAD
 
 
 def test_it_can_learn_a_few_talks(made):

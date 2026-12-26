@@ -2592,6 +2592,26 @@ null
 "I really like the {x}.",
 "I bought {x.a} today.",
 "The {x} is great."
+],
+"melike": [
+"I like the {x}.",
+"I love the {x}.",
+"I really like the {x}.",
+"I like the {x} a lot.",
+"The {x} is what I like.",
+"I have always liked the {x}.",
+"What I like is the {x}.",
+"I am fond of the {x}."
+],
+"xif": [
+"If the {x} is {j}, the {y} is {i}.",
+"When the {x} is {j}, the {y} is {i}.",
+"The {y} is {i} if the {x} is {j}.",
+"Whenever the {x} is {j}, the {y} is {i}.",
+"The {y} is always {i} when the {x} is {j}.",
+"If the {x} is {j}, then the {y} is {i}.",
+"Every time the {x} is {j}, the {y} is {i}.",
+"As soon as the {x} is {j}, the {y} is {i}."
 ]
 },
 "asked": {
@@ -3118,6 +3138,16 @@ null
 "Do you remember what {A} bought?",
 "What has {A} bought?",
 "What exactly did {A} buy?"
+],
+"whatilike": [
+"What do I like?",
+"Do you know what I like?",
+"Tell me what I like.",
+"What did I say that I like?",
+"Which thing do I like?",
+"Can you tell me what I like?",
+"Do you remember what I like?",
+"What is it that I like?"
 ]
 },
 "reply": {
@@ -3384,6 +3414,12 @@ null
 ],
 "? whohas": [
 "I don't know who has the {x}."
+],
+"? other": [
+"I don't know. You only said that {A} {v} the {x}."
+],
+"like": [
+"You like the {x}."
 ]
 },
 "_kept": "Of a list of four or more, every fourth way of saying is kept back from training (Worlds(phrasing='new')).",

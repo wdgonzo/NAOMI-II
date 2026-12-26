@@ -369,7 +369,7 @@ class Worlds:
     def two_facts(self):
         s, q, a, r = self.s, self.q, self.a, self.r
         A, B, C, x, y, p, z = self.who(), self.who(), self.who(), self.thing(), self.thing(), self.place(), self.place()
-        turn = r.randrange(10)
+        turn = r.randrange(12)
         k = N(self.one(self.w["made_up"]), "made") if r.random() < 0.4 else N(self.one(self.w["people"]), "people")
         if turn < 3:
             j, l = self.state(), N(self.one(self.w["people"]), "people")
@@ -391,6 +391,9 @@ class Worlds:
             return [([s("either", A=A, B=B, x=x, **f), s("notact", A=c, x=x, **f)], q("whodid", x=x, **f), a("did", A=g, x=x, **f)) for c, g in ((A, B), (B, A))]
         if turn == 8:
             return [(self.mixed([s("goes", A=A, B=B), S(self.d["said"]["go"][0], tuple(sorted(dict(A=B, p=c).items())))]), q("wherego", A=A), a("went", A=A, p=c)) for c in (p, z)]
+        if turn > 9:                            # if one thing is so, another is
+            (j, h), (i, _g) = self.opposite(), self.opposite()
+            return [([s("xif", x=x, j=j, y=y, i=i), s("xis", x=x, j=c)], q("xis", x=y, j=i), a("yes xis", x=y, j=i) if c is j else a("?")) for c in (j, h)]
         A, B = self.who("he", 0), self.who("she", 0)
         C = self.who("", 0)
         return [(self.mixed([s(how, A=A, B=B), s("mother", B=B, C=C)]), q("kin", A=A, C=C), a(b, A=A, C=C)) for how, b in (("father", "grandfather"), ("brother", "uncle"))]
@@ -403,7 +406,16 @@ class Worlds:
         s, q, a, r = self.s, self.q, self.a, self.r
         A, B, x, y, p = self.who(), self.who(), self.thing(), self.thing(), self.place()
         v, u, w = self.one(self.w["verb"], lambda t: t[0])
-        f, turn = dict(v=v, u=u, w=w), r.randrange(8)
+        f, turn = dict(v=v, u=u, w=w), r.randrange(12)
+        if turn in (8, 9):                      # that she did it does not say whether he did
+            how = r.choice(("act", "pas"))
+            return [([s(how, A=c, x=x, **f)], q("did", A=B, x=x, **f), a("yes did", A=B, x=x, **f) if c is B else a("? other", A=A, x=x, **f)) for c in (B, A)]
+        if turn > 9:                            # asked about what was never mentioned
+            e, D, n = self.one(self.d["events"]), self.one(self.w["day"]), r.choice(self.w["number"][1:])[0]
+            tell, ask, say = r.choice(((("in", dict(A=A, p=p)), ("where", dict(A=A)), ("in", dict(A=A, p=p))), (("act", dict(A=A, x=x, **f)), ("whatdid", dict(A=A, **f)), ("sdid", dict(A=A, x=x, **f))),
+                                       (("hasa", dict(A=A, x=x)), ("whathas", dict(A=A)), ("hasa", dict(A=A, x=x))), (("count", dict(n=n, x=x, p=p, A=B)), ("howmany", dict(x=x, p=p)), ("count", dict(n=n, x=x))),
+                                       (("melike", dict(x=x)), ("whatilike", {}), ("like", dict(x=x))), (("event", dict(e=e, D=D)), ("when", dict(e=e)), ("event", dict(e=e, D=D)))))
+            return [([s(tell[0], **tell[1])], q(ask[0], **ask[1]), a(say[0], **say[1])), ([], q(ask[0], **ask[1]), a("?"))]
         if turn < 2:                            # a fruit is not said to be a pear
             k, m = self.kind()
             return [([s("acta", A=A, x=k, **f)], q("dida", A=A, x=m, **f), a("? does", A=A, y=k, **f)), ([s("acta", A=A, x=m, **f)], q("dida", A=A, x=m, **f), a("yes acta", A=A, x=m, **f))]

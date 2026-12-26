@@ -33,6 +33,13 @@ Times are the owner's (Chicago).
   person and put male or female where a definition says so (339 of them). In the practice talks only those have he or she as the right reply.
 - 368 more ways of telling and asking, and openers ("By the way, ..."). Two tests said that no everyday word may lie on a named dimension; they now say: only where an anchor or a definition accounts for it.
 - 07:25 **Trial 7** started on all of that.
+- 07:46 Trial 7 reached **.77 on new words and .61 on new wording** (known words .84) after 20 min on harder material, then **fell apart** (.32 at 35 min) and was stopped. Its best weights are kept. Learning swung too much. I looked for
+  the numbers that overflow: not the attention, not growing thoughts, and none in 105,000 replies on the GPU with healthy weights, so the cause is not known for certain. From now on: numbers of full size, slower
+  learning, an average of the weights is what counts, and batches that overflow are left out and counted.
+- Talking to it (trial 6) showed that it did not know when to stop: it expected to become surer, did not, and thought on. It now stops when thinking on for as long as it was taught to expect did not make it surer.
+- New practice: "A did it. Did B?", if one thing is so then another is, "what do I like?", and questions about what was never mentioned. "Taller" can be said now.
+- 08:18 **Trial 8** started.
 
 ## Questions for the morning
-(none yet)
+1. **Stopping.** You said that time running out is no answer. That holds while it is still getting surer. When it expected to get surer and three steps later was not, it now says what it had at its surest. Is that right for you, or should it then
+   say that it does not know?

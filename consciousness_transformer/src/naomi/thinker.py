@@ -34,6 +34,9 @@ END, NAMED, MEANT = 0, 1, 2                     # what the next node of a reply 
 TOLD, ASKED, STORED, THOUGHT, SAID = range(5)   # where a node comes from
 
 
+AHEAD = 3                       # so many steps on is what "thinking on" was about while it learned
+
+
 @dataclass
 class Space:
     """The points that a batch speaks of, by row; row 0 is none. On the GPU once, for all batches."""
@@ -378,14 +381,22 @@ class Thinker(nn.Module):
 
     @torch.no_grad()
     def answer(self, b: Batch, s: Space, budget: int = 1000):
-        """One conversation: thinks until it is ready and says its tree. -> ([node], steps), or (None, steps) if time was up."""
+        """One conversation: thinks until it is ready and says its tree. -> ([node], steps), or (None, steps) if time was up.
+        It is ready when it does not expect to be surer after thinking on, or when it did, thought on for as long as that was about (``AHEAD``), and was not."""
         begun, m = self.begin(b, s), None
-        N, t = b.row.shape[1], 0
-        while float(self.ready_now(b, begun, m)[0]) <= 0:
+        N, t, best = b.row.shape[1], 0, None
+        while True:
+            m = self.look(b, begun, m)
+            now, later = self.sure(m)[0].tolist()
+            if best is None or now > best[0]:
+                best = now, t, m
+            if now >= later or t - best[1] >= AHEAD:
+                break
             if t >= budget:
                 return None, t
             m = self.step(b, begun, m)
             t += 1
+        m = best[2]
         x, nodes = self.mouth.expand(1, 1, -1), []
         up, who = torch.zeros(1, 1, 1, device=x.device), torch.zeros(1, 1, N, device=x.device)
         while len(nodes) < budget:

@@ -158,12 +158,17 @@ MANY = "Plur"                                   # the value of the treebanks tha
 def spelled_out(tree: Tree, lang: str, apart: Apart, heard: Optional[Dict[Tuple[str, str], str]] = None) -> Tree:
     """The tree with every free point said in words: one for the node itself, which keeps the part of speech that the tree gives it, and what is left hanging on it.
     ``heard``: (meaning, part of speech) -> the word that it was last said with in this conversation, which is then said again."""
-    from .trees import FORCES, meaning_of
+    from .trees import FORCES, GRADED, R_SPECIFIES, language, meaning_of
+    meaning = (lambda w: {sid for _pos, sid in _sense_space()._fn_index.get((lang, w), ())})
     kinds = {meaning_of(f)[1]: _sense_space().sense_signature(meaning_of(f)[1][0]) for f in FORCES if f and f not in HAS_A_SUBJECT}
     say, number = sayable(lang), [10 ** 6]
 
+    greater = [meaning(w) for w in language(lang)["degree"].values()]
+
     def go(n: Node) -> Node:
         kids = [go(c) for c in n.children]
+        if n.pos in GRADED:                                     # "tall" and "more": the form of the word itself says it, if it has one
+            kids = [replace(c, implied=number[0]) if c.rel == R_SPECIFIES and any(set(c.senses) & m for m in greater) else c for c in kids]
         if not n.point:
             return replace(n, children=kids)
         kind = next((k for k, p in kinds.items() if set(p) <= set(n.point) and sum((n.point.get(d, 0.0) - p.get(d, 0.0)) ** 2 for d in {*p, *n.point}) < NEAR ** 2 * sum(v * v for v in p.values())), None)

@@ -27,10 +27,11 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 warnings.filterwarnings("ignore")
 
 from naomi.mind import REL_ID, RELATIONS  # noqa: E402
-from naomi.thinker import ASKED, END, MEANT, NAMED, STORED, TOLD, Batch, Space, Thinker  # noqa: E402
+from naomi.thinker import AHEAD, ASKED, END, MEANT, NAMED, STORED, TOLD, Batch, Space, Thinker  # noqa: E402
 from naomi.trees import TAG_ID, TAGS  # noqa: E402
 
 FOLDS = "DESCRIPTION"                           # what only says what a thing is like goes into one point with it
+DEGREE = "SPECIFICATION"       # how "more" hangs on "taller"
 FORCE = "MODIFICATION"          # how what a clause does (asks, orders) hangs on it
 _READER = None
 
@@ -187,7 +188,7 @@ class Numbers:
                 n, up = line[at]
                 rows, below = [self.point(n)], []
                 for c in n.children:
-                    if c.implied is not None and c.rel != FORCE:            # that it asks is part of what is said
+                    if c.implied is not None and c.rel not in (FORCE, DEGREE):          # that it asks is part of what is said, and "more" of "taller"
                         continue
                     if c.rel == FOLDS and n.pos == "NOUN" and not c.children and not single(c) and not single(n):
                         rows.append(self.point(c))
@@ -295,11 +296,16 @@ def alone(net, d, space, budget=64, size=100):
         b = batch(d, slice(lo, lo + size))
         begun, m, B = net.begin(b, space), None, len(b.row)
         right, took = torch.zeros(B, dtype=torch.bool, device=b.row.device), torch.full((B,), -1, device=b.row.device)
+        best, at, good = torch.full((B,), -1e9, device=b.row.device), torch.zeros(B, dtype=torch.long, device=b.row.device), right.clone()
         for t in range(budget + 1):
-            now = (net.ready_now(b, begun, m) > 0) & (took < 0)
-            if now.any():
+            m = net.look(b, begun, m)
+            now, later = net.sure(m).unbind(-1)
+            up = (now > best) & (took < 0)
+            if up.any():
                 _e, r, _m = net.loss(net.reply(b, begun, m), b, space, begun)
-                right, took = torch.where(now, r, right), torch.where(now, t, took)
+                best, at, good = torch.where(up, now, best), torch.where(up, t, at), torch.where(up, r, good)
+            done = ((now >= later) | (t - at >= AHEAD)) & (took < 0)
+            right, took = torch.where(done, good, right), torch.where(done, t, took)
             if (took >= 0).all():
                 break
             m = net.step(b, begun, m)
@@ -320,6 +326,7 @@ def main():
     ap.add_argument("--out", default="runs/thinker"), ap.add_argument("--minutes", type=float, default=25), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
     ap.add_argument("--width", type=int, default=128), ap.add_argument("--layers", type=int, default=3), ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--think", type=int, default=6, help="while learning it thinks for up to so many steps, a new number each time"), ap.add_argument("--lr", type=float, default=1e-3)
+    ap.add_argument("--whole", action="store_true", help="numbers of full size on the GPU too")
     ap.add_argument("--hands", type=int, default=1, help="nodes that it writes in one step")
     ap.add_argument("--no-write", action="store_true", help="control: it may not write its thoughts down")
     ap.add_argument("--every", type=float, default=2.0, help="minutes between readings"), ap.add_argument("--patience", type=int, default=4)
@@ -343,9 +350,9 @@ def main():
             met[space.at[torch.isin(space.row, d[k].unique().long())]] = True
     with torch.no_grad():
         net.point[~met] = 0.0                   # dimensions never met say nothing
-    if dev != "cpu":
+    if dev != "cpu" and not a.whole:
         net.half = torch.bfloat16 if torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
-    fp16 = torch.amp.GradScaler("cuda", enabled=net.half == torch.float16)
+    fp16 = torch.amp.GradScaler("cuda", enabled=dev != "cpu", init_scale=65536.0 if net.half == torch.float16 else 1.0, growth_interval=200 if net.half == torch.float16 else 10 ** 9)        # a batch that overflows is left out; soon after all is as before
     opt = torch.optim.AdamW([{"params": [p for n, p in net.named_parameters() if n not in ("point", "out")], "weight_decay": 0.01}, {"params": [net.point, net.out], "weight_decay": 0.0}],
                             lr=a.lr, betas=(0.9, 0.95))
     out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
@@ -354,6 +361,13 @@ def main():
     weight = [len(train[k]["row"]) for k in keys]
     print(f"{sum(weight)} talks, {len(pack['points'])} points; thinking weights {sum(p.numel() for n, p in net.named_parameters() if n not in ('point', 'out'))}; ready after {time.time() - t0:.0f}s", flush=True)
     t0, last, n, best, worse, tot, since = time.time(), time.time(), 0, -1.0, 0, torch.zeros((), device=dev), 0
+    odd, live = torch.zeros((), device=dev), [p.data for p in net.parameters()]
+    calm = [p.clone() for p in live]
+
+    def swap():
+        for p, q in zip(live, calm):
+            was = p.clone()
+            p.copy_(q), q.copy_(was)
     while True:
         k = rng.choices(keys, weight)[0]
         d = train[k]
@@ -363,22 +377,25 @@ def main():
         for g in opt.param_groups:
             g["lr"] = a.lr * min(1.0, (n + 1) / 300) * max(0.03, 1 - done)
         few = min(rng.randint(0, a.think), rng.randint(0, 2 * a.think))         # none at all as well: it has to learn when that is too few
-        loss, _r, _m = net.learn(batch(d, ids), space, few, not a.no_write, on=0 if a.no_write else rng.randint(1, 3))
+        loss, _r, _m = net.learn(batch(d, ids), space, few, not a.no_write, on=0 if a.no_write else rng.randint(1, AHEAD))
         opt.zero_grad(set_to_none=True)
         fp16.scale(loss).backward()
         fp16.unscale_(opt)
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
         fp16.step(opt), fp16.update()
-        n, since, tot = n + 1, since + 1, tot + loss.detach()
+        torch._foreach_lerp_(calm, live, max(1e-3, 1 / (n + 2)))              # their average over the last thousand updates or so: that is what is scored and kept
+        n, since, tot, odd = n + 1, since + 1, tot + loss.detach().nan_to_num(0.0, 0.0, 0.0), odd + ~torch.isfinite(loss.detach())
         if done >= 1 or (time.time() - last) / 60 >= a.every:
+            swap()
             s = {k: score(net, v, space, a.think, not a.no_write)[0] for k, v in tests.items()}
-            print(f"update {n} {(time.time() - t0) / 60:.1f} min loss {float(tot) / since:.3f} " + json.dumps(s), flush=True)
+            print(f"update {n} {(time.time() - t0) / 60:.1f} min loss {float(tot) / since:.3f} left out {int(odd)} scale {fp16.get_scale():.0f} " + json.dumps(s), flush=True)
             tot, since, last = torch.zeros((), device=dev), 0, time.time()
             better = s["new"]["both"] + s.get("new phrasing", s["new"])["both"] + 0.1 * s["seen"]["both"]
             worse = 0 if better > best else worse + 1
             if better > best:
                 best = better
                 torch.save({"config": net.config, "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "args": vars(a), "score": s}, out / "best.pt")
+            swap()
             if done >= 1 or worse >= a.patience:
                 break
     net.load_state_dict({k: v.float() for k, v in torch.load(out / "best.pt", map_location=dev, weights_only=False)["state"].items()})
@@ -449,12 +466,7 @@ class Conversation:
         if not self.trees:
             return None, 0, []
         t = self.num.talk(self.trees)
-        names = {}
-        for tr in self.trees:
-            for n, _d, _p in walk(tr.root):
-                if n.kind == KIND_NAME or is_open(n.senses):
-                    names.setdefault(len(names) if n.lemma not in names.values() else -1, n.lemma)
-        names.pop(-1, None)
+        names = list(dict.fromkeys(n.lemma for tr in self.trees for n, _d, _p in walk(tr.root) if n.kind == KIND_NAME or is_open(n.senses)))        # numbered as ``Numbers.talk`` does
         space = Space.of(self.num.points, self.usual, ~np.array(self.num.names_only))
         b = Batch(**{k: torch.from_numpy(v).long() for k, v in together([t]).items()})
         nodes, steps = self.net.answer(b, space, budget)
