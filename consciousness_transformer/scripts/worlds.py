@@ -47,6 +47,7 @@ class N:
 class S:
     frame: str
     fill: Tuple[Tuple[str, object], ...]
+    key: str = ""
 
 
 @dataclass
@@ -188,7 +189,7 @@ class Worlds:
         kept = frames[3::4]
         frames = kept if kept and self.phrasing == "new" else [x for i, x in enumerate(frames) if i % 4 != 3]
         k = self.chosen.setdefault((where, key), self.r.randrange(len(frames)))         # said the same way in both of a pair
-        return S(frames[k], tuple(sorted(fill.items())))
+        return S(frames[k], tuple(sorted(fill.items())), key)
 
     def s(self, key, **f):
         return self._say("said", key, f)
@@ -229,7 +230,7 @@ class Worlds:
         if turn == 6:
             g, e = self.one(self.w["doing"], lambda t: t[0])
             two = [("whylose", "lost", dict(x=x)), ("whyfind", "found", dict(x=x)), ("whyis", "wasj", dict(j=self.state())), ("whylose", "lost", dict(x=y)), ("whyis", "wasj", dict(j=self.state()))]
-            return [([s(k, A=A, d=g, **more)], q("why", A=A, e=e), a(b, A=A, **more)) for k, b, more in r.sample(two, 2)]
+            return [([s(k, A=A, d=g, **more)], q("why", A=A, e=e, d=g if turn == 6 else d), a(b, A=A, **more)) for k, b, more in r.sample(two, 2)]
         if turn == 7:
             return [([s("nobody", x=x, **f)], q("did", A=A, x=x, **f), a("no nobody", x=x, **f)), ([s("everybody", x=x, **f)], q("did", A=A, x=x, **f), a("yes all", x=x, **f))]
         v2 = self.one(self.w["verb"], lambda t: t[0])
@@ -280,7 +281,7 @@ class Worlds:
             return [([s("act", A=A, x=c, **f)], pro(q("whatdid", A=A, **f)), a("sdid", A=A, x=c, **f)) for c in (x, y)]
         if turn == 3:
             C = self.who(B.sex)
-            return [([s("find", A=A, x=x), pro(s("give", A=A, B=c, x=x))], q("whohas", x=x), a("has", A=c, x=x)) for c in (B, C)]
+            return [([s("find", A=A, x=x), S(self.d["said"]["give"][0].replace("{A}", "{A.s}"), tuple(sorted(dict(A=A, B=c, x=x).items())), "give")], q("whohas", x=x), a("has", A=c, x=x)) for c in (B, C)]
         if turn == 4:
             j, how = self.state(), r.choice(("calls", "meets"))
             return [([s(how, A=A, B=B, C=c, j=j)], q("whowasj", j=j), a("nwasj", A=c, j=j)) for c in (A, B)]
@@ -301,14 +302,14 @@ class Worlds:
         turn = r.randrange(8)
 
         def order(first, then):                 # said either way round
-            return s("bef", A=first, B=then, d=d) if way else s("aft", A=then, B=first, d=d)
+            return s("bef", A=first, B=then, d=d, w=d) if way else s("aft", A=then, B=first, d=d)
         way = r.random() < 0.5
         if turn < 3:
             how = r.choice(("didbef", "didaft"))
             return [([order(f, t)], q(how, A=A, B=B, e=e, d=d), a("yes bef" if (f is A) == (how == "didbef") else "no bef", A=f, B=t, d=d)) for f, t in ((A, B), (B, A))]
         if turn == 3:
             how = r.choice(("first", "last"))
-            return [([order(f, t)], q(how, d=d), a(how, A=f if how == "first" else t, d=d)) for f, t in ((A, B), (B, A))]
+            return [([order(f, t)], q(how, d=d, e=e), a(how, A=f if how == "first" else t, d=d)) for f, t in ((A, B), (B, A))]
         if turn == 4:
             v, w = self.one(self.w["verb"], lambda t: t[0]), self.one(self.w["verb"], lambda t: t[0])
             how = r.choice(("lastdid", "firstdid"))
@@ -323,8 +324,8 @@ class Worlds:
         if turn == 6:
             return [([s("will", A=A, B=B)], q("visited", A=A, B=B), a("no visited", A=A, B=B)), ([s("did_", A=A, B=B)], q("visited", A=A, B=B), a("yes visited", A=A, B=B))]
         C, how = self.who(), r.choice(("first", "last"))
-        return [([order(f, t), order(t, C)] if way else [order(t, C), order(f, t)], q(how, d=d), a(how, A=f if how == "first" else C, d=d)) if how == "first" else
-                ([order(C, f), order(f, t)], q(how, d=d), a(how, A=t, d=d)) for f, t in ((A, B), (B, A))]
+        return [([order(f, t), order(t, C)] if way else [order(t, C), order(f, t)], q(how, d=d, e=e), a(how, A=f if how == "first" else C, d=d)) if how == "first" else
+                ([order(C, f), order(f, t)], q(how, d=d, e=e), a(how, A=t, d=d)) for f, t in ((A, B), (B, A))]
 
     def change(self):
         s, q, a, r = self.s, self.q, self.a, self.r
@@ -413,7 +414,7 @@ class Worlds:
             return [([s("somebody", x=x, **f)], q("whodid", x=x, **f), a("? some", x=x, **f)), ([s("act", A=A, x=x, **f)], q("whodid", x=x, **f), a("did", A=A, x=x, **f))]
         d, e = self.one(self.w["doing"], lambda t: t[0])
         j = self.state()
-        return [([s("did", A=A, d=d)], q("why", A=A, e=e), a("?")), ([s("whyis", A=A, d=d, j=j)], q("why", A=A, e=e), a("wasj", A=A, j=j))]
+        return [([s("did", A=A, d=d)], q("why", A=A, e=e, d=g if turn == 6 else d), a("?")), ([s("whyis", A=A, d=d, j=j)], q("why", A=A, e=e, d=g if turn == 6 else d), a("wasj", A=A, j=j))]
 
     def meaning(self):
         s, q, a, r = self.s, self.q, self.a, self.r

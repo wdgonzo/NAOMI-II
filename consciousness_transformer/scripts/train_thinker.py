@@ -55,7 +55,7 @@ class Numbers:
         self.usvs, self.points, self.at, self.names_only = _sense_space(), [{}], {}, [True]
         self.names = json.loads((ROOT / "data" / "names.json").read_text(encoding="utf-8"))["names"]
         from naomi.words import GIVEN
-        self.known, self.often = {}, GIVEN.of("en").in_text()
+        self.known, self.below, self.often = {}, {}, GIVEN.of("en").in_text()
 
     def row(self, key, make) -> int:
         if key not in self.at:
@@ -83,6 +83,49 @@ class Numbers:
                 p[ax[d]] = p.get(ax[d], 0.0) + v
             return p
         return self.row((best, tuple(sorted(n.form.items()))), make)
+
+    def mixed(self, n) -> int:
+        """The point between all meanings that the word has as this part of speech, by how usual each is."""
+        from naomi.memory import usual
+        from naomi.types import KIND_NAME
+        if n.kind == KIND_NAME or len(n.senses) < 2:
+            return self.point(n)
+
+        def make():
+            p, ax = defaultdict(float), self.usvs._axis_index
+            for q, s in zip(usual(n.lemma, tuple(n.senses)), n.senses):
+                for a, v in zip(*(self.usvs.sparse(s) or ((), ()))):
+                    p[int(a)] += q * float(v)
+            for d, v in n.form.items():
+                p[ax[d]] += v
+            return dict(p)
+        return self.row(("mix", n.lemma, tuple(n.senses), tuple(sorted(n.form.items()))), make)
+
+    def narrower(self, n) -> list:
+        """Meanings that a word's usual one holds within it and that people have a word for: to tiptoe is to go."""
+        from nltk.corpus import wordnet as wn
+        from naomi.blend import sayable
+        from naomi.memory import usual
+        best = n.senses[int(np.argmax(usual(n.lemma, tuple(n.senses))))]
+        if best not in self.below:
+            said = sayable("en").called
+            self.below[best] = [] if best.startswith("fn.") else sorted(x for x in {h.name() for h in wn.synset(best).closure(lambda y: y.hyponyms())}
+                                                                        if x in said and max(self.often.get(w, 0) for w, _t, _n in said[x]) > 0)
+        return self.below[best]
+
+    def told_otherwise(self, tree, rng, beside):
+        """The same told with a narrower verb, or with a word beside it that changes nothing. Meaning is what makes it the same, so it is practised by meaning."""
+        from naomi.reader import make_node
+        from naomi.tree import copy_tree, walk
+        t = copy_tree(tree)
+        for n, _d, _p in list(walk(t.root)):
+            if n.pos == "VERB" and n.senses and rng.random() < 0.35:
+                k = self.narrower(n)
+                if k:
+                    n.senses = [rng.choice(k)]
+        if t.root.pos == "VERB" and rng.random() < 0.2:
+            t.root.children.append(make_node("SPECIFICATION", rng.choice(beside), 900, "ADV", None, [], "en", strict_pos=True))
+        return t
 
     def fold(self, rows) -> int:
         def make():
@@ -127,12 +170,12 @@ class Numbers:
         for t, fact in enumerate(told):
             first = len(out["row"])
             for row, rel, up in fact:
-                out["row"].append(row), out["who"].append(-1), out["rel"].append(rel), out["up"].append(first + up if up >= 0 else -1), out["turn"].append(t), out["source"].append(STORED)
+                out["row"].append(row), out["mix"].append(row), out["who"].append(-1), out["rel"].append(rel), out["up"].append(first + up if up >= 0 else -1), out["turn"].append(t), out["source"].append(STORED)
         for t, tree in enumerate(trees, len(told)):
             at = {}
             for n, _d, p in walk(tree.root):
                 at[id(n)] = len(out["row"])
-                out["row"].append(self.point(n))
+                out["row"].append(self.point(n)), out["mix"].append(self.mixed(n))
                 out["who"].append(who.setdefault(n.lemma, len(who)) if single(n) else -1)
                 out["rel"].append(REL_ID.get(n.rel, 0)), out["up"].append(at[id(p)] if p is not None else -1)
                 out["turn"].append(t), out["source"].append(ASKED if tree is trees[-1] else TOLD)
@@ -161,7 +204,7 @@ class Numbers:
         return dict(out)
 
 
-EMPTY = dict(row=0, who=-1, rel=0, up=-1, turn=-1, source=0, say_kind=-1, say_row=0, say_who=-1, say_rel=0, say_up=-1, say_tag=0)
+EMPTY = dict(row=0, mix=0, who=-1, rel=0, up=-1, turn=-1, source=0, say_kind=-1, say_row=0, say_who=-1, say_rel=0, say_up=-1, say_tag=0)
 
 
 def together(talks, n=None, k=None) -> dict:
@@ -190,21 +233,27 @@ def make_pack(path: str, pairs: int, helpers: int) -> None:
                 with gzip.open(kept, "wb", compresslevel=1) as f:
                     pickle.dump(trees, f, protocol=5)
                 print(f"{k} of {len(more)} read, {time.time() - t0:.0f}s", flush=True)
-    num, out, reads = Numbers(), {}, Read(trees)
+    from worlds import data
+    num, out, reads, words, rng = Numbers(), {}, Read(trees), data(), random.Random(5)
     for name, ps in sets.items():
         out[name] = []
         for p in ps:
-            got = [num.talk([x for s in (*t.said, t.asked) for x in reads(s)], reads(t.reply)) for t in p]
+            seed, got = rng.random(), []
+            for t in p:
+                r, told = random.Random(seed), []           # told in the same other way in both of a pair
+                for s in t.said:
+                    told += [num.told_otherwise(x, r, words["beside"]) if s.key in words["narrower"] and name == "train" else x for x in reads(s)]
+                got.append(num.talk([*told, *reads(t.asked)], reads(t.reply)))
             if all(got):
                 out[name].append((p, got))
     # the points of single words first: only those are ever in view
     every = [t for v in out.values() for _p, g in v for t in g]
-    single = sorted({r for t in every for r in t["row"]} | {0})
+    single = sorted({r for t in every for k in ("row", "mix") for r in t[k]} | {0})
     order = single + sorted(set(range(len(num.points))) - set(single))
     new = np.empty(len(order), dtype=np.int64)
     new[order] = np.arange(len(order))
     for t in every:
-        for k in ("row", "say_row"):
+        for k in ("row", "mix", "say_row"):
             t[k] = new[t[k]].tolist()
     df = np.bincount(num.usvs.sense_axis_idx, minlength=len(num.usvs.axes)).astype(np.float64)
     usual = np.log((len(num.usvs.sense_ids) + 1.0) / (df + 1.0)).astype(np.float32)
@@ -288,7 +337,7 @@ def main():
     net = Thinker(len(pack["usual"]), len(TAGS), a.width, layers=a.layers, own=a.own).to(dev)
     met = torch.zeros(len(pack["usual"]), dtype=torch.bool, device=dev)
     for d in train.values():
-        for k in ("row", "say_row"):
+        for k in ("row", "mix", "say_row"):
             met[space.at[torch.isin(space.row, d[k].unique().long())]] = True
     with torch.no_grad():
         net.point[~met] = 0.0                   # dimensions never met say nothing
@@ -312,7 +361,7 @@ def main():
         for g in opt.param_groups:
             g["lr"] = a.lr * min(1.0, (n + 1) / 300) * max(0.03, 1 - done)
         few = min(rng.randint(0, a.think), rng.randint(0, 2 * a.think))         # none at all as well: it has to learn when that is too few
-        loss, _r, _m = net.learn(batch(d, ids), space, few, not a.no_write, on=0 if a.no_write else rng.randint(1, a.think))
+        loss, _r, _m = net.learn(batch(d, ids), space, few, not a.no_write, on=0 if a.no_write else rng.randint(1, 3))
         opt.zero_grad(set_to_none=True)
         fp16.scale(loss).backward()
         fp16.unscale_(opt)

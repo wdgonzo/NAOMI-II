@@ -1,11 +1,19 @@
 #!/bin/bash
 # One rented T4, from this machine: rent, send, train, bring back, give back. The machine is given back however this ends.
 #   bash colab/thinker_run.sh PACK OUT 'RUNS'      RUNS: [["w128", 20, "--width", "128"], ...]     (the owner signs in first)
-set -u; PACK=$1; OUT=$2; export RUNS=$3; S=${NAME:-naomi-think}; mkdir -p "$OUT"
+# The training runs by itself over there and is only looked at from here: a connection that breaks costs nothing.
+set -u; PACK=$1; OUT=$2; export RUNS=$3; S=${NAME:-naomi-think}; D=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"
 trap 'colab stop -s $S; colab sessions' EXIT
 trap 'exit 1' TERM INT
+look() { echo "$1" | timeout 90 colab exec -s $S --timeout 60 2>/dev/null; }
 colab new -s $S --gpu ${GPU:-T4} || exit 1
-colab upload -s $S "$PACK" /content/talks.gz || exit 1
-timeout ${LONGEST:-9000} colab exec -s $S -f "$(dirname "$0")/thinker_job.py" --timeout 900 --env "RUNS=$RUNS" 2>&1 | tee "$OUT/run.log" &
-wait $!
-for n in $(python3 -c 'import json,os; print(*[r[0] for r in json.loads(os.environ["RUNS"])])'); do for f in best.pt score.json; do colab download -s $S /content/out/$n/$f "$OUT/${n}_$f"; done; colab download -s $S /content/out/$n.log "$OUT/$n.log"; done
+colab upload -s $S "$PACK" /content/talks.gz && colab upload -s $S "$D/thinker_job.py" /content/job.py || exit 1
+python3 -c 'import json,os; open("/tmp/'$S'.json","w").write(os.environ["RUNS"])'; colab upload -s $S /tmp/$S.json /content/runs.json || exit 1
+look 'import subprocess; subprocess.Popen("nohup python3 -u /content/job.py > /content/job.log 2>&1", shell=True, start_new_session=True)'
+END=$((SECONDS + ${LONGEST:-9900}))                # under 3 hours, whatever happens
+while [ $SECONDS -lt $END ]; do
+  sleep 60 & wait $!
+  look 'print(open("/content/job.log").read()[-6000:])' > "$OUT/now" && [ -s "$OUT/now" ] && mv "$OUT/now" "$OUT/run.log"
+  grep -q "^ALL DONE\|DID NOT TRAIN" "$OUT/run.log" 2>/dev/null && break
+done
+for n in $(python3 -c 'import json,os; print(*[r[0] for r in json.loads(os.environ["RUNS"])])'); do for f in $n/best.pt $n/score.json $n.log; do for try in 1 2 3; do colab download -s $S /content/out/$f "$OUT/$(echo $f | tr / _)" && break; sleep 5; done; done; done

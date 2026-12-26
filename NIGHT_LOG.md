@@ -10,6 +10,10 @@ Times are the owner's (Chicago).
   **`own`: step 2 passed.** Words kept back, both of a pair right: **.88** (mark .70), eleven kinds of talk. With one thought .40, two .86, four .90: it needs its steps. (With nothing written it scores 0, but that is by design and proves nothing.) By itself it stopped after 1.5 thoughts on average and had .83.
 - 03:05 For step 3 it now learns two things after every step: how likely it is to be right now, and how likely if it thought on; it is ready when the second is no more. No price, no threshold.
 - Many more ways of saying things (224 ways to tell, 149 to ask); every fourth is kept back, to see whether it copes with wording that it never met.
+- 03:26 `direct` for comparison (it may look at the conversation while it speaks): .895 on words kept back, .99 on known ones, faster to learn; but the same with nothing written (.305 to .303 on the wider set), so it does not think.
+- 03:30 **False confidence found:** on wording that it never met, the .88 of trial 2 falls to **.27** (`direct` .23). It had learned about 225 patterns.
+- 03:31 **Trial 3** (T4, more wording; stopped after 21 min for better data): .535 on words kept back and .50 on wording kept back, still rising. The gap between known and new wording is nearly gone, but it learns more slowly; numbers overflowed once on the T4.
+- Mended for trial 4: each word is looked at by all its meanings with their weights (before: the likeliest only, and that is often wrong: "broke" was "interrupted"); 650 ways of saying things; what is told may be told with a narrower verb (whoever tiptoes there, goes there; from the wordnet); L4 instead of T4.
 
 ## Questions for the morning
 (none yet)

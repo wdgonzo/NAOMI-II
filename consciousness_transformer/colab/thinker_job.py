@@ -1,4 +1,4 @@
-# Runs on the rented machine (colab exec -f). Everything it learns from was made beforehand; it stops by itself when it gets no better.
+# Runs on the rented machine, by itself (thinker_run.sh). Everything it learns from was made beforehand; it stops by itself when it gets no better.
 import json, os, subprocess, sys
 os.chdir("/content")
 if not os.path.exists("N"):
@@ -18,7 +18,7 @@ def run(name, minutes, *more):
     return p.wait()
 
 
-runs = json.loads(os.environ["RUNS"])           # [[name, minutes, more ...]]
+runs = json.load(open("/content/runs.json"))           # [[name, minutes, more ...]]
 if run("trial", 1, "--every", "0.5", *runs[0][2:]):
     raise SystemExit("THE TRIAL DID NOT TRAIN: nothing else is run")
 for name, minutes, *more in runs:

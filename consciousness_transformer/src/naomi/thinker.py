@@ -99,6 +99,7 @@ class Batch:
     up: torch.Tensor            # what it hangs on, -1 for nothing
     turn: torch.Tensor          # which sentence, in the order they were said; -1 where there is no node
     source: torch.Tensor
+    mix: torch.Tensor           # the point between all that the word may mean: it is looked at by this, and said by its likeliest meaning
     say_kind: Optional[torch.Tensor] = None     # END after the last one, -1 beyond
     say_row: Optional[torch.Tensor] = None
     say_who: Optional[torch.Tensor] = None
@@ -159,8 +160,8 @@ class Thinker(nn.Module):
         up = b.up[:, :, None] == torch.arange(N, device=b.up.device)
         both = here[:, :, None] & here[:, None]
         t, u = b.turn[:, :, None], b.turn[:, None]
-        some = (b.row[:, :, None] > 0) & (b.row[:, None] > 0)
-        i, j = b.row[:, :, None], b.row[:, None]
+        some = (b.mix[:, :, None] > 0) & (b.mix[:, None] > 0)
+        i, j = b.mix[:, :, None], b.mix[:, None]
         within = s.within[i, j] * some
         same = (b.who[:, :, None] == b.who[:, None]) & (b.who[:, :, None] >= 0)
         sib = (b.up[:, :, None] == b.up[:, None]) & (b.up[:, :, None] >= 0)
@@ -212,7 +213,7 @@ class Thinker(nn.Module):
     # ---- the loop
     def begin(self, b: Batch, s: Space):
         seen, seen_out = self.rows(s)
-        first = seen[b.row] * (b.row > 0)[..., None] + self.rel(b.rel) + self.source(b.source) + self.somebody * (b.who >= 0)[..., None]
+        first = seen[b.mix] * (b.mix > 0)[..., None] + self.rel(b.rel) + self.source(b.source) + self.somebody * (b.who >= 0)[..., None]
         return seen, seen_out, first, self._links(b, s)
 
     def step(self, b: Batch, begun, m: Optional[Made]):
