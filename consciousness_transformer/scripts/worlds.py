@@ -138,9 +138,10 @@ class Read:
 class Worlds:
     """``part``: "train", or "new" for the quarter of the words that training never shows."""
 
-    def __init__(self, part: str = "train", lang: str = "en"):
+    def __init__(self, part: str = "train", lang: str = "en", phrasing: str = "train"):
+        """``phrasing``: "new" for the ways of saying things that training never shows, wherever there is one."""
         d = data(lang)
-        self.d, self.lang = d, lang
+        self.d, self.lang, self.phrasing = d, lang, phrasing
 
         def cut(x):
             if isinstance(x, dict):
@@ -184,6 +185,8 @@ class Worlds:
 
     def _say(self, where, key, fill) -> S:
         frames = self.d[where][key]
+        kept = frames[3::4]
+        frames = kept if kept and self.phrasing == "new" else [x for i, x in enumerate(frames) if i % 4 != 3]
         k = self.chosen.setdefault((where, key), self.r.randrange(len(frames)))         # said the same way in both of a pair
         return S(frames[k], tuple(sorted(fill.items())))
 
@@ -222,7 +225,7 @@ class Worlds:
             return [([s(how, A=c, B=C, **f)], q("whoto", B=C, **f), a("to", A=c, B=C, **f)) for c in (A, B)]
         if turn == 5:
             p, (n, _), (m, _) = self.place(), *r.sample(self.w["number"][1:], 2)
-            return [([s("count", n=c, x=x, p=p)], q("howmany", x=x, p=p), a("count", n=c, x=x)) for c in (n, m)]
+            return [([s("count", n=c, x=x, p=p, A=A)], q("howmany", x=x, p=p), a("count", n=c, x=x)) for c in (n, m)]
         if turn == 6:
             g, e = self.one(self.w["doing"], lambda t: t[0])
             two = [("whylose", "lost", dict(x=x)), ("whyfind", "found", dict(x=x)), ("whyis", "wasj", dict(j=self.state())), ("whylose", "lost", dict(x=y)), ("whyis", "wasj", dict(j=self.state()))]
@@ -302,7 +305,7 @@ class Worlds:
         way = r.random() < 0.5
         if turn < 3:
             how = r.choice(("didbef", "didaft"))
-            return [([order(f, t)], q(how, A=A, B=B, e=e), a("yes bef" if (f is A) == (how == "didbef") else "no bef", A=f, B=t, d=d)) for f, t in ((A, B), (B, A))]
+            return [([order(f, t)], q(how, A=A, B=B, e=e, d=d), a("yes bef" if (f is A) == (how == "didbef") else "no bef", A=f, B=t, d=d)) for f, t in ((A, B), (B, A))]
         if turn == 3:
             how = r.choice(("first", "last"))
             return [([order(f, t)], q(how, d=d), a(how, A=f if how == "first" else t, d=d)) for f, t in ((A, B), (B, A))]
@@ -369,7 +372,7 @@ class Worlds:
             i, j = self.state(), self.state()
             return [([s("ifj", A=A, j=j, i=i), s("is", A=A, j=j)], q("is", A=A, j=i), a("yes is", A=A, j=i)), ([s("ifj", A=A, j=j, i=i), s("isnot", A=A, j=j)], q("is", A=A, j=i), a("?"))]
         if turn == 4:
-            return [(self.mixed([s("xin", x=x, y=y), s("yin", y=y, p=c)]), q("xin", x=x, p=p), a("yes xinp" if c is p else "no xinp", x=x, p=c)) for c in (p, z)]
+            return [(self.mixed([s("xin", x=x, y=y, A=A), s("yin", y=y, p=c)]), q("xin", x=x, p=p), a("yes xinp" if c is p else "no xinp", x=x, p=c)) for c in (p, z)]
         if turn == 5:
             c = r.choice(self.w["more"])
             return [(self.mixed([s("more", A=f, B=B, c=c), S(self.d["said"]["more"][0], tuple(sorted(dict(A=B, B=t, c=c).items())))]), q("more", A=A, B=C, c=c), a("yes more" if f is A else "no more", A=f, B=t, c=c)) for f, t in ((A, C), (C, A))]
@@ -521,9 +524,9 @@ class Worlds:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--show", type=int, default=0), ap.add_argument("--count", type=int, default=0), ap.add_argument("--part", default="train")
+    ap.add_argument("--show", type=int, default=0), ap.add_argument("--count", type=int, default=0), ap.add_argument("--part", default="train"), ap.add_argument("--phrasing", default="train")
     a = ap.parse_args()
-    w, rng = Worlds(a.part), random.Random(1)
+    w, rng = Worlds(a.part, phrasing=a.phrasing), random.Random(1)
     for g in w.groups if a.show else ():
         print("##", g.__name__)
         for _ in range(a.show):

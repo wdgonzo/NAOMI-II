@@ -1833,58 +1833,95 @@ null
 "said": {
 "has": [
 "{A} has the {x}.",
-"{A} is holding the {x}."
+"{A} is holding the {x}.",
+"{A} is carrying the {x}.",
+"{A} keeps the {x}.",
+"The {x} is with {A}."
 ],
 "hasa": [
 "{A} has {x.a}.",
-"{A} owns {x.a}."
+"{A} owns {x.a}.",
+"{A} is holding {x.a}.",
+"{A} is carrying {x.a}.",
+"{A} has got {x.a}."
 ],
 "find": [
-"{A} found the {x}."
+"{A} found the {x}.",
+"{A} picked up the {x}.",
+"{A} discovered the {x}.",
+"{A} took the {x}."
 ],
 "give": [
 "{A} gave the {x} to {B}.",
-"{A} gave {B} the {x}."
+"{A} gave {B} the {x}.",
+"{A} handed the {x} to {B}.",
+"{A} passed {B} the {x}.",
+"{B} got the {x} from {A}."
 ],
 "lose": [
-"{A} lost the {x}."
+"{A} lost the {x}.",
+"{A} dropped the {x}.",
+"{A} no longer has the {x}."
 ],
 "act": [
-"{A} {v} the {x}."
+"{A} {v} the {x}.",
+"It was {A} who {v} the {x}.",
+"{A} {v} the {x} yesterday.",
+"This morning {A} {v} the {x}."
 ],
 "pas": [
-"The {x} was {w} by {A}."
+"The {x} was {w} by {A}.",
+"The {x} was {w} by {A} yesterday."
 ],
 "notact": [
 "{A} did not {u} the {x}.",
-"{A} didn't {u} the {x}."
+"{A} didn't {u} the {x}.",
+"{A} never {v} the {x}.",
+"{A} has not {w} the {x}."
 ],
 "nobody": [
-"Nobody {v} the {x}."
+"Nobody {v} the {x}.",
+"No one {v} the {x}.",
+"The {x} was {w} by nobody."
 ],
 "everybody": [
-"Everybody {v} the {x}."
+"Everybody {v} the {x}.",
+"Everyone {v} the {x}.",
+"All of them {v} the {x}."
 ],
 "somebody": [
-"Somebody {v} the {x}."
+"Somebody {v} the {x}.",
+"Someone {v} the {x}.",
+"The {x} was {w} by somebody."
 ],
 "mayact": [
-"Maybe {A} {v} the {x}."
+"Maybe {A} {v} the {x}.",
+"Perhaps {A} {v} the {x}."
 ],
 "says": [
-"{B} says that {A} {v} the {x}."
+"{B} says that {A} {v} the {x}.",
+"{B} thinks that {A} {v} the {x}.",
+"{B} believes that {A} {v} the {x}.",
+"According to {B}, {A} {v} the {x}."
 ],
 "to": [
-"{A} {v} {B}."
+"{A} {v} {B}.",
+"It was {A} who {v} {B}.",
+"{A} {v} {B} yesterday."
 ],
 "topas": [
-"{B} was {w} by {A}."
+"{B} was {w} by {A}.",
+"{B} was {w} by {A} yesterday."
 ],
 "acta": [
-"{A} {v} {x.a}."
+"{A} {v} {x.a}.",
+"{A} {v} {x.a} yesterday.",
+"Yesterday {A} {v} {x.a}."
 ],
 "count": [
-"There are {n} {x.s} in the {p}."
+"There are {n} {x.s} in the {p}.",
+"The {p} has {n} {x.s}.",
+"{A} saw {n} {x.s} in the {p}."
 ],
 "whylose": [
 "{A} {d} because {A.s} lost the {x}."
@@ -1899,56 +1936,92 @@ null
 "{A} {d}."
 ],
 "in": [
-"{A} is in the {p}."
+"{A} is in the {p}.",
+"{A} is at the {p}.",
+"{A} is waiting in the {p}.",
+"{A} is sitting in the {p}.",
+"{A} is inside the {p}."
 ],
 "go": [
-"{A} went to the {p}."
+"{A} went to the {p}.",
+"{A} walked to the {p}.",
+"{A} ran to the {p}.",
+"{A} drove to the {p}."
 ],
 "then": [
-"Then {A.s} went to the {p}."
+"Then {A.s} went to the {p}.",
+"Then {A.s} walked to the {p}.",
+"Later {A.s} went to the {p}.",
+"After that {A.s} went to the {p}."
 ],
 "live": [
-"{A} lives in the {p}."
+"{A} lives in the {p}.",
+"{A} has a home in the {p}.",
+"The home of {A} is in the {p}."
 ],
 "xat": [
-"The {x} is {r} the {y}."
+"The {x} is {r} the {y}.",
+"You can see the {x} {r} the {y}.",
+"The {x} is standing {r} the {y}.",
+"The {x} is lying {r} the {y}."
 ],
 "color": [
-"The {x} is {c}."
+"The {x} is {c}.",
+"The color of the {x} is {c}.",
+"That {x} is {c}."
 ],
 "wascolor": [
 "The {x} was {c}."
 ],
 "paint": [
-"{A} painted the {x} {c}."
+"{A} painted the {x} {c}.",
+"{A} made the {x} {c}.",
+"{A} colored the {x} {c}."
 ],
 "event": [
-"The {e} is on {D}."
+"The {e} is on {D}.",
+"The {e} will be on {D}.",
+"The {e} takes place on {D}.",
+"On {D} there is a {e}."
 ],
 "is": [
-"{A} is {j}."
+"{A} is {j}.",
+"{A} seems {j}.",
+"{A} looks {j}.",
+"{A} feels {j}."
 ],
 "isnot": [
-"{A} is not {j}."
+"{A} is not {j}.",
+"{A} isn't {j}."
 ],
 "was": [
-"{A} was {j}."
+"{A} was {j}.",
+"{A} looked {j}.",
+"{A} felt {j}."
 ],
 "xis": [
-"The {x} is {j}."
+"The {x} is {j}.",
+"The {x} looks {j}.",
+"That {x} is {j}."
 ],
 "xwas": [
-"The {x} was {j}."
+"The {x} was {j}.",
+"At first the {x} was {j}.",
+"The {x} was {j} before."
 ],
 "make": [
 "{A} {m} the {x}."
 ],
 "wasthen": [
-"{A} was {j} yesterday."
+"{A} was {j} yesterday.",
+"Yesterday {A} was {j}.",
+"{A} was {j} last week."
 ],
 "isnow": [
 "{A.s} is {j} now.",
-"Now {A.s} is {j}."
+"Now {A.s} is {j}.",
+"Today {A.s} is {j}.",
+"Now {A.s} feels {j}."
 ],
 "calls": [
 "{A} called {B} because {C.s} was {j}."
@@ -1960,91 +2033,146 @@ null
 "{A} and {B} went to the {p}. They were {j}."
 ],
 "bef": [
-"{A} {d} before {B}."
+"{A} {d} before {B}.",
+"{A} {d} earlier than {B}.",
+"{B} {d} later than {A}.",
+"First {A} {d}, then {B} {d}."
 ],
 "aft": [
-"{A} {d} after {B}."
+"{A} {d} after {B}.",
+"{A} {d} later than {B}.",
+"{B} {d}, and then {A} {d}."
 ],
 "thenact": [
-"Then {A.s} {v} the {x}."
+"Then {A.s} {v} the {x}.",
+"After that {A.s} {v} the {x}.",
+"Later {A.s} {v} the {x}.",
+"And then {A.s} {v} the {x}."
 ],
 "wasjob": [
-"{A} was {k.a}. Now {A.s} is {l.a}."
+"{A} was {k.a}. Now {A.s} is {l.a}.",
+"{A} used to be {k.a}. Today {A.s} is {l.a}.",
+"{A} worked as {k.a}. Now {A.s} works as {l.a}."
 ],
 "will": [
-"{A} will visit {B} tomorrow."
+"{A} will visit {B} tomorrow.",
+"Tomorrow {A} will visit {B}.",
+"{A} is going to visit {B} tomorrow."
 ],
 "did_": [
-"{A} visited {B} yesterday."
+"{A} visited {B} yesterday.",
+"Yesterday {A} visited {B}."
 ],
 "put": [
-"{A} put the {x} in the {y}."
+"{A} put the {x} in the {y}.",
+"{A} laid the {x} in the {y}.",
+"{A} hid the {x} in the {y}."
 ],
 "takes": [
-"Then {A.s} took the {y} to the {p}."
+"Then {A.s} took the {y} to the {p}.",
+"Later {A.s} carried the {y} to the {p}.",
+"Then {A.s} brought the {y} to the {p}."
 ],
 "every": [
 "Every {k} is {j}.",
-"All {k.s} are {j}."
+"All {k.s} are {j}.",
+"Each {k} is {j}.",
+"{k.s} are always {j}.",
+"Any {k} is {j}."
 ],
 "no": [
-"No {k} is {j}."
+"No {k} is {j}.",
+"No {k.s} are {j}.",
+"{k.s} are never {j}."
 ],
 "some": [
-"Some {k.s} are {j}."
+"Some {k.s} are {j}.",
+"A few {k.s} are {j}.",
+"Not all {k.s} are {j}."
 ],
 "isa": [
-"{A} is {k.a}."
+"{A} is {k.a}.",
+"{A} works as {k.a}.",
+"{A} is one of the {k.s}."
 ],
 "ifj": [
-"If {A} is {j}, {A.s} is {i}."
+"If {A} is {j}, {A.s} is {i}.",
+"When {A} is {j}, {A.s} is {i}.",
+"{A} is {i} if {A.s} is {j}.",
+"Whenever {A} is {j}, {A.s} is {i}."
 ],
 "xin": [
-"The {x} is in the {y}."
+"The {x} is in the {y}.",
+"The {x} is inside the {y}.",
+"{A} left the {x} in the {y}."
 ],
 "yin": [
-"The {y} is in the {p}."
+"The {y} is in the {p}.",
+"The {y} is standing in the {p}.",
+"You can find the {y} in the {p}."
 ],
 "more": [
-"{A} is {c} than {B}."
+"{A} is {c} than {B}.",
+"{A} is much {c} than {B}.",
+"{A} is a little {c} than {B}."
 ],
 "only": [
-"Only {k.s} can enter the {p}."
+"Only {k.s} can enter the {p}.",
+"Nobody but {k.s} can enter the {p}.",
+"The {p} is only for {k.s}."
 ],
 "nota": [
-"{A} is not {k.a}."
+"{A} is not {k.a}.",
+"{A} isn't {k.a}."
 ],
 "either": [
-"Either {A} or {B} {v} the {x}."
+"Either {A} or {B} {v} the {x}.",
+"{A} or {B} {v} the {x}.",
+"One of them {v} the {x}, {A} or {B}."
 ],
 "goes": [
-"{A} goes wherever {B} goes."
+"{A} goes wherever {B} goes.",
+"{A} follows {B} everywhere.",
+"Where {B} goes, {A} goes."
 ],
 "father": [
-"{A} is the father of {B}."
+"{A} is the father of {B}.",
+"{B} is the child of {A}.",
+"{A} is the dad of {B}."
 ],
 "brother": [
-"{A} is the brother of {B}."
+"{A} is the brother of {B}.",
+"{A} and {B} are siblings."
 ],
 "mother": [
-"{B} is the mother of {C}."
+"{B} is the mother of {C}.",
+"{B} is the mom of {C}.",
+"{C} is the child of {B}."
 ],
 "maybein": [
 "Maybe {A} is in the {p}.",
-"{A} may be in the {p}."
+"{A} may be in the {p}.",
+"Perhaps {A} is in the {p}.",
+"{A} is probably in the {p}."
 ],
 "hello": [
 "Hello!",
 "Good morning!",
-"Hi!"
+"Hi!",
+"Good evening!",
+"Hello there!"
 ],
 "bye": [
 "Goodbye!",
-"Good night!"
+"Good night!",
+"Bye!",
+"See you later!"
 ],
 "myname": [
 "My name is {A}.",
-"I am {A}."
+"I am {A}.",
+"People call me {A}.",
+"Call me {A}."
 ],
 "left": [
 "{A.s} left."
@@ -2053,177 +2181,281 @@ null
 "{A} left."
 ],
 "sorry": [
-"No, sorry, {A} has the {x}."
+"No, sorry, {A} has the {x}.",
+"No, I meant that {A} has the {x}.",
+"Wait, {A} has the {x}."
 ],
 "isbeing": [
 "{x.A} is {k.a}."
 ],
 "wordis": [
-"{z.A} is {x.a}."
+"{z.A} is {x.a}.",
+"We call {x.a} {z.a}.",
+"{z.A} is the same as {x.a}."
 ],
 "built": [
-"{A} bought {z.a}."
+"{A} bought {z.a}.",
+"Yesterday {A} bought {z.a}.",
+"{A} bought {z.a} yesterday.",
+"It was {A} who bought {z.a}."
 ],
 "tells": [
 "{A} is in the {p}. {A.s} is {j}."
 ],
 "ilike": [
-"I like the {x}."
+"I like the {x}.",
+"I love the {x}.",
+"I want the {x}."
 ]
 },
 "asked": {
 "whohas": [
-"Who has the {x}?"
+"Who has the {x}?",
+"Who is holding the {x}?",
+"Who has got the {x}?",
+"Do you know who has the {x}?"
 ],
 "has": [
-"Does {A} have the {x}?"
+"Does {A} have the {x}?",
+"Is the {x} with {A}?",
+"Has {A} got the {x}?",
+"Is {A} holding the {x}?"
 ],
 "hasa": [
-"Does {A} have {x.a}?"
+"Does {A} have {x.a}?",
+"Has {A} got {x.a}?",
+"Is {A} holding {x.a}?"
 ],
 "whathas": [
-"What does {A} have?"
+"What does {A} have?",
+"What is {A} holding?",
+"What has {A} got?"
 ],
 "whodid": [
-"Who {v} the {x}?"
+"Who {v} the {x}?",
+"Who was it that {v} the {x}?",
+"Do you know who {v} the {x}?",
+"By whom was the {x} {w}?"
 ],
 "whatdid": [
-"What did {A} {u}?"
+"What did {A} {u}?",
+"What was it that {A} {v}?",
+"Do you know what {A} {v}?",
+"Tell me what {A} {v}."
 ],
 "did": [
-"Did {A} {u} the {x}?"
+"Did {A} {u} the {x}?",
+"Was the {x} {w} by {A}?",
+"Has {A} {w} the {x}?",
+"Is it true that {A} {v} the {x}?"
 ],
 "dida": [
-"Did {A} {u} {x.a}?"
+"Did {A} {u} {x.a}?",
+"Has {A} {w} {x.a}?",
+"Is it true that {A} {v} {x.a}?"
 ],
 "whoto": [
-"Who {v} {B}?"
+"Who {v} {B}?",
+"Do you know who {v} {B}?",
+"By whom was {B} {w}?"
 ],
 "whowas": [
-"Who was {w}?"
+"Who was {w}?",
+"Who got {w}?",
+"Do you know who was {w}?"
 ],
 "howmany": [
 "How many {x.s} are in the {p}?",
-"How many {x.s} are there?"
+"How many {x.s} are there?",
+"What is the number of {x.s} in the {p}?",
+"Do you know how many {x.s} are in the {p}?"
 ],
 "why": [
-"Why did {A} {e}?"
+"Why did {A} {e}?",
+"Do you know why {A} {e}?",
+"What made {A} {e}?",
+"For what reason did {A} {e}?"
 ],
 "where": [
-"Where is {A}?"
+"Where is {A}?",
+"Do you know where {A} is?",
+"Where can I find {A}?",
+"In what place is {A}?",
+"Tell me where {A} is."
 ],
 "in": [
-"Is {A} in the {p}?"
+"Is {A} in the {p}?",
+"Is {A} at the {p}?",
+"Can I find {A} in the {p}?",
+"Is the {p} where {A} is?"
 ],
 "live": [
-"Does {A} live in the {p}?"
+"Does {A} live in the {p}?",
+"Is the home of {A} in the {p}?"
 ],
 "wherex": [
-"Where is the {x}?"
+"Where is the {x}?",
+"Do you know where the {x} is?",
+"Where can I find the {x}?",
+"Tell me where the {x} is."
 ],
 "xat": [
-"Is the {x} {r} the {y}?"
+"Is the {x} {r} the {y}?",
+"Can you see the {x} {r} the {y}?",
+"Is the {x} standing {r} the {y}?"
 ],
 "xin": [
-"Is the {x} in the {p}?"
+"Is the {x} in the {p}?",
+"Can I find the {x} in the {p}?",
+"Is the {p} where the {x} is?"
 ],
 "color": [
-"Is the {x} {c}?"
+"Is the {x} {c}?",
+"Is the color of the {x} {c}?"
 ],
 "whatcolor": [
-"What color is the {x}?"
+"What color is the {x}?",
+"What is the color of the {x}?",
+"Which color does the {x} have?"
 ],
 "event": [
-"Is the {e} on {D}?"
+"Is the {e} on {D}?",
+"Will the {e} be on {D}?",
+"Does the {e} take place on {D}?"
 ],
 "when": [
 "When is the {e}?"
 ],
 "is": [
-"Is {A} {j}?"
+"Is {A} {j}?",
+"Does {A} feel {j}?",
+"Is it true that {A} is {j}?"
 ],
 "xis": [
-"Is the {x} {j}?"
+"Is the {x} {j}?",
+"Does the {x} look {j}?",
+"Is it true that the {x} is {j}?"
 ],
 "whowasj": [
-"Who was {j}?"
+"Who was {j}?",
+"Who felt {j}?",
+"Do you know who was {j}?"
 ],
 "wasj": [
-"Was {A} {j}?"
+"Was {A} {j}?",
+"Did {A} feel {j}?"
 ],
 "didbef": [
-"Did {A} {e} before {B}?"
+"Did {A} {e} before {B}?",
+"Did {A} {e} earlier than {B}?",
+"Is it true that {A} {d} before {B}?"
 ],
 "didaft": [
-"Did {A} {e} after {B}?"
+"Did {A} {e} after {B}?",
+"Did {A} {e} later than {B}?",
+"Is it true that {A} {d} after {B}?"
 ],
 "first": [
-"Who {d} first?"
+"Who {d} first?",
+"Who was the first who {d}?",
+"Who {d} before everybody else?"
 ],
 "last": [
-"Who {d} last?"
+"Who {d} last?",
+"Who was the last who {d}?"
 ],
 "lastdid": [
-"What did {A} do last?"
+"What did {A} do last?",
+"What was the last thing that {A} did?",
+"What did {A} do in the end?"
 ],
 "firstdid": [
-"What did {A} do first?"
+"What did {A} do first?",
+"What was the first thing that {A} did?"
 ],
 "job": [
-"What is {A} now?"
+"What is {A} now?",
+"What does {A} work as now?",
+"What is the job of {A}?"
 ],
 "visited": [
-"Has {A} visited {B} yet?"
+"Has {A} visited {B} yet?",
+"Did {A} visit {B}?",
+"Has {A} been to see {B}?"
 ],
 "isa": [
-"Is {A} {k.a}?"
+"Is {A} {k.a}?",
+"Does {A} work as {k.a}?"
 ],
 "more": [
-"Is {A} {c} than {B}?"
+"Is {A} {c} than {B}?",
+"Is it true that {A} is {c} than {B}?"
 ],
 "enter": [
-"Can {A} enter the {p}?"
+"Can {A} enter the {p}?",
+"May {A} enter the {p}?",
+"Is {A} allowed in the {p}?"
 ],
 "wherego": [
-"Where did {A} go?"
+"Where did {A} go?",
+"Do you know where {A} went?",
+"To what place did {A} go?"
 ],
 "kin": [
-"What is {A} to {C}?"
-],
-"how old": [
-"How old is {A}?"
+"What is {A} to {C}?",
+"How is {A} related to {C}?",
+"Who is {A} to {C}?"
 ],
 "whatlike": [
 "What does {A} like?"
 ],
 "isbeing": [
-"Is {x.a} {k.a}?"
+"Is {x.a} {k.a}?",
+"Is it true that {x.a} is {k.a}?",
+"Would you call {x.a} {k.a}?"
 ],
 "whatis": [
-"What is {x.a}?"
+"What is {x.a}?",
+"Do you know what {x.a} is?",
+"What kind of thing is {x.a}?",
+"Tell me what {x.a} is."
 ],
 "opp": [
-"What is the opposite of {j}?"
+"What is the opposite of {j}?",
+"What is the contrary of {j}?",
+"Which word is the opposite of {j}?"
 ],
 "isopp": [
 "Is {j} the opposite of {i}?"
 ],
 "myname": [
 "What is my name?",
-"Do you know my name?"
+"Do you know my name?",
+"Who am I?",
+"Tell me my name."
 ],
 "wholeft": [
 "Do you know who left?",
-"Who left?"
+"Who left?",
+"Who has left?",
+"Tell me who left."
 ],
 "about": [
-"Tell me about {A}."
+"Tell me about {A}.",
+"What do you know about {A}?",
+"What can you tell me about {A}?"
 ],
 "know": [
-"How do you know?"
+"How do you know?",
+"Who told you that?",
+"Why do you think so?",
+"Are you sure?"
 ],
 "bought": [
-"What did {A} buy?"
+"What did {A} buy?",
+"Do you know what {A} bought?",
+"Tell me what {A} bought.",
+"What was it that {A} bought?"
 ]
 },
 "reply": {
@@ -2491,5 +2723,6 @@ null
 "? whohas": [
 "I don't know who has the {x}."
 ]
-}
+},
+"_kept": "Of a list of four or more, every fourth way of saying is kept back from training (Worlds(phrasing='new'))."
 }

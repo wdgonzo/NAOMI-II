@@ -31,8 +31,8 @@ def test_how_far_a_free_point_lies_is_what_the_dimensions_say(made):
     net, b = net_of(num).eval(), T.batch(d)
     torch.nn.init.normal_(net.out, std=0.01)
     begun = net.begin(b, space)
-    m, _r = net.step(b, begun, None)
-    m, _r = net.step(b, begun, m)
+    m = net.step(b, begun, None)
+    m = net.step(b, begun, m)
     far, own = net.far(m.of, m.free, b, space, begun[1], torch.arange(len(num.points)))
     full = torch.zeros(len(num.points), len(num.usvs.axes))
     full[space.row, space.at] = space.value
@@ -53,7 +53,8 @@ def test_a_reply_is_not_seen_before_it_is_said(made):
 def test_time_up_is_no_answer(made):
     num, space, d, _t = made
     net = net_of(num).eval()
-    torch.nn.init.zeros_(net.ready.weight), torch.nn.init.constant_(net.ready.bias, -5.0)
+    torch.nn.init.zeros_(net.ready.weight)
+    net.ready.bias.data = torch.tensor([-5.0, 5.0])
     assert net.answer(T.batch(d, slice(0, 1)), space, budget=3) == (None, 3)
 
 
@@ -75,7 +76,7 @@ def test_it_works_with_numbers_of_half_the_size(made):
     num, space, d, _t = made
     net, b = net_of(num), T.batch(d)
     net.half = torch.float16
-    loss, _r, _m = net.learn(b, space, 3)
+    loss, _r, _m = net.learn(b, space, 2, on=2)
     (loss * 128).backward()
     assert torch.isfinite(loss) and all(p.grad is None or torch.isfinite(p.grad).all() for p in net.parameters())
 
@@ -85,7 +86,7 @@ def test_what_it_did_not_write_down_it_cannot_say(made):
     num, space, d, _t = made
     net, b = net_of(num, own=True).eval(), T.batch(d)
     begun = net.begin(b, space)
-    m, _r = net.step(b, begun, None)
+    m = net.step(b, begun, None)
     one = net.reply(b, begun, m)
     other = (begun[0], begun[1], begun[2].flip(0), begun[3].flip(0))
     assert torch.allclose(one["kind"], net.reply(b, other, m)["kind"], atol=1e-6)

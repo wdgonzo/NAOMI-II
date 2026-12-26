@@ -23,3 +23,10 @@ def test_it_is_said_in_its_place_and_the_tree_given_stays_as_it_was():
     tree = Tree("", Node(REL_ROOT, "saw", 2, "see", "VERB", senses=["see.v.01"], form={"BEFORE": 1.0, "NOW": 1.0}, children=[Node("SUBJECT", "anna", 0, "anna", "PROPN", kind=KIND_NAME), ball]))
     assert Decoder().say(tree, "en")[0].text == "anna saw the red ball"
     assert ball.point and not ball.children
+
+
+def test_what_a_form_says_gets_no_word_of_its_own():
+    said = named(["buy.v.01"])
+    said = {**said, "BEFORE": said.get("BEFORE", 0) + 0.95, "NOW": said.get("NOW", 0) + 0.9}
+    tree = Tree("", Node(REL_ROOT, "", 1, "", "VERB", point=said, children=[Node("SUBJECT", "anna", 0, "anna", "PROPN", kind=KIND_NAME), Node("OBJECT", "", 2, "", "NOUN", point=named(["fn.en.the.1", "ring.n.01"]))]))
+    assert Decoder().say(tree, "en")[0].text == "anna bought the ring"

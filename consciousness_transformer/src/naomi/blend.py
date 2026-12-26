@@ -22,7 +22,7 @@ from scipy import sparse
 
 from .reader import _sense_space
 from .types import Node, Tree
-from .words import GIVEN, Words, _pairs
+from .words import GIVEN, OPEN, Words, _pairs
 
 
 @dataclass
@@ -140,6 +140,19 @@ def _hangs(lang: str) -> Dict[Tuple[str, str], str]:
     return {k: r for k, (_n, r) in most.items()}
 
 
+@lru_cache(maxsize=None)
+def _by_form() -> Dict[str, List[Dict[str, float]]]:
+    """Part of speech -> the points that a form of its words can say beside their meaning ("walked": before now; "kings": many)."""
+    from .reader import _form_points
+    from .trees import VERBAL
+    said = _form_points()
+    return {**{t: [p for k, p in said.items() if k != MANY] for t in VERBAL}, OPEN[0]: [said[MANY]]}
+
+
+NEAR = 0.3                      # how far a value may be off and still be meant
+MANY = "Plur"                                   # the value of the treebanks that nouns have and verbs do not
+
+
 def spelled_out(tree: Tree, lang: str, apart: Apart) -> Tree:
     """The tree with every free point said in words: one for the node itself, which keeps the part of speech that the tree gives it, and what is left hanging on it."""
     say, number = sayable(lang), [10 ** 6]
@@ -154,12 +167,16 @@ def spelled_out(tree: Tree, lang: str, apart: Apart) -> Tree:
             return replace(n, children=kids)
         as_ = [next((w for w in f.words if w[1] == n.pos), None) for f in found]
         top = max(range(len(found)), key=lambda i: (as_[i] is not None, found[i].weight * say.size[say.senses.index(found[i].sense)]))
-        more = []
+        more, form = [], dict(n.form)
         for i, f in enumerate(found):
             if i != top:
+                own = {d: f.weight * v for d, v in say.usvs.sense_signature(f.sense).items()}
+                if any(set(p) == set(own) and max(abs(p[d] - own[d]) for d in p) < NEAR for p in _by_form().get(n.pos, ())):
+                    form.update({d: form.get(d, 0.0) + v for d, v in own.items()})         # what the form of the word itself says needs no word of its own
+                    continue
                 word, tag, _n = f.words[0]
                 number[0] += 1
                 more.append(Node(_hangs(lang).get((n.pos, tag), "MODIFICATION"), word, number[0], word, tag, senses=[f.sense]))
         word, tag, _n = as_[top] or found[top].words[0]
-        return replace(n, token=word, lemma=word, pos=n.pos or tag, senses=[found[top].sense], point={}, children=more + kids)
+        return replace(n, token=word, lemma=word, pos=n.pos or tag, senses=[found[top].sense], form=form, point={}, children=more + kids)
     return replace(tree, root=go(tree.root))

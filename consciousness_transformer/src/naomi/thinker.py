@@ -8,8 +8,8 @@ in none of them. "The red ball" can be one node. A name has no meaning of its ow
 node says what it hangs on and as what, so what is written is a tree like any that was read, and the next step reads it like the rest.
 
 **The loop.** In every step it reads everything again, its own thoughts included, writes one more, and says how much each earlier one still counts (to correct one is to
-let go of it and write another). Nothing else is carried on: what is not written down is forgotten. After every step it tells whether it is ready. How
-many steps that takes is not limited here; whoever runs it says when time is up, and then there is no answer rather than a forced one.
+let go of it and write another). Nothing else is carried on: what is not written down is forgotten. After every step it tells two things: how likely its reply
+would be right now, and how likely if it thought on. It is ready when the second is no more than the first. No price is put on time, and how many steps it takes is not limited here; whoever runs it says when time is up, and then there is no answer rather than a forced one.
 
 **It speaks from what it wrote** (``own``): then the reply is built from its thoughts alone and cannot look at the conversation, so that a thought is not decoration and
 where a reply came from can be followed. Without ``own`` it may do both.
@@ -133,7 +133,7 @@ class Thinker(nn.Module):
         self.think, self.speak = nn.Linear(W, 3 * W), nn.Linear(W, 3 * W)
         self.much_t, self.much_s = nn.Linear(W, 2), nn.Linear(W, 1)             # how much of a blend (and how far it is somebody)
         self.free_t, self.free_s = nn.Linear(W, W), nn.Linear(W, W)
-        self.keep_q, self.keep_k, self.ready = nn.Linear(W, W), nn.Linear(W, W), nn.Linear(W, 1)
+        self.keep_q, self.keep_k, self.ready = nn.Linear(W, W), nn.Linear(W, W), nn.Linear(W, 2)
         self.rel_t = nn.Linear(W, R)
         self.kind, self.say_rel, self.say_tag = nn.Linear(W, 3), nn.Linear(W, R), nn.Linear(W, tags)
         self.sharp = nn.Parameter(torch.tensor(0.0))
@@ -216,12 +216,11 @@ class Thinker(nn.Module):
         return seen, seen_out, first, self._links(b, s)
 
     def step(self, b: Batch, begun, m: Optional[Made]):
-        """One more thought. -> (all thoughts, log-odds that it was ready before it)"""
+        """One more thought. -> all its thoughts"""
         _seen, _out, first, base = begun
         B, N = b.row.shape
         z, c, k, _r = self._all(b, base, first, m)
         me = z[:, :1]
-        ready = self.ready(me)[:, 0, 0]
         K = 0 if m is None else m.of.shape[1]
         blend, which, hang = self.key(z[:, 1:]).chunk(3, -1)
         q_blend, q_which, q_hang = self.think(me).chunk(3, -1)
@@ -240,13 +239,19 @@ class Thinker(nn.Module):
         seen = seen + self.rel_t(me).float().softmax(-1) @ self.rel.weight
         if not K:
             new.seen = seen
-            return new, ready
+            return new
         keep = torch.sigmoid((self.keep_q(me) * self.keep_k(z[:, k])).sum(-1).float() / me.shape[-1] ** 0.5 + 3.0)
         return Made(torch.cat([m.of, of], 1), torch.cat([m.free, free], 1), torch.cat([m.who, who], 1), torch.cat([F.pad(m.up, (0, 1)), new.up], 1),
-                    torch.cat([m.seen, seen], 1), torch.cat([m.counts * keep, new.counts], 1)), ready
+                    torch.cat([m.seen, seen], 1), torch.cat([m.counts * keep, new.counts], 1))
 
     def ready_now(self, b: Batch, begun, m: Optional[Made]) -> torch.Tensor:
-        return self.ready(self._all(b, begun[3], begun[2], m)[0][:, 0])[:, 0]
+        """Above 0 when to think on would not make it likelier to be right."""
+        now, later = self.sure(b, begun, m).unbind(-1)
+        return now - later + 1e-6
+
+    def sure(self, b: Batch, begun, m: Optional[Made]) -> torch.Tensor:
+        """[B, 2] log-odds that its reply would be right: now, and after thinking on."""
+        return self.ready(self._all(b, begun[3], begun[2], m)[0][:, 0]).float()
 
     # ---- saying
     def _speaking(self, b: Batch, begun, m: Optional[Made], reply):
@@ -345,15 +350,22 @@ class Thinker(nn.Module):
         right = right & ((far.argmin(-1) == at) | ~meant) & ((b.who.gather(1, best) == b.say_who) | ~named)
         return each.sum(1), right.all(1), {"off": (off * meant).sum() / meant.sum().clamp(min=1)}
 
-    def learn(self, b: Batch, s: Space, steps: int, write: bool = True):
-        """-> (loss, share of whole replies right). It thinks for ``steps`` steps and says the reply; and it learns to tell whether that will be right."""
+    def learn(self, b: Batch, s: Space, steps: int, write: bool = True, on: int = 0):
+        """-> (loss, share of whole replies right). It thinks for ``steps`` steps and says the reply. ``on``: then it thinks on for so many, and says it again; so
+        it learns whether that helps."""
         begun, m = self.begin(b, s), None
-        for _ in range(steps):
-            if write:
-                m, _r = self.step(b, begun, m)
+        for _ in range(steps if write else 0):
+            m = self.step(b, begun, m)
         each, right, more = self.loss(self.reply(b, begun, m), b, s, begun)
-        sure = self.ready_now(b, begun, m)
-        return each.mean() + 0.2 * F.binary_cross_entropy_with_logits(sure.float(), right.float()), right, {**more, "ready": sure.detach()}
+        sure, loss = self.sure(b, begun, m), each.mean()
+        told = F.binary_cross_entropy_with_logits(sure[:, 0], right.float())
+        if on:
+            for _ in range(on):
+                m = self.step(b, begun, m)
+            later, then, _more = self.loss(self.reply(b, begun, m), b, s, begun)
+            loss = (loss + later.mean()) / 2
+            told = told + F.binary_cross_entropy_with_logits(sure[:, 1], then.float())
+        return loss + 0.2 * told, right, {**more, "ready": sure.detach()[:, 0]}
 
     @torch.no_grad()
     def answer(self, b: Batch, s: Space, budget: int = 1000):
@@ -363,7 +375,7 @@ class Thinker(nn.Module):
         while float(self.ready_now(b, begun, m)[0]) <= 0:
             if t >= budget:
                 return None, t
-            m, _r = self.step(b, begun, m)
+            m = self.step(b, begun, m)
             t += 1
         x, nodes = self.mouth.expand(1, 1, -1), []
         up, who = torch.zeros(1, 1, 1, device=x.device), torch.zeros(1, 1, N, device=x.device)
