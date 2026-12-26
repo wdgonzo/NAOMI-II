@@ -16,10 +16,11 @@ from naomi.reader import _sense_space
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_no_dimension_is_named_in_the_loop():
+@pytest.mark.parametrize("file", ["mind.py", "thinker.py"])
+def test_no_dimension_is_named_in_the_loop(file):
     """What NOT, MAYBE or BEFORE does is for training to find out. The only place their names may stand is data."""
     names = {a for a in _sense_space().axes if ":" not in a}
-    tree = ast.parse((ROOT / "src" / "naomi" / "mind.py").read_text())
+    tree = ast.parse((ROOT / "src" / "naomi" / file).read_text())
     doc = {id(n.body[0].value) for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef)) and n.body
            and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
     said = {w for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in doc for w in re.findall(r"[A-Z_]+", n.value)}

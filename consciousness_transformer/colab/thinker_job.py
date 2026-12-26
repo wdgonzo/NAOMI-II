@@ -1,0 +1,25 @@
+# Runs on the rented machine (colab exec -f). Everything it learns from was made beforehand; it stops by itself when it gets no better.
+import os, subprocess, sys
+os.chdir("/content")
+if not os.path.exists("N"):
+    subprocess.run("git clone -q --depth 1 -b Claude_Redemption https://github.com/wdgonzo/NAOMI-II.git N", shell=True, check=True)
+os.chdir("N/consciousness_transformer")
+env = {**os.environ, "PYTHONPATH": "src:scripts", "PYTHONWARNINGS": "ignore", "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"}
+
+
+def run(name, minutes, *more):
+    print("##", name, flush=True)
+    p = subprocess.Popen([sys.executable, "-u", "scripts/train_thinker.py", "--pack", "/content/talks.gz", "--out", f"/content/out/{name}", "--minutes", str(minutes), *more],
+                         env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    os.makedirs("/content/out", exist_ok=True)
+    with open(f"/content/out/{name}.log", "w") as f:
+        for line in p.stdout:
+            f.write(line), f.flush(), print(line[:600], end="", flush=True)
+    return p.wait()
+
+
+if run("trial", 1, "--every", "0.5"):
+    raise SystemExit("THE TRIAL DID NOT TRAIN: nothing else is run")
+for width in (128, 256):
+    run(f"w{width}", float(os.environ.get("MINUTES", "20")), "--width", str(width))
+print("ALL DONE")

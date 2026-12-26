@@ -1,0 +1,316 @@
+"""Train the mind that writes (naomi.thinker) on practice conversations (scripts/talks.py): it is shown a conversation and the tree of the right reply.
+
+  python scripts/train_thinker.py --pack FILE --pairs 40000               reads everything and makes it numbers; no GPU
+  python scripts/train_thinker.py --pack FILE --out runs/X --minutes 25   learns from it; the data lies on the GPU
+  python scripts/train_thinker.py --talk runs/X/best.pt "Anna is in the cave." "Where is she?"
+
+Kept apart: a quarter of all names, things and places (``new``), always asked in pairs that differ in one thing; both must be right."""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import pickle
+import random
+import sys
+import time
+import warnings
+from collections import defaultdict
+from multiprocessing import Pool
+from pathlib import Path
+
+import numpy as np
+import torch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
+warnings.filterwarnings("ignore")
+
+from naomi.mind import REL_ID, RELATIONS  # noqa: E402
+from naomi.thinker import ASKED, END, MEANT, NAMED, SAID, TOLD, Batch, Space, Thinker  # noqa: E402
+from naomi.trees import TAG_ID, TAGS  # noqa: E402
+
+FOLDS = "DESCRIPTION"                           # what only says what a thing is like goes into one point with it
+_READER = None
+
+
+def read(sentence: str):
+    global _READER
+    if _READER is None:
+        from naomi.reader import Reader
+        torch.set_num_threads(1)
+        _READER = Reader()
+    t = _READER.read(sentence).tree
+    _READER._cache.clear()
+    return t
+
+
+class Numbers:
+    """Trees -> rows of points and links. ``names``: what is known of a name (data/names.json)."""
+
+    def __init__(self):
+        from naomi.reader import _sense_space
+        self.usvs, self.points, self.at, self.names_only = _sense_space(), [{}], {}, [True]
+        self.names = json.loads((ROOT / "data" / "names.json").read_text(encoding="utf-8"))["names"]
+        self.trees = {}
+
+    def row(self, key, make) -> int:
+        if key not in self.at:
+            p = make()
+            same = (key[0] == "name", tuple(sorted((a, round(v, 4)) for a, v in p.items())))       # two words for one meaning are one point
+            if p and same not in self.at:
+                self.at[same] = len(self.points)
+                self.points.append(p), self.names_only.append(key[0] == "name")
+            self.at[key] = self.at[same] if p else 0
+        return self.at[key]
+
+    def point(self, n) -> int:
+        """The usual meaning of a word in its form. (Choosing among its meanings is not in this first small mind.)"""
+        from naomi.memory import usual
+        from naomi.types import KIND_NAME
+        ax = self.usvs._axis_index
+        if n.kind == KIND_NAME:
+            return self.row(("name", n.lemma), lambda: {ax[d]: v for d, v in self.names.get(n.lemma, {}).items()})
+        best = n.senses[int(np.argmax(usual(n.lemma, tuple(n.senses))))] if n.senses else None
+
+        def make():
+            told = self.usvs.sparse(best) if best else None         # none: nobody has said yet what the word means
+            p = {int(a): float(v) for a, v in zip(*told)} if told else {}
+            for d, v in n.form.items():
+                p[ax[d]] = p.get(ax[d], 0.0) + v
+            return p
+        return self.row((best, tuple(sorted(n.form.items()))), make)
+
+    def fold(self, rows) -> int:
+        def make():
+            p = defaultdict(float)
+            for r in rows:
+                for a, v in self.points[r].items():
+                    p[a] += v
+            return dict(p)
+        return rows[0] if len(rows) == 1 else self.row(tuple(sorted(rows)), make)
+
+    def talk(self, trees, reply=None) -> dict:
+        """``trees``: what was said, the question last."""
+        from naomi.tree import walk
+        from naomi.types import KIND_NAME
+        from naomi.words import is_open
+        who, out = {}, defaultdict(list)
+        single = (lambda n: n.kind == KIND_NAME or is_open(n.senses))
+        for t, tree in enumerate(trees):
+            at = {}
+            for n, _d, p in walk(tree.root):
+                at[id(n)] = len(out["row"])
+                out["row"].append(self.point(n))
+                out["who"].append(who.setdefault(n.lemma, len(who)) if single(n) else -1)
+                out["rel"].append(REL_ID.get(n.rel, 0)), out["up"].append(at[id(p)] if p is not None else -1)
+                out["turn"].append(t), out["source"].append(ASKED if t == len(trees) - 1 else TOLD)
+        if reply is not None:
+            line, at = [(reply.root, -1)], 0
+            while at < len(line):               # what others hang on comes first
+                n, up = line[at]
+                rows, below = [self.point(n)], []
+                for c in n.children:
+                    if c.implied is not None:
+                        continue
+                    if c.rel == FOLDS and n.pos == "NOUN" and not c.children and not single(c) and not single(n):
+                        rows.append(self.point(c))
+                    else:
+                        below.append(c)
+                if single(n) and n.lemma not in who:
+                    return None                 # somebody nobody spoke of
+                out["say_kind"].append(NAMED if single(n) else MEANT)
+                out["say_row"].append(rows[0] if single(n) else self.fold(rows)), out["say_who"].append(who[n.lemma] if single(n) else -1)
+                out["say_rel"].append(REL_ID.get(n.rel, 0)), out["say_up"].append(up), out["say_tag"].append(TAG_ID.get(n.pos, TAG_ID["X"]))
+                line += [(c, at) for c in below]
+                at += 1
+            for k, v in (("say_kind", END), ("say_row", 0), ("say_who", -1), ("say_rel", 0), ("say_up", -1), ("say_tag", 0)):
+                out[k].append(v)
+        return dict(out)
+
+
+EMPTY = dict(row=0, who=-1, rel=0, up=-1, turn=-1, source=0, say_kind=-1, say_row=0, say_who=-1, say_rel=0, say_up=-1, say_tag=0)
+
+
+def together(talks, n=None, k=None) -> dict:
+    n, k = n or max(len(t["row"]) for t in talks), k or max(len(t.get("say_kind", ())) for t in talks)
+    return {f: np.array([list(t[f]) + [e] * ((k if f.startswith("say") else n) - len(t[f])) for t in talks], dtype=np.int16) for f, e in EMPTY.items() if f in talks[0]}
+
+
+def make_pack(path: str, pairs: int, helpers: int) -> None:
+    from talks import Maker
+    t0, sets = time.time(), {}
+    for name, part, n, seed in (("train", "train", pairs, 1), ("seen", "train", 300, 2), ("new", "new", 300, 3)):
+        m, rng, had = Maker(part), random.Random(seed), set()
+        sets[name] = [m.pair(rng) for _ in range(n)]
+    known = {(*t.said, t.asked) for p in sets["train"] for t in p}
+    sets["seen"] = [p for p in sets["seen"] if not any((*t.said, t.asked) in known for t in p)]
+    todo = sorted({s for ps in sets.values() for p in ps for t in p for s in (*t.said, t.asked, t.reply)})
+    print(f"{ {k: len(v) for k, v in sets.items()} } pairs, {len(todo)} different sentences", flush=True)
+    kept = Path(path + ".read")                 # what was read once
+    trees = pickle.load(gzip.open(kept, "rb")) if kept.exists() else {}
+    more = [s for s in todo if s not in trees]
+    with Pool(helpers) as pool:
+        for k, (s, t) in enumerate(zip(more, pool.imap(read, more, chunksize=50)), 1):
+            trees[s] = t
+            if k % 3000 == 0 or k == len(more):
+                with gzip.open(kept, "wb", compresslevel=1) as f:
+                    pickle.dump(trees, f, protocol=5)
+                print(f"{k} of {len(more)} read, {time.time() - t0:.0f}s", flush=True)
+    print(f"read in {time.time() - t0:.0f}s", flush=True)
+    num, out = Numbers(), {}
+    for name, ps in sets.items():
+        got = [[num.talk([trees[s] for s in (*t.said, t.asked)], trees[t.reply]) for t in p] for p in ps]
+        out[name] = [(p, g) for p, g in zip(ps, got) if all(g)]
+    df = np.bincount(num.usvs.sense_axis_idx, minlength=len(num.usvs.axes)).astype(np.float64)
+    usual = np.log((len(num.usvs.sense_ids) + 1.0) / (df + 1.0)).astype(np.float32)
+    by = defaultdict(list)                      # of about the same length together
+    for _p, g in out["train"]:
+        for t in g:
+            by[-(-len(t["row"]) // 8) * 8, -(-len(t["say_kind"]) // 4) * 4].append(t)
+    pack = {"train": {k: together(v, *k) for k, v in by.items()}, "points": num.points, "usual": usual, "meant": ~np.array(num.names_only),
+            **{k: {"numbers": together([t for _p, g in out[k] for t in g]), "talks": [t for p, _g in out[k] for t in p]} for k in ("seen", "new")}}
+    with gzip.open(path, "wb", compresslevel=3) as f:
+        pickle.dump(pack, f, protocol=4)
+    print(f"{sum(len(v) for v in by.values())} talks to learn from, {len(num.points)} points, longest {max(k[0] for k in by)} words; {time.time() - t0:.0f}s", flush=True)
+
+
+def batch(d: dict, ids=slice(None)) -> Batch:
+    return Batch(**{k: v[ids].long() for k, v in d.items()})
+
+
+@torch.no_grad()
+def score(net, d, space, steps, write=True, size=100):
+    net.eval()
+    n, right, sure = len(d["row"]), [], []
+    for lo in range(0, n, size):
+        _l, r, more = net.learn(batch(d, slice(lo, lo + size)), space, steps, write)
+        right.append(r), sure.append(more["ready"] > 0)
+    net.train()
+    r, u = torch.cat(right), torch.cat(sure)
+    return {"right": round(float(r.float().mean()), 3), "both": round(float((r[::2] & r[1::2]).float().mean()), 3), "knows": round(float((r == u).float().mean()), 3)}, r
+
+
+def by_kind(r, talks):
+    got = defaultdict(list)
+    for x, t in zip(r.tolist(), talks):
+        got[t.kind].append(x)
+    return {k: round(sum(v) / len(v), 2) for k, v in sorted(got.items())}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pack", default=""), ap.add_argument("--pairs", type=int, default=0, help="make FILE of so many pairs; nothing is trained"), ap.add_argument("--helpers", type=int, default=2)
+    ap.add_argument("--out", default="runs/thinker"), ap.add_argument("--minutes", type=float, default=25), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
+    ap.add_argument("--width", type=int, default=128), ap.add_argument("--layers", type=int, default=3), ap.add_argument("--batch", type=int, default=256)
+    ap.add_argument("--think", type=int, default=6, help="while learning it thinks for up to so many steps, a new number each time"), ap.add_argument("--lr", type=float, default=1e-3)
+    ap.add_argument("--no-write", action="store_true", help="control: it may not write its thoughts down")
+    ap.add_argument("--every", type=float, default=2.0, help="minutes between readings"), ap.add_argument("--patience", type=int, default=4)
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu"), ap.add_argument("--talk", nargs="*", default=[])
+    a = ap.parse_args()
+    if a.pairs:
+        return make_pack(a.pack, a.pairs, a.helpers)
+    if a.talk:
+        return talk(a.talk[0], a.talk[1:])
+    torch.manual_seed(0)
+    dev, t0 = a.device, time.time()
+    with gzip.open(a.pack, "rb") as f:
+        pack = pickle.load(f)
+    space = Space.of(pack["points"], pack["usual"], pack["meant"], dev)
+    to = (lambda d: {k: torch.from_numpy(v).to(dev) for k, v in d.items()})
+    train, tests = {k: to(v) for k, v in pack["train"].items()}, {k: to(pack[k]["numbers"]) for k in ("seen", "new")}
+    net = Thinker(len(pack["usual"]), len(TAGS), a.width, layers=a.layers).to(dev)
+    met = torch.zeros(len(pack["usual"]), dtype=torch.bool, device=dev)
+    for d in train.values():
+        for k in ("row", "say_row"):
+            met[space.at[torch.isin(space.row, d[k].unique().long())]] = True
+    with torch.no_grad():
+        net.point[~met] = 0.0                   # dimensions never met say nothing
+    if dev != "cpu":
+        net.half = torch.bfloat16 if torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
+    fp16 = torch.amp.GradScaler("cuda", enabled=net.half == torch.float16)
+    opt = torch.optim.AdamW([{"params": [p for n, p in net.named_parameters() if n not in ("point", "out")], "weight_decay": 0.01}, {"params": [net.point, net.out], "weight_decay": 0.0}],
+                            lr=a.lr, betas=(0.9, 0.95))
+    out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
+    out.mkdir(parents=True, exist_ok=True)
+    keys, rng = list(train), random.Random(0)
+    weight = [len(train[k]["row"]) for k in keys]
+    print(f"{sum(weight)} talks, {len(pack['points'])} points; thinking weights {sum(p.numel() for n, p in net.named_parameters() if n not in ('point', 'out'))}; ready after {time.time() - t0:.0f}s", flush=True)
+    t0, last, n, best, worse, tot, since = time.time(), time.time(), 0, -1.0, 0, torch.zeros((), device=dev), 0
+    while True:
+        k = rng.choices(keys, weight)[0]
+        d = train[k]
+        size = max(8, min(a.batch, int(a.batch * (48 / k[0]) ** 2)))       # long ones fewer at once
+        ids = torch.randint(len(d["row"]), (size,), device=dev)
+        done = max((time.time() - t0) / 60 / a.minutes, n / a.updates if a.updates else 0)
+        for g in opt.param_groups:
+            g["lr"] = a.lr * min(1.0, (n + 1) / 300) * max(0.03, 1 - done)
+        loss, _r, _m = net.learn(batch(d, ids), space, rng.randint(0, a.think), not a.no_write)         # none at all as well: it has to learn when that is too few
+        opt.zero_grad(set_to_none=True)
+        fp16.scale(loss).backward()
+        fp16.unscale_(opt)
+        torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+        fp16.step(opt), fp16.update()
+        n, since, tot = n + 1, since + 1, tot + loss.detach()
+        if done >= 1 or (time.time() - last) / 60 >= a.every:
+            s = {k: score(net, v, space, a.think, not a.no_write)[0] for k, v in tests.items()}
+            print(f"update {n} {(time.time() - t0) / 60:.1f} min loss {float(tot) / since:.3f} " + json.dumps(s), flush=True)
+            tot, since, last = torch.zeros((), device=dev), 0, time.time()
+            better = s["new"]["both"] + 0.1 * s["seen"]["both"]
+            worse = 0 if better > best else worse + 1
+            if better > best:
+                best = better
+                torch.save({"config": net.config, "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "args": vars(a), "score": s}, out / "best.pt")
+            if done >= 1 or worse >= a.patience:
+                break
+    net.load_state_dict({k: v.float() for k, v in torch.load(out / "best.pt", map_location=dev, weights_only=False)["state"].items()})
+    end = {}
+    for name, d in tests.items():
+        for how, kw in (("as it is", {}), ("nothing written", {"write": False})):
+            s, r = score(net, d, space, a.think, **kw)
+            end[f"{name}, {how}"] = {**s, "kinds": by_kind(r, pack[name]["talks"])}
+        end[f"{name}, by steps"] = {t: score(net, d, space, t)[0]["both"] for t in (1, 2, 4, 8, 12)}
+    print("end", json.dumps(end), f"{'time is up' if done >= 1 else 'no better any more'}", flush=True)
+    (out / "score.json").write_text(json.dumps(end, indent=1))
+
+
+def load(path) -> Thinker:
+    ck = torch.load(path, map_location="cpu", weights_only=False)
+    net = Thinker(len(ck["state"]["point"]), **ck["config"])
+    net.load_state_dict({k: v.float() for k, v in ck["state"].items()})
+    return net.eval()
+
+
+def spoken(nodes, net, b, points, usvs, called) -> str:
+    """What it made, as a tree, said by the decoder."""
+    from naomi.decoder import Decoder
+    from naomi.types import KIND_NAME, KIND_WORD, REL_ROOT, Node, Tree
+    if not nodes:
+        return ""
+    made = []
+    for i, n in enumerate(nodes):
+        rel, tag = RELATIONS[n["rel"] - 1] if n["rel"] else REL_ROOT, TAGS[n["tag"]]
+        if n["kind"] == NAMED:
+            w = called[n["who"]]
+            made.append(Node(rel, w, i, w, tag, KIND_NAME))
+        else:
+            made.append(Node(rel, "", i, "", tag, KIND_WORD, point={usvs.axes[a]: v for a, v in net.point_of(n, b, points).items()}))
+        if n["up"] >= 0:
+            made[n["up"]].children.append(made[-1])
+    return Decoder.load(str(ROOT / "runs" / "decoder_2026-12-25" / "best.pt")).say(Tree("", made[0]), "en")[0].text
+
+
+def talk(path, said):
+    net, num = load(path), Numbers()
+    trees = [read(s) for s in said]
+    from naomi.tree import walk
+    t = num.talk(trees)
+    df = np.bincount(num.usvs.sense_axis_idx, minlength=len(num.usvs.axes)).astype(np.float64)
+    space = Space.of(num.points, np.log((len(num.usvs.sense_ids) + 1.0) / (df + 1.0)).astype(np.float32), ~np.array(num.names_only))
+    b = Batch(**{k: torch.from_numpy(v).long() for k, v in together([t]).items()})
+    nodes, steps = net.answer(b, space)
+    print(" ".join(said), "->", "(time was up)" if nodes is None else spoken(nodes, net, b, num.points, num.usvs, [n.lemma for tr in trees for n, _d, _p in walk(tr.root)]), f"({steps} steps)")
+
+
+if __name__ == "__main__":
+    main()

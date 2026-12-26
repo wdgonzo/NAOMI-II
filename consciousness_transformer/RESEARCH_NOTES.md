@@ -6203,3 +6203,19 @@ What made the difference is whether a word is there with most of its own weight;
 **`scripts/talks.py`, `data/talks/en.json`.** Practice talks in pairs with whole replies: where, who has what, she and he, what changed, not known, asking back.
 
 **Training that does not make the GPU wait.** A step of `train_decoder.py` spent about as long on making the batch as this CPU needs for the whole network, so a GPU mostly waited. All batches are now made beforehand (`--pack`), lie on the GPU, and the run stops by itself when it gets no better. Dry run only: three steps.
+
+### Think: a mind that writes its own trees, built and ready to be trained (2026-12-26)
+
+`naomi/thinker.py`, `scripts/train_thinker.py`, `colab/thinker_{run.sh,job.py}`. Nothing is trained yet. Every node that it thinks or says is a free point (a blend of the points in view and a part that is in none of them), a name is a link to whose it is, and what a node hangs on is chosen too. In each step it reads everything again with its thoughts, writes one, may let go of earlier ones, and tells whether it is ready. The code has no limit on steps; whoever runs it gives a time (1,000), and when that is up there is no reply. Taught by one thing, the tree of the right reply (`scripts/talks.py`); no table of what mistakes cost, and its thoughts are not marked.
+
+Practice: 59,650 talks, read here beforehand (16 min on two CPU cores), 2.5 MB of numbers. Kept apart: 300 pairs of talks with names, things and places that training never has. Always the commonest reply: 33 of those 600, no pair.
+
+What this first one does not do yet: choose among the readings and meanings of a word (it gets the likeliest of each), stored facts, more than one language. What is known of a name (she, he) is in `data/names.json`.
+
+A check on eight talks found two faults before any GPU was rented: free points grew without end, since only their being nearer to the right one than to others was taught; and to think not at all was never practised, so it said that it was ready at once. After that, eight of eight, and the decoder says them ("irene has the ring in the museum").
+
+**Marks, set before the run** (T4, two widths one after the other, 20 minutes each at most, on the 300 pairs of new words; a reply counts if every node of its tree is right):
+- both of a pair right: at least .70
+- with nothing written down: at least .15 less. If not, its thoughts are not what it answers from
+- 256 is taken over 128 only if it is better by .05
+If .70 is not reached: its thoughts are marked at first (the world knows which sentences the reply rests on), and that is taken away again. After two failed trials the design is talked over with the owner.
