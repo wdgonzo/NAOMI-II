@@ -1,12 +1,64 @@
 # NAOMI
 
-NAOMI separates knowing from thinking: knowledge is stored, reasoning is trained. How it works, in two pages:
-[`NAOMI_MODEL.md`](consciousness_transformer/dev/design/NAOMI_MODEL.md).
+NAOMI is a small system that holds short conversations. It answers from what it was told and what it has stored, says when it does not know, and can show what a reply rests on.
+
+## Talk to it
+
+You need Python 3.10 or newer, about 2 GB of disk, and no graphics card.
+
+```bash
+git clone --depth 1 -b Claude_Redemption https://github.com/wdgonzo/NAOMI-II.git
+cd NAOMI-II/consciousness_transformer
+python3 -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -e .
+python -c "import nltk; [nltk.download(x) for x in ('wordnet', 'omw-1.4', 'omw-2.0')]"
+python scripts/chat.py
+```
+
+It takes some seconds to load. Then tell it things, one line at a time. **An empty line gives it the turn.** `new` starts another conversation, `bye` ends.
+
+```
+you    > Peter ate the cake.
+you    > Did Mary eat the cake?
+you    >
+NAOMI  > i do not know. you only said that peter ate the cake
+```
+
+`python scripts/chat.py --why` also shows how many thoughts it took and which of your words the reply rests on.
+
+**What to expect.** This is research, not a product. Short plain English sentences work best.
+
+| Goes well | Goes badly so far |
+|---|---|
+| who has what, who did what: "Emma gave the book to Jack. Who has the book now?" | open questions: "Why is the sky blue?" |
+| where somebody is, also after moving | general knowledge beyond "a dog is an animal" and opposites |
+| kinds: "Mike bought a car. Did he buy a vehicle?" | changing the subject within a conversation (type `new`) |
+| rules: "Every glorp is green. Zib is a glorp. Is Zib green?" | long or unusual sentences |
+| saying that it does not know | its own grammar, now and then |
+
+On a fixed test of 100 pairs of short conversations, where both of a pair have to be right, it gets 42 (2026-12-26).
+
+## How it works
+
+Knowing is stored and thinking is trained. Text becomes a tree of meanings, a small network thinks about it by writing trees of its own, and the reply, a tree as well, is put into words.
+
+| Part | What it does | Trained numbers | of which it thinks with |
+|---|---|---|---|
+| Encoder (`src/naomi/trees.py`) | text to trees, with the other readings a word may have | 9.7 million | 4.6 million |
+| Mind (`src/naomi/thinker.py`) | writes thoughts, up to four nodes at a time, until it is ready, and then the reply | 9.3 million | 1.0 million |
+| Decoder (`src/naomi/decoder.py`) | trees to text | 0.46 million | 0.46 million |
+
+The rest are tables that turn the 32,577 dimensions of meaning into something that the networks can take in. What words mean is not in the networks: it is stored (USVS, from the WordNet) and can be changed without training.
+
+**How it grows.** With N words in the conversation (stored facts that come to mind included) and T thoughts: what was said is read once, which takes memory in N², and every thought after that looks at N + T things. Measured: 53 words need 0.2 MB for
+their links, 1,203 words 81 MB. The encoder reads one sentence at a time, so it grows with the square of the longest sentence only. How much is stored costs disk, not thinking, as long as only what matters is brought to mind.
 
 ## Start here (new agent? read in this order)
 
 1. This file: repo map and setup.
-2. [`NAOMI_MODEL.md`](consciousness_transformer/dev/design/NAOMI_MODEL.md): what the three parts are and the rules for the code.
+2. [`RULES_AND_GOALS.md`](RULES_AND_GOALS.md): the goals, the rules and the marks; it comes before all else. [`NAOMI_MODEL.md`](consciousness_transformer/dev/design/NAOMI_MODEL.md) describes the parts, with the mind as it was before 2026-12-26.
 3. The top of [`GOALS.md`](GOALS.md) (what it is for, the dials, the status table). The sections below the table describe code that is mostly gone.
 4. The last 200 lines of `consciousness_transformer/RESEARCH_NOTES.md`: what was measured most recently, negatives included.
 5. `consciousness_transformer/runs/ARTIFACTS.md`: which trained files are in use.
@@ -18,23 +70,13 @@ NAOMI separates knowing from thinking: knowledge is stored, reasoning is trained
   parser, which is only used to teach the encoder and by the decoder's older scripts. Its own long documents describe an earlier project.
 - **`legacy/`**: Go prototypes from before all this. Nothing reads them.
 
-## Setup and tests
+## Tests and training
 
 ```bash
-cd consciousness_transformer
-pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -e '.[dev]'
-python -c "import nltk; [nltk.download(x) for x in ('wordnet', 'omw-1.4', 'omw-2.0')]"
-python scripts/build_usvs.py      # needed: the vectors are not in the repository
-pytest -q                         # about 2 min
+pytest -q                         # about 5 min
 ```
 
-Two tests of the USVS version fail until `build_usvs.py` has been run: the `usvs_meta.json` in the repository is from an older build.
+`python scripts/build_usvs.py` makes the meanings anew; they are in the repository, so it is only needed after changing how they are made.
 
-Try it (a trained mind and encoder are in `runs/`):
-
-```bash
-PYTHONPATH=src python -m naomi.ask runs/round8_2026-12-23/once.pt "Anna gave the lamp to Peter. Peter went home." "Who has the lamp?"
-```
-
-Training runs go to a GPU: `colab/encoder_runs.sh`, `colab/mind_runs.sh`.
+Training runs go to a GPU, never to the CPU: `colab/thinker_run.sh` for the mind.
