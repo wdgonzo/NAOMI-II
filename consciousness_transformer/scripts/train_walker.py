@@ -100,13 +100,13 @@ def scrambled(d: dict, seed: int = 0) -> dict:
     return {**d, "up": up}
 
 
-FIELDS = ("way", "side")
+FIELDS, OTHERS = ("way", "side"), ("deed", "to", "slot")
 
 
 def heard(d, ids):
     """The puzzles as a batch, no wider than the longest of them, and the way through each."""
     n = int((d["turn"][ids] >= 0).sum(1).max())
-    return batch({k: v if k.startswith("say_") else v[:, :n] for k, v in d.items() if k not in FIELDS}, ids), torch.stack([d[f][ids].long() for f in FIELDS], 1)
+    return batch({k: v if k.startswith("say_") else v[:, :n] for k, v in d.items() if k not in FIELDS + OTHERS}, ids), torch.stack([d[f][ids].long() for f in FIELDS], 1)
 
 
 @torch.no_grad()
@@ -158,6 +158,9 @@ def main():
         return watch(a.watch, pack, space, dev)
     change = scrambled if a.scramble else (lambda d: d)
     to = (lambda d: {k: torch.from_numpy(v).to(dev) for k, v in change(d).items()})
+    if a.shown:                                                                # where only the meaning leads on there is no way that could be shown
+        ways = pack["train"]["way"][:, 1] >= 0
+        pack["train"] = {k: v[ways] for k, v in pack["train"].items()}
     train, tests = to(pack["train"]), {k: (to(v["numbers"]), v["talks"]) for k, v in pack["tests"].items()}
     if a.shown and (a.scramble or a.mind != "walker"):
         raise SystemExit("the way is known only for the walker, through trees as they are")

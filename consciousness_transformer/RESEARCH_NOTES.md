@@ -6343,3 +6343,28 @@ Both of a pair right, words never met:
 
 **Mended for the next run:** it is right only if it stops and is right there, and not to have stopped is no answer, while learning too; told the answers only, it is not given the length of the way either; help stays until .6 of the time and is gone for the last .3; batches no wider than they need to be and numbers of half the size on a GPU that can (about half the work); `--links`: a
 transformer that is told of the same links as the walker, as a fair opponent. The marks stay. The models of both transformers were not brought back (the script looked for their names in a log cut to its end; mended), their scores were.
+
+## Mind: cycles, steps and a draft, built and not trained (2026-12-26, evening)
+
+Built from `dev/design/MODEL_DEFINITION.md`, which the owner approved: `src/naomi/builder.py` (907,789 weights, no table for each dimension), `scripts/train_builder.py`, `colab/builder_run.sh`.
+
+**In it:** cycles that pick a piece of the draft or say it; steps that go up, down, jump by meaning, take a tree over, fill the piece, or hand back "done" or "not found"; one network for both; a draft that is a tree and can be changed again; the sums of what hangs below a node held against each other ("the patient of Dennis" as one sum). The reply is a whole tree:
+"Who is the duchess of Thomas?" -> is(Louis, duchess(the, of(Thomas))). Everything it goes by is on the desk, so every deed is learned by itself.
+**Not in it yet**, though in the definition: thoughts apart from the draft, keeping, looking up what is far away, pieces that are sums of its own making.
+
+**The puzzle has three new kinds that need meaning** (`scripts/steps.py`): by kind ("who has the fruit", told of a melon), which one (the new magnet or the soft one), how it is (told big, asked little: no). What is opposed and what is left open is taken from USVS itself (owner: "its definitional"): words that have nothing to do with each other share .03 to .06, opposed ones lie
+below -.1; 35 of 36 pairs of opposites are opposed there, dark and bright are not. That a melon is a fruit is taken from the dictionary, so that USVS is tested by it. 42,000 pairs to learn from, 1,400 of 1 to 3 steps and 1,200 of 4 to 6, no word of the test in training. The best guess without thinking gets .10 and .02.
+
+**Checked before any run:** the shown deeds build the right draft in every puzzle; no right choice looks the same to it as a wrong one, but for the earlier and the later mention of a thing that was moved, which it compares afterwards; no two moments that look the same want different deeds; the most memory at full size 1.0 GB.
+
+**Marks, set before the run.** Both of a pair right, words never met, after it has practised without help:
+| | mark |
+|---|---|
+| builder, the first four kinds (as for the walker) | .90 on 1 to 3 steps, .80 on 4 to 6 |
+| builder against the better transformer, which now is told of the same links, 4 to 6 steps | at least .20 more |
+| builder, by kind, 1 to 3 steps | .60 (USVS itself puts the right thing first in 83% of cases, so both of a pair cannot be much above .70) |
+| the same with the meanings of all words exchanged at random: by kind, how it is | at least .40 less each. If not, it only crawls |
+| builder that was never shown "by kind" and "which one", those two, 1 to 3 steps | .30: it finds a new use for what it knows from the answers alone |
+| walker with longer help, the first four kinds | as before: .90 and .80 |
+
+**What to read from it.** Good at the end of the help and good after practising alone: the design holds and the teaching works. Good at the end of the help only: the design holds, the teaching does not. Bad even then: the design is wrong for that kind.

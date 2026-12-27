@@ -1,0 +1,246 @@
+"""Train the mind that builds a draft (naomi.builder) on the step puzzles (scripts/steps.py).
+
+  python scripts/train_builder.py --pack FILE --out runs/X --minutes 20
+  ... --unshown "by kind,which one"     these kinds are never shown: it has to find out by itself how to do them, from the answers alone
+  python scripts/train_builder.py --pack FILE --watch runs/X/best.pt      puzzles and what it did, deed by deed
+
+First the right deeds are shown. Then they are not: it does the puzzles by itself, trying things out, and learns from its own ways that ended in the right answer. What counts is how it does without help on 4 to 6 steps, with words never met.
+Every deed depends only on what can be read at that moment, so they are learned one by one, in any order."""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import pickle
+import time
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from steps import KINDS, MEANING
+from train_thinker import ROOT, batch, kinds_of
+from train_walker import words_of
+from naomi.builder import DEEDS, DOWN, FILL, JUMP, OPEN, WORK, Builder, Desk, Memory, act, begin, reply
+from naomi.thinker import NAMED, Space
+
+NOT_HEARD = ("way", "side", "deed", "to", "slot")
+SHOWN = ("WORK", "SAY", "UP", "DOWN", "JUMP", "TAKE", "FILL", "DONE", "FAIL")
+
+
+def heard(d, ids):
+    """The puzzles as a batch, no wider than the longest of them."""
+    n = int((d["turn"][ids] >= 0).sum(1).max())
+    return batch({k: v if k.startswith("say_") else v[:, :n] for k, v in d.items() if k not in NOT_HEARD}, ids)
+
+
+def shown(m: Memory, deed, to) -> tuple:
+    """The desk before every deed of the way that is shown, for all puzzles at once -> ([Desk], the desk at the end)"""
+    d, out = begin(m), []
+    for t in range(deed.shape[1]):
+        if (deed[:, t] < 0).all():
+            break
+        out.append(d)
+        d = act(m, d, deed[:, t].clamp(min=0), to[:, t])
+    return out, d
+
+
+def join(desks, which) -> Desk:
+    """Some of the desks as one batch; ``which``: (number of the desk, which row of it)."""
+    n = max(d.of.shape[1] for d in desks)
+    wide = [Desk(*(F.pad(x, (0, n - x.shape[1]), value=-1) for x in (d.of, d.up, d.how)), d.hand, d.at, d.last, d.been, d.said) for d in desks]
+    t, i = which
+    return Desk(**{f: torch.stack([getattr(d, f) for d in wide])[t, i] for f in Desk.__dataclass_fields__})
+
+
+def pick(m: Memory, i) -> Memory:
+    return Memory(**{f: getattr(m, f)[i] for f in Memory.__dataclass_fields__})
+
+
+def rightly(m: Memory, d: Desk, b, slot) -> tuple:
+    """``slot`` [B]: which piece of the draft the answer belongs in, where the question asks who, or its top for yes, no and I don't know. (The question is taken over node by node, in its order.)
+    -> (the answer is in its place and nothing hangs below it [B], the draft was said)"""
+    says, i = reply(m, d), torch.arange(len(slot), device=slot.device)
+    want = torch.where(b.say_kind[:, 0] == NAMED, b.say_who[:, 0], 10 ** 6 + b.say_row[:, 0])
+    under = ((d.up == slot[:, None]) & (d.how >= 0)).any(1)
+    return (says[i, slot] == want) & ~under & d.said, d.said
+
+
+@torch.no_grad()
+def score(net, d, talks, space, size=256, limit=300):
+    """By itself, doing what seems best -> ({share right, both of a pair right, by kind and by steps}, right, deeds done)"""
+    net.eval()
+    rights, deeds = [], []
+    for lo in range(0, len(d["row"]), size):
+        b = heard(d, slice(lo, lo + size))
+        m = net.remember(b, space)
+        end, n, _s = net.go(m, limit)
+        r, said = rightly(m, end, b, d["slot"][lo:lo + size].long())
+        rights.append(r), deeds.append(torch.where(said, n, -1))
+    net.train()
+    r, t = torch.cat(rights).cpu().numpy(), torch.cat(deeds).cpu().numpy()
+    both, by = r[::2] & r[1::2], defaultdict(list)
+    old = []
+    for x, i in zip(both, range(0, len(r), 2)):
+        by[talks[i][0]].append(x), by[f"{talks[i][1]} steps"].append(x)
+        if talks[i][0] not in MEANING:
+            old.append(x)
+    return {"right": round(float(r.mean()), 3), "both": round(float(both.mean()), 3), "both, first four kinds": round(float(np.mean(old)), 3), "never says": round(float((t < 0).mean()), 3),
+            **{k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}}, r, t
+
+
+def exchanged(pack, seed=0) -> list:
+    """The points of the words that the puzzles are filled with, exchanged at random among words of the same sort: every word is still the same word wherever it stands, but it means something else."""
+    rng, out = np.random.default_rng(seed), list(pack["points"])
+    for rows in pack["filled"].values():
+        for a, b in zip(rows, rng.permutation(rows)):
+            out[a] = pack["points"][b]
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pack", required=True), ap.add_argument("--out", default="runs/builder"), ap.add_argument("--minutes", type=float, default=20), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
+    ap.add_argument("--width", type=int, default=128), ap.add_argument("--batch", type=int, default=64, help="puzzles at once"), ap.add_argument("--deeds", type=int, default=512, help="deeds at once")
+    ap.add_argument("--alone", type=float, default=0.5, help="the last part of the time, without any help"), ap.add_argument("--unshown", default="", help="kinds that are never shown, with commas between")
+    ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--every", type=float, default=2.0), ap.add_argument("--seed", type=int, default=0), ap.add_argument("--limit", type=int, default=300, help="deeds after which whoever scores it gives up on it")
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu"), ap.add_argument("--watch", default="")
+    a = ap.parse_args()
+    torch.manual_seed(a.seed)
+    dev, t0 = a.device, time.time()
+    with gzip.open(a.pack, "rb") as f:
+        pack = pickle.load(f)
+    kind, rows, wide = kinds_of(pack["axes"])
+    space = Space.of(pack["points"], pack["usual"], pack["meant"], dev, None, kind)
+    to = (lambda d: {k: torch.from_numpy(v).to(dev) for k, v in d.items()})
+    if a.watch:
+        return watch(load(a.watch).to(dev), pack, space, dev)
+    train, tests = to(pack["train"]), {k: (to(v["numbers"]), v["talks"]) for k, v in pack["tests"].items()}
+    never = {KINDS.index(k) for k in a.unshown.split(",") if k}
+    which = torch.from_numpy(np.asarray(pack["train kinds"])).to(dev)
+    helped = torch.nonzero(~torch.isin(which, torch.tensor(sorted(never), device=dev, dtype=which.dtype)))[:, 0]
+    net = Builder(rows, wide, int(kind.max()) + 1, a.width).to(dev)
+    opt = torch.optim.AdamW(net.parameters(), lr=a.lr, betas=(0.9, 0.95), weight_decay=0.01)
+    out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
+    out.mkdir(parents=True, exist_ok=True)
+    print(f"builder: {sum(p.numel() for p in net.parameters())} weights; {len(train['row'])} puzzles, {len(helped)} of them shown; ready after {time.time() - t0:.0f}s", flush=True)
+    live = [p.data for p in net.parameters()]
+    calm = [p.clone() for p in live]                        # the average over the last thousand updates or so is what is scored and kept
+
+    def swap():
+        for p, q in zip(live, calm):
+            was = p.clone()
+            p.copy_(q), q.copy_(was)
+    t0, last, n, since, tot, best, stage = time.time(), time.time(), 0, 0, defaultdict(float), -1.0, "shown"
+    draw = torch.Generator(dev).manual_seed(a.seed)
+    while True:
+        done = max((time.time() - t0) / 60 / a.minutes, n / a.updates if a.updates else 0)
+        for x in opt.param_groups:
+            x["lr"] = a.lr * min(1.0, (n + 1) / 300) * max(0.03, 1 - done)
+        alone = done >= 1 - a.alone
+        turn = alone and stage == "shown"                   # how it stands at the end of the help; what is scored from then on starts anew
+        if alone:
+            ids = torch.randint(len(train["row"]), (a.batch,), device=dev)
+        else:
+            ids = helped[torch.randint(len(helped), (a.batch,), device=dev)]
+        b = heard(train, ids)
+        m = net.remember(b, space)
+        if alone:                                           # it tries by itself; what ended well is what it learns from
+            longest = 3 * train["deed"].shape[1]
+            with torch.no_grad():
+                end, took, story = net.go(m, longest, draw, keep=True)
+                good, _said = rightly(m, end, b, train["slot"][ids].long())
+            tot["tried and right"] += good.float().mean()
+            desks = [d for d, _x, _y in story]
+            deed, where = torch.stack([x for _d, x, _y in story], 1), torch.stack([y for _d, _x, y in story], 1)
+            real = good[:, None] & (torch.arange(deed.shape[1], device=dev)[None] < took[:, None])
+        else:
+            desks, _end = shown(m, train["deed"][ids].long(), train["to"][ids].long())
+            deed, where = train["deed"][ids].long()[:, :len(desks)], train["to"][ids].long()[:, :len(desks)]
+            real = deed >= 0
+        at = torch.nonzero(real)
+        if len(at):
+            at = at[torch.randint(len(at), (a.deeds,), device=dev)]
+            i, t = at[:, 0], at[:, 1]
+            lp = net.of_deed(net.look(pick(m, i), join(desks, (t, i))), deed[i, t], where[i, t])
+            loss = -lp.mean()
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            if torch.isfinite(torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)):
+                opt.step()
+            else:
+                tot["left out"] += 1
+            tot["loss"] += loss.detach()
+        torch._foreach_lerp_(calm, live, max(1e-3, 1 / (n + 2)))
+        n, since = n + 1, since + 1
+        if turn or done >= 1 or (time.time() - last) / 60 >= a.every:
+            swap()
+            s = {k: score(net, d, talks, space, limit=a.limit)[0] for k, (d, talks) in tests.items()}
+            print(f"update {n} {(time.time() - t0) / 60:.1f} min {stage} " + " ".join(f"{k} {float(v) / max(1, since):.3f}" for k, v in tot.items()) + " " + json.dumps(s), flush=True)
+            tot, since, last, first = defaultdict(float), 0, time.time(), s["1 to 3 steps"]["both"]         # kept by how it does on what it learns; the long ones choose nothing
+            if turn or first >= best:
+                best = first
+                torch.save({"config": net.config, "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "args": vars(a), "score": s, "stage": stage}, out / ("best.pt" if stage == "alone" else "shown.pt"))
+            swap()
+            if turn:
+                stage, best = "alone", -1.0
+            if done >= 1:
+                break
+    end = {}
+    for name in ("shown", "best"):
+        if (out / f"{name}.pt").exists():
+            net = load(out / f"{name}.pt").to(dev)
+            end["with help" if name == "shown" else "without help"] = {k: score(net, d, talks, space, limit=a.limit)[0] for k, (d, talks) in tests.items()}
+    other = Space.of(exchanged(pack), pack["usual"], pack["meant"], dev, None, kind)
+    end["without help, words meaning something else"] = {k: score(net, d, talks, other, limit=a.limit)[0] for k, (d, talks) in tests.items()}
+    print("end", json.dumps(end), flush=True)
+    (out / "score.json").write_text(json.dumps(end, indent=1))
+
+
+def load(path) -> Builder:
+    ck = torch.load(path, map_location="cpu", weights_only=False)
+    net = Builder(**ck["config"])
+    gone = net.load_state_dict({k: v.float() for k, v in ck["state"].items()}, strict=False)
+    assert not gone.unexpected_keys and set(gone.missing_keys) <= {"stands"}, gone
+    return net.eval()
+
+
+def drawn(m, d, words) -> str:
+    """The draft in one line."""
+    of, up, how = (x[0].tolist() for x in (d.of, d.up, d.how))
+    def one(i):
+        below = [one(j) for j in range(len(up)) if up[j] == i and how[j] >= 0]
+        return ("___" if of[i] < 0 else words[of[i]]) + ("?" if how[i] == 3 else "") + (f"({' '.join(below)})" if below else "")
+    return " ".join(one(i) for i in range(len(up)) if up[i] < 0 and how[i] >= 0)
+
+
+@torch.no_grad()
+def watch(net, pack, space, dev, each: int = 1):
+    met = defaultdict(int)
+    for name, t in pack["tests"].items():
+        d = {k: torch.from_numpy(v).to(dev) for k, v in t["numbers"].items()}
+        for i, talk in enumerate(t["talks"]):
+            if met[name, talk[0]] >= each:
+                continue
+            met[name, talk[0]] += 1
+            b = heard(d, slice(i, i + 1))
+            m, w = net.remember(b, space), words_of(talk)
+            end, _n, story = net.go(m, 300, keep=True)
+            ok = bool(rightly(m, end, b, d["slot"][i:i + 1].long())[0])
+            print(f"[{talk[0]}, {talk[1]} steps] {talk[2]}\n  {talk[3]} -> {drawn(m, end, w) if bool(end.said) else '(never said anything)'}   ({'right' if ok else 'should be ' + talk[4]})")
+            line = []
+            for x, deed, where in story:
+                k, y = int(deed), int(where)
+                line.append(SHOWN[k].lower() + (f" {w[y]}" if k in (DOWN, JUMP) else ""))
+                if k == WORK:
+                    line[-1] += " on " + ("the open piece" if int(x.how[0, y]) == OPEN else w[int(x.of[0, y])])
+                after = act(m, x, deed, where)
+                if int(after.hand) < 0 or bool(after.said):
+                    print("   ", " > ".join(line), "  =>  ", drawn(m, after, w))
+                    line = []
+
+
+if __name__ == "__main__":
+    main()

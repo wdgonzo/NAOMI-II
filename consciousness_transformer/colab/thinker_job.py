@@ -9,8 +9,9 @@ env = {**os.environ, "PYTHONPATH": "src:scripts", "PYTHONWARNINGS": "ignore", "P
 
 
 def run(name, minutes, *more):
+    script, more = (more[0], more[1:]) if more and more[0].endswith(".py") else (how["script"], more)
     print("##", name, flush=True)
-    p = subprocess.Popen([sys.executable, "-u", how["script"], "--pack", f"{HERE}/talks.gz", "--out", f"{HERE}/out/{name}", "--minutes", str(minutes), *more],
+    p = subprocess.Popen([sys.executable, "-u", script, "--pack", f"{HERE}/talks.gz", "--out", f"{HERE}/out/{name}", "--minutes", str(minutes), *more],
                          env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     os.makedirs(f"{HERE}/out", exist_ok=True)
     with open(f"{HERE}/out/{name}.log", "w") as f:
@@ -19,7 +20,7 @@ def run(name, minutes, *more):
     return p.wait()
 
 
-how = json.load(open(f"{HERE}/runs.json"))              # {"script": what trains, "runs": [[name, minutes, more ...]], "least": [which score of the first run, what it must be for the rest to be run] or none}
+how = json.load(open(f"{HERE}/runs.json"))              # {"script": what trains, "runs": [[name, minutes, (another script), more ...]], "least": [which score of the first run, what it must be for the rest to be run] or none}
 runs = how["runs"]
 if run("trial", how.get("trial", 1), "--every", "0.5", *runs[0][2:]):
     raise SystemExit("THE TRIAL DID NOT TRAIN: nothing else is run")

@@ -1,6 +1,6 @@
 # NAOMI's mind: the definition
 
-**Second draft of 2026-12-26, with the owner's decisions in it. Nothing here is built until he approves it.**
+**Approved by the owner on 2026-12-26 (second draft, with his decisions in it).** Only he changes it.
 
 ## In one sentence
 
@@ -123,7 +123,8 @@ Each begins when the one before it holds, and the ones before are tried again ea
 ## What there is of it already
 
 - **Step, going:** built (the walker). Right in 100% of two kinds of puzzle, 0% of two others. **It is close to a pure crawler:** all that it does with meanings is to tell whether two are the same.
-- **Jumping by meaning; editing; the draft; cycles; keep:** new.
+- **Jumping by meaning; editing; the draft; cycles:** built on 2026-12-26 (`src/naomi/builder.py`), not trained yet.
+- **Keep; thoughts apart from the draft:** new.
 - **Look up:** new. First only among what was said; the big fact base later.
 - **Trees, USVS, encoder, decoder:** as they are.
 

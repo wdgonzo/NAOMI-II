@@ -14,11 +14,11 @@ from train_thinker import kinds_of
 
 @pytest.fixture(scope="module")
 def made():
-    told, sets = P.Told(), P.make(24, 48)
+    told, sets = P.Told(), P.make(28, 56)
     pairs = [x for ps in sets.values() for x in ps]
     got = [told(t) for *_x, p in pairs for t in p]
     num, steps = told.num, max(len(g["way"]) for g in got)
-    d = P.together([{f: v for f, v in g.items() if f not in W.FIELDS} for g in got])
+    d = P.together([{f: v for f, v in g.items() if f not in (*W.FIELDS, "deeds", "slot")} for g in got])
     d.update({f: np.array([g[f] + [-1] * (steps - len(g[f])) for g in got]) for f in W.FIELDS})
     kind, rows, wide = kinds_of(num.usvs.axes)
     space = Space.of(num.points, np.ones(len(rows), dtype=np.float32), ~np.array(num.names_only), kind=kind)
@@ -29,18 +29,24 @@ def made():
 def solved(t) -> str:
     """The answer worked out from the sentences alone, the last word on every thing being what holds."""
     asked = t["asked"][1]
+    if "s" in asked:
+        is_, = [s["s"] for _f, s in t["told"] if "s" in s and s["x"] == asked["x"]]
+        c = P.common(is_, asked["s"])
+        return "yes" if c > 0.9 else "no" if c < -0.1 else "unknown"
     if "x" in asked:
-        where, owner = {}, {}
+        where, owner, like = {}, {}, {}
         for _f, s in t["told"]:
-            if "y" in s:
-                where[s["x"]] = s["y"]
-                owner.pop(s["x"], None)
-            else:
-                owner[s["x"]] = s["A"]
-                where.pop(s["x"], None)
-        x = asked["x"]
+            x = (s["x"], s.get("c"))
+            like.setdefault(s["x"], set()).add(s.get("c"))
+            (where if "y" in s else owner)[x] = s.get("y", s.get("A"))
+            (owner if "y" in s else where).pop(x, None)
+        if asked["x"] not in like:
+            x, = [w for w in like if P.kind_of(w, asked["x"])]          # just one thing in the story is of that kind
+        else:
+            x = asked["x"]
+        x = (x, asked.get("c"))
         while x in where:
-            x = where[x]
+            x = (where[x], None)
         return owner.get(x, "unknown")
     if "m" in asked:
         below, seen = [asked["A"]], set()
@@ -85,7 +91,7 @@ def test_words_in_place_of_others_are_read_as_the_encoder_reads_them(made):
 
 def test_the_way_leads_there_along_what_is_there(made):
     _t, _p, d, space, net = made
-    b, way = W.heard(d, slice(None))
+    b, way = W.heard(d, torch.nonzero(d["way"][:, 1] >= 0)[:, 0])           # from "animal" to "dog" no link leads
     g = net.ground(b, space)
     assert torch.allclose(g.start.gather(1, way[:, 0, :1]), torch.ones(len(way), 1))
     link = g.ways.amax(1)
