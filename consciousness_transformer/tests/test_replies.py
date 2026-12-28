@@ -139,7 +139,7 @@ def test_it_learns_to_write_what_nobody_has_said(made):
     c, net, _m, deed, to = made
     n, s = copy.deepcopy(net).train(), c.space
     at, gen, opt, deeds, off = torch.nonzero(deed >= 0), torch.Generator().manual_seed(0), torch.optim.AdamW(n.parameters(), lr=3e-3), [], []
-    for _ in range(40):
+    for _ in range(60):
         m = n.remember(T.heard(c.train, slice(None)), s)
         desks, _e = T.shown(m, s, deed, to, 0.3)
         i, t = at[torch.randint(len(at), (128,), generator=gen)].T

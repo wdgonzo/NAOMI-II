@@ -36,12 +36,27 @@ class Meanings:
     basic: int                  # so many of the numbers are basic dimensions,
     kinds: int                  # and from here on they are broad kinds
     near: Near
+    pairs: Optional[torch.Tensor] = None        # [P, P, 4] how every two of them stand, see ``Meanings.known``
+
+    def known(self) -> torch.Tensor:
+        """Of every two points: how much of the first lies in the second and the other way round (broad kinds), and how hard they stand against each other and how far they go together on the number that says it most. Worked out once."""
+        if self.pairs is None:
+            x = self.at
+            self.pairs = torch.cat([stands(y[:, None], x[None], self.kinds) for y in x.split(64)]).to(torch.half if x.is_cuda else torch.float32)
+        return self.pairs
 
     @classmethod
     def of(cls, place, basic: int, kinds: int, big, forms, small, dev=CPU) -> "Meanings":
         """From arrays, as they lie in storage; ``big``, ``forms`` and ``small``: see ``Near``"""
         t, half = (lambda x: torch.from_numpy(x).to(dev)), torch.float32 if torch.device(dev) == CPU else torch.half
         return cls(points(t(place).float(), basic), basic, kinds, Near(t(big).to(half), t(forms).float(), t(small).float()))
+
+
+def stands(x, y, kinds: int) -> torch.Tensor:
+    """[..., 4] see ``Meanings.known``"""
+    p, q, z = x[..., kinds:].clamp(min=0), y[..., kinds:].clamp(min=0), x * y
+    share = torch.minimum(p, q).sum(-1)
+    return torch.stack([share / p.sum(-1).clamp(min=1e-3), share / q.sum(-1).clamp(min=1e-3), torch.tanh(16 * z.amin(-1)), torch.tanh(16 * z.amax(-1))], -1)
 
 
 @dataclass
@@ -175,7 +190,8 @@ class Maker(nn.Module):
         self.count = nn.Parameter(torch.randn(WAYS, dims) * 0.5)                                    # which numbers count when two points are compared
         self.rel, self.source, self.how, self.last = nn.Embedding(len(RELATIONS) + 1, W), nn.Embedding(5, W), nn.Embedding(4, W), nn.Embedding(DEEDS, W)
         self.somebody, self.child, self.around, self.see = nn.Parameter(torch.randn(W) * 0.05), nn.Linear(W, W), two(3 * W, W, False), nn.LayerNorm(W)
-        self.place, self.piece, self.stand, self.all = two(3 * W + 7 * FITS + 5, W), two(4 * W + 5, W), two(4 * W + 5 * FITS, W), two(5 * W, W)
+        self.place, self.piece, self.stand, self.all = two(3 * W + 7 * FITS + 5, W), two(5 * W + 5, W), two(4 * W + 5 * FITS, W), two(6 * W, W)
+        self.check = two(W + FITS, W)                                                               # a piece of the draft against all of the statement in which it stands: is that there, or something else in its place?
         self.first, self.rival, self.under, self.which = nn.Linear(W, 1), two(W + 2, 1, False), nn.Linear(W, 1), nn.Linear(W, 1)
         self.deed, self.new = nn.Linear(W, DEEDS), nn.Linear(W, len(RELATIONS) + 1)
         self.keep, self.lean, self.own = nn.Linear(W, dims), nn.Linear(W, dims), two(W, dims, False)     # by how much more or less of each number of what the piece says, and of what it stands at; and what it adds
@@ -185,27 +201,25 @@ class Maker(nn.Module):
         self.seek, self.sharp = nn.Linear(W, dims), nn.Parameter(torch.tensor(0.0))                 # the point that it looks for when it jumps
 
     # ---- two sets of points against each other
-    def compare(self, x, y, whox, whoy, kinds: int) -> torch.Tensor:
-        """``x`` [B, X, K], ``y`` [B, Y, K] -> [B, X, Y, FITS] with nothing yet for the three about all that hangs below"""
+    def compare(self, x, y, whox, whoy, kinds: int, known=None) -> torch.Tensor:
+        """``x`` [B, X, K], ``y`` [B, Y, K] -> [B, X, Y, FITS] with nothing yet for the three about all that hangs below; ``known``: how each two stand, if that has been worked out"""
         u, v = F.normalize(x, dim=-1, eps=1e-4), F.normalize(y, dim=-1, eps=1e-4)
         close = u @ v.transpose(1, 2)
         some = ((x != 0).any(-1)[:, :, None] & (y != 0).any(-1)[:, None]).float()
         with torch.no_grad():
             far = torch.cdist(x.float(), y.float())
             same = ((whox[:, :, None] == whoy[:, None]) & (whox >= 0)[:, :, None]).float()
-            p, q = x[..., kinds:].clamp(min=0), y[..., kinds:].clamp(min=0)
-            share, against, along = [], [], []
-            for k in range(x.shape[1]):                         # one after the other: all at once is too much to hold
-                share.append(torch.minimum(p[:, k, None], q).sum(-1))
-                z = x[:, k, None] * y
-                against.append(z.amin(-1)), along.append(z.amax(-1))
-            share, against, along = (torch.stack(z, 1) for z in (share, against, along))
-            in_y, in_x = share / p.sum(-1)[:, :, None].clamp(min=1e-3), share / q.sum(-1)[:, None].clamp(min=1e-3)
+            if known is None:
+                known = torch.zeros(*close.shape, 4, device=x.device)
+                b, k = torch.nonzero((x != 0).any(-1), as_tuple=True)          # only pieces that are there
+                for part in torch.arange(len(b), device=x.device).split(max(1, 2 ** 28 // max(1, y.shape[1] * y.shape[2]))):
+                    known[b[part], k[part]] = stands(x[b[part], k[part]][:, None], y[b[part]], kinds)
+            known = known.float()
         w = F.softplus(self.count)
         w = w / w.mean(1, keepdim=True)
         ways = [(u * w[k]) @ v.transpose(1, 2) for k in range(WAYS)]
         none = torch.zeros_like(close)
-        return torch.stack([same, close * some, torch.exp(-8 * far ** 2) * some, in_y * some, in_x * some, none, none, none, torch.tanh(16 * against), torch.tanh(16 * along), *ways], -1)
+        return torch.stack([same, close * some, torch.exp(-8 * far ** 2) * some, known[..., 0] * some, known[..., 1] * some, none, none, none, known[..., 2] * some, known[..., 3] * some, *ways], -1)
 
     @staticmethod
     def all_below(fits, x, y, lowx, lowy, whox, whoy):
@@ -222,7 +236,7 @@ class Maker(nn.Module):
         point, usual = s.at[b.mix] * (here & ~some)[..., None], s.at[b.row] * here[..., None]
         who = torch.where(here, b.who, -1)
         below = hangs_below(b.up) & here[:, :, None] & here[:, None]
-        fits = self.all_below(self.compare(point, point, who, who, s.kinds), point, point, below.float(), below.float(), who, who)
+        fits = self.all_below(self.compare(point, point, who, who, s.kinds, s.known()[b.mix[:, :, None], b.mix[:, None]]), point, point, below.float(), below.float(), who, who)
         full = self.take_in(s.at[b.mix]) + self.somebody * some[..., None] + self.rel(b.rel) + self.source(b.source)
         full = full * here[..., None]
         hung = (b.up[:, :, None] == torch.arange(N, device=here.device)).float()
@@ -254,6 +268,10 @@ class Maker(nn.Module):
         own = (self.take_in(x) + self.somebody * (who >= 0)[..., None] + self.how(how.clamp(min=0)) + self.rel(d.rel[:, :D].clamp(min=0))) * real[..., None]       # the pieces, as it takes them in
         twin = torch.maximum(fits[..., 0], fits[..., 2])                                            # who or what is the same in the draft: what it is there
         twin = torch.einsum("bdn,bdw->bnw", twin / twin.sum(1, keepdim=True).clamp(min=1), own)
+        there_ = fits * (m.turn == m.turn[i, d.at][:, None])[:, None, :, None]
+        high, low_ = there_.amax(2), there_.amin(2)
+        check = self.check(torch.cat([own, torch.where(high >= -low_, high, low_)], -1)) * real[..., None]
+        checked = check.masked_fill(~real[..., None], -1e4).amax(1) * real.any(1)[:, None]           # what stands out most
         from_, turn, now, child = m.fits[i, d.at], m.turn, m.turn[i, d.at], m.up == d.at[:, None]
         on = busy[:, None].float()
         marks = torch.stack([turn > now[:, None], turn < now[:, None], child, d.been, busy[:, None].expand(B, N)], -1).float()
@@ -271,9 +289,9 @@ class Maker(nn.Module):
         jump = (first + self.rival(torch.cat([h, later[..., None], before[..., None]], -1))[..., 0]).masked_fill(~there, -1e4).log_softmax(-1)
         down = self.under(h)[..., 0].masked_fill(~child, -1e4).log_softmax(-1)
         level = torch.stack([up < 0, here & busy[:, None], (up[:, :, None] == pieces[:, None]).any(1), under & busy[:, None], real], -1).float()
-        p = self.piece(torch.cat([own, own.gather(1, up.clamp(min=0)[..., None].expand_as(own)) * (up >= 0)[..., None], torch.tanh(low.float() @ own - own), all_draft[:, None].expand_as(own), level], -1))
+        p = self.piece(torch.cat([own, own.gather(1, up.clamp(min=0)[..., None].expand_as(own)) * (up >= 0)[..., None], torch.tanh(low.float() @ own - own), check, all_draft[:, None].expand_as(own), level], -1))
         work = self.which(p)[..., 0].masked_fill(~real, -1e4).log_softmax(-1)
-        g = self.all(torch.cat([stand, piece, torch.einsum("bn,bnw->bw", jump.exp(), h) * on, torch.einsum("bd,bdw->bw", work.exp(), p), torch.tanh(all_draft)], -1))
+        g = self.all(torch.cat([stand, piece, torch.einsum("bn,bnw->bw", jump.exp(), h) * on, torch.einsum("bd,bdw->bw", work.exp(), p), torch.tanh(all_draft), checked], -1))
         # a point of its own: number by number, some of what the piece says, some of what it stands at, and what it adds
         gate = self.open(g).sigmoid()[..., None]
         K = self.basic

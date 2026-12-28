@@ -6466,3 +6466,15 @@ A fourth suspicion, that "said" was marked wrong against "said" for a hair's bre
 - **Taking the help away too early harms.** Alone it learns only from what came out right, so what it cannot do yet is never practised again: "how it is" .80 -> 0, "known" .20 -> .12, "talk" .40 -> .15. The help has to stay for each kind until that kind is done.
 - "Yes" or "no" is decided in one look, right after the question was taken over. It seems to need a step in which what was told is held against the question.
 - With points alone the decoder does not know which of several words with one meaning was said ("draw" and "pull" can be one meaning). Not dealt with yet.
+
+### Mind: three things mended after the first run, built and not trained (2026-12-28, evening)
+
+1. **Less work for nothing.** Talks of about the same length are practised together (the widest of 64 is 29 places now, 64 before), small and large drafts are worked out apart, only pieces that are there are compared, and how two points of memory stand to each other is worked out once. Measured on
+   the CPU: about half the time for a step on talks. What it is on a GPU the next run shows.
+2. **The help goes away by itself.** It tries by itself; what came out right it learns from as it did it, and where it did not, the right way is shown. So no kind is dropped before it can do it. How often it tries goes by how often that ends well (at least one batch in twenty). Every score is without help.
+3. **A step that compares.** Each piece of the draft is held against all of the statement at which it stands: is that there, or something else in its place (`Maker.check`)? The way that is shown says yes or no at one place only: with what was told before its eyes, or, where the draft was taken from
+   what was told, with the question before its eyes.
+
+Also: forms that differ by a hair are one (35 -> 13). The run stops by itself after five exams without a better one.
+
+**The marks stay as they were** (new words .70, new wording .55, opposites .30, never says .02, meanings exchanged .15 worse, puzzles .90 and .80). One run, 128 wide, 115 minutes at most. Twice the working state waits until one of them works.

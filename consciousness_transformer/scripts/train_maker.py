@@ -3,7 +3,8 @@
   python scripts/train_maker.py --pack FILE --out runs/X --minutes 40
   python scripts/train_maker.py --pack FILE --watch runs/X/best.pt      conversations, what it did deed by deed, and what the decoder says
 
-First a right way is shown, deed by deed, with the points that it should write. Then it does everything by itself, going on from its own points, and learns from its own ways that ended in the right reply. What is right is told by the decoder's
+It tries by itself, going on from its own points. What came out right it learns from as it did it; where it did not, a right way is shown, deed by deed, with the points that it should write. So the help goes away by itself, for each kind of question
+when it can do it (and comes back if it forgets). How often it tries at all goes by how often that ends well. Every score is without any help. What is right is told by the decoder's
 words: every piece is said by the nearest of all 90,000 words, and the whole reply has to come out."""
 from __future__ import annotations
 
@@ -89,7 +90,15 @@ class Course:
         self.pack, self.kinds, self.space = pack, pack["kinds"], meanings(pack["plain"], dev)
         if near is not None:
             self.space.near = near
+        self.order = torch.from_numpy(np.argsort((pack["train"]["turn"] >= 0).sum(1), kind="stable")).to(dev)
         self.train, self.tests, self.said = to(pack["train"]), {k: (to(v["numbers"]), v["talks"]) for k, v in pack["tests"].items() if len(v["talks"])}, self.space.at[torch.from_numpy(pack["said"]).to(dev)]
+
+    def some(self, n: int) -> torch.Tensor:
+        """Talks at random, of about the same length: nothing is worked out for empty places."""
+        N = len(self.order)
+        wide = min(N, 16 * n)
+        lo = int(torch.randint(N - wide + 1, ())) if N > wide else 0
+        return self.order[lo + torch.randint(wide, (n,), device=self.order.device)]
 
     def exchanged(self, dev) -> Meanings:
         """The meanings of the words that fill the sentences, exchanged at random among words of the same sort: every word is still the same word wherever it stands, but means something else."""
@@ -133,9 +142,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack", required=True), ap.add_argument("--out", default="runs/maker"), ap.add_argument("--minutes", type=float, default=40), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
     ap.add_argument("--width", type=int, default=128), ap.add_argument("--inner", type=int, default=0, help="how wide the layers are inside; twice the width if not said"), ap.add_argument("--batch", type=int, default=64), ap.add_argument("--deeds", type=int, default=512, help="deeds at once")
-    ap.add_argument("--alone", type=float, default=0.4, help="the last part of the time, without any help"), ap.add_argument("--share", type=float, default=0.25, help="how much of the practice is puzzles"), ap.add_argument("--blur", type=float, default=0.5), ap.add_argument("--again", type=int, default=3, help="so often it learns from the same ways, each time at other places"), ap.add_argument("--points", type=float, default=0.5, help="how much it counts to write the right point, beside doing the right deed")
+    ap.add_argument("--least", type=float, default=0.05, help="so often it tries by itself at least"), ap.add_argument("--share", type=float, default=0.25, help="how much of the practice is puzzles"), ap.add_argument("--blur", type=float, default=0.5), ap.add_argument("--again", type=int, default=3, help="so often it learns from the same ways, each time at other places"), ap.add_argument("--points", type=float, default=0.5, help="how much it counts to write the right point, beside doing the right deed")
     ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--every", type=float, default=6.0), ap.add_argument("--seed", type=int, default=0), ap.add_argument("--limit", type=int, default=120, help="deeds after which whoever scores it gives up on it")
-    ap.add_argument("--longest", type=float, default=1.5, help="without help it may take so many times as many deeds as the longest way that is shown"), ap.add_argument("--exam", type=int, default=280)
+    ap.add_argument("--longest", type=float, default=0.8, help="without help it may take so many times as many deeds as the longest way that is shown"), ap.add_argument("--exam", type=int, default=280), ap.add_argument("--patience", type=int, default=5, help="so many exams without a better one, and it stops")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu"), ap.add_argument("--watch", default="")
     a = ap.parse_args()
     torch.manual_seed(a.seed)
@@ -159,76 +168,84 @@ def main():
         for p, q in zip(live, calm):
             was = p.clone()
             p.copy_(q), q.copy_(was)
-    t0, last, n, since, tot, best, stage = time.time(), time.time(), 0, 0, defaultdict(float), -1.0, "shown"
+    t0, last, n, since, tot, best, worse = time.time(), time.time(), 0, 0, defaultdict(float), -1.0, 0
     chance, draw = torch.Generator().manual_seed(a.seed), torch.Generator(dev).manual_seed(a.seed)
+    able = [0.0] * len(courses)                             # how often what it tries ends well, lately
     exam = (lambda most: {k: score(net, d, talks, c.space, limit=a.limit, most=most)[0] for c in courses for k, (d, talks) in c.tests.items()})
     while True:
         done = max((time.time() - t0) / 60 / a.minutes, n / a.updates if a.updates else 0)
         for x in opt.param_groups:
             x["lr"] = a.lr * min(1.0, (n + 1) / 300) * max(0.03, 1 - done)
-        alone = done >= 1 - a.alone
-        turn = alone and stage == "shown"                   # how it stands at the end of the help; what is scored from then on starts anew
-        c = courses[n > 0 and len(courses) > 1 and float(torch.rand((), generator=chance)) < a.share]
-        s, d = c.space, c.train
-        ids = torch.randint(len(d["row"]), (a.batch,), device=dev)
-        m = net.remember(heard(d, ids), s)
-        if alone:                                           # it tries by itself; what ended well is what it learns from
+        k = int(n > 0 and len(courses) > 1 and float(torch.rand((), generator=chance)) < a.share)
+        c = courses[k]
+        s, d, ids = c.space, c.train, c.some(a.batch)
+        b = heard(d, ids)
+        m = net.remember(b, s)
+        deed, where = d["deed"][ids].long(), d["to"][ids].long()
+        desks, _end = shown(m, s, deed, where, a.blur)
+        deed, where = deed[:, :len(desks)], where[:, :len(desks)]
+        real, own = deed >= 0, 0
+        if float(torch.rand((), generator=chance)) < max(a.least, able[k]):
             with torch.no_grad():
-                end, took, story = net.go(m, int(a.longest * d["deed"].shape[1]), s.kinds, draw, keep=True)
-                good = (tree(end, s.near) == goal_of(m, s, d, ids)).all(1) & end.said
-            tot["tried and right"] += good.float().mean()
-            desks, deed, where = [x[0] for x in story], torch.stack([x[1] for x in story], 1), torch.stack([x[2] for x in story], 1)
-            points_made = torch.stack([x[3] for x in story], 1)
-            real = good[:, None] & (torch.arange(deed.shape[1], device=dev)[None] < took[:, None])
-        else:
-            deed, where = d["deed"][ids].long(), d["to"][ids].long()
-            desks, _end = shown(m, s, deed, where, a.blur)
-            deed, where = deed[:, :len(desks)], where[:, :len(desks)]
-            real = deed >= 0
+                got, took, story = net.go(m, int(a.longest * d["deed"].shape[1]), s.kinds, draw, keep=True)
+                good = (tree(got, s.near) == goal_of(m, s, d, ids)).all(1) & got.said
+            able[k] += 0.1 * (float(good.float().mean()) - able[k])
+            own = len(story)                                # its own ways where they were right, and the shown ones where not
+            mine = good[:, None] & (torch.arange(own, device=dev)[None] < took[:, None])
+            desks, points_made = [x[0] for x in story] + desks, torch.stack([x[3] for x in story], 1)
+            deed, where = torch.cat([torch.stack([x[1] for x in story], 1), deed], 1), torch.cat([torch.stack([x[2] for x in story], 1), where], 1)
+            real = torch.cat([mine, real & ~good[:, None]], 1)
         at = torch.nonzero(real)
-        for again in range(a.again if len(at) else 0):          # to go the ways takes most of the time: each is learned from more than once, at other places
+        big = torch.stack([(x.how >= 0).sum(1) for x in desks], 1)
+        for again in range(a.again):                        # to go the ways takes long: each is learned from more than once, at other places
             if again:
-                m = net.remember(heard(d, ids), s)
+                m = net.remember(b, s)
             i, t = at[torch.randint(len(at), (a.deeds,), device=dev)].T
-            o = net.look(pick(m, i), join(desks, (t, i)), s.kinds)
-            loss = -net.of_deed(o, deed[i, t], where[i, t]).mean()
-            tot["deeds"] += loss.detach() / a.again
-            w = torch.nonzero(deed[i, t] == WRITE)[:, 0]
-            if len(w):                                      # towards the word that was right; alone: the one that its own point was said by
-                aim = s.near(points_made[i[w], t[w]])[2] if alone else s.at[where[i[w], t[w]]]
-                more = written(o.made[w].float(), aim, s, c.said).mean()
-                loss = loss + a.points * more
-                tot["points"] += more.detach() / a.again
+            few = big[i, t].argsort()                       # small drafts and large ones apart, so that nothing is worked out for empty pieces
+            i, t, whole, parts = i[few], t[few], int((deed[i, t] == WRITE).sum()), []
+            for j in torch.arange(a.deeds, device=dev).chunk(3):
+                i_, t_ = i[j], t[j]
+                o = net.look(pick(m, i_), join(desks, (t_, i_)), s.kinds)
+                one = -net.of_deed(o, deed[i_, t_], where[i_, t_]).sum() / a.deeds
+                tot["deeds"] += one.detach() / a.again
+                w = torch.nonzero(deed[i_, t_] == WRITE)[:, 0]
+                if len(w):                                  # towards the word that was right; in its own ways: the one that its own point was said by
+                    x, y = i_[w], t_[w]
+                    aim = s.at[where[x, y].clamp(min=0)]
+                    if own:
+                        z = y < own
+                        aim[z] = s.near(points_made[x[z], y[z]])[2]
+                    more = written(o.made[w].float(), aim, s, c.said).sum() / whole
+                    tot["points"] += more.detach() / a.again
+                    one = one + a.points * more
+                parts.append(one)
             opt.zero_grad(set_to_none=True)
-            loss.backward()
+            sum(parts).backward()
             if torch.isfinite(torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)):
                 opt.step()
             else:
                 tot["left out"] += 1
             torch._foreach_lerp_(calm, live, max(1e-3, 1 / (n + 2)))
             n += 1
-        n, since = n + (not len(at)), since + 1
-        if turn or done >= 1 or (time.time() - last) / 60 >= a.every:
+        since += 1
+        if done >= 1 or (time.time() - last) / 60 >= a.every:
             swap()
             before = time.time()
             got = exam(a.exam)
             t0 += time.time() - before                      # an exam is no practice
             mem = f"{torch.cuda.max_memory_allocated() / 1e9:.1f} GB " if dev != "cpu" else ""
-            print(f"update {n} {(time.time() - t0) / 60:.1f} min {stage} {mem}" + " ".join(f"{k} {float(v) / max(1, since):.3f}" for k, v in tot.items()) + " " + json.dumps(got), flush=True)
+            print(f"update {n} {(time.time() - t0) / 60:.1f} min {mem}ends well {[round(x, 2) for x in able]} " + " ".join(f"{k} {float(v) / max(1, since):.3f}" for k, v in tot.items()) + " " + json.dumps(got), flush=True)
             tot, since, last, first = defaultdict(float), 0, time.time(), got["new words"]["both"]         # kept by this; nothing else chooses
-            if turn or first >= best:
+            worse = 0 if first > best else worse + (first > 0)      # as long as it can do nothing at all it has only begun
+            if first >= best:
                 best = first
-                torch.save({"config": net.config, "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "args": vars(a), "score": got, "stage": stage}, out / ("best.pt" if stage == "alone" else "shown.pt"))
+                torch.save({"config": net.config, "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "args": vars(a), "score": got}, out / "best.pt")
             swap()
-            if turn:
-                stage, best = "alone", -1.0
-            if done >= 1:
+            if done >= 1 or worse >= a.patience:
                 break
     end = {}
-    for name in ("shown", "best"):
-        if (out / f"{name}.pt").exists():
-            net = load(out / f"{name}.pt").to(dev)
-            end["with help" if name == "shown" else "without help"] = exam(a.exam if name == "shown" else 0)
+    net = load(out / "best.pt").to(dev)
+    end["without help"] = exam(0)
     few, c = slice(0, 1400), courses[0]                     # does it know by heart what it practised, or can it do it?
     end["on talks it practised"] = score(net, {k: v[few] for k, v in c.train.items()}, [(c.kinds[k], 0) for k in pack["train kinds"][few]], c.space, limit=a.limit)[0]
     other = c.exchanged(dev)

@@ -29,7 +29,7 @@ from steps import KINDS
 from naomi.thinker import ASKED
 
 SOMEBODY = 10 ** 6                              # below this a number says who, from here on which point
-SAME = 0.05                     # two points as near as this are one
+SAME, HALF = 0.05, 0.25         # two points as near as this are one; and two forms ("said" is told of the past by .94 in one place and by 1 in another)
 SHORT = ("WORK", "SAY", "UP", "DOWN", "JUMP", "TAKE", "WRITE", "DONE", "FAIL", "", "ADD", "DROP", "NAME")
 
 
@@ -183,6 +183,8 @@ class Way:
 
     def put(self, piece, x):
         self.hold(piece)
+        if self.seen is not None and self.at != self.seen and self.draft[piece][1] < 0 and self.want[x][0] >= SOMEBODY and not self.where[self.want[x][0]] and not self.parts[x]:
+            self.do(JUMP, self.seen)                            # yes or no is said with what was told before its eyes
         self.do(ADD, self.want[x][1])
         self.build(x)
 
@@ -201,16 +203,18 @@ class Way:
         for x in ((WORK, 0), (TAKE,), (DONE,)):
             self.do(*x)
         seen, w, but = self.evidence(), tops[0], {}
+        self.seen = seen
         if seen is not None:                                    # it looks before it decides
             self.do(WORK, 0)
             self.do(JUMP, seen)
         if self.says[self.start] != self.want[w][0]:
+            self.seen = self.start                              # the draft is now what was told: it is held against the question
             self.hold(0)
             self.build(w)
         else:
             stay = {x for _k, x in self.pairs([(j, self.says[j], self.rel[j]) for j in self.under[self.start]], self.parts[w])[0]}
             for x in self.parts[w]:                             # what follows from it and nobody has said: yes, no
-                if x not in stay and not self.parts[x] and self.want[x][0] >= SOMEBODY and not self.where[self.want[x][0]] and not any(self.rel[j] == self.want[x][1] for j in self.under[self.start] if j not in stay and self.says[j] not in {self.want[y][0] for y in self.parts[w]}):
+                if x not in stay and not self.parts[x] and self.want[x][0] >= SOMEBODY and not self.where[self.want[x][0]]:
                     self.put(0, x)
                     but[self.last(0)] = x
             self.mend(0, w, but)
@@ -480,11 +484,11 @@ def with_words(packs: list, path: str) -> None:
             if int(a) in basic:
                 small[i, basic[int(a)]] = float(x)
 
-    def apart(x) -> list:
+    def apart(x, far=SAME) -> list:
         """One of each: what is no further apart than this is no other word but the same, rounded or in another form ("she", "her": the place in the sentence says which)."""
         kept = []
         for i in range(len(x)):
-            if not kept or ((x[kept] - x[i]) ** 2).sum(1).min() > SAME ** 2:
+            if not kept or ((x[kept] - x[i]) ** 2).sum(1).min() > far ** 2:
                 kept.append(i)
         return kept
     big, v = [s for s, some in zip(big, v.any(1)) if some], v[v.any(1)]
@@ -496,11 +500,11 @@ def with_words(packs: list, path: str) -> None:
     rest = rest[far > SAME ** 2]                                                          # the words of the practice that the dictionary does not have (somebody made them up, or they are said in several words)
     rest = np.unique(rest, axis=0)
     rest = rest[apart(rest)]
-    tell = np.unique(np.concatenate([np.zeros((1, K), np.float32), ours[~is_small][:, :K]]), axis=0)
+    forms_ = np.unique(np.concatenate([np.zeros((1, K), np.float32), ours[~is_small][:, :K]]), axis=0)
     small = np.concatenate([small, np.unique(ours[is_small][:, :K], axis=0)])
     one = apart(small)                                                                    # the words of the dictionary come first
     print(f"{len(v)} words by what they mean and {len(rest)} that only the practice has, {len(one)} small ones")
-    words = {"big": np.concatenate([v, rest.astype(np.float16)]), "forms": tell[apart(tell)], "small": small[one],
+    words = {"big": np.concatenate([v, rest.astype(np.float16)]), "forms": forms_[apart(forms_, HALF)], "small": small[one],
              "senses": [big[i] for i in first] + [""] * len(rest), "small senses": [own[i] if i < len(own) else "" for i in one]}
     for p in packs:
         p["plain"].update(basic=K, kinds=K + int(z["qualities"]), words=words)          # one list, kept once
