@@ -6387,3 +6387,22 @@ The owner: with so few dimensions the mind may be able to take the meanings in o
 | direct that was never shown "by kind" and "which one", those two | .30 |
 
 **How wide (owner: try several).** Before the run: 128 (1.2 million weights), 256 (4.0), as wide as a meaning and slim inside, and as wide as a meaning in full (28.0); the last two take the numbers in as they are, with nothing in between. Each is also asked puzzles that it practised, to see what it only knows by heart. A wider one is taken if it is at least .05 better than 128 on words never met (the rule of the plan). To make room, the runs with kinds never shown are left for later: that mark stays open.
+
+### The run (2026-12-28, one T4, 1 h 47 min, given back)
+
+Both of a pair right, words never met, after practising without help; all 2,800 and 2,400 puzzles. In `runs/crawler_2026-12-28/`.
+
+| | weights | updates | 1 to 3 steps | 4 to 6 steps | by kind | how it is | puzzles it practised |
+|---|---|---|---|---|---|---|---|
+| new meanings, 128 | 1.18 M | 3,341 | **.976** | **.928** | .93 | .91 | .997 |
+| old meanings, 146 | 1.17 M | 4,588 | **.996** | **.943** | .98 | .99 | 1.0 |
+| one to one, slim inside | 6.4 M | 2,493 | .886 | .927 | .90 | .34 | .917 |
+| one to one, full | 28.0 M | 1,067 | .836 | .855 | .90 | .33 | .824 |
+
+**Against the marks.** First four kinds .90 and .80: **met** (1.0 and .919). By kind .60: **met** (.93). Words meaning something else, at least .40 less: **met** (by kind .93 -> .03, how it is .91 -> .30): it does not only crawl. New meanings at least .10 better than the old on the kinds that need meaning: **missed**; the old were .04 better (.99 against .95). Kinds never shown: not run, open. The rule for a wider one (.05 better): **not met**, 128 stays.
+
+**What it shows.** The design of cycles, steps, a draft and jumping by meaning works, with either kind of meanings. The walker before it had 0 on "who is it" and "more than"; they are 1.0 now on 1 to 3 steps.
+**What it does not.** That the new meanings are better for the mind: the puzzles are nearly all solved by both, so they no longer tell the two apart. That a wide state is bad: the wide ones are no better on puzzles that they practised, so they had learned too little, not too much by heart; the full one got a third of the updates. "Who is it" falls to .68 on 4 to 6 steps with both. The numbers it "compares by" hardly moved from where they began by chance: nothing is to be read from them.
+**What the new meanings get wrong:** mostly one pair, serious and frivolous, which it calls unknown. What is opposed had been taken from the old meanings.
+
+**A fault of mine:** the exams in between counted as practice time and an untrained mind takes the whole limit for each; the first 20 minutes went on that. Mended on the same machine: short exams, the clock stopped meanwhile, all puzzles at the end. The runs were set anew for that (15, 15, 17 and 20 minutes, 256 left out).

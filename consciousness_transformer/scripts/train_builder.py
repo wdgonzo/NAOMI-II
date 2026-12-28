@@ -70,9 +70,11 @@ def rightly(m: Memory, d: Desk, b, slot) -> tuple:
 
 
 @torch.no_grad()
-def score(net, d, talks, space, size=256, limit=300):
+def score(net, d, talks, space, size=256, limit=300, most=0):
     """By itself, doing what seems best -> ({share right, both of a pair right, by kind and by steps}, right, deeds done)"""
     net.eval()
+    if most and most < len(talks):                          # a short exam: some of each kind (they lie in turns, a pair at a time)
+        d, talks = {k: v[:most] for k, v in d.items()}, talks[:most]
     rights, deeds = [], []
     for lo in range(0, len(d["row"]), size):
         b = heard(d, slice(lo, lo + size))
@@ -120,7 +122,7 @@ def main():
     ap.add_argument("--pack", required=True), ap.add_argument("--out", default="runs/builder"), ap.add_argument("--minutes", type=float, default=20), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
     ap.add_argument("--width", type=int, default=128, help="0 with --plain: as wide as a meaning"), ap.add_argument("--inner", type=int, default=0, help="how wide the layers are inside; twice the width if not said"), ap.add_argument("--batch", type=int, default=64, help="puzzles at once"), ap.add_argument("--deeds", type=int, default=512, help="deeds at once")
     ap.add_argument("--alone", type=float, default=0.5, help="the last part of the time, without any help"), ap.add_argument("--unshown", default="", help="kinds that are never shown, with commas between")
-    ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--every", type=float, default=2.0), ap.add_argument("--seed", type=int, default=0), ap.add_argument("--limit", type=int, default=300, help="deeds after which whoever scores it gives up on it")
+    ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--every", type=float, default=2.0), ap.add_argument("--seed", type=int, default=0), ap.add_argument("--limit", type=int, default=300, help="deeds after which whoever scores it gives up on it"), ap.add_argument("--exam", type=int, default=280, help="so many puzzles of each test while it practises; all of them at the end")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu"), ap.add_argument("--watch", default="")
     ap.add_argument("--plain", action="store_true", help="give it the meanings number by number (naomi.direct)")
     a = ap.parse_args()
@@ -194,7 +196,9 @@ def main():
         n, since = n + 1, since + 1
         if turn or done >= 1 or (time.time() - last) / 60 >= a.every:
             swap()
-            s = {k: score(net, d, talks, space, limit=a.limit)[0] for k, (d, talks) in tests.items()}
+            before = time.time()
+            s = {k: score(net, d, talks, space, limit=a.limit, most=a.exam)[0] for k, (d, talks) in tests.items()}
+            t0 += time.time() - before                      # an exam is no practice
             print(f"update {n} {(time.time() - t0) / 60:.1f} min {stage} " + " ".join(f"{k} {float(v) / max(1, since):.3f}" for k, v in tot.items()) + " " + json.dumps(s), flush=True)
             tot, since, last, first = defaultdict(float), 0, time.time(), s["1 to 3 steps"]["both"]         # kept by how it does on what it learns; the long ones choose nothing
             if turn or first >= best:
@@ -209,7 +213,7 @@ def main():
     for name in ("shown", "best"):
         if (out / f"{name}.pt").exists():
             net = load(out / f"{name}.pt").to(dev)
-            end["with help" if name == "shown" else "without help"] = {k: score(net, d, talks, space, limit=a.limit)[0] for k, (d, talks) in tests.items()}
+            end["with help" if name == "shown" else "without help"] = {k: score(net, d, talks, space, limit=a.limit, most=a.exam if name == "shown" else 0)[0] for k, (d, talks) in tests.items()}
     few = slice(0, 1400)                                    # does it know by heart what it practised, or can it do it?
     end["on puzzles it practised"] = score(net, {k: v[few] for k, v in train.items()}, [(KINDS[k], 0) for k in pack["train kinds"][few]], space, limit=a.limit)[0]
     other = space_of(pack, a.plain, dev, other=True)

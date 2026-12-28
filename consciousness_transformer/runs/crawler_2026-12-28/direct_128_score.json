@@ -1,0 +1,115 @@
+{
+ "with help": {
+  "1 to 3 steps": {
+   "right": 0.982,
+   "both": 0.964,
+   "both, first four kinds": 1.0,
+   "never says": 0.0,
+   "1 steps": 0.94,
+   "2 steps": 0.98,
+   "3 steps": 0.98,
+   "by kind": 0.85,
+   "changed": 1.0,
+   "how it is": 0.9,
+   "more than": 1.0,
+   "which one": 1.0,
+   "who has it": 1.0,
+   "who is it": 1.0
+  },
+  "4 to 6 steps": {
+   "right": 0.968,
+   "both": 0.936,
+   "both, first four kinds": 0.915,
+   "never says": 0.0,
+   "4 steps": 1.0,
+   "5 steps": 0.81,
+   "6 steps": 1.0,
+   "by kind": 0.96,
+   "changed": 1.0,
+   "more than": 1.0,
+   "which one": 1.0,
+   "who has it": 1.0,
+   "who is it": 0.65
+  }
+ },
+ "without help": {
+  "1 to 3 steps": {
+   "right": 0.988,
+   "both": 0.976,
+   "both, first four kinds": 1.0,
+   "never says": 0.0,
+   "1 steps": 0.97,
+   "2 steps": 0.98,
+   "3 steps": 0.98,
+   "by kind": 0.93,
+   "changed": 1.0,
+   "how it is": 0.91,
+   "more than": 1.0,
+   "which one": 1.0,
+   "who has it": 1.0,
+   "who is it": 1.0
+  },
+  "4 to 6 steps": {
+   "right": 0.961,
+   "both": 0.928,
+   "both, first four kinds": 0.919,
+   "never says": 0.0,
+   "4 steps": 0.99,
+   "5 steps": 0.82,
+   "6 steps": 0.98,
+   "by kind": 0.9,
+   "changed": 1.0,
+   "more than": 1.0,
+   "which one": 1.0,
+   "who has it": 1.0,
+   "who is it": 0.68
+  }
+ },
+ "on puzzles it practised": {
+  "right": 0.999,
+  "both": 0.997,
+  "both, first four kinds": 1.0,
+  "never says": 0.0,
+  "0 steps": 1.0,
+  "by kind": 1.0,
+  "changed": 1.0,
+  "how it is": 0.98,
+  "more than": 1.0,
+  "which one": 1.0,
+  "who has it": 1.0,
+  "who is it": 1.0
+ },
+ "without help, words meaning something else": {
+  "1 to 3 steps": {
+   "right": 0.712,
+   "both": 0.65,
+   "both, first four kinds": 0.805,
+   "never says": 0.012,
+   "1 steps": 0.66,
+   "2 steps": 0.66,
+   "3 steps": 0.63,
+   "by kind": 0.03,
+   "changed": 1.0,
+   "how it is": 0.3,
+   "more than": 1.0,
+   "which one": 1.0,
+   "who has it": 0.99,
+   "who is it": 0.23
+  },
+  "4 to 6 steps": {
+   "right": 0.747,
+   "both": 0.685,
+   "both, first four kinds": 0.744,
+   "never says": 0.004,
+   "4 steps": 0.68,
+   "5 steps": 0.68,
+   "6 steps": 0.7,
+   "by kind": 0.14,
+   "changed": 1.0,
+   "more than": 1.0,
+   "which one": 1.0,
+   "who has it": 0.95,
+   "who is it": 0.02
+  }
+ }
+}
