@@ -7,7 +7,7 @@ import torch
 
 import steps as P
 import train_builder as T
-from naomi.builder import DEEDS, DONE, FILL, JUMP, SAY, TAKE, WORK, Builder, act, begin, may
+from naomi.builder import DONE, FILL, JUMP, SAY, TAKE, WORK, Builder, act, begin, may
 from naomi.thinker import Space
 from train_thinker import kinds_of
 

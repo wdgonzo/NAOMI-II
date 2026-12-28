@@ -48,8 +48,8 @@ def test_it_does_what_is_shown_and_all_of_it_learns(made, width, inner):
     loss = -net.of_deed(net.look(T.pick(m, i), T.join(desks, (t, i))), d["deed"][i, t], d["to"][i, t]).mean()
     loss.backward()
     assert torch.isfinite(loss)
-    shares = ("under.bias", "which.bias")          # the same is added to all that is chosen among: it changes no share, and so learns nothing
-    still = [k for k, p in net.named_parameters() if k not in shares and (p.grad is None or not p.grad.abs().sum() > 0)]
+    shares = ("under.bias", "which.bias")          # the same is added to all that is chosen among: it changes no share, and so learns nothing; "new": the puzzles put nothing in (test_replies.py does)
+    still = [k for k, p in net.named_parameters() if k not in shares and not k.startswith("new.") and (p.grad is None or not p.grad.abs().sum() > 0)]
     assert not still, still
 
 

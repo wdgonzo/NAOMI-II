@@ -22,7 +22,7 @@ def run(name, minutes, *more):
 
 how = json.load(open(f"{HERE}/runs.json"))              # {"script": what trains, "runs": [[name, minutes, (another script), more ...]], "least": [which score of the first run, what it must be for the rest to be run] or none}
 runs = how["runs"]
-if run("trial", how.get("trial", 1), "--every", "0.5", *runs[0][2:]):
+if run("trial", how.get("trial", 1), "--every", "0.5", *runs[0][2:], *(("--limit", "12") if "--limit" in runs[0] else ())):          # who knows nothing yet never says anything: no need to wait for it
     raise SystemExit("THE TRIAL DID NOT TRAIN: nothing else is run")
 for i, (name, minutes, *more) in enumerate(runs):
     run(name, minutes, *more)

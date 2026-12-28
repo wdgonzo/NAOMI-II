@@ -6406,3 +6406,36 @@ Both of a pair right, words never met, after practising without help; all 2,800 
 **What the new meanings get wrong:** mostly one pair, serious and frivolous, which it calls unknown. What is opposed had been taken from the old meanings.
 
 **A fault of mine:** the exams in between counted as practice time and an untrained mind takes the whole limit for each; the first 20 minutes went on that. Mended on the same machine: short exams, the clock stopped meanwhile, all puzzles at the end. The runs were set anew for that (15, 15, 17 and 20 minutes, 256 left out).
+
+### Mind: the crawler says whole replies, built and not trained (2026-12-28)
+
+Third layer of the definition ("saying it"). The owner said yes to going from puzzles to practice conversations. No GPU was used for this.
+
+**What was missing in the builder.** It could only take over what stood somewhere and exchange one piece for another. Now it can also do what the definition lists under "edit": put an open piece under the one in hand, and as what (subject, object ...),
+take a piece away, and begin another sentence. Each piece of the draft knows as what it hangs there. (`ADD`, `DROP`, `Desk.rel`; minds saved before load as they were.)
+
+**What counts as right.** The whole reply: every word, each hanging on the right one as the right thing, and nothing else (`builder.tree`). In the puzzles one word was enough.
+
+**What it practises on** (`scripts/replies.py`): the conversations of `scripts/worlds.py`, eleven kinds, 39,893 pairs; tests with words kept back (681 pairs) and with words and wording kept back (700). The way that is shown at first is worked out from the
+right reply by comparing trees, for all kinds alike: take the question over as a draft, look at what was told, correct, take away, put in, say. 21.7 deeds on average, 69 at most. Then it has to do without, as before. A quarter of the practice stays puzzles, so that nothing is lost.
+
+> Is George still in the white room? (he went to the cave)
+> *take the question; look at what was told; put in "no"; exchange "room" for "cave"; "George" becomes "he"; take "still" away; say.* -> "No, he is in the cave."
+
+**Looked for shortcuts.** Saying one of the told sentences: 0 of 1,381 pairs. In .89 and .90 of the pairs both have the same question, so the question alone cannot do it. All but one pair can be answered with what is in view.
+
+**Training wheels that are in it, and known:**
+- 82 words that nobody has said ("yes", "she", "know", "grandfather", also "painted", "sold") lie ready in storage because practice replies needed them. A real conversation needs far more; looking them up is a layer that is not built.
+- The conversations are made from patterns. The transformer mind had .89 on such ones and then 43 of 100 on the fixed test.
+- The shown way looks at only one sentence before it decides on yes or no. For what follows from two facts that may be too little; whether it finds a longer way by itself is not known.
+
+**The decoder** says 99 of 120 of the right drafts word for word (commas and capitals aside). Of the others most are "do not" for "don't" and "she is now a sailor"; wrong are "you only told that" and "you mean whom" for "who do you mean?".
+
+**Marks, set before the run** (35 minutes each, one after the other; both of a pair right, without help):
+- whole replies with new words at least .70 (step 2 of the plan), with new wording as well at least .55
+- it never says anything in at most .02
+- it goes by meaning: with the meanings exchanged at least .15 worse on new words
+- nothing is lost: puzzles of 1 to 3 steps at least .90, of 4 to 6 at least .80
+- the new meanings are better for conversation only if they are at least .05 above the old ones on new wording and not below on new words
+- twice the working state (256) is taken over only if it is .05 better on new wording
+Beside it for comparison, not a mark: the transformer mind of trial 8 had .89 and .71 with 9.3 million weights in 110 minutes; this one has 1.2 million. The fixed test is not touched.
