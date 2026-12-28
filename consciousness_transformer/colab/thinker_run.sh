@@ -14,7 +14,11 @@ look() { echo "$1" | timeout 90 colab exec -s $S --timeout 60 2>/dev/null; }
 GOT=
 for g in ${GPU:-T4}; do timeout 150 colab new -s $S --gpu $g && GOT=$g && break; colab stop -s $S; done        # GPU="L4 T4": the first that can be had
 [ -n "$GOT" ] || exit 1; echo "RENTED $GOT"
-colab upload -s $S "$PACK" /content/talks.gz && colab upload -s $S "$D/thinker_job.py" /content/job.py || exit 1
+PARTS=$(mktemp -d); split -b 24M -d "$PACK" "$PARTS/part"          # a big file goes in pieces: one that breaks off is sent again, not all of it
+for f in "$PARTS"/part*; do for try in 1 2 3; do colab upload -s $S "$f" /content/$(basename $f) && break; sleep 3; done || exit 1; done
+SUM=$(sha256sum "$PACK" | cut -d" " -f1); rm -r "$PARTS"
+look 'import subprocess; print(subprocess.run("cat /content/part* > /content/talks.gz && rm /content/part* && sha256sum /content/talks.gz", shell=True, capture_output=True, text=True).stdout)' | grep -q "$SUM" || { echo "THE PACK DID NOT ARRIVE WHOLE"; exit 1; }
+colab upload -s $S "$D/thinker_job.py" /content/job.py || exit 1
 python3 -c 'import json,os; json.dump({"script": os.environ.get("SCRIPT") or "scripts/train_thinker.py", "runs": json.loads(os.environ["RUNS"]), "least": json.loads(os.environ.get("LEAST") or "null")}, open("/tmp/'$S'.json","w"))'; colab upload -s $S /tmp/$S.json /content/runs.json || exit 1
 look 'import subprocess; subprocess.Popen("nohup python3 -u /content/job.py > /content/job.log 2>&1", shell=True, start_new_session=True)'
 END=$((SECONDS + ${LONGEST:-9900}))                # under 3 hours, whatever happens

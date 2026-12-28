@@ -6407,35 +6407,34 @@ Both of a pair right, words never met, after practising without help; all 2,800 
 
 **A fault of mine:** the exams in between counted as practice time and an untrained mind takes the whole limit for each; the first 20 minutes went on that. Mended on the same machine: short exams, the clock stopped meanwhile, all puzzles at the end. The runs were set anew for that (15, 15, 17 and 20 minutes, 256 left out).
 
-### Mind: the crawler says whole replies, built and not trained (2026-12-28)
+### Mind: it writes meanings of its own, built and not trained (2026-12-28)
 
-Third layer of the definition ("saying it"). The owner said yes to going from puzzles to practice conversations. No GPU was used for this.
+Third layer of the definition ("saying it"): whole replies in practice conversations. First built the wrong way (commit 4e34cad): the builder got deeds to put in and take away, but every piece of its draft still pointed at a node in view, and 82 words such as
+"yes" and "she" lay ready for it. The owner: "it should not just be a node finder and user ... then it's just using tokens basically. leverage usvs. the decoder should handle the lookup and resolve step; the mind should basically just be manipulating usvs objects
+as it pleases." That is in the rules too, and was overlooked. Never trained; taken out again.
 
-**What was missing in the builder.** It could only take over what stood somewhere and exchange one piece for another. Now it can also do what the definition lists under "edit": put an open piece under the one in hand, and as what (subject, object ...),
-take a piece away, and begin another sentence. Each piece of the draft knows as what it hangs there. (`ADD`, `DROP`, `Desk.rel`; minds saved before load as they were.)
+**What it is now** (`src/naomi/maker.py`). A piece of the draft IS a point in USVS (729 numbers), any point. To WRITE makes one out of three things, number by number: what the piece says, what it stands at in memory, and what it adds itself. So it can take over,
+push along a quality, turn round, mix, or say what nobody has said. Only somebody in particular is a link (NAME). TAKE copies the points of a tree as a first draft. All that the draft is compared with is worked out from its points. 1.38 million weights.
 
-**What counts as right.** The whole reply: every word, each hanging on the right one as the right thing, and nothing else (`builder.tree`). In the puzzles one word was enough.
+**Which word it is** is the decoder's to find (`src/naomi/words_near.py`): the nearest of all 92,730 meanings that people have a word for and 170 small ones, by distance. By direction alone small words cannot be told apart (.71): half a "not" points the
+same way as a whole one. By distance all are found, and .976 of the small and .996 of the others still when the point is off by as much as it is long (off at random; what a mind gets wrong will lean to similar words, which is harder).
+A thing told to the owner and wrong: that "because/so", "but/yet" and "although/nor" lie on one point in USVS and need mending. They do not; my check had thrown away the distance.
 
-**What it practises on** (`scripts/replies.py`): the conversations of `scripts/worlds.py`, eleven kinds, 39,893 pairs; tests with words kept back (681 pairs) and with words and wording kept back (700). The way that is shown at first is worked out from the
-right reply by comparing trees, for all kinds alike: take the question over as a draft, look at what was told, correct, take away, put in, say. 21.7 deeds on average, 69 at most. Then it has to do without, as before. A quarter of the practice stays puzzles, so that nothing is lost.
+**Practice** (`scripts/replies.py`): 41,563 pairs, 20.6 deeds each on average, a quarter of the time puzzles. What is right is told by the decoder's words: every piece is said by its nearest word, and the whole reply has to come out.
+- A mind that only finds nodes could do at most .16 of the pairs with new words and .21 with new wording: the others need a word that nobody has said.
+- **Opposites that nobody has said**, a test of its own: "What is the opposite of horizontal?", 150 pairs, the answer nowhere in view, and stored facts do not tell it either. The words asked about and their opposites are in no practised pair (4 of the 68 answers
+  occur somewhere else in the practice). Without learning: with every quality turned round the opposite is nearest in 0 of 65 words, and in the middle 74 others are nearer. So it has to
+  learn which qualities to turn.
+- Replies on points that are off by up to .3 come out right in all of 200, by up to .7 in .94.
 
-> Is George still in the white room? (he went to the cave)
-> *take the question; look at what was told; put in "no"; exchange "room" for "cave"; "George" becomes "he"; take "still" away; say.* -> "No, he is in the cave."
+**Known training wheels and gaps:** the conversations are made from patterns; the way that is shown looks at one sentence before it decides on yes or no; "red ball" as one point, split by the decoder, is not practised yet (every word is a piece); the old
+meanings are not compared any more, since they are too wide to be written number by number; points are in English words only.
 
-**Looked for shortcuts.** Saying one of the told sentences: 0 of 1,381 pairs. In .89 and .90 of the pairs both have the same question, so the question alone cannot do it. All but one pair can be answered with what is in view.
-
-**Training wheels that are in it, and known:**
-- 82 words that nobody has said ("yes", "she", "know", "grandfather", also "painted", "sold") lie ready in storage because practice replies needed them. A real conversation needs far more; looking them up is a layer that is not built.
-- The conversations are made from patterns. The transformer mind had .89 on such ones and then 43 of 100 on the fixed test.
-- The shown way looks at only one sentence before it decides on yes or no. For what follows from two facts that may be too little; whether it finds a longer way by itself is not known.
-
-**The decoder** says 99 of 120 of the right drafts word for word (commas and capitals aside). Of the others most are "do not" for "don't" and "she is now a sailor"; wrong are "you only told that" and "you mean whom" for "who do you mean?".
-
-**Marks, set before the run** (35 minutes each, one after the other; both of a pair right, without help):
+**Marks, set before the run** (55 minutes each, 128 and 256 wide; both of a pair right, without help):
 - whole replies with new words at least .70 (step 2 of the plan), with new wording as well at least .55
+- opposites that nobody has said: at least .30 of single replies right
 - it never says anything in at most .02
 - it goes by meaning: with the meanings exchanged at least .15 worse on new words
 - nothing is lost: puzzles of 1 to 3 steps at least .90, of 4 to 6 at least .80
-- the new meanings are better for conversation only if they are at least .05 above the old ones on new wording and not below on new words
-- twice the working state (256) is taken over only if it is .05 better on new wording
-Beside it for comparison, not a mark: the transformer mind of trial 8 had .89 and .71 with 9.3 million weights in 110 minutes; this one has 1.2 million. The fixed test is not touched.
+- twice the working state is taken over only if it is .05 better on new wording
+For comparison, not a mark: the transformer mind of trial 8 had .89 and .71 with 9.3 million weights in 110 minutes. The fixed test is not touched.

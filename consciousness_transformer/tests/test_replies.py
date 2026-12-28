@@ -1,130 +1,188 @@
-"""Whole replies: the way that is shown is allowed and builds just the right one, a reply that is nearly right is not right, and the mind can learn to put in and to take away."""
+"""Whole replies written by the mind itself: the way that is shown ends in the right reply, a reply that is nearly right is not right, it need not pick from what is in view, and it can learn to write."""
 import copy
 import gzip
 import pickle
-import random
 
+import numpy as np
 import pytest
 import torch
 
 import replies as R
-import train_builder as T
-from naomi.builder import ADD, DONE, DROP, FILL, JUMP, OPEN, SAY, TAKE, TOP, WORK, Builder, act, begin, may, tree
+import train_maker as T
+from naomi.builder import DONE, JUMP, OPEN, SAY, TAKE, WORK
+from naomi.maker import ADD, DROP, NAME, TOP, WRITE, Maker, act, begin, may, says, tree
+from naomi.thinker import ASKED
 from worlds import N, P, S, Talk
 
 
 def talks():
-    """Pairs that need every sort of mending: exchanged, put in, taken away, a second sentence."""
+    """Pairs that need every sort of mending: exchanged, put in, taken away, a second sentence, a word that nobody has said."""
     A, x, p, q = P("Anna", "she", "she"), N("lamp", "thing"), N("garden", "place"), N("barn", "place")
     at = lambda f, **k: S(f, tuple(sorted(k.items())))
     is_in = lambda r: at("{A} is in the {p}.", A=A, p=r)
-    ask = at("Is {A} in the {p}?", A=A, p=p)
+    ask, opp = at("Is {A} in the {p}?", A=A, p=p), lambda a, b: Talk([], at("What is the opposite of {j}?", j=N(a, "state")), at("The opposite of {j} is {i}.", j=N(a, "state"), i=N(b, "state")), "opposite")
     return [(Talk([is_in(p)], ask, at("Yes, {A.s} is in the {p}.", A=A, p=p), "in"), Talk([is_in(q)], ask, at("No, {A.s} is in the {p}.", A=A, p=q), "in")),
             (Talk([is_in(p)], at("Who has the {x}?", x=x), at("I don't know."), "who"), Talk([at("{A} has the {x}.", A=A, x=x)], at("Who has the {x}?", x=x), at("{A} has the {x}.", A=A, x=x), "who")),
-            (Talk([is_in(p)], at("Does {A} have the {x}?", A=A, x=x), at("I don't know. You only said that {A.s} is in the {p}.", A=A, p=p), "two"), Talk([is_in(p)], at("Where is {A}?", A=A), at("{A.s} is in the {p}.", A=A, p=p), "two"))]
+            (Talk([is_in(p)], at("Does {A} have the {x}?", A=A, x=x), at("I don't know. You only said that {A.s} is in the {p}.", A=A, p=p), "two"), Talk([is_in(p)], at("Where is {A}?", A=A), at("{A.s} is in the {p}.", A=A, p=p), "two")),
+            (opp("hot", "cold"), opp("wet", "dry"))]
+
+
+def space_file(path):
+    """A small stand-in for the readable space, which is too big for the repository: every word somewhere at random, opposites opposed."""
+    from naomi.blend import sayable
+    rng, names = np.random.default_rng(0), sorted(s for s in sayable("en").called if not s.startswith(("fn.", "new.")))[::12]
+    names = sorted({*names, *(f"{w}.01" for w in ("know.v", "say.v", "lamp.n", "garden.n", "barn.n", "antonym.n", "hot.a", "cold.a", "wet.a", "dry.a", "opposition.n"))} & set(sayable("en").called))
+    place = np.zeros((len(names), 48), np.float16)
+    place[:] = rng.normal(size=place.shape) * 5
+    for a, b in (("hot.a.01", "cold.a.01"), ("wet.a.01", "dry.a.01")):
+        place[names.index(b), :40] = -place[names.index(a), :40]
+    np.savez(path, meanings=np.array(names), names=np.array([f"d{i}" for i in range(48)]), place=place, near=place, kind=np.zeros((len(names), 1), np.int8), qualities=np.int64(40))
 
 
 @pytest.fixture(scope="module")
 def made(tmp_path_factory):
-    path, sets = tmp_path_factory.mktemp("r") / "p.gz", {"train": talks(), "new words": talks()}
-    keep = R.drawn_from
+    d = tmp_path_factory.mktemp("r")
+    sets, keep = {"train": talks(), "new words": talks()}, R.drawn_from
+    space_file(d / "space.npz")
     R.drawn_from = lambda *_a: sets
     try:
-        R.pack(str(path), 3, 3, "", "", 1, least=1)
+        R.pack(str(d / "p.gz"), 3, 3, "", str(d / "space.npz"), 1)
     finally:
         R.drawn_from = keep
-    pack = pickle.load(gzip.open(path))
-    c = T.Course(str(path), False, "cpu")
-    kind, rows, wide = T.kinds_of(pack["axes"])
+    pack = pickle.load(gzip.open(d / "p.gz"))
+    c = T.Course(pack, "cpu")
     torch.manual_seed(0)
-    net = Builder(rows, wide, int(kind.max()) + 1, width=32)
-    b = T.heard(c.train, slice(None))
+    net = Maker(len(pack["plain"]["dims"]), width=32)
     with torch.no_grad():
-        return pack, c, net, b, net.remember(b, c.space)
+        return c, net, net.remember(T.heard(c.train, slice(None)), c.space), c.train["deed"].long(), c.train["to"].long()
 
 
 def test_what_is_shown_is_allowed_and_ends_in_the_right_reply(made):
-    _p, c, _n, b, m = made
-    d = c.train
-    desks, end = T.shown(m, d["deed"].long(), d["to"].long())
+    c, _n, m, deed, to = made
+    desks, end = T.shown(m, c.space, deed, to)
     for t, x in enumerate(desks):
-        deed = d["deed"][:, t].long()
-        assert may(m, x).gather(1, deed.clamp(min=0)[:, None])[deed >= 0].all()
-    assert T.ended_well(m, end, b, d, slice(None))[0].all()
-    assert {ADD, DROP} <= set(d["deed"].flatten().tolist())
-    words = c.pack["tests"]["new words"]["words"]
-    assert sorted(T.drawn(m, end.pick(slice(1, 2)), words[1]).lower().replace("(", " ").replace(")", " ").split()) == sorted("no she is in the barn".split())
-    assert len(T.drawn(m, end.pick(slice(4, 5)), words[4]).split(" said")) == 2                             # two sentences
+        assert may(m, x).gather(1, deed[:, t].clamp(min=0)[:, None])[deed[:, t] >= 0].all()
+    assert end.said.all() and {ADD, DROP, WRITE, NAME, TAKE} <= set(deed.flatten().tolist())
+    got = (end.how >= 0).sum(1).tolist()
+    assert got[0] == 6 and got[1] == 6 and got[3] == 4 and got[5] == 5 and len({tuple(x) for x in tree(end, c.space.near).tolist()}) == 8
+
+
+def test_points_may_be_a_little_off_and_names_are_no_points(made):
+    c, _n, m, deed, to = made
+    goal = tree(T.shown(m, c.space, deed, to)[1], c.space.near)
+    torch.manual_seed(1)
+    assert torch.equal(tree(T.shown(m, c.space, deed, to, blur=0.15)[1], c.space.near), goal)                # the decoder finds the word (in a space as small as this one more blur is too much)
+    x = T.shown(m, c.space, deed, to)[1]
+    named = x.who >= 0
+    assert named.any() and not x.point[named].any()
 
 
 def test_nearly_right_is_not_right(made):
-    _p, c, _n, b, m = made
-    d, n = c.train, len(b.row)
-    desks, end = T.shown(m, d["deed"].long(), d["to"].long())
-    goal = tree(m, end)
-    assert len({tuple(x) for x in goal.tolist()}) == 6                                                      # "she is in the garden" and "Yes, she is ..." differ; no two different replies are the same
-    for i in range(n):
-        real = torch.nonzero(end.how[i] >= 0)[:, 0].tolist()
-        for k in real:
-            for change in ("of", "rel", "how"):
-                x = end.pick(slice(None))
-                x = copy.deepcopy(x)
-                if change == "of":
-                    x.of[i, k] = next(j for j in range(m.says.shape[1]) if m.says[i, j] not in (-1, m.says[i, end.of[i, k]]))
+    c, _n, m, deed, to = made
+    near, end = c.space.near, T.shown(m, c.space, deed, to)[1]
+    goal = tree(end, near)
+    for i in range(len(goal)):
+        for k in torch.nonzero(end.how[i] >= 0)[:, 0].tolist():
+            for change in ("what", "rel", "how"):
+                x = copy.deepcopy(end)
+                if change == "what":
+                    x.who[i, k], x.point[i, k] = -1, near(x.point[i, k][None] * -1 + 0.8)[2][0]
+                    if says(x, near)[i, k] == says(end, near)[i, k]:
+                        continue
                 elif change == "rel":
                     x.rel[i, k] = x.rel[i, k] % 12 + 1
                 else:
                     x.how[i, k] = -1
-                assert not (tree(m, x)[i] == goal[i]).all()
-    order = torch.arange(end.of.shape[1])
-    order[1], order[2] = 2, 1                                                                               # which of them was written first is all the same
-    x = copy.deepcopy(end)
-    x.of, x.rel, x.how, x.up = end.of[:, order], end.rel[:, order], end.how[:, order], end.up[:, order]
-    x.up = torch.where(x.up == 1, 2, torch.where(x.up == 2, 1, x.up))
-    assert torch.equal(tree(m, x), goal)
-    assert not T.ended_well(m, desks[-1], b, d, slice(None))[0][d["deed"][:, len(desks) - 1] == SAY].any()  # not said yet
+                assert not (tree(x, near)[i] == goal[i]).all()
 
 
-def test_putting_in_and_taking_away(made):
-    _p, _c, _n, b, m = made
-    n = len(b.row)
-    do = lambda x, deed, to=-1: act(m, x, torch.full((n,), deed), torch.full((n,), to))
+def test_writing_naming_putting_in_and_taking_away(made):
+    c, _n, m, *_ = made
+    n, K = len(m.up), m.point.shape[-1]
+    one = torch.ones(n, K)
+    do = lambda x, deed, to=-1, made=one: act(m, x, torch.full((n,), deed), torch.full((n,), to), made)
     x = do(do(do(begin(m), WORK, 0), JUMP, 1), ADD, 2)
     assert (x.hand == 1).all() and (x.up[:, 1] == 0).all() and (x.rel[:, 1] == 2).all() and (x.how[:, 1] == OPEN).all() and (x.at == 1).all()
-    y = do(do(do(x, FILL), DONE), ADD, TOP)                                                                  # another sentence
-    assert (y.up[:, 2] == -1).all() and (y.hand == 2).all() and (y.at == m.start).all() and (y.been.sum(1) == 1).all()
-    z = do(do(do(y, DONE), WORK, 0), DROP)                                                                   # and all that hung below it
-    assert ((z.how >= 0).sum(1) == 1).all() and (z.how[:, 2] == OPEN).all() and (z.hand == -1).all()
-    e = do(do(z, WORK, 2), DROP)
+    y = do(do(x, WRITE), DONE)
+    assert (y.point[:, 1] == 1).all() and not y.point[:, 0].any() and not begin(m).point.any()               # any point at all, and no desk is changed by what comes after it
+    y = do(do(y, WORK, 0), WRITE, made=2 * one)
+    assert (y.point[:, 0] == 2).all() and (y.how[:, 1] >= 0).all()                                           # what hangs on it stays
+    z = do(do(y, DONE), ADD, TOP)
+    assert (z.up[:, 2] == -1).all() and (z.at == m.start).all() and (z.been.sum(1) == 1).all()
+    e = do(do(do(do(do(z, DONE), WORK, 0), DROP), WORK, 2), DROP)
     ok = may(m, e)
-    assert not ok[:, WORK].any() and not ok[:, SAY].any() and ok[:, ADD].all()                               # nothing left: only to begin anew
-    for _ in range(m.up.shape[1] + 3):                                                                       # a draft is as large as it has to be
+    assert not (e.how >= 0).any() and not e.point.any() and not ok[:, WORK].any() and not ok[:, SAY].any() and ok[:, ADD].all()
+    for _ in range(30):                                                                                     # a draft is as large as it has to be
         e = do(do(e, ADD, TOP), DONE)
-    assert ((e.how >= 0).sum(1) == m.up.shape[1] + 3).all()
+    assert ((e.how >= 0).sum(1) == 30).all()
 
 
-def test_it_learns_to_put_in_and_to_take_away(made):
-    _p, c, net, b, m = made
-    n, d = copy.deepcopy(net).train(), c.train
-    deed, to = d["deed"].long(), d["to"].long()
-    at, gen, opt, losses = torch.nonzero(deed >= 0), torch.Generator().manual_seed(0), torch.optim.AdamW(n.parameters(), lr=3e-3), []
-    for _ in range(12):
-        m2 = n.remember(b, c.space)
-        desks, _e = T.shown(m2, deed, to)
-        i, t = at[torch.randint(len(at), (96,), generator=gen)].T
-        loss = -n.of_deed(n.look(T.pick(m2, i), T.join(desks, (t, i))), deed[i, t], to[i, t]).mean()
+def test_all_that_it_goes_by_is_on_the_desk(made):
+    c, net, _m, deed, to = made
+    i, s = torch.tensor([4]), c.space
+    with torch.no_grad():
+        m, m1 = (net.eval().remember(T.heard(c.train, k), s) for k in (slice(None), i))
+        all_, one = (net.look(x, T.shown(x, s, deed[k], to[k])[0][9], s.kinds) for x, k in ((m, slice(None)), (m1, i)))
+    n = m1.up.shape[1]
+    for k in ("deed", "made", "new"):
+        assert torch.allclose(getattr(all_, k)[4], getattr(one, k)[0], atol=2e-3), k
+    assert torch.allclose(all_.jump[4, :n].exp(), one.jump[0].exp(), atol=1e-4)
+
+
+def test_it_learns_to_write_what_nobody_has_said(made):
+    c, net, _m, deed, to = made
+    n, s = copy.deepcopy(net).train(), c.space
+    at, gen, opt, deeds, off = torch.nonzero(deed >= 0), torch.Generator().manual_seed(0), torch.optim.AdamW(n.parameters(), lr=3e-3), [], []
+    for _ in range(40):
+        m = n.remember(T.heard(c.train, slice(None)), s)
+        desks, _e = T.shown(m, s, deed, to, 0.3)
+        i, t = at[torch.randint(len(at), (128,), generator=gen)].T
+        o = n.look(T.pick(m, i), T.join(desks, (t, i)), s.kinds)
+        w = deed[i, t] == WRITE
+        a, b = -n.of_deed(o, deed[i, t], to[i, t]).mean(), T.written(o.made[w], s.at[to[i, t][w]], s, c.said).mean()
         opt.zero_grad()
-        loss.backward()
-        assert n.new.weight.grad.abs().sum() > 0 and n.as_.weight.grad.abs().sum() > 0 and all(torch.isfinite(p.grad).all() for p in n.parameters() if p.grad is not None)
+        (a + b).backward()
+        still = [k for k, p in n.named_parameters() if k not in ("under.bias", "which.bias", "first.bias") and (p.grad is None or not torch.isfinite(p.grad).all())]
+        assert not still, still
         opt.step()
-        losses.append(float(loss))
-    assert losses[-1] < 0.8 * losses[0]
-    end, took, _s = n.eval().go(m, 40, torch.Generator().manual_seed(1))                                     # trying things out breaks nothing
-    assert int(took.max()) <= 40
+        deeds.append(float(a)), off.append(float(b))
+    assert np.mean(deeds[-5:]) < 0.7 * np.mean(deeds[:5]) and np.mean(off[-5:]) < 0.5 * np.mean(off[:5])
+    end, took, _s = n.eval().go(m, 30, s.kinds, torch.Generator().manual_seed(1))                            # trying things out breaks nothing
+    assert int(took.max()) <= 30
+
+
+def test_nothing_in_view_says_the_opposite_and_words_kept_back_are_nowhere_in_the_practice():
+    train, test, (tr, te) = R.of_opposites(20, 20)
+    met = {w for p in tr for w in p}
+    assert len(te) >= 10 and not met & {w for p in te for w in p}
+    make, out, left = R.numbered({"train": train[:2], "opposites nobody said": test[:3]}, R.trees_of({"a": train[:2] + test[:3]}, "", 1))
+    for v in out.values():
+        for p, got in v:
+            for t, g in zip(p, got):
+                word = dict(t.reply.fill)["i"].word
+                assert g["deeds"] and word in g["say"] and word not in g["words"]
+                want = g["want"][g["say"].index(word)][0]
+                assert want - R.SOMEBODY not in g["row"]
+
+
+def test_puzzles_are_turned_into_replies_of_its_own():
+    import steps
+    told, sets = steps.Told(), steps.make(14, 7, seed=3)
+    gs = [(k, told(t)) for ps in sets.values() for k, _s, p in ps for t in p]
+    most = max(len(g["deeds"]) for _k, g in gs)
+    d = R.together([{f: g[f] for f in ("row", "mix", "who", "rel", "up", "turn", "source")} for _k, g in gs], None, 1)
+    d.update({f: np.array([[x[i] for x in g["deeds"]] + [-1] * (most - len(g["deeds"])) for _k, g in gs], dtype=np.int16) for i, f in enumerate(("deed", "to"))})
+    out = R.of_puzzles({"train": d, "tests": {}, "train kinds": []})["train"]
+    assert not (out["turn"] >= R.FROM).any() and (out["turn"] >= 0).any() and ((out["source"] == ASKED) | (out["source"] == 0) | (out["turn"] >= 0)).all()
+    for i, (kind, g) in enumerate(gs):
+        deeds = [(x, y) for x, y in zip(out["deed"][i].tolist(), out["to"][i].tolist()) if x >= 0]
+        assert deeds[-1][0] == SAY and all(out["turn"][i][y] >= 0 for x, y in deeds if x == JUMP)
+        last = [x for x in deeds if x[0] in (WRITE, NAME)][-1]
+        assert last[0] == NAME if g["say_who"][0] >= 0 else last == (WRITE, g["say_row"][0])
 
 
 def test_ways_are_right_for_all_kinds_of_talks():
     """``Replies.finish`` checks every way against the reply; here that it finds one for all kinds."""
     sets = {"train": R.drawn_from(24, 1)["train"]}
-    _make, out, left = R.numbered(sets, R.trees_of(sets, "", 1), least=1)
-    assert left["train"][1] == 0 and len(out["train"]) >= 22
+    _make, out, left = R.numbered(sets, R.trees_of(sets, "", 1))
+    assert left["train"] == (0, 0)

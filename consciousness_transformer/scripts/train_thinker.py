@@ -57,7 +57,7 @@ class Numbers:
         self.usvs, self.points, self.at, self.names_only = _sense_space(), [{}], {}, [True]
         self.names = json.loads((ROOT / "data" / "names.json").read_text(encoding="utf-8"))["names"]
         from naomi.words import GIVEN
-        self.known, self.below, self.often = {}, {}, GIVEN.of("en").in_text()
+        self.known, self.below, self.often, self.opposites = {}, {}, GIVEN.of("en").in_text(), True
 
     def row(self, key, make) -> int:
         if key not in self.at:
@@ -150,7 +150,7 @@ class Numbers:
             up = [x.name() for x in s.closure(lambda y: y.hypernyms()) if usual(x.name())]
             if up:
                 out.append([(one("fn.en.is.1"), REL_ID["ROOT"], -1), (one(sense), REL_ID["SUBJECT"], 0), *((one(x), REL_ID["OBJECT"], 0) for x in up)])
-            for x in {a.synset().name() for l in s.lemmas() for a in l.antonyms()}:
+            for x in {a.synset().name() for l in s.lemmas() for a in l.antonyms()} if self.opposites else ():
                 if usual(x):
                     out.append([(one("fn.en.is.1"), REL_ID["ROOT"], -1), (one(x), REL_ID["OBJECT"], 0), (one("antonym.n.01"), REL_ID["SUBJECT"], 0), (one(sense), REL_ID["PREPOSITION"], 2)])
             self.known[sense] = out
