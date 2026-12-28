@@ -6438,3 +6438,31 @@ meanings are not compared any more, since they are too wide to be written number
 - nothing is lost: puzzles of 1 to 3 steps at least .90, of 4 to 6 at least .80
 - twice the working state is taken over only if it is .05 better on new wording
 For comparison, not a mark: the transformer mind of trial 8 had .89 and .71 with 9.3 million weights in 110 minutes. The fixed test is not touched.
+
+**The run (2026-12-28, one T4, 2 h 35 min, given back): every mark that it was up to is missed.** The one with twice the working state was not run: the first showed faults, and they were mended on the same machine instead.
+
+| both of a pair right, without help | mark | reached |
+|---|---|---|
+| new words | .70 | **.18** |
+| new wording | .55 | **.12** |
+| opposites that nobody said (single replies) | .30 | **0** |
+| never says anything | .02 at most | **.24** |
+| worse with meanings exchanged by | .15 | **.05** (.18 -> .13) |
+| puzzles 1 to 3 / 4 to 6 steps | .90 / .80 | **.74 / .79** (the crawler had .98 and .93) |
+
+The three runs: (1) as pushed, stopped after 51 of 55 minutes at .19 (short exam); (2) with gates, stopped after about 20 minutes; (3) with both faults below mended, 40 minutes: the table (`runs/maker_2026-12-28`).
+
+**Faults found, all mine:**
+1. The points were taught by too soft a rule: a perfect point counted 3.2 as a mistake and the rule pulled it half a word away (`SHARP` 10; now 40, a perfect point .33).
+2. What is known of a name (she, he) was hidden from the points, against the rules, so it wrote something half male and half female. Mended: new small words .59 -> .91 right.
+3. Gates for the three sources of a point did little by themselves.
+A fourth suspicion, that "said" was marked wrong against "said" for a hair's breadth in its form, cost nothing: merged forms give the same scores.
+
+**What it can do:** "Who is carrying the kettle?" after two givings: right for both. "In what place is Molly?" after two moves: right for both. Story .55, told .40, pronouns .40.
+**What it cannot:** *yes or no*: it nearly always says yes ("no" came out as "yes" in 25 of 53). *I don't know*: 0. Two facts: .04. Opposites: 0.
+
+**What that says**
+- It does no better on talks that it practised (.18) than on new ones (.18): it has not learned by heart, it has not finished learning. About 7,500 updates in 40 minutes, and the error was still going down.
+- **Taking the help away too early harms.** Alone it learns only from what came out right, so what it cannot do yet is never practised again: "how it is" .80 -> 0, "known" .20 -> .12, "talk" .40 -> .15. The help has to stay for each kind until that kind is done.
+- "Yes" or "no" is decided in one look, right after the question was taken over. It seems to need a step in which what was told is held against the question.
+- With points alone the decoder does not know which of several words with one meaning was said ("draw" and "pull" can be one meaning). Not dealt with yet.

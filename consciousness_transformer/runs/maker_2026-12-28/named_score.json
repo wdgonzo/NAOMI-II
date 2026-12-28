@@ -1,0 +1,182 @@
+{
+ "with help": {
+  "new words": {
+   "right": 0.225,
+   "both": 0.164,
+   "never says": 0.446,
+   "change": 0.17,
+   "elsewhere": 0.0,
+   "known": 0.2,
+   "meaning": 0.19,
+   "nobody_said": 0.0,
+   "pronouns": 0.17,
+   "story": 0.43,
+   "talk": 0.4,
+   "time": 0.08,
+   "told": 0.27,
+   "two_facts": 0.0
+  },
+  "new wording": {
+   "right": 0.171,
+   "both": 0.086,
+   "never says": 0.439,
+   "change": 0.0,
+   "elsewhere": 0.0,
+   "known": 0.19,
+   "meaning": 0.07,
+   "nobody_said": 0.0,
+   "pronouns": 0.07,
+   "story": 0.45,
+   "talk": 0.0,
+   "time": 0.0,
+   "told": 0.17,
+   "two_facts": 0.0
+  },
+  "opposites nobody said": {
+   "right": 0.0,
+   "both": 0.0,
+   "never says": 0.0
+  },
+  "1 to 3 steps": {
+   "right": 0.864,
+   "both": 0.75,
+   "never says": 0.021,
+   "by kind": 0.75,
+   "changed": 1.0,
+   "how it is": 0.8,
+   "more than": 0.85,
+   "which one": 0.0,
+   "who has it": 0.95,
+   "who is it": 0.9
+  },
+  "4 to 6 steps": {
+   "right": 0.8,
+   "both": 0.679,
+   "never says": 0.05,
+   "by kind": 0.91,
+   "changed": 1.0,
+   "more than": 0.7,
+   "which one": 0.04,
+   "who has it": 1.0,
+   "who is it": 0.39
+  }
+ },
+ "without help": {
+  "new words": {
+   "right": 0.294,
+   "both": 0.181,
+   "never says": 0.242,
+   "change": 0.12,
+   "elsewhere": 0.0,
+   "known": 0.12,
+   "meaning": 0.19,
+   "nobody_said": 0.0,
+   "pronouns": 0.4,
+   "story": 0.55,
+   "talk": 0.15,
+   "time": 0.06,
+   "told": 0.4,
+   "two_facts": 0.04
+  },
+  "new wording": {
+   "right": 0.249,
+   "both": 0.119,
+   "never says": 0.211,
+   "change": 0.11,
+   "elsewhere": 0.0,
+   "known": 0.2,
+   "meaning": 0.08,
+   "nobody_said": 0.0,
+   "pronouns": 0.17,
+   "story": 0.43,
+   "talk": 0.08,
+   "time": 0.02,
+   "told": 0.23,
+   "two_facts": 0.0
+  },
+  "opposites nobody said": {
+   "right": 0.0,
+   "both": 0.0,
+   "never says": 0.113
+  },
+  "1 to 3 steps": {
+   "right": 0.825,
+   "both": 0.74,
+   "never says": 0.043,
+   "by kind": 0.85,
+   "changed": 0.99,
+   "how it is": 0.0,
+   "more than": 0.7,
+   "which one": 0.74,
+   "who has it": 0.99,
+   "who is it": 0.9
+  },
+  "4 to 6 steps": {
+   "right": 0.832,
+   "both": 0.789,
+   "never says": 0.056,
+   "by kind": 0.9,
+   "changed": 1.0,
+   "more than": 0.67,
+   "which one": 0.85,
+   "who has it": 1.0,
+   "who is it": 0.33
+  }
+ },
+ "on talks it practised": {
+  "right": 0.276,
+  "both": 0.176,
+  "never says": 0.233,
+  "change": 0.16,
+  "elsewhere": 0.02,
+  "known": 0.29,
+  "meaning": 0.12,
+  "nobody_said": 0.0,
+  "opposite": 0.0,
+  "pronouns": 0.38,
+  "story": 0.52,
+  "talk": 0.06,
+  "time": 0.06,
+  "told": 0.42,
+  "two_facts": 0.0
+ },
+ "without help, words meaning something else": {
+  "new words": {
+   "right": 0.229,
+   "both": 0.129,
+   "never says": 0.283,
+   "change": 0.09,
+   "elsewhere": 0.0,
+   "known": 0.0,
+   "meaning": 0.15,
+   "nobody_said": 0.0,
+   "pronouns": 0.33,
+   "story": 0.44,
+   "talk": 0.09,
+   "time": 0.06,
+   "told": 0.28,
+   "two_facts": 0.02
+  },
+  "new wording": {
+   "right": 0.181,
+   "both": 0.061,
+   "never says": 0.254,
+   "change": 0.06,
+   "elsewhere": 0.0,
+   "known": 0.0,
+   "meaning": 0.02,
+   "nobody_said": 0.0,
+   "pronouns": 0.16,
+   "story": 0.18,
+   "talk": 0.08,
+   "time": 0.02,
+   "told": 0.18,
+   "two_facts": 0.0
+  },
+  "opposites nobody said": {
+   "right": 0.0,
+   "both": 0.0,
+   "never says": 0.517
+  }
+ }
+}
