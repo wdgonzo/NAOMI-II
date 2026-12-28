@@ -1,0 +1,24 @@
+{
+ "_doc": "PROPOSED by the checker 'judge' on 2026-12-27, not yet agreed by the owner. To be fixed before the next space is built; never lowered after a run. [name of the figure in check_usvs5.py, at least / at most, mark, why]. The range counts too: the low end of the gain must be above 0. The first writing asked for a gain of .20; planting a perfect shared quality on the dev pairs of USVS 3 gave only +.046, so that mark could not be met by qualities alone and was changed before any new space was scored.",
+ "marks": [
+  ["steps of one quality point the same way", "at least", 0.85, "area; .5 is chance, today .61 to .63, .99 with a perfect quality planted"],
+  ["own step brings the right answer nearer", "at least", 0.5, "from -1 to 1; today -.24 to -.41, +.84 with a perfect quality planted"],
+  ["gain in five, free pairs", "at least", 0.05, "today about -.015; +.046 with a perfect quality planted into USVS 3, so this needs the rest of the two to agree as well"],
+  ["gain in five, low end of the range", "at least", 0.01, "so that it is no luck of the draw; +.017 when planted"],
+  ["sum over another quality's step, in five", "at least", 0.07, "the step must tell the right quality; .075 when planted"],
+  ["qualities with a gain of .05 or more, share", "at least", 0.5, "7 of 14, not gender alone"],
+  ["kept of the kind", "at least", 0.95, "it should have all the dog dims; the rest is for real exceptions"],
+  ["private, share of the length added", "at most", 0.01, "no private dimensions; by length, for one rare dimension outweighs many common ones"],
+  ["meanings with a private dimension", "at most", 0.01, "the same, counted"],
+  ["dimensions held by one meaning only", "at most", 0, "no private dimensions"],
+  ["known order right", "at least", 0.75, "poodle and chihuahua can be compared in size"],
+  ["known order wrong", "at most", 0.1, "a wrong value is worse than a blank"],
+  ["adjectives: unlisted opposites clash", "at least", 0.6, "opposites are the two ends of a dimension"],
+  ["adjectives: near ones clash", "at most", 0.05, "synonyms must not clash"],
+  ["adjectives: random ones clash", "at most", 0.05, "or clashing means nothing"],
+  ["big red ball", "at least", 0.75, "as good as today's space, without private dimensions"],
+  ["kind of, things", "at least", 0.95, "must be read off without fail"],
+  ["SIMLEX-999, first meanings", "at least", 0.54, "no worse than USVS 3"],
+  ["SimVerb-3500, first meanings", "at least", 0.38, "no worse than USVS 3"]
+ ]
+}

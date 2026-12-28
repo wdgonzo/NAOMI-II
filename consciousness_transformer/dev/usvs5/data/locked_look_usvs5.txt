@@ -1,0 +1,18 @@
+1. SUMS, locked half
+   USVS 5       right first 0.113 (without the sum 0.071)  in five 0.307 (0.260)  gain in five 95%: +0.021 to +0.076; by rank +0.041: +0.026 to +0.059
+   GloVe        right first 0.074 (without the sum 0.088)  in five 0.183 (0.195)  gain in five 95%: -0.043 to +0.023; by rank -0.009: -0.027 to +0.007
+   Numberbatch  right first 0.128 (without the sum 0.124)  in five 0.281 (0.248)  gain in five 95%: -0.003 to +0.070; by rank +0.016: -0.003 to +0.034
+   of 1838 questions; 170 pairs; in five by quality (sum, without): {np.str_('gender'): (0.67, 0.5), np.str_('age'): (0.37, 0.15), np.str_('size'): (0.46, 0.46), np.str_('wild'): (0.47, 0.34), np.str_('raw and made'): (0.26, 0.28), np.str_('wet'): (0.07, 0.0), np.str_('speed'): (0.5, 0.5), np.str_('value'): (0.13, 0.08), np.str_('light'): (0.58, 0.5), np.str_('heat'): (0.42, 0.42), np.str_('strength'): (0.21, 0.21), np.str_('worth'): (0.02, 0.0), np.str_('height'): (0.19, 0.2), np.str_('rank'): (0.07, 0.08)}
+2. steps of one quality point the same way (.5 is chance) 0.735
+   GloVe 0.673
+   Numberbatch 0.747
+3. members of a kind in their known order, right | wrong | cannot tell [0.847 0.153 0.   ] 255 pairs; {'GloVe': 0.652, 'Numberbatch': 0.816}
+4. OPPOSITES not listed by the wordnet, against near ones and against random ones (area; .5 is chance)
+   adjectives {'near': 758, 'opposite': 82, 'random': 1500} opposites clash more than near ones 0.784 | than random 0.499
+   nouns {'near': 347, 'opposite': 244, 'random': 1500} opposites clash more than near ones 0.608 | than random 0.414
+   verbs {'near': 298, 'opposite': 110, 'random': 1500} opposites clash more than near ones 0.771 | than random 0.609
+5. LIKENESS as people rate it: readable axes alone | with facts | GloVe | Numberbatch
+   SIMLEX-999       516 0.536 | 0.530 | 0.354 | 0.600
+   SimVerb-3500    1755 0.503 | 0.494 | 0.220 | 0.554
+   MEN-TR-3k       1517 0.535 | 0.750 | 0.729 | 0.862
+   WS-353-SIM        93 0.636 | 0.782 | 0.664 | 0.839

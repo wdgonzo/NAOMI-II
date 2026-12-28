@@ -1,0 +1,9 @@
+locked {'BATS': 1042}
+readable, 479 dimensions                   250 dims pull 0.01 | five (without): BATS 0.387 (0.292) first 0.262 | like: 0.475 0.456 0.676
+kept: ['expensive/cheap', 'hot/cold', 'slow/fast', 'male/female', 'good/bad', 'safe/dangerous']
+readable, 300 dimensions                   200 dims pull 0.01 | five (without): BATS 0.372 (0.271) first 0.229 | like: 0.474 0.454 0.640
+readable, 160 dimensions                   100 dims pull 0.01 | five (without): BATS 0.325 (0.208) first 0.215 | like: 0.450 0.434 0.595
+with all the facts                         448 dims pull 0.006666666666666667 | five (without): BATS 0.383 (0.313) first 0.220 | like: 0.528 0.493 0.751
+word2vec, 300                            five (without): BATS 0.435 (0.272) first 0.227 | like: 0.394 0.314 0.715
+GloVe, 300                               five (without): BATS 0.356 (0.229) first 0.223 | like: 0.337 0.206 0.682
+Numberbatch, 300                         five (without): BATS 0.471 (0.438) first 0.273 | like: 0.568 0.488 0.818

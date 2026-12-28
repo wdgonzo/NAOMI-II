@@ -1,0 +1,11 @@
+{"what": "What a well-defined space must pass. Written 2026-12-27 before scripts/build_axes.py was run once. Not to be lowered after.",
+ "marks": {
+  "1 one quality, one axis": "things placed by both of two merged pairs stand on the same side at least 90% of the time, from evidence that did not make the merge",
+  "2 two axes, two qualities": "no two axes agree on 90% or more of 20+ shared things (either way round)",
+  "3 no contradictions": "no loop of links in an axis says that a pair is its own opposite",
+  "4 every placement has a reason": "100%",
+  "5 the same axes again": "rebuilt with a random fifth of the links hidden, 90% of pairs of opposites that were together stay together, and of those that were apart 99% stay apart",
+  "6 hidden links are foretold": "a hidden link between two pairs of opposites has the right sign at least 90% of the time",
+  "7 an axis tells things apart": "every axis has things at both ends",
+  "8 known cases": "tall and high together; rich and wealth together; tree/shrub and millionaire/pauper apart on one axis each; experienced not with big; hot (temperature) not with hot (temper); height not with weight",
+  "9 facts for sums": "open questions with both pairs told apart on one axis: more than 76 of 1704, and the count for a shuffled assignment of pairs to axes is given beside it"}}
