@@ -21,11 +21,11 @@ import torch.nn.functional as F
 
 from train_thinker import ROOT, batch
 from naomi.builder import DOWN, JUMP
-from naomi.maker import ADD, NOTHING, WRITE, Desk, Maker, Meanings, Memory, act, begin, tree, wider
+from naomi.maker import ADD, NOBODY, NOTHING, WRITE, Desk, Maker, Meanings, Memory, act, begin, tree, wider
 from naomi.mind import RELATIONS
 
 SHOWN = ("WORK", "SAY", "UP", "DOWN", "JUMP", "TAKE", "WRITE", "DONE", "FAIL", "", "ADD", "DROP", "NAME")
-SHARP, OTHERS = 10.0, 4096          # how sharply a point has to be nearer to its word than to others; and so many others, drawn anew each time, beside all that the practice says
+SHARP, OTHERS = 40.0, 4096          # how sharply a point has to be nearer to its word than to others; and so many others, drawn anew each time, beside all that the practice says
 
 
 def heard(d, ids):
@@ -239,7 +239,7 @@ def main():
 
 @torch.no_grad()
 def watch(net, c: Course, dev, each: int = 2):
-    from naomi.maker import NOBODY, says
+    from naomi.maker import says
     s, words = c.space, c.pack["plain"]["words"]
     from naomi.blend import sayable
     called = sayable("en").called

@@ -74,7 +74,13 @@ def test_points_may_be_a_little_off_and_names_are_no_points(made):
     assert torch.equal(tree(T.shown(m, c.space, deed, to, blur=0.15)[1], c.space.near), goal)                # the decoder finds the word (in a space as small as this one more blur is too much)
     x = T.shown(m, c.space, deed, to)[1]
     named = x.who >= 0
-    assert named.any() and not x.point[named].any()
+    assert named.any() and x.point[named].any(-1).all() and (says(x, c.space.near)[named] >= T.NOBODY).all()   # what is known of Anna comes along, so that she can be "she"; she is said by who she is
+
+
+def test_a_right_point_is_hardly_a_mistake(made):
+    c, _n, _m, deed, to = made
+    aim = c.space.at[to[deed == WRITE]]
+    assert T.written(aim, aim, c.space, c.said).mean() < 0.5
 
 
 def test_nearly_right_is_not_right(made):

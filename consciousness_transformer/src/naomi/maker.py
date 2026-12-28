@@ -2,7 +2,7 @@
 
 It goes round as in ``naomi.builder`` (cycles and steps, and everything it goes by is on the desk), but nothing in its draft points into memory. In a step it may WRITE: the piece gets a new point, made number by number out of three things,
 what the piece says so far, what it stands at in memory, and what it adds by itself. So it can take a meaning over, keep only some of it, push it along a quality, turn it round, put two together, or write something that is nowhere in view ("no",
-"she", "cold" where only "hot" was said). TAKE copies the points of a whole tree as a first draft. Only somebody in particular has no point: NAME links the piece to who it is.
+"she", "cold" where only "hot" was said). TAKE copies the points of a whole tree as a first draft. Only somebody in particular is no point: NAME links the piece to who it is, and what is known of them comes along.
 
 Which word a point is to be said by is the decoder's to find (``naomi.words_near``), among all words. No dimension is named in this file, and nothing here says what one means."""
 from __future__ import annotations
@@ -52,8 +52,8 @@ class Memory:
     rel: torch.Tensor           # [B, N] as what it hangs there
     who: torch.Tensor           # [B, N] the same number for the same somebody, -1 for what is nobody in particular
     below: torch.Tensor         # [B, N, N] whether the second is the first or hangs somewhere below it
-    point: torch.Tensor         # [B, N, D] what it means as it was said, between all that the word may mean; nothing for somebody
-    usual: torch.Tensor         # [B, N, D] and by its usual meaning, which is what is taken over
+    point: torch.Tensor         # [B, N, D] what it means as it was said, between all that the word may mean; nothing for somebody: they are compared by who they are
+    usual: torch.Tensor         # [B, N, D] and by its usual meaning, which is what is taken over; for somebody what is known of them (she, he)
     fits: torch.Tensor          # [B, N, N, F] how each two stand to each other
     view: torch.Tensor          # [B, N, W] with its children and what it hangs on
     start: torch.Tensor         # [B] the top of what was said last
@@ -62,7 +62,7 @@ class Memory:
 @dataclass
 class Desk:
     """How things stand. All of it can be read."""
-    point: torch.Tensor         # [B, D, K] what each piece of the draft means
+    point: torch.Tensor         # [B, D, K] what each piece of the draft means; for somebody what is known of them
     who: torch.Tensor           # [B, D] or who it is, -1
     up: torch.Tensor            # [B, D] what it hangs on in the draft
     rel: torch.Tensor           # [B, D] and as what
@@ -132,7 +132,7 @@ def act(m: Memory, d: Desk, deed: torch.Tensor, to: torch.Tensor, made: torch.Te
     edit = write | name | take
     if edit.any() or drop.any():
         point = point.masked_fill(gone[..., None], 0.0)
-        new = torch.where(write[:, None], made.to(point.dtype), torch.where(take[:, None], m.usual[i, at], 0.0))
+        new = torch.where(write[:, None], made.to(point.dtype), m.usual[i, at])
         point[i[edit], piece[edit]] = new[edit]
         who[i[edit], piece[edit]] = torch.where(write, -1, m.who[i, at])[edit]
         how[i[edit], piece[edit]] = torch.where(take, TAKEN, FILLED)[edit]
@@ -219,8 +219,7 @@ class Maker(nn.Module):
     def remember(self, b: Batch, s: Meanings) -> Memory:
         B, N = b.row.shape
         here, some = b.turn >= 0, b.who >= 0
-        thing = (here & ~some)[..., None]
-        point, usual = s.at[b.mix] * thing, s.at[b.row] * thing
+        point, usual = s.at[b.mix] * (here & ~some)[..., None], s.at[b.row] * here[..., None]
         who = torch.where(here, b.who, -1)
         below = hangs_below(b.up) & here[:, :, None] & here[:, None]
         fits = self.all_below(self.compare(point, point, who, who, s.kinds), point, point, below.float(), below.float(), who, who)
@@ -238,7 +237,8 @@ class Maker(nn.Module):
         x, who, up, how = d.point[:, :D].float(), d.who[:, :D], d.up[:, :D], d.how[:, :D]
         i, real, hand, busy = torch.arange(B, device=x.device), how >= 0, d.hand.clamp(min=0, max=D - 1), d.hand >= 0
         low = (hangs_below(up) & real[:, :, None] & real[:, None])
-        fits = self.all_below(self.compare(x, m.point, who, m.who, kinds), x, m.point, low.float(), m.below.float(), who, m.who) * real[..., None, None]
+        thing = x * (who < 0)[..., None]
+        fits = self.all_below(self.compare(thing, m.point, who, m.who, kinds), thing, m.point, low.float(), m.below.float(), who, m.who) * real[..., None, None]
         over = up.gather(1, hand[:, None])[:, 0]
         pieces = torch.arange(D, device=x.device)[None]
         here, above = pieces == hand[:, None], (pieces == over[:, None]) & (over >= 0)[:, None]
@@ -263,7 +263,7 @@ class Maker(nn.Module):
         head = most[..., OVER * n:(OVER + 1) * n].gather(1, m.up.clamp(min=0)[..., None].expand(-1, -1, n)) * (m.up >= 0)[..., None]                   # how what a node hangs on stands to the head of the piece
         h = self.place(torch.cat([m.view, stand[:, None].expand_as(m.view), twin, most, from_, head, marks], -1))
         there = turn >= 0
-        mine = torch.where(((x[i, hand] != 0).any(-1) & busy)[:, None], x[i, hand], m.point[i, d.at])
+        mine = torch.where(((thing[i, hand] != 0).any(-1) & busy)[:, None], thing[i, hand], m.point[i, d.at])
         sought = F.normalize(mine + self.seek(stand), dim=-1, eps=1e-4)
         first = self.first(h)[..., 0] + (F.normalize(m.point, dim=-1, eps=1e-4) @ sought[..., None])[..., 0] * self.sharp.exp() * on
         one = first.masked_fill(~there, -1e4).softmax(-1)
