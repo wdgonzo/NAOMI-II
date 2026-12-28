@@ -18,10 +18,10 @@ WAYS = 8                    # of comparing, learned; beside them how hard two cl
 
 
 class Direct(Builder):
-    def __init__(self, dims: int, width: int = 128):
-        """``dims``: numbers a meaning."""
-        super().__init__([0], 0, WAYS + 2, width)
-        self.config = dict(dims=dims, width=width)
+    def __init__(self, dims: int, width: int = 128, inner: int = 0):
+        """``dims``: numbers a meaning. As wide as that, nothing is translated; ``inner`` then keeps it from growing with the square."""
+        super().__init__([0], 0, WAYS + 2, width, inner)
+        self.config = dict(dims=dims, width=width, inner=inner)
         del self.point, self.stands
         self.take_in = nn.Linear(dims, width, bias=False) if width != dims else nn.Identity()
         self.count = nn.Parameter(torch.randn(WAYS, dims) * 0.5)

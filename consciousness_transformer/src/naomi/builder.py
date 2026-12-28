@@ -137,18 +137,18 @@ def act(m: Memory, d: Desk, deed: torch.Tensor, to: torch.Tensor) -> Desk:
 
 
 class Builder(nn.Module):
-    def __init__(self, rows: list, wide: int, kinds: int, width: int = 128):
-        """``rows``: which row stands for each dimension (as in ``Walker``); ``kinds`` of dimensions."""
+    def __init__(self, rows: list, wide: int, kinds: int, width: int = 128, inner: int = 0):
+        """``rows``: which row stands for each dimension (as in ``Walker``); ``kinds`` of dimensions. ``inner``: how wide its layers are inside, twice the width if not said."""
         super().__init__()
-        self.config = dict(rows=rows, wide=wide, kinds=kinds, width=width)
-        W, Fs = width, FITS + kinds
+        self.config = dict(rows=rows, wide=wide, kinds=kinds, width=width, inner=inner)
+        W, Fs, I = width, FITS + kinds, inner or 2 * width
         self.register_buffer("stands", torch.tensor(rows), persistent=False)
         self.point = nn.Parameter(torch.randn(max(rows) + 1, W) * 0.05)
         self.rel, self.source, self.somebody, self.how, self.last = nn.Embedding(len(RELATIONS) + 1, W), nn.Embedding(5, W), nn.Parameter(torch.randn(W) * 0.05), nn.Embedding(4, W), nn.Embedding(DEEDS + 1, W)
-        self.child, self.around, self.see = nn.Linear(W, W), nn.Sequential(nn.Linear(3 * W, 2 * W), nn.GELU(), nn.Linear(2 * W, W)), nn.LayerNorm(W)
-        two = (lambda a, b: nn.Sequential(nn.Linear(a, 2 * W), nn.GELU(), nn.Linear(2 * W, b), nn.GELU()))
+        self.child, self.around, self.see = nn.Linear(W, W), nn.Sequential(nn.Linear(3 * W, I), nn.GELU(), nn.Linear(I, W)), nn.LayerNorm(W)
+        two = (lambda a, b: nn.Sequential(nn.Linear(a, I), nn.GELU(), nn.Linear(I, b), nn.GELU()))
         self.place, self.piece = two(3 * W + 7 * Fs + 5, W), two(4 * W + 5 + Fs, W)          # a node of memory, and a piece of the draft, as things stand
-        self.first, self.rival, self.under = nn.Linear(W, 1), nn.Sequential(nn.Linear(W + 2, W), nn.GELU(), nn.Linear(W, 1)), nn.Linear(W, 1)
+        self.first, self.rival, self.under = nn.Linear(W, 1), nn.Sequential(nn.Linear(W + 2, min(W, I)), nn.GELU(), nn.Linear(min(W, I), 1)), nn.Linear(W, 1)
         self.which = nn.Linear(W, 1)
         self.stand, self.all = two(4 * W + 5 * Fs, W), two(5 * W, W)
         self.deed = nn.Linear(W, DEEDS)

@@ -35,9 +35,10 @@ def test_as_wide_as_a_meaning_it_takes_the_numbers_as_they_are(made):
     assert torch.allclose(net.meaning(b, s), place[b.mix].half().float()) and not any(k.startswith("take_in") for k in net.state_dict())
 
 
-def test_it_does_what_is_shown_and_all_of_it_learns(made):
+@pytest.mark.parametrize("width,inner", [(32, 0), (24, 10)])
+def test_it_does_what_is_shown_and_all_of_it_learns(made, width, inner):
     d, s, b, *_ = made
-    net = Direct(24, width=32)
+    net = Direct(24, width, inner)
     m = net.remember(b, s)
     desks, end = T.shown(m, d["deed"], d["to"])
     assert T.rightly(m, end, b, d["slot"])[0].all()
@@ -47,7 +48,8 @@ def test_it_does_what_is_shown_and_all_of_it_learns(made):
     loss = -net.of_deed(net.look(T.pick(m, i), T.join(desks, (t, i))), d["deed"][i, t], d["to"][i, t]).mean()
     loss.backward()
     assert torch.isfinite(loss)
-    still = [k for k, p in net.named_parameters() if (p.grad is None or not p.grad.abs().sum() > 0)]
+    shares = ("under.bias", "which.bias")          # the same is added to all that is chosen among: it changes no share, and so learns nothing
+    still = [k for k, p in net.named_parameters() if k not in shares and (p.grad is None or not p.grad.abs().sum() > 0)]
     assert not still, still
 
 

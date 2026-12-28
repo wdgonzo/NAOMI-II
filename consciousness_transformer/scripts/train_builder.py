@@ -118,7 +118,7 @@ def exchanged(pack, seed=0) -> list:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack", required=True), ap.add_argument("--out", default="runs/builder"), ap.add_argument("--minutes", type=float, default=20), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
-    ap.add_argument("--width", type=int, default=128), ap.add_argument("--batch", type=int, default=64, help="puzzles at once"), ap.add_argument("--deeds", type=int, default=512, help="deeds at once")
+    ap.add_argument("--width", type=int, default=128, help="0 with --plain: as wide as a meaning"), ap.add_argument("--inner", type=int, default=0, help="how wide the layers are inside; twice the width if not said"), ap.add_argument("--batch", type=int, default=64, help="puzzles at once"), ap.add_argument("--deeds", type=int, default=512, help="deeds at once")
     ap.add_argument("--alone", type=float, default=0.5, help="the last part of the time, without any help"), ap.add_argument("--unshown", default="", help="kinds that are never shown, with commas between")
     ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--every", type=float, default=2.0), ap.add_argument("--seed", type=int, default=0), ap.add_argument("--limit", type=int, default=300, help="deeds after which whoever scores it gives up on it")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu"), ap.add_argument("--watch", default="")
@@ -138,7 +138,7 @@ def main():
     never = {KINDS.index(k) for k in a.unshown.split(",") if k}
     which = torch.from_numpy(np.asarray(pack["train kinds"])).to(dev)
     helped = torch.nonzero(~torch.isin(which, torch.tensor(sorted(never), device=dev, dtype=which.dtype)))[:, 0]
-    net = (Direct(len(pack["plain"]["dims"]), a.width) if a.plain else Builder(rows, wide, int(kind.max()) + 1, a.width)).to(dev)
+    net = (Direct(len(pack["plain"]["dims"]), a.width or len(pack["plain"]["dims"]), a.inner) if a.plain else Builder(rows, wide, int(kind.max()) + 1, a.width, a.inner)).to(dev)
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, betas=(0.9, 0.95), weight_decay=0.01)
     out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
     out.mkdir(parents=True, exist_ok=True)
@@ -210,6 +210,8 @@ def main():
         if (out / f"{name}.pt").exists():
             net = load(out / f"{name}.pt").to(dev)
             end["with help" if name == "shown" else "without help"] = {k: score(net, d, talks, space, limit=a.limit)[0] for k, (d, talks) in tests.items()}
+    few = slice(0, 1400)                                    # does it know by heart what it practised, or can it do it?
+    end["on puzzles it practised"] = score(net, {k: v[few] for k, v in train.items()}, [(KINDS[k], 0) for k in pack["train kinds"][few]], space, limit=a.limit)[0]
     other = space_of(pack, a.plain, dev, other=True)
     end["without help, words meaning something else"] = {k: score(net, d, talks, other, limit=a.limit)[0] for k, (d, talks) in tests.items()}
     print("end", json.dumps(end), flush=True)

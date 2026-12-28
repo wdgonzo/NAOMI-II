@@ -6385,3 +6385,5 @@ The owner: with so few dimensions the mind may be able to take the meanings in o
 | direct against old, the mean of the three kinds that need meaning, 1 to 3 steps | at least .10 more |
 | direct, the meanings of all words exchanged at random: by kind, how it is | at least .40 less each. If not, it only crawls |
 | direct that was never shown "by kind" and "which one", those two | .30 |
+
+**How wide (owner: try several).** Before the run: 128 (1.2 million weights), 256 (4.0), as wide as a meaning and slim inside, and as wide as a meaning in full (28.0); the last two take the numbers in as they are, with nothing in between. Each is also asked puzzles that it practised, to see what it only knows by heart. A wider one is taken if it is at least .05 better than 128 on words never met (the rule of the plan). To make room, the runs with kinds never shown are left for later: that mark stays open.
