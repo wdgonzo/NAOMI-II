@@ -44,6 +44,7 @@ class Memory:
     view: torch.Tensor          # [B, N, W] with its children and what it hangs on
     start: torch.Tensor         # [B] the top of what was said last
     says: torch.Tensor          # [B, N] a number for what each says: the same for the same
+    point: torch.Tensor         # [B, N, D] what each means, number by number; [B, N, 0] for a mind that is not given that
 
 
 @dataclass
@@ -152,6 +153,26 @@ class Builder(nn.Module):
         self.stand, self.all = two(4 * W + 5 * Fs, W), two(5 * W, W)
         self.deed = nn.Linear(W, DEEDS)
 
+    # ---- what it is told of meanings
+    def meaning(self, b: Batch, s: Space) -> torch.Tensor:
+        """[B, N, W] what each node means, as this mind takes it in"""
+        used = torch.zeros(len(s.size), dtype=torch.bool, device=b.row.device)
+        used[b.mix.flatten()] = True
+        e = torch.nonzero(used[s.row])[:, 0]
+        points = torch.zeros(len(s.size), self.point.shape[1], device=b.row.device).index_add(0, s.row[e], self.point[self.stands[s.at[e]]] * s.value[e, None])
+        return points[b.mix]
+
+    def points_of(self, b: Batch, s: Space) -> torch.Tensor:
+        return b.row.new_zeros(*b.row.shape, 0, dtype=torch.float32)
+
+    def alike(self, b: Batch, s: Space) -> torch.Tensor:
+        """[B, N, N, kinds] how alike two nodes are, by every kind of dimension"""
+        return s.alike[b.mix[:, :, None], b.mix[:, None]].float()
+
+    def sought(self, m: "Memory", stand: torch.Tensor, d: "Desk") -> Optional[torch.Tensor]:
+        """[B, N] how well each node of memory fits a point that it makes itself; None: it makes none"""
+        return None
+
     # ---- once
     def remember(self, b: Batch, s: Space) -> Memory:
         B, N = b.row.shape
@@ -164,19 +185,14 @@ class Builder(nn.Module):
         below = hangs_below(b.up) & here[:, :, None] & here[:, None]
         sums = below.float()
         fits = [same, close, (close > 0.999).float(), s.within[i, j].float() * things, s.within[j, i].float() * things, *self._sums(sums, sums, close, same)]
-        fits = torch.cat([torch.stack(fits, -1), s.alike[i, j].float() * things[..., None]], -1)
-
-        used = torch.zeros(len(s.size), dtype=torch.bool, device=here.device)
-        used[b.mix.flatten()] = True
-        e = torch.nonzero(used[s.row])[:, 0]
-        points = torch.zeros(len(s.size), self.point.shape[1], device=here.device).index_add(0, s.row[e], self.point[self.stands[s.at[e]]] * s.value[e, None])
-        node = (points[b.mix] * (b.mix > 0)[..., None] + self.somebody * some[..., None]) * here[..., None]
+        fits = torch.cat([torch.stack(fits, -1), self.alike(b, s) * things[..., None]], -1)
+        node = (self.meaning(b, s) * (b.mix > 0)[..., None] + self.somebody * some[..., None]) * here[..., None]
         full = node + self.rel(b.rel) + self.source(b.source)
         hung = (b.up[:, :, None] == torch.arange(N, device=here.device)).float()
         view = full + self.around(torch.cat([full, hung @ full, hung.transpose(1, 2) @ torch.tanh(self.child(full))], -1))
         start = ((b.source == ASKED) & (b.up < 0) & here).float().argmax(1)
         says = torch.where(some, b.who, 10 ** 6 + b.row)
-        return Memory(b.up, b.turn, below, fits, close, same, node, self.see(view) * here[..., None], start, torch.where(here, says, -1))
+        return Memory(b.up, b.turn, below, fits, close, same, node, self.see(view) * here[..., None], start, torch.where(here, says, -1), self.points_of(b, s))
 
     @staticmethod
     def _sums(a, c, close, same) -> list:
@@ -223,9 +239,11 @@ class Builder(nn.Module):
         stand = self.stand(torch.cat([x * busy[:, None], piece, twin[i, d.at] * busy[:, None], self.last(d.last), most[i, d.at] * busy[:, None]], -1))       # where it stands, against the draft
         h = self.place(torch.cat([m.view, stand[:, None].expand_as(m.view), twin, most, from_, self._over(m, most), marks], -1))
         there = turn >= 0
-        one = self.first(h)[..., 0].masked_fill(~there, -1e4).softmax(-1)
+        first, sought = self.first(h)[..., 0], self.sought(m, stand, d)
+        first = first if sought is None else first + sought
+        one = first.masked_fill(~there, -1e4).softmax(-1)
         later, before = ((one[:, None] * ((turn[:, None] > turn[:, :, None]) & there[:, None])).sum(-1), (one[:, None] * ((turn[:, None] < turn[:, :, None]) & there[:, None])).sum(-1))
-        jump = (self.first(h)[..., 0] + self.rival(torch.cat([h, later[..., None], before[..., None]], -1))[..., 0]).masked_fill(~there, -1e4).log_softmax(-1)
+        jump = (first + self.rival(torch.cat([h, later[..., None], before[..., None]], -1))[..., 0]).masked_fill(~there, -1e4).log_softmax(-1)
         down = self.under(h)[..., 0].masked_fill(~child, -1e4).log_softmax(-1)
         # every piece of the draft
         head = up.clamp(min=0)

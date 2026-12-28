@@ -353,7 +353,66 @@ def make(pairs: int, tests: int, seed: int = 0) -> Dict[str, list]:
     return out
 
 
-def pack(path: str, pairs: int, tests: int) -> None:
+def told_plainly(num: Numbers, path: str) -> dict:
+    """Every point of the puzzles as the numbers of the readable space (scripts of USVS 5): the basic dimensions of the small words, then the qualities and broad kinds.
+    -> {"dims": names, "place" [P, D], "near" [P, D], "within" [P, P]}"""
+    from naomi.memory import usual
+    z = np.load(path)
+    basic, at, u = [i for i, a in enumerate(num.usvs.axes) if ":" not in a], {str(s): i for i, s in enumerate(z["meanings"])}, num.usvs
+    of, K, P = {a: n for n, a in enumerate(basic)}, len(basic), len(num.points)
+    zp, zn, q = z["place"], z["near"], int(z["qualities"])
+    D = K + zp.shape[1]
+    place, near = np.zeros((P, D), np.float32), np.zeros((P, D), np.float32)
+    def one(sense, share, p, n):
+        if sense in at:
+            v, w = zp[at[sense]].astype(np.float32), zn[at[sense]].astype(np.float32)
+            p[K:] += share * v
+            n[K:] += share * w / max(1e-6, float(np.linalg.norm(w)))
+        else:
+            for a, v in zip(*(u.sparse(sense) or ((), ()))):            # a small word, or one that somebody made up
+                if int(a) in of:
+                    p[of[int(a)]] += share * v
+                    n[of[int(a)]] += share * v
+    def form(f, p, n):
+        for d, v in f:
+            p[of[u._axis_index[d]]] += v
+            n[of[u._axis_index[d]]] += 0.5 * v
+    done = set()
+    def fill(key):
+        r = num.at[key]
+        if r == 0 or r in done or key[0] == "same":
+            return
+        p, n = place[r], near[r]
+        if key[0] == "name":
+            form(num.names.get(key[1], {}).items(), p, n)
+        elif key[0] == "mix":
+            for w, s in zip(usual(key[1], key[2]), key[2]):
+                one(s, float(w), p, n)
+            form(key[3], p, n)
+        elif all(isinstance(x, (int, np.integer)) for x in key):
+            return
+        elif isinstance(key[0], str) and isinstance(key[1], tuple):
+            one(key[0], 1.0, p, n), form(key[1], p, n)
+        else:
+            return
+        done.add(r)
+    for key in list(num.at):
+        if isinstance(key, tuple) and len(key) > 1:
+            fill(key)
+    for key, r in num.at.items():                                       # several words said as one ("I don't know")
+        if r and r not in done and isinstance(key, tuple) and all(isinstance(x, (int, np.integer)) for x in key):
+            place[r], near[r] = sum(place[x] for x in key), sum(near[x] for x in key)
+            done.add(r)
+    place[:, K:] = np.sign(place[:, K:]) * np.abs(place[:, K:]) ** 0.5   # so that one far place does not drown the rest
+    near /= np.maximum(np.linalg.norm(near, axis=1, keepdims=True), 1e-6)
+    k = np.maximum(place[:, K + q:], 0)
+    within = np.stack([np.minimum(k, k[j]).sum(1) / max(1e-6, float(k[j].sum())) for j in range(P)], 1).astype(np.float32)
+    left = [k for k, r in num.at.items() if r and r not in done]
+    print(f"{D} numbers a meaning; {len(done)} of {P - 1} points told plainly" + (f"; not: {left[:5]}" if left else ""))
+    return {"dims": [u.axes[a] for a in basic] + [str(x) for x in z["names"]], "place": place.astype(np.float16), "near": near.astype(np.float16), "within": within.astype(np.float16)}
+
+
+def pack(path: str, pairs: int, tests: int, plain: str = "") -> None:
     told, sets = Told(), make(pairs, tests)
     done = {name: [(kind, k, p, [told(t) for t in p]) for kind, k, p in ps] for name, ps in sets.items()}
     num, wide = told.num, max(len(g["row"]) for ps in done.values() for *_x, got in ps for g in got)
@@ -371,6 +430,8 @@ def pack(path: str, pairs: int, tests: int) -> None:
         if name != "train":
             out["tests"][name] = {"numbers": numbers([g for *_x, got in ps for g in got]), "talks": [(kind, k, " ".join(map(text_of, t["told"])), text_of(t["asked"]), t["answer"]) for kind, k, p, _g in ps for t in p]}
             print(name, "without thinking:", cheats([p for _k, _n, p, _g in ps]))
+    if plain:
+        out["plain"] = told_plainly(num, plain)
     with gzip.open(path, "wb", compresslevel=3) as f:
         pickle.dump(out, f, protocol=4)
     print(f"{ {k: len(v) for k, v in done.items()} } pairs, {len(num.points)} points, up to {wide} nodes, ways of up to {out['train']['way'].shape[1] - 1} steps in training and "
@@ -379,10 +440,10 @@ def pack(path: str, pairs: int, tests: int) -> None:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--show", action="store_true"), ap.add_argument("--pack", default=""), ap.add_argument("--pairs", type=int, default=30000), ap.add_argument("--tests", type=int, default=720)
+    ap.add_argument("--show", action="store_true"), ap.add_argument("--pack", default=""), ap.add_argument("--pairs", type=int, default=30000), ap.add_argument("--tests", type=int, default=720), ap.add_argument("--plain", default="", help="the readable space: every meaning number by number as well")
     a = ap.parse_args()
     if a.pack:
-        return pack(a.pack, a.pairs, a.tests)
+        return pack(a.pack, a.pairs, a.tests, a.plain)
     s, r = Steps("new", random.Random(1)), Counter()
     for kind in KINDS:
         for t in s.pair(kind, 2):

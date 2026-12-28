@@ -24,6 +24,7 @@ from steps import KINDS, MEANING
 from train_thinker import ROOT, batch, kinds_of
 from train_walker import words_of
 from naomi.builder import DEEDS, DOWN, FILL, JUMP, OPEN, WORK, Builder, Desk, Memory, act, begin, reply
+from naomi.direct import Direct, direct_space
 from naomi.thinker import NAMED, Space
 
 NOT_HEARD = ("way", "side", "deed", "to", "slot")
@@ -91,6 +92,20 @@ def score(net, d, talks, space, size=256, limit=300):
             **{k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}}, r, t
 
 
+def space_of(pack, plain: bool, dev, other: bool = False) -> Space:
+    """The meanings as the mind gets them; ``other``: those of the words that the puzzles are filled with exchanged at random."""
+    kind, _rows, _wide = kinds_of(pack["axes"])
+    s = Space.of(exchanged(pack) if other else pack["points"], pack["usual"], pack["meant"], dev, None, kind)
+    if not plain:
+        return s
+    p, i = pack["plain"], np.arange(len(pack["points"]))
+    if other:
+        rng = np.random.default_rng(0)
+        for rows in pack["filled"].values():
+            i[rows] = rng.permutation(rows)
+    return direct_space(s, *(torch.from_numpy(x.astype(np.float32)) for x in (p["place"][i], p["near"][i], p["within"][np.ix_(i, i)])))
+
+
 def exchanged(pack, seed=0) -> list:
     """The points of the words that the puzzles are filled with, exchanged at random among words of the same sort: every word is still the same word wherever it stands, but it means something else."""
     rng, out = np.random.default_rng(seed), list(pack["points"])
@@ -107,13 +122,15 @@ def main():
     ap.add_argument("--alone", type=float, default=0.5, help="the last part of the time, without any help"), ap.add_argument("--unshown", default="", help="kinds that are never shown, with commas between")
     ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--every", type=float, default=2.0), ap.add_argument("--seed", type=int, default=0), ap.add_argument("--limit", type=int, default=300, help="deeds after which whoever scores it gives up on it")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu"), ap.add_argument("--watch", default="")
+    ap.add_argument("--plain", action="store_true", help="give it the meanings number by number (naomi.direct)")
     a = ap.parse_args()
     torch.manual_seed(a.seed)
     dev, t0 = a.device, time.time()
     with gzip.open(a.pack, "rb") as f:
         pack = pickle.load(f)
     kind, rows, wide = kinds_of(pack["axes"])
-    space = Space.of(pack["points"], pack["usual"], pack["meant"], dev, None, kind)
+    plain = isinstance(load(a.watch), Direct) if a.watch else a.plain
+    space = space_of(pack, plain, dev)
     to = (lambda d: {k: torch.from_numpy(v).to(dev) for k, v in d.items()})
     if a.watch:
         return watch(load(a.watch).to(dev), pack, space, dev)
@@ -121,7 +138,7 @@ def main():
     never = {KINDS.index(k) for k in a.unshown.split(",") if k}
     which = torch.from_numpy(np.asarray(pack["train kinds"])).to(dev)
     helped = torch.nonzero(~torch.isin(which, torch.tensor(sorted(never), device=dev, dtype=which.dtype)))[:, 0]
-    net = Builder(rows, wide, int(kind.max()) + 1, a.width).to(dev)
+    net = (Direct(len(pack["plain"]["dims"]), a.width) if a.plain else Builder(rows, wide, int(kind.max()) + 1, a.width)).to(dev)
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, betas=(0.9, 0.95), weight_decay=0.01)
     out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
     out.mkdir(parents=True, exist_ok=True)
@@ -193,15 +210,20 @@ def main():
         if (out / f"{name}.pt").exists():
             net = load(out / f"{name}.pt").to(dev)
             end["with help" if name == "shown" else "without help"] = {k: score(net, d, talks, space, limit=a.limit)[0] for k, (d, talks) in tests.items()}
-    other = Space.of(exchanged(pack), pack["usual"], pack["meant"], dev, None, kind)
+    other = space_of(pack, a.plain, dev, other=True)
     end["without help, words meaning something else"] = {k: score(net, d, talks, other, limit=a.limit)[0] for k, (d, talks) in tests.items()}
     print("end", json.dumps(end), flush=True)
+    if a.plain:                                             # by which numbers it has learned to compare
+        w = F.softplus(net.count.detach().float()).cpu()
+        w = w / w.mean(1, keepdim=True)
+        for k in w:
+            print("compares by", [f"{pack['plain']['dims'][i]} {float(k[i]):.1f}" for i in k.argsort(descending=True)[:10].tolist()], flush=True)
     (out / "score.json").write_text(json.dumps(end, indent=1))
 
 
 def load(path) -> Builder:
     ck = torch.load(path, map_location="cpu", weights_only=False)
-    net = Builder(**ck["config"])
+    net = (Direct if "dims" in ck["config"] else Builder)(**ck["config"])
     gone = net.load_state_dict({k: v.float() for k, v in ck["state"].items()}, strict=False)
     assert not gone.unexpected_keys and set(gone.missing_keys) <= {"stands"}, gone
     return net.eval()

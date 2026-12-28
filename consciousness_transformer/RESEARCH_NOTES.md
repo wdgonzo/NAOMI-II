@@ -6368,3 +6368,20 @@ below -.1; 35 of 36 pairs of opposites are opposed there, dark and bright are no
 | walker with longer help, the first four kinds | as before: .90 and .80 |
 
 **What to read from it.** Good at the end of the help and good after practising alone: the design holds and the teaching works. Good at the end of the help only: the design holds, the teaching does not. Bad even then: the design is wrong for that kind.
+
+## Mind: the crawler given the meanings one to one, built and not trained (2026-12-28)
+
+The owner: with so few dimensions the mind may be able to take the meanings in one to one; the crawler, not the transformer. `src/naomi/direct.py` is the builder of `dev/design/MODEL_DEFINITION.md` with three things changed: every node comes with its numbers (729: the 52 basic dimensions of the small words, 448 qualities and 229 broad kinds of USVS 5, null where nothing applies); it compares number by number and learns which count; and to jump by meaning it makes a point of its own and goes to what fits, as the definition has it. 1,177,608 weights, 93,312 of them take the numbers in.
+
+**Said against ourselves:** the old builder already had no translation table of weight (17,408 of 907,789). The table that took most weights was that of the transformer mind. So this run does not test whether a table can go, but whether it thinks better when it is given what words mean and not only how alike they are.
+
+**Checked before any run.** Of 15 things the one of the kind asked for lies nearest: .966 in the new space, .946 in the old. Opposites clash on some number in .81 of pairs, words that have nothing to do with each other in .01 (31 pairs of opposites of the puzzles; measured with 250 qualities, all 448 are given). What is opposed and what is left open in the puzzle was taken from the OLD meanings: that favours the old one.
+
+**Marks, set before the run.** Both of a pair right, words never met, after practising without help. Both minds have the same number of weights (old one widened to 146) and see the same puzzles.
+| | mark |
+|---|---|
+| direct, the first four kinds | .90 on 1 to 3 steps, .80 on 4 to 6 (as for walker and builder) |
+| direct, by kind, 1 to 3 steps | .60 |
+| direct against old, the mean of the three kinds that need meaning, 1 to 3 steps | at least .10 more |
+| direct, the meanings of all words exchanged at random: by kind, how it is | at least .40 less each. If not, it only crawls |
+| direct that was never shown "by kind" and "which one", those two | .30 |

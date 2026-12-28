@@ -49,6 +49,8 @@ class Space:
     within: torch.Tensor                        # [P, P] how much of the column's lies within the row's
     meant: torch.Tensor                         # [R] a meaning; not what is only known of a name
     alike: Optional[torch.Tensor] = None        # [P, P, kinds of dimensions] as an angle, for every kind of dimension by itself
+    place: Optional[torch.Tensor] = None        # [P, D] every point number by number (naomi.direct), and
+    near: Optional[torch.Tensor] = None         # [P, D] the same for comparing
 
     @classmethod
     def of(cls, points: Sequence[Dict[int, float]], usual: np.ndarray, meant: np.ndarray, device="cpu", single: Optional[int] = None, kind: Optional[np.ndarray] = None) -> "Space":
