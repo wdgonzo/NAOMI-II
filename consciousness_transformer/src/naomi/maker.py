@@ -165,9 +165,10 @@ class Look:
 
 
 class Maker(nn.Module):
-    def __init__(self, dims: int, width: int = 128, inner: int = 0):
+    def __init__(self, dims: int, basic: int, width: int = 128, inner: int = 0):
         super().__init__()
-        self.config = dict(dims=dims, width=width, inner=inner)
+        self.config = dict(dims=dims, basic=basic, width=width, inner=inner)
+        self.basic = basic
         W, I = width, inner or 2 * width
         two = (lambda a, b, last=True: nn.Sequential(nn.Linear(a, I), nn.GELU(), nn.Linear(I, b), *([nn.GELU()] if last else [])))
         self.take_in = nn.Linear(dims, W, bias=False)
@@ -177,8 +178,9 @@ class Maker(nn.Module):
         self.place, self.piece, self.stand, self.all = two(3 * W + 7 * FITS + 5, W), two(4 * W + 5, W), two(4 * W + 5 * FITS, W), two(5 * W, W)
         self.first, self.rival, self.under, self.which = nn.Linear(W, 1), two(W + 2, 1, False), nn.Linear(W, 1), nn.Linear(W, 1)
         self.deed, self.new = nn.Linear(W, DEEDS), nn.Linear(W, len(RELATIONS) + 1)
-        self.keep, self.lean, self.own = nn.Linear(W, dims), nn.Linear(W, dims), nn.Linear(W, dims)      # how much of each number stays, how much comes from where it stands, and what it adds
-        for x in (self.keep, self.lean, self.own):
+        self.keep, self.lean, self.own = nn.Linear(W, dims), nn.Linear(W, dims), two(W, dims, False)     # by how much more or less of each number of what the piece says, and of what it stands at; and what it adds
+        self.open = nn.Linear(W, 6)                                                                 # how far each of the three is open, for the basic dimensions and for the others: shut is shut, or something of what it only looks at is in all that it writes
+        for x in (self.keep, self.lean):
             nn.init.normal_(x.weight, std=0.01), nn.init.zeros_(x.bias)
         self.seek, self.sharp = nn.Linear(W, dims), nn.Parameter(torch.tensor(0.0))                 # the point that it looks for when it jumps
 
@@ -273,7 +275,10 @@ class Maker(nn.Module):
         work = self.which(p)[..., 0].masked_fill(~real, -1e4).log_softmax(-1)
         g = self.all(torch.cat([stand, piece, torch.einsum("bn,bnw->bw", jump.exp(), h) * on, torch.einsum("bd,bdw->bw", work.exp(), p), torch.tanh(all_draft)], -1))
         # a point of its own: number by number, some of what the piece says, some of what it stands at, and what it adds
-        made = x[i, hand] * self.keep(g) * on + m.usual[i, d.at] * (1 + self.lean(g)) + self.own(g)
+        gate = self.open(g).sigmoid()[..., None]
+        K = self.basic
+        gate = torch.cat([gate[:, :3].expand(-1, -1, K), gate[:, 3:].expand(-1, -1, x.shape[-1] - K)], -1)         # [B, 3, numbers]
+        made = gate[:, 0] * x[i, hand] * (1 + self.keep(g)) * on + gate[:, 1] * m.usual[i, d.at] * (1 + self.lean(g)) + gate[:, 2] * self.own(g)
         return Look(self.deed(g).masked_fill(~may(m, d), -1e4).log_softmax(-1), down, jump, work, self.new(g).log_softmax(-1), made)
 
     @staticmethod

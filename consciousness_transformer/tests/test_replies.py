@@ -52,7 +52,7 @@ def made(tmp_path_factory):
     pack = pickle.load(gzip.open(d / "p.gz"))
     c = T.Course(pack, "cpu")
     torch.manual_seed(0)
-    net = Maker(len(pack["plain"]["dims"]), width=32)
+    net = Maker(len(pack["plain"]["dims"]), pack["plain"]["basic"], width=32)
     with torch.no_grad():
         return c, net, net.remember(T.heard(c.train, slice(None)), c.space), c.train["deed"].long(), c.train["to"].long()
 

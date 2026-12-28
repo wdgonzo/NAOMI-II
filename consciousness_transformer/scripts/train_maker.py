@@ -133,7 +133,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack", required=True), ap.add_argument("--out", default="runs/maker"), ap.add_argument("--minutes", type=float, default=40), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
     ap.add_argument("--width", type=int, default=128), ap.add_argument("--inner", type=int, default=0, help="how wide the layers are inside; twice the width if not said"), ap.add_argument("--batch", type=int, default=64), ap.add_argument("--deeds", type=int, default=512, help="deeds at once")
-    ap.add_argument("--alone", type=float, default=0.4, help="the last part of the time, without any help"), ap.add_argument("--share", type=float, default=0.25, help="how much of the practice is puzzles"), ap.add_argument("--blur", type=float, default=0.5)
+    ap.add_argument("--alone", type=float, default=0.4, help="the last part of the time, without any help"), ap.add_argument("--share", type=float, default=0.25, help="how much of the practice is puzzles"), ap.add_argument("--blur", type=float, default=0.5), ap.add_argument("--again", type=int, default=3, help="so often it learns from the same ways, each time at other places"), ap.add_argument("--points", type=float, default=0.5, help="how much it counts to write the right point, beside doing the right deed")
     ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--every", type=float, default=6.0), ap.add_argument("--seed", type=int, default=0), ap.add_argument("--limit", type=int, default=120, help="deeds after which whoever scores it gives up on it")
     ap.add_argument("--longest", type=float, default=1.5, help="without help it may take so many times as many deeds as the longest way that is shown"), ap.add_argument("--exam", type=int, default=280)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu"), ap.add_argument("--watch", default="")
@@ -147,7 +147,7 @@ def main():
         return watch(load(a.watch).to(dev), courses[0], dev)
     if a.share and "beside" in pack:
         courses.append(Course(pack.pop("beside"), dev, courses[0].space.near))
-    net = Maker(len(pack["plain"]["dims"]), a.width, a.inner).to(dev)
+    net = Maker(len(pack["plain"]["dims"]), pack["plain"]["basic"], a.width, a.inner).to(dev)
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, betas=(0.9, 0.95), weight_decay=0.01)
     out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
     out.mkdir(parents=True, exist_ok=True)
@@ -178,6 +178,7 @@ def main():
                 good = (tree(end, s.near) == goal_of(m, s, d, ids)).all(1) & end.said
             tot["tried and right"] += good.float().mean()
             desks, deed, where = [x[0] for x in story], torch.stack([x[1] for x in story], 1), torch.stack([x[2] for x in story], 1)
+            points_made = torch.stack([x[3] for x in story], 1)
             real = good[:, None] & (torch.arange(deed.shape[1], device=dev)[None] < took[:, None])
         else:
             deed, where = d["deed"][ids].long(), d["to"][ids].long()
@@ -185,26 +186,28 @@ def main():
             deed, where = deed[:, :len(desks)], where[:, :len(desks)]
             real = deed >= 0
         at = torch.nonzero(real)
-        if len(at):
-            at = at[torch.randint(len(at), (a.deeds,), device=dev)]
-            i, t = at[:, 0], at[:, 1]
+        for again in range(a.again if len(at) else 0):          # to go the ways takes most of the time: each is learned from more than once, at other places
+            if again:
+                m = net.remember(heard(d, ids), s)
+            i, t = at[torch.randint(len(at), (a.deeds,), device=dev)].T
             o = net.look(pick(m, i), join(desks, (t, i)), s.kinds)
             loss = -net.of_deed(o, deed[i, t], where[i, t]).mean()
-            tot["deeds"] += loss.detach()
+            tot["deeds"] += loss.detach() / a.again
             w = torch.nonzero(deed[i, t] == WRITE)[:, 0]
             if len(w):                                      # towards the word that was right; alone: the one that its own point was said by
-                aim = torch.stack([x[3] for x in story], 1)[i[w], t[w]] if alone else s.at[where[i[w], t[w]]]
-                more = written(o.made[w].float(), s.near(aim)[2] if alone else aim, s, c.said).mean()
-                loss = loss + more * len(w) / a.deeds
-                tot["points"] += more.detach()
+                aim = s.near(points_made[i[w], t[w]])[2] if alone else s.at[where[i[w], t[w]]]
+                more = written(o.made[w].float(), aim, s, c.said).mean()
+                loss = loss + a.points * more
+                tot["points"] += more.detach() / a.again
             opt.zero_grad(set_to_none=True)
             loss.backward()
             if torch.isfinite(torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)):
                 opt.step()
             else:
                 tot["left out"] += 1
-        torch._foreach_lerp_(calm, live, max(1e-3, 1 / (n + 2)))
-        n, since = n + 1, since + 1
+            torch._foreach_lerp_(calm, live, max(1e-3, 1 / (n + 2)))
+            n += 1
+        n, since = n + (not len(at)), since + 1
         if turn or done >= 1 or (time.time() - last) / 60 >= a.every:
             swap()
             before = time.time()
