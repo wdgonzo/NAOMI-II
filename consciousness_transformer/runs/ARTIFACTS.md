@@ -310,3 +310,6 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 - **`runs/trial_2026-12-25/`** - a short trial of three designs and of the past as "before now" on two kinds of puzzle: logs, `before_now.pt` (knows these two puzzles only; not a mind to use), the scripts that split the scores.
 
 - `runs/walker_2026-12-26/`: the walker after its first run (`shown.pt`: perfect on two of four kinds of step puzzle; `answers.pt`: never stops). See with `python scripts/train_walker.py --pack FILE --watch runs/walker_2026-12-26/shown.pt`; FILE from `scripts/steps.py --pack`.
+
+## `rethink_2026-12-28/`: first run of the rethinker (stopped at 32 minutes, no mark reached)
+`best.pt` (`scripts/train_rethink.py: load`), `w160.log`, and the scripts that looked into it (`own.py` what it does against what is right, `story.py` round by round, `teach_noise.py` the teacher against itself, `still.py` ways out of a standstill). They need the pack, which is not in the repository, at the place written in them.

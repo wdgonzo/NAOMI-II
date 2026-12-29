@@ -6478,3 +6478,29 @@ A fourth suspicion, that "said" was marked wrong against "said" for a hair's bre
 Also: forms that differ by a hair are one (35 -> 13). The run stops by itself after five exams without a better one.
 
 **The marks stay as they were** (new words .70, new wording .55, opposites .30, never says .02, meanings exchanged .15 worse, puzzles .90 and .80). One run, 128 wide, 115 minutes at most. Twice the working state waits until one of them works.
+
+### Mind: the rethinker's first run, stopped after 32 minutes: puzzles begin, conversations do not (2026-12-28, night)
+
+The mind of `dev/design/MODEL_DEFINITION_V2.md` (`src/naomi/rethink.py`, 1.42 million weights), one T4 by the Colab CLI. 100 minutes were planned; it was stopped by hand by a rule set before (conversations still at 0 after about half an hour). 29,717 updates, about 1.2 compute units for the evening. **No mark was reached.** The last test with help taken away and words exchanged was not run, nor was the fixed test. `runs/rethink_2026-12-28/`.
+
+| minutes | new words, both | new wording, both | puzzles 1-3 steps, both | puzzles 4-6 steps, both | never ends (new words) |
+|---|---|---|---|---|---|
+| 8 | 0 | 0 | .18 | .14 | .99 |
+| 16 | 0 | 0 | .03 | .04 | 1.00 |
+| 24 | 0 | 0 | .36 | .32 | .98 |
+| 32 | 0 | 0 | .39 | .26 | .93 |
+| mark | .70 | .55 | .90 | .80 | .02 |
+
+(280 of each at an exam. Puzzles at 32 minutes by kind: which one .85, changed .80, who has it .75, how it is .30, by kind 0, more than 0, who is it 0.) The errors in practice were still going down.
+
+**What it does right.** On 48 practised talks it takes the question over (48 of 48), and where it is led it throws out what does not belong (.90 at 32 minutes). At 24 minutes it was seen to go to the right fact and copy the right word.
+**What goes wrong.** Led step by step, the right thing is done in .34 of the places where a word is to be written, .43 to .49 where it is to look elsewhere. A reply is many such steps, so alone it ends 1 talk in 5 of these and hardly ever where it should.
+
+**Looked into**
+- *It stands still because "do nothing" is most often right*: thought first, and **wrong as the cause**. With the mind of 16 minutes, making somebody move, leaning against "nothing", or drawing by chance gave no better replies.
+- *The teacher is at odds with itself* (measured, 768 talks): after the question is taken over, 56% of what is left of it is taught to become some other word, 20% to go, 24% to stay. The same word is taught to become another 295 times, to go 77 times, to stay 11. From the word alone the best guess is right in .71. The teacher fits leftovers to free places of the reply that it knows and the piece does not. A piece sees more than its word, so this is a likely cause and not a proven one.
+- *Nothing is remembered between rounds* (seen in traces, not measured apart): a piece goes from A to B, back to A, and to B again. What it looked for is nowhere: a blank piece has no meaning, and only the marks of where it has been are left.
+
+**Mended on the way:** a step that no GPU can do (tests run on the CPU and could not show it); the trial's last exam, which let a mind that knows nothing go on for 60 rounds.
+
+**Next, before anything is rented:** leftovers are taught to go, and what the reply needs is added anew. Whether a piece may keep a note of what it is after is a change of the definition: the owner decides.
