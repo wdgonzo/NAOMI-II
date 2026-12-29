@@ -201,7 +201,13 @@ A piece sets not one eye but several, each with a part to play: one on who does 
 - It fits what is there: a thought is a tree beside the draft (`APART`), each of its pieces already has a spot and a part to play, and the spots move along links.
 - Not there yet: that they are set together, and the truthiness. For that the opposites have to be stored as links, and it has to be said how strong evidence and authority count (the trust dial).
 - It is no step towards a transformer: a few eyes on links, not everything looking at everything.
-- **When:** after links alone have been tried.
+- **When:** now. Links alone have been tried and are not enough for talks (`RESEARCH_NOTES.md`, 2026-12-29).
+
+**How it is built** (`src/naomi/eyes.py`; the owner's yes of 2026-12-29):
+
+1. **The eyes land on a statement, all together:** one on what it says, and one on each part that hangs there. A fuller sentence gets more eyes. They only go where a link leads: to a statement that shares a word or somebody with the question or with one they have found, or that was said just before or after. Round after round they go to one more, or it is enough. Enough at once: nobody said anything about it.
+2. **Is it true?** What was found is held against what is known: said, contradicted, never said. *Not built yet but for "never said".* When two say opposite things, **the newest goes for now** (the owner, 2026-12-29); the old one stays and is marked as replaced. The trust dial comes later. *So far the eyes see which of two that are alike is newer and learn to go there; the mark is not set yet, because it is not settled what tells a statement that replaces another from one that is only like it ("likes tea", "likes cake").*
+3. **The reply is made from it:** the draft looks only at the question and at what was found. *Not built yet: first the eyes have to find the right ones.*
 
 ## Not answered yet
 

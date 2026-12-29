@@ -389,3 +389,42 @@ def teach(b, i, say, g: dict, up, rel, layer, at, how, far):
     """For every piece (``b``: of which talk, ``i``: which node): ``good`` [n, DEEDS] all that brings it closer; ``look``: where to, if it looks on; ``news`` [n, relations]: as what a new piece is missing below it (as TOP: beside it); ``point``: the word it should write;
     ``known``: whether it may be learned from. And [B] ``ready``: the draft is right. ``say`` [B, G]: what each node is called by the decoder, HOLE for a blank piece; ``far`` [B, G, G]: naomi.rethink.linked."""
     return _teach(*(np.ascontiguousarray(x).astype(np.int64) for x in (b, i, say, up, rel, layer, at, how, far)), *(g[k].astype(np.int64) for k in ("say", "up", "rel")), g["free"], g["way"].astype(np.int64), g["long"].astype(np.int64), g["copies"], g["peeks"])
+
+
+@njit(cache=True)
+def _needed(row, who, rel, up, turn, source, say, somebody, gsay, gfree, gway, glen, gpeeks):
+    """See ``needed``"""
+    T, N = row.shape
+    top, need, alike = np.full((T, N), -1, np.int64), np.zeros((T, N), np.bool_), np.full((T, N), -1, np.int64)
+    for t in range(T):
+        mark = np.zeros(N, np.int64)
+        for i in range(N):
+            if turn[t, i] < 0:
+                continue
+            x = i
+            while up[t, x] >= 0:
+                x = up[t, x]
+            top[t, i] = x
+            key = (lambda q: somebody + who[t, q] if who[t, q] >= 0 else say[row[t, q]])
+            h = key(i) * 1000003 + rel[t, i] * 7919 + (key(up[t, i]) * 611953 if up[t, i] >= 0 else 17)
+            mark[x] += (h * 2654435761) % 1000000007          # what is said, in whatever order it is written down
+        for i in range(N):
+            if top[t, i] == i and source[t, i] != ASKED:
+                alike[t, i] = i
+                for j in range(i):
+                    if top[t, j] == j and source[t, j] != ASKED and mark[j] == mark[i]:
+                        alike[t, i] = j
+                        break
+        for y in range(gsay.shape[1]):
+            if gsay[t, y] >= 0 and not gpeeks[t, y]:
+                for k in range(glen[t, y]):
+                    x = top[t, gway[t, y, k]]
+                    if x >= 0 and source[t, x] != ASKED:
+                        need[t, alike[t, x]] = True
+    return top, need, alike
+
+
+def needed(d: dict, say: np.ndarray, g: dict):
+    """Which statements the reply rests on, by the ways as they were written down (``goals``, before ``along``). -> ``top`` [T, N] the statement that each node belongs to; ``need`` [T, N] at the tops: it is needed; ``alike`` [T, N] at the tops: the first statement that says just the same, and stands for all of them. What only somebody who knows the reply could look at (``peeks``) is not asked for."""
+    a = {k: np.asarray(v).astype(np.int64) for k, v in d.items() if k in ("row", "who", "rel", "up", "turn", "source")}
+    return _needed(a["row"], a["who"], a["rel"], a["up"], a["turn"], a["source"], say.astype(np.int64), NOBODY, g["say"], g["free"], g["way"].astype(np.int64), g["long"].astype(np.int64), g["peeks"])

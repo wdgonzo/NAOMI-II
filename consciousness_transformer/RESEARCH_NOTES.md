@@ -6606,3 +6606,22 @@ It was still rising. By itself at 24 minutes: new words both 0, new wording .01,
 So the thing to be found is a whole statement and not a place for each word. That is what the owner's eyes would do.
 
 **Mended on the way:** a piece that turned to another in the very round in which that one went looked at nothing afterwards. It was there from the beginning and did harm only now.
+
+### Mind: eyes that land on a statement. Built, not trained (2026-12-29, evening)
+
+The owner's idea, and his word on opposites: "newest statement for now". `src/naomi/eyes.py` (1.25 million weights), `scripts/train_eyes.py`, `colab/eyes_run.sh`. How it goes: `MODEL_DEFINITION_V2.md`.
+
+**What teaches it:** which statements the right reply rests on, taken from the ways in the pack (`repair.needed`). A statement that says just the same as a needed one will do as well.
+
+**Before anything is learned** (300 of each exam; right means: all that is needed and nothing else)
+
+| | can be reached by links | the newest | the one with most in common with the question | all of them |
+|---|---|---|---|---|
+| talks, new words | .97 | .39 | **.60** | .12 |
+| talks, new wording | .98 | .43 | .63 | .15 |
+| puzzles, 1-3 steps | 1.0 | .07 | .21 | 0 |
+| puzzles, 4-6 steps | 1.0 | 0 | 0 | 0 |
+
+So .60 is what costs nothing, and .97 is the most that there is to get in talks. Practice has puzzles that need 3 statements at most, the exam with 4 to 6 steps needs 4 or 5.
+
+**Mark, set before the run:** just the right statements in .90 of the talks with new words, after 20 minutes at most. If it is met: the draft is made from what the eyes found. If not, it is not worth joining them to the draft as they are.
