@@ -1,7 +1,8 @@
 """The mind of dev/design/MODEL_DEFINITION_V2.md: a workspace of trees that rewrites itself, round after round, until it judges that it is ready to speak or to stay quiet.
 
 **All that there is** is one table of nodes (``Ground``): what was said and is stored, what it keeps, the draft of its reply, and its thoughts. A node of the draft or of a thought is a *piece*. Every piece has a meaning of its own (any point in USVS),
-hangs somewhere, and looks at one spot, which may be any node: of memory, of the draft, or of a thought. Nothing else goes from one round to the next.
+hangs somewhere, and looks at one spot, which may be any node: of memory, of the draft, or of a thought. Every piece also keeps a *note*:
+a point in USVS that says what it is after. It is only ever a mixture of what the piece has seen, so it can be read and traced. Nothing else goes from one round to the next.
 
 **A round.** Every piece sees itself, what it hangs on, what hangs on it and beside it, its spot, and what that hangs on and has hanging on it (``sight``). It does one thing (``act``), all pieces at the same time. Then the whole draft is judged: go on, or end the turn.
 
@@ -36,6 +37,7 @@ class Ground:
     """[B, G] each, G nodes that there is room for. What memory held at first comes first."""
     point: torch.Tensor         # [B, G, K] what it means: what is taken over, and what it is said by
     heard: torch.Tensor         # [B, G, K] the same between all that the word may mean, for comparing; nothing for somebody, who is compared by who they are
+    note: torch.Tensor          # [B, G, K] what a piece is after: a mixture of what it has seen, nothing at first
     who: torch.Tensor           # who it is, -1 for nobody in particular
     up: torch.Tensor            # what it hangs on, -1 for nothing
     rel: torch.Tensor           # and as what
@@ -53,7 +55,7 @@ class Ground:
 
 
 NAMES = [f.name for f in fields(Ground)]
-POINTS, PLAIN, BEEN = NAMES[:2], NAMES[2:10], NAMES[10]        # by what they hold: a point, a number for each node, a mark for every two
+POINTS, PLAIN, BEEN = NAMES[:3], NAMES[3:11], NAMES[11]        # by what they hold: a point, a number for each node, a mark for every two
 ZERO = (PLAIN[2], PLAIN[5])                                    # as what it hangs there, and whether it is blank: 0 is nothing; for the others -1 is
 
 
@@ -62,7 +64,7 @@ def begin(b: Batch, s: Meanings, room: int = 8) -> Ground:
     B, N = b.row.shape
     here, some, dev = b.turn >= 0, b.who >= 0, b.row.device
     start = ((b.source == ASKED) & (b.up < 0) & here).float().argmax(1)
-    g = Ground(s.at[b.row] * here[..., None], s.at[b.mix] * (here & ~some)[..., None], torch.where(here, b.who, -1), torch.where(here, b.up, -1), torch.where(here, b.rel, 0), torch.where(here, b.source, -1), b.turn.clone(), here.long(),
+    g = Ground(s.at[b.row] * here[..., None], s.at[b.mix] * (here & ~some)[..., None], torch.zeros_like(s.at[b.row]), torch.where(here, b.who, -1), torch.where(here, b.up, -1), torch.where(here, b.rel, 0), torch.where(here, b.source, -1), b.turn.clone(), here.long(),
                torch.full((B, N), -1, device=dev), torch.full((B, N), -1, device=dev), torch.zeros(B, N, N, dtype=torch.bool, device=dev), torch.zeros(B, dtype=torch.bool, device=dev))
     g = wider(g, room)
     i = torch.arange(B, device=dev)
@@ -75,7 +77,7 @@ def begin(b: Batch, s: Meanings, room: int = 8) -> Ground:
 def wider(g: Ground, more: int) -> Ground:
     if more <= 0:
         return g
-    return replace(g, point=F.pad(g.point, (0, 0, 0, more)), heard=F.pad(g.heard, (0, 0, 0, more)), been=F.pad(g.been, (0, more, 0, more)), **{k: F.pad(getattr(g, k), (0, more), value=0 if k in ZERO else -1) for k in PLAIN})
+    return replace(g, point=F.pad(g.point, (0, 0, 0, more)), heard=F.pad(g.heard, (0, 0, 0, more)), note=F.pad(g.note, (0, 0, 0, more)), been=F.pad(g.been, (0, more, 0, more)), **{k: F.pad(getattr(g, k), (0, more), value=0 if k in ZERO else -1) for k in PLAIN})
 
 
 def below(g: Ground) -> torch.Tensor:
@@ -112,11 +114,14 @@ ALL = tuple(range(DEEDS))
 FIRST = (NOTHING, LOOK, WRITE, NAME, TAKE, ADD, DROP, OPEN)     # what the first run is taught; the others are there and are not chosen yet
 
 
-def act(g: Ground, b, i, deed, to, made, end=None) -> Ground:
-    """All pieces do what they chose, at the same time, each going by how things stood before. ``b``, ``i`` [n]: which piece; ``to``: a node for LOOK, as what the new piece hangs there for ADD (as TOP: beside this one); ``made`` [n, K]: the point for WRITE."""
+def act(g: Ground, b, i, deed, to, made, end=None, note=None) -> Ground:
+    """All pieces do what they chose, at the same time, each going by how things stood before. ``b``, ``i`` [n]: which piece; ``to``: a node for LOOK, as what the new piece hangs there for ADD (as TOP: beside this one); ``made`` [n, K]: the point for WRITE; ``note`` [n, K]: what each notes, whatever else it does (none: the notes stay)."""
     if end is None:
         end = torch.zeros_like(g.ended)
+    if note is None:
+        note = g.note[b, i]
     live = ~(g.ended | end)[b]
+    note = note[live]
     b, i, deed, to, made = b[live], i[live], deed[live], to[live], made[live]
     low, was, now = below(g), g, g.turn.amax(1) + 1
     is_ = (lambda x: deed == x)
@@ -131,6 +136,7 @@ def act(g: Ground, b, i, deed, to, made, end=None) -> Ground:
             t, x = torch.nonzero(lost, as_tuple=True)
             gone[b[k][t], x] = True
     stays = ~gone[b, i]
+    note = note[stays]
     b, i, deed, to, made = b[stays], i[stays], deed[stays], to[stays], made[stays]
     spot = was.at[b, i]
     # what is new: (which piece makes it, what it is a copy of or -1)
@@ -147,7 +153,7 @@ def act(g: Ground, b, i, deed, to, made, end=None) -> Ground:
     short = int((need - free.sum(1)).max()) if len(who_makes) else 0
     g = replace(g, **{k: getattr(g, k).clone() for k in (*POINTS, BEEN, *PLAIN)}, ended=g.ended | end)
     if gone.any():
-        g.point[gone], g.heard[gone] = 0.0, 0.0
+        g.point[gone], g.heard[gone], g.note[gone] = 0.0, 0.0, 0.0
         for k in PLAIN:
             getattr(g, k)[gone] = 0 if k in ZERO else -1
         g.been[gone] = False
@@ -158,6 +164,7 @@ def act(g: Ground, b, i, deed, to, made, end=None) -> Ground:
         g = wider(g, max(short, 8))
         free, G = F.pad(free, (0, g.up.shape[1] - G), value=True), g.up.shape[1]
     # the pieces themselves
+    g.note[b, i] = note.to(g.note.dtype)
     k = is_(LOOK)
     g.at[b[k], i[k]] = to[k]
     g.been[b[k], i[k], to[k]] = True
@@ -204,6 +211,7 @@ def act(g: Ground, b, i, deed, to, made, end=None) -> Ground:
         g.who[bb, new] = torch.where(cp, was.who[bb, src], -1)
         g.heard[bb, new] = full * (g.who[bb, new] < 0)[:, None]
         g.how[bb, new] = torch.where(cp, was.how[bb, src], BLANK)
+        g.note[bb, new] = (note[who_makes] * ~keeps[:, None]).to(g.note.dtype)      # who is made knows what for
         g.been[bb, new] = False
         see = torch.nonzero(g.at[bb, new] >= 0)[:, 0]
         g.been[bb[see], new[see], g.at[bb[see], new[see]]] = True
@@ -222,6 +230,7 @@ class Choice:
     rel: torch.Tensor           # [n, relations]
     made: torch.Tensor          # [n, K]
     end: torch.Tensor           # [B] log odds that it is ready
+    note: torch.Tensor          # [n, K] what it notes
 
 
 class Rethinker(nn.Module):
@@ -233,16 +242,17 @@ class Rethinker(nn.Module):
         self.take_in = nn.Linear(dims, W, bias=False)
         self.count = nn.Parameter(torch.randn(WAYS, dims) * 0.5)                                    # which numbers count when two points are compared
         self.rel, self.layer, self.how, self.role = nn.Embedding(len(RELATIONS) + 1, W), nn.Embedding(LAYERS, W), nn.Embedding(2, W), nn.Embedding(ROLES, W)
-        self.somebody, self.fit, self.flags = nn.Parameter(torch.randn(W) * 0.05), two(3 * FITS + 3, W), nn.Linear(5, W)
+        self.somebody, self.fit, self.flags = nn.Parameter(torch.randn(W) * 0.05), two(3 * FITS + 4, W), nn.Linear(5, W)
         self.ask, self.tell, self.mix, self.calm, self.calm2 = (nn.ModuleList(x) for x in zip(*[(nn.Linear(W, W), nn.Linear(W, 2 * W), two(W, W), nn.LayerNorm(W), nn.LayerNorm(W)) for _ in range(deep)]))
         self.out = nn.LayerNorm(W)
         self.deed, self.new = nn.Linear(W, DEEDS), nn.Linear(W, len(RELATIONS) + 1)
         self.want, self.node, self.seek, self.sharp = nn.Linear(W, W), nn.Linear(W, W), nn.Linear(W, dims), nn.Parameter(torch.zeros(()))
-        self.led = two(4 * FITS + 9 + W, 1)
+        self.led = two(4 * FITS + 10 + W, 1)
         self.keep, self.lean, self.own, self.open = nn.Linear(W, dims), nn.Linear(W, dims), two(W, dims), nn.Linear(W, 6)
         for x in (self.keep, self.lean):
             nn.init.normal_(x.weight, std=0.01), nn.init.zeros_(x.bias)
         self.ready = two(2 * W, 1)
+        self.after, self.jot, self.what, self.hold = nn.Linear(dims, W, bias=False), nn.Linear(W, W), nn.Linear(W, W), nn.Linear(W, 1)     # what the note says to it; which of what it sees it notes, and how much of the old note stays
 
     def compare(self, g: Ground, low, kinds: int) -> torch.Tensor:
         """[B, G, G, FITS] how each two stand to each other"""
@@ -262,7 +272,7 @@ class Rethinker(nn.Module):
         B, G = g.up.shape
         real, low = g.layer >= 0, below(g)
         fits = self.compare(g, low, s.kinds)
-        e = self.take_in(g.heard.float()) + self.somebody * (g.who >= 0)[..., None] + self.take_in(g.point.float()) * (g.who >= 0)[..., None] + self.rel(g.rel) + self.layer(g.layer.clamp(min=0)) + self.how(g.how)
+        e = self.take_in(g.heard.float()) + self.somebody * (g.who >= 0)[..., None] + self.take_in(g.point.float()) * (g.who >= 0)[..., None] + self.rel(g.rel) + self.layer(g.layer.clamp(min=0)) + self.how(g.how) + self.after(g.note.float())
         e = e * real[..., None]
         b, i = torch.nonzero(g.piece & ~g.ended[:, None], as_tuple=True)
         n = len(b)
@@ -278,8 +288,10 @@ class Rethinker(nn.Module):
             return fits[row, x.clamp(min=0)[:, None].expand_as(j), j] * (x >= 0)[:, None, None]
         spot_of = g.at[row, j]                                  # where those beside it look, and how they stand to that
         theirs = fits[row, j, spot_of.clamp(min=0)] * (spot_of >= 0)[..., None]
+        says = torch.where((g.who >= 0)[..., None], g.point, g.heard).float()                       # what a note is made of: somebody is noted by what is known of them
+        noted = (F.normalize(g.note[b, i].float(), dim=-1, eps=1e-4)[:, None] @ F.normalize(says, dim=-1, eps=1e-4)[b].transpose(1, 2))[:, 0]     # [n, G] how close each is to what it is after
         clock = (g.turn[row, j] - g.turn[b, spot.clamp(min=0)][:, None]).sign().float()
-        t = e[row, j] + self.role(role) + self.fit(torch.cat([held(i), held(spot), theirs, clock[..., None], (g.by[row, j] >= 0).float()[..., None], (g.turn[row, j] == g.turn[b, spot.clamp(min=0)][:, None]).float()[..., None]], -1))
+        t = e[row, j] + self.role(role) + self.fit(torch.cat([held(i), held(spot), theirs, clock[..., None], (g.by[row, j] >= 0).float()[..., None], (g.turn[row, j] == g.turn[b, spot.clamp(min=0)][:, None]).float()[..., None], noted.gather(1, j)[..., None]], -1))
         h, H = e[b, i], self.heads
         for ask, tell, mix, calm, calm2 in zip(self.ask, self.tell, self.mix, self.calm, self.calm2):
             q = ask(calm(h)).view(n, H, 1, h.shape[-1] // H)
@@ -297,6 +309,7 @@ class Rethinker(nn.Module):
         all_ = torch.arange(G, device=b.device)[None]
         mine = g.turn[b, spot.clamp(min=0)][:, None]
         links = torch.stack([(g.up[b] == spot[:, None]), all_ == g.up[b, spot.clamp(min=0)][:, None], elsewhere[b, spot.clamp(min=0)], g.been[b, i], g.turn[b] > mine, g.turn[b] < mine, last[b] > 0, first[b] > 0, g.by[b] >= 0], -1).float()
+        links = torch.cat([links, noted[..., None]], -1)
         head, their = over.clamp(min=0), g.up[b].clamp(min=0)
         f = [fits[b, i], fits[b, spot.clamp(min=0)], fits[b, head] * (over >= 0)[:, None, None], fits[b, head].gather(1, their[..., None].expand(-1, -1, FITS)) * ((over >= 0)[:, None] & (g.up[b] >= 0))[..., None]]
         view = self.node(e)[b]
@@ -306,13 +319,17 @@ class Rethinker(nn.Module):
         gate, K = self.open(h).sigmoid()[..., None], self.basic
         gate = torch.cat([gate[:, :3].expand(-1, -1, K), gate[:, 3:].expand(-1, -1, g.point.shape[-1] - K)], -1)
         made = gate[:, 0] * g.point[b, i].float() * (1 + self.keep(h)) + gate[:, 1] * g.point[b, spot.clamp(min=0)].float() * (spot >= 0)[:, None] * (1 + self.lean(h)) + gate[:, 2] * self.own(h)
+        # what it notes: some of the old note, and some of what is in sight
+        pick = ((self.jot(h)[:, None] * self.what(t)).sum(-1) / h.shape[-1] ** 0.5).masked_fill(~there, -1e4).softmax(-1)
+        stays = self.hold(h).sigmoid()
+        note = stays * g.note[b, i].float() + (1 - stays) * (pick[:, None] @ (says[row, j] * there[..., None]))[:, 0]
         # the draft as a whole
         mine_ = (g.layer[b, i] == DRAFT).float()[:, None]
         most = torch.full((B, h.shape[-1]), -1e4, device=h.device, dtype=h.dtype).scatter_reduce(0, b[:, None].expand_as(h), torch.where(mine_ > 0, h, torch.full_like(h, -1e4)), "amax")
         count = torch.zeros(B, 1, device=h.device).index_add(0, b, mine_)
         mean = torch.zeros(B, h.shape[-1], device=h.device).index_add(0, b, h.float() * mine_) / count.clamp(min=1)
         end = self.ready(torch.cat([torch.where(count > 0, most, torch.zeros_like(most)), mean], -1))[:, 0]
-        return Choice(b, i, self.deed(h).masked_fill(~may(g, b, i, taught), -1e4).log_softmax(-1), score, self.new(h).log_softmax(-1), made, end)
+        return Choice(b, i, self.deed(h).masked_fill(~may(g, b, i, taught), -1e4).log_softmax(-1), score, self.new(h).log_softmax(-1), made, end, note)
 
     @staticmethod
     def choose(c: Choice, draw=None):
@@ -324,8 +341,8 @@ class Rethinker(nn.Module):
         return deed, to, (p > 0.5) if draw is None else torch.rand(p.shape, generator=draw, device=p.device) < p
 
     @torch.no_grad()
-    def go(self, g: Ground, s: Meanings, limit: int, taught=FIRST, draw=None, keep: bool = False):
-        """By itself until the turn is over. ``limit`` is for whoever runs it: who is not done then has not answered. -> (how things stand, rounds [B], [(before, choice, deed, to, end)])"""
+    def go(self, g: Ground, s: Meanings, limit: int, taught=FIRST, draw=None, keep: bool = False, notes: bool = True):
+        """By itself until the turn is over. ``limit`` is for whoever runs it: who is not done then has not answered. ``notes``: whether it may keep any, to see what they are worth. -> (how things stand, rounds [B], [(before, choice, deed, to, end)])"""
         rounds, story = torch.zeros_like(g.ended, dtype=torch.long), []
         for _ in range(limit):
             if g.ended.all():
@@ -335,7 +352,7 @@ class Rethinker(nn.Module):
             if keep:
                 story.append((g, c, deed, to, end))
             rounds = rounds + ~g.ended
-            g = act(g, c.b, c.i, deed, to, c.made, end)
+            g = act(g, c.b, c.i, deed, to, c.made, end, c.note if notes else None)
         return g, rounds, story
 
 

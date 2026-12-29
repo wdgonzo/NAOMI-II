@@ -151,7 +151,7 @@ def taught_deed(good, look, news, slip, draw=None):
 
 
 @torch.no_grad()
-def score(net, d, talks, s, size=128, limit=60, most=0, right=None):
+def score(net, d, talks, s, size=128, limit=60, most=0, right=None, notes=True):
     """By itself -> ({share right, both of a pair, ...}, right [n], rounds [n]). ``right``: the talks as they were, if ``d`` was tampered with"""
     net.eval()
     if most and most < len(talks):
@@ -161,7 +161,7 @@ def score(net, d, talks, s, size=128, limit=60, most=0, right=None):
     for lo in range(0, len(talks), size):
         ids = slice(lo, lo + size)
         b = heard(d, ids)
-        g, n, _s = net.go(begin(b, s), s, limit)
+        g, n, _s = net.go(begin(b, s), s, limit, notes=notes)
         rights.append((tree(draft(g), s.near) == goal_of(b_memory(heard(right, ids), s), s, right, ids)).all(1) & g.ended), rounds.append(torch.where(g.ended, n, -1))
     net.train()
     r, t = torch.cat(rights).cpu().numpy(), torch.cat(rounds).cpu().numpy()
@@ -193,7 +193,7 @@ def load(path) -> Rethinker:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack", required=True), ap.add_argument("--out", default="runs/rethink"), ap.add_argument("--minutes", type=float, default=60), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
-    ap.add_argument("--width", type=int, default=160), ap.add_argument("--batch", type=int, default=64), ap.add_argument("--rounds", type=int, default=24, help="so many rounds are practised on the same talks at most"), ap.add_argument("--few", type=int, default=0, help="only so many talks, to try it out")
+    ap.add_argument("--width", type=int, default=160), ap.add_argument("--batch", type=int, default=64), ap.add_argument("--rounds", type=int, default=24, help="so many rounds are practised on the same talks at most"), ap.add_argument("--span", type=int, default=3, help="rounds that are learned from together: what is noted in one shows its worth in the next"), ap.add_argument("--groups", type=int, default=16, help="so many batches of talks are under way, and it goes from one to the next"), ap.add_argument("--few", type=int, default=0, help="only so many talks, to try it out")
     ap.add_argument("--share", type=float, default=0.35, help="how much of the practice is puzzles"), ap.add_argument("--damaged", type=float, default=0.5, help="how often it begins from a damaged reply, not from an empty page"), ap.add_argument("--blur", type=float, default=0.5), ap.add_argument("--points", type=float, default=0.5), ap.add_argument("--judge", type=float, default=0.5)
     ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--every", type=float, default=8.0), ap.add_argument("--exam", type=int, default=280), ap.add_argument("--patience", type=int, default=5, help="so many exams without a better one, and it stops"), ap.add_argument("--limit", type=int, default=60), ap.add_argument("--seed", type=int, default=0), ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args()
@@ -220,7 +220,9 @@ def main():
     exam = (lambda most: {k: score(net, d, talks, c.space, limit=a.limit, most=most)[0] for c in courses for k, (d, talks) in c.tests.items()})
     t0, last, n, since, tot, best = time.time(), time.time(), 0, 0, defaultdict(float), -1.0
     worse, chance, done = 0, torch.Generator().manual_seed(a.seed), 0.0
-    while done < 1:
+
+    def fresh():
+        """A batch of talks, from an empty page or from a damaged reply: [the course, the talks, what is right, how things stand, who goes by what the mind does itself, rounds so far]"""
         c = courses[int(len(courses) > 1 and float(torch.rand((), generator=chance)) < a.share)]
         ids = c.some(a.batch)
         b, goal = heard(c.train, ids), {k: v[ids.cpu().numpy()] for k, v in c.goals.items()}
@@ -230,26 +232,27 @@ def main():
                 g, much = right_one(b, c, goal), torch.rand(len(ids), device=dev) ** 2
                 for _ in range(1 + int(torch.randint(3, (), generator=chance))):
                     g = damage(g, c, much)
-        alone = torch.rand(len(ids), device=dev) < 0.25 + 0.5 * done       # these go by what the mind does itself
-        for _ in range(a.rounds):
-            done = max((time.time() - t0) / 60 / a.minutes, n / a.updates if a.updates else 0)
-            if done >= 1 or g.ended.float().mean() > 0.9:
+        return [c, b, goal, g, torch.rand(len(ids), device=dev) < 0.25 + 0.5 * done, 0]
+    under_way, turn = [None] * a.groups, 0
+    while done < 1:
+        done = max((time.time() - t0) / 60 / a.minutes, n / a.updates if a.updates else 0)
+        # never the same talks twice in a row: what one batch teaches is not driven in before the next has had its say
+        turn = (turn + 1) % a.groups
+        if under_way[turn] is None:
+            under_way[turn] = fresh()
+        c, b, goal, g, alone, rounds = under_way[turn]
+        for x in opt.param_groups:
+            x["lr"] = a.lr * min(1.0, (n + 1) / 300) * max(0.03, 1 - done)
+        total, parts = 0.0, 0
+        for _ in range(a.span):
+            if g.ended.float().mean() > 0.9:
                 break
-            for x in opt.param_groups:
-                x["lr"] = a.lr * min(1.0, (n + 1) / 300) * max(0.03, 1 - done)
             ch = net.look(g, c.space)
             good, look, news, point, known, ready = lesson(g, c, goal, b.row, (ch.b, ch.i))
             do, write, judge = losses(ch, good, look, news, point, known, ready, c, g)
             for k, v in (("do", do), ("write", write), ("judge", judge)):
                 tot[k] += v.detach()
-            opt.zero_grad(set_to_none=True)
-            (do + a.points * write + a.judge * judge).backward()
-            if torch.isfinite(torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)):
-                opt.step()
-            else:
-                tot["left out"] += 1
-            torch._foreach_lerp_(calm, live, max(1e-3, 1 / (n + 2)))
-            n, since = n + 1, since + 1
+            total, parts, since, rounds = total + do + a.points * write + a.judge * judge, parts + 1, since + 1, rounds + 1
             with torch.no_grad():
                 deed, to = taught_deed(good, look, news, 0.1)
                 made = c.point(point)
@@ -257,11 +260,21 @@ def main():
                 made = made + e / e.norm(dim=-1, keepdim=True) * a.blur * torch.rand(len(made), 1, device=dev)
                 own, own_to, _end = net.choose(ch, None)
                 mine = alone[ch.b]
-                g = act(g, ch.b, ch.i, torch.where(mine, own, deed), torch.where(mine, own_to, to), torch.where(mine[:, None], ch.made, made), ready)
-                full = (g.layer >= 0).sum(1).max()
-                if full > 400:                                  # it only grows: practice begins anew, nothing is forbidden
-                    tot["overgrown"] += 1
-                    break
+                deed, to, made = torch.where(mine, own, deed), torch.where(mine, own_to, to), torch.where(mine[:, None], ch.made, made)
+            g = act(g, ch.b, ch.i, deed, to, made, ready, ch.note)          # only through the notes does one round learn from the next
+        if parts:
+            opt.zero_grad(set_to_none=True)
+            (total / parts).backward()
+            if torch.isfinite(torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)):
+                opt.step()
+            else:
+                tot["left out"] += 1
+            torch._foreach_lerp_(calm, live, max(1e-3, 1 / (n + 2)))
+            n += 1
+        g = replace(g, note=g.note.detach())
+        full = int((g.layer >= 0).sum(1).max())
+        tot["overgrown"] += full > 400                          # it only grows: practice begins anew, nothing is forbidden
+        under_way[turn] = None if full > 400 or rounds >= a.rounds or g.ended.float().mean() > 0.9 else [c, b, goal, g, alone, rounds]
         if done >= 1 or (time.time() - last) / 60 >= a.every:
             swap()
             before = time.time()
@@ -281,6 +294,7 @@ def main():
     end, c = {"without help": exam(0)}, courses[0]
     for name, x in zip(("talks", "puzzles"), courses):
         other = x.exchanged(dev)
+        end[f"{name}, without its notes"] = {k: score(net, d, t, x.space, limit=a.limit, notes=False)[0] for k, (d, t) in x.tests.items()}
         end[f"{name}, words meaning something else"] = {k: score(net, d, t, other, limit=a.limit)[0] for k, (d, t) in x.tests.items()}
         end[f"{name}, links at random"] = {k: score(net, scrambled(d), t, x.space, limit=a.limit, right=d)[0] for k, (d, t) in x.tests.items()}
     few = slice(0, 1400)

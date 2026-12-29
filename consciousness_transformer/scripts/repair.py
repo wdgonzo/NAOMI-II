@@ -188,6 +188,24 @@ def goals(d: dict, say: np.ndarray, most: int = 24, longest: int = 40) -> dict:
 
 
 @njit(cache=True)
+def _rest(t, y, say, layer, at, of, back, gsay, gup, gfree, gway, glen):
+    """What the mind says of the whole (``y``) is added when the rest is right: is it?"""
+    for z in range(gsay.shape[1]):
+        if gsay[t, z] >= 0 and z != y and not gfree[t, z]:
+            x = back[t, z]
+            if x < 0 or say[t, x] != gsay[t, z] or gsay[t, z] == HOLE and glen[t, z] > 0 and at[t, x] != gway[t, z, glen[t, z] - 1]:
+                q = z                                           # what hangs below it cannot be there yet
+                while q >= 0 and q != y:
+                    q = gup[t, q]
+                if q != y:
+                    return False
+    for k in range(say.shape[1]):
+        if layer[t, k] == DRAFT and of[t, k] < 0:
+            return False
+    return True
+
+
+@njit(cache=True)
 def _teach(b, i, say, up, rel, layer, at, how, gsay, gup, grel, gfree, gway, glen, gcopies, gpeeks):
     """See ``teach``"""
     n, (B, G), D = len(b), say.shape, gsay.shape[1]
@@ -214,8 +232,10 @@ def _teach(b, i, say, up, rel, layer, at, how, gsay, gup, grel, gfree, gway, gle
                                         if gsay[t, z] >= 0 and gup[t, z] == y and gsay[t, z] == say[t, k] and grel[t, z] == rel[t, k]:
                                             kids += 1
                                             break
-                            if kids > most:
-                                best, most = x, kids
+                            # what says something else is only made over where it can tell so itself: the top, what stands at what this rests on, or what already bears something right. Else it goes, and what is missing is added
+                            if not sharp or p < 0 or how[t, x] == 0 or kids > 1 or glen[t, y] > 0 and at[t, x] == gway[t, y, glen[t, y] - 1]:
+                                if kids > most:
+                                    best, most = x, kids
                     if best >= 0:
                         of[t, best], back[t, y] = y, best
                         todo.append((best, y))
@@ -242,7 +262,7 @@ def _teach(b, i, say, up, rel, layer, at, how, gsay, gup, grel, gfree, gway, gle
             kids |= layer[t, k] == DRAFT and up[t, k] == x
         if right:
             for z in range(D):
-                if gsay[t, z] >= 0 and back[t, z] < 0 and gup[t, z] == y:
+                if gsay[t, z] >= 0 and back[t, z] < 0 and gup[t, z] == y and (not gfree[t, z] or _rest(t, z, say, layer, at, of, back, gsay, gup, gfree, gway, glen)):
                     good[m, ADD] = news[m, grel[t, z]] = True
             if gup[t, y] < 0:                                   # another tree beside this one: the first of them makes it
                 one = True
@@ -266,19 +286,9 @@ def _teach(b, i, say, up, rel, layer, at, how, gsay, gup, grel, gfree, gway, gle
             else:
                 good[m, LOOK], look[m] = True, start
             continue
-        if gfree[t, y] and gup[t, y] >= 0:                      # what is said of the whole waits until the rest is right
-            rest = True
-            for z in range(D):
-                if gsay[t, z] >= 0 and z != y and (back[t, z] < 0 or say[t, back[t, z]] != gsay[t, z] or gsay[t, z] == HOLE and glen[t, z] > 0 and at[t, back[t, z]] != gway[t, z, glen[t, z] - 1]) and not gfree[t, z]:
-                    q = z                               # what hangs below it cannot be there yet
-                    while q >= 0 and q != y:
-                        q = gup[t, q]
-                    rest &= q == y
-            for k in range(G):
-                rest &= not (layer[t, k] == DRAFT and of[t, k] < 0)
-            if not rest:
-                good[m, NOTHING] = True
-                continue
+        if gfree[t, y] and gup[t, y] >= 0 and not _rest(t, y, say, layer, at, of, back, gsay, gup, gfree, gway, glen):      # it came too early. Whether the rest is right it cannot see: practice waits, and that is not taught
+            known[m], good[m, NOTHING] = False, True
+            continue
         k = long_ - 1
         while k >= 0 and way[k] != spot:
             k -= 1

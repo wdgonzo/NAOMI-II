@@ -175,3 +175,27 @@ def test_any_machine_runs_on_it():
     assert (steps, ones) == (107, 13)
     assert sum(read(g.point[0, i])[0] for i in p) == ones and rounds >= steps
     assert SPOT_UNDER != UNDER
+
+
+def test_a_note_is_made_of_what_was_seen_and_says_what_comes_next():
+    s = space()
+    net = Rethinker(K, 4, 16, 2)
+    g = begin(talk(), s)
+    a = net.look(g, s)
+    seen = sight(g, a.b, a.i)[0].any(0)
+    says = torch.where((g.who[0] >= 0)[:, None], g.point[0], g.heard[0])[seen]
+    left = a.note[0] - says.T @ torch.linalg.lstsq(says.T, a.note[0][:, None].detach()).solution[:, 0]
+    assert a.note[0].abs().sum() > 0 and left.abs().max() < 1e-4       # nothing in it but what was in sight
+    look = (lambda note: one_noted(g, note))
+
+    def one_noted(g, note):
+        return act(g, a.b, a.i, torch.tensor([ADD]), torch.tensor([OBJ]), torch.zeros(1, K), None, note)
+    h = look(a.note)
+    new = int(torch.nonzero(h.up[0] == 6)[0])
+    assert torch.equal(h.note[0, 6], a.note[0]) and torch.equal(h.note[0, new], a.note[0])       # who is made knows what for
+    after = net.look(h, s)
+    assert not torch.allclose(after.deed, net.look(look(-a.note.detach()), s).deed, atol=1e-6)
+    net.zero_grad()
+    after.deed[:, LOOK].sum().backward()                        # and what comes of it teaches what to note
+    assert net.jot.weight.grad.abs().sum() > 0 and net.hold.weight.grad.abs().sum() > 0
+    assert not act(h, torch.tensor([0]), torch.tensor([6]), torch.tensor([DROP]), torch.tensor([-1]), torch.zeros(1, K)).note[0, new].any()

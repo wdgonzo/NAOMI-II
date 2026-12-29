@@ -6504,3 +6504,18 @@ The mind of `dev/design/MODEL_DEFINITION_V2.md` (`src/naomi/rethink.py`, 1.42 mi
 **Mended on the way:** a step that no GPU can do (tests run on the CPU and could not show it); the trial's last exam, which let a mind that knows nothing go on for 60 rounds.
 
 **Next, before anything is rented:** leftovers are taught to go, and what the reply needs is added anew. Whether a piece may keep a note of what it is after is a change of the definition: the owner decides.
+
+### Mind: after the first run: a clearer teacher, a note for each piece, and practice that is mixed. Built, not trained (2026-12-29)
+
+**A correction to the entry above.** The teacher at odds with itself was called a likely cause. Measured better, it is a small part: if one always did what is most often right for a piece that says this, hangs so, looks there and bears these, the *old* teacher would be met in .94 of all cases on talks (16 x 64 talks, counted on the same talks, so somewhat too high). The trained mind did the right thing in .34 of the places where a word is to be written. So most of what it lacked was there to be learned.
+
+**What was wrong in the practice** (seen in the code; what it cost is not measured): up to 24 updates in a row were made on the same 64 talks. Now 16 groups are under way and it goes from one to the next.
+
+**The teacher.**
+- What says something wrong is made over only where the piece can tell so itself (the top, a blank, what stands at its evidence, what already bears something right). Else it goes, and what is missing is added. For leftovers of the question the best guess from word and role went from .80 to .95.
+- "Yes", "no" and the like are added when the rest is right. Before, a blank was there early and was taught to wait for something it could not see.
+- All cases on talks: .95 (8 x 64 talks; the two figures are not from the same number of talks). It still leads all sampled talks and puzzles to the right reply (512 each). It costs rounds: talks take 11 on average, before 9 to 10.
+
+**The note** (the owner said yes on 2026-12-29). Each piece keeps a point in USVS that is only ever a mixture of what it has seen, beginning with nothing. Nobody says what is to be noted: three rounds are learned from together, so what was noted shows its worth in what comes after. A new piece gets the note of the one that made it. 1.59 million weights. The last test now also takes the notes away, to see what they are worth.
+
+`best.pt` of the first run does not fit this version (it fits a8e794e). The marks stay as they were.

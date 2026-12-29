@@ -1,6 +1,6 @@
 # NAOMI's mind: the definition, second version
 
-**Approved by the owner on 2026-12-28:** every piece may act in a round; it is taught by repair; the marks were left to me. **Added by him:** it must not be a pure graph crawler; it should be Turing complete through USVS. It replaces `MODEL_DEFINITION.md` of 2026-12-26. Built on the same day (`src/naomi/rethink.py`, `scripts/repair.py`, `scripts/train_rethink.py`), **not trained yet**.
+**Approved by the owner on 2026-12-28:** every piece may act in a round; it is taught by repair; the marks were left to me. **Added by him:** it must not be a pure graph crawler; it should be Turing complete through USVS. It replaces `MODEL_DEFINITION.md` of 2026-12-26. Built on the same day (`src/naomi/rethink.py`, `scripts/repair.py`, `scripts/train_rethink.py`). First run on the same day: no mark reached (`RESEARCH_NOTES.md`).
 
 ## In one sentence
 
@@ -22,7 +22,7 @@ Taking something in and answering are not two modes. One turn can do both, eithe
 
 ## What exists
 
-All of it is trees in USVS and all of it can be read. **Nothing else is carried from round to round: no hidden numbers.**
+All of it is trees in USVS and all of it can be read. **Nothing else is carried from round to round: no hidden numbers.** (The note below was added with the owner's yes on 2026-12-29.)
 
 1. **Memory.** What is heard goes into temporary memory by itself. The other layers are short-term, long-term, facts, words and learned rules. Every entry has its source, its time, how sure it is, and what it rests on.
 2. **The workspace.** The draft of the reply, and thoughts. Both are made of the same kind of piece. Thoughts are kept apart and are not said.
@@ -31,6 +31,7 @@ All of it is trees in USVS and all of it can be read. **Nothing else is carried 
    - what it hangs on
    - **a spot where it is looking**: in memory, in the draft, or in a thought; and where it has looked
    - how sure it is, and what it rests on
+   - **a note of what it is after** (2026-12-29): a point in USVS, only ever a mixture of what the piece has seen, so it can be read and traced. A new piece begins with the note of the one that made it
 
 That last part is new. Each piece looks for its own answer. So there is no fixed number of "hands", and several pieces can be worked on at once.
 
