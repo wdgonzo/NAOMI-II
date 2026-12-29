@@ -225,8 +225,9 @@ def act(g: Ground, b, i, deed, to, made, end=None, note=None) -> Ground:
     # the pieces themselves
     g.note[b, i] = note.to(g.note.dtype)
     k = is_(LOOK)
-    g.at[b[k], i[k]] = to[k]
-    g.been[b[k], i[k], to[k]] = True
+    goal = torch.where(gone[b[k], to[k]], i[k], to[k])          # it may go in the very round in which somebody turns to it
+    g.at[b[k], i[k]] = goal
+    g.been[b[k], i[k], goal] = True
     k = is_(WRITE)
     g.point[b[k], i[k]] = made[k].to(g.point.dtype)
     g.heard[b[k], i[k]] = made[k].to(g.point.dtype)
@@ -253,7 +254,7 @@ def act(g: Ground, b, i, deed, to, made, end=None, note=None) -> Ground:
         keeps = (d == KEEP) | (d == CORRECT)
         g.layer[bb, new] = torch.where(keeps, KEPT, torch.where(d == APART, THOUGHT, was.layer[bb, one]))
         g.turn[bb, new], g.by[bb, new] = now[bb], -1
-        g.at[bb, new] = torch.where(keeps, -1, torch.where(cp, copy_of, was.at[bb, one]))
+        g.at[bb, new] = torch.where(keeps, -1, torch.where(cp, torch.where(gone[bb, copy_of.clamp(min=0)], new, copy_of), g.at[bb, one]))
         # as what, and on what
         width = was.up.shape[1]
         where = torch.full((len(b) * width,), -1, dtype=torch.long, device=b.device)        # the new place of what is copied

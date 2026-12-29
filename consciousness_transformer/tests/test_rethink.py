@@ -267,3 +267,15 @@ def test_it_only_looks_where_a_link_leads():
     h.who[0, :6] = -1
     h.up[0, :6] = -1
     assert linked(h)[0, 0, 1] > linked(h)[0, 4, 5] > 0
+
+
+def test_nobody_looks_at_what_goes_in_the_same_round():
+    s = space()
+    g = one(one(begin(talk(), s), 6, ADD, OBJ), 6, ADD, OBJ)
+    a, b = [x for x in torch.nonzero(g.piece[0])[:, 0].tolist() if x != 6]
+    for deed, to in ((LOOK, b), (TAKE, -1)):                    # one turns to the other, or copies it, while that one goes
+        h = one(g, a, LOOK, b) if deed == TAKE else g
+        h = act(h, torch.tensor([0, 0]), torch.tensor([a, b]), torch.tensor([deed, DROP]), torch.tensor([to, -1]), torch.zeros(2, K))
+        at = h.at[0][h.piece[0]]
+        assert int(h.piece.sum()) == 2 and (h.layer[0, at] >= 0).all()
+        assert not (h.been[0].any(0) & (h.layer[0] < 0)).any()
