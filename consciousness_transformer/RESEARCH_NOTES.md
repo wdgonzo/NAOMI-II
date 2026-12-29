@@ -6586,3 +6586,23 @@ The owner: "it should definitely be follow link not just blind? otherwise it's n
 - **An exam for looking alone** (`finds`): led by what is right through talks that are new to it, does it know where to look next? It is run at every exam from now on. The mind of the third run had .62 on practised talks, where it could jump.
 
 **Mark, set before the run:** the right place in .90 of the looks in talks with new words after about 20 minutes. If not, links alone are not enough, and the next thing is the owner's eyes that build a tree (`MODEL_DEFINITION_V2.md`).
+
+### Mind: the fourth run: links alone are not enough for talks (2026-12-29, afternoon)
+
+One T4, 0.85 compute units, stopped at 24 minutes by the rule set before. `runs/rethink_2026-12-29c/` (fits the code of "nobody turns to a piece that goes in the same round"). The fixed test was not run.
+
+| minutes | right place, talks, new words | new wording | puzzles 1-3 | puzzles 4-6 |
+|---|---|---|---|---|
+| 8 | .53 | .51 | .89 | .91 |
+| 16 | .59 | .56 | .91 | .93 |
+| 24 | **.65** | .62 | .93 | .94 |
+| mark | **.90** | | | |
+
+It was still rising. By itself at 24 minutes: new words both 0, new wording .01, puzzles .34 / .26, which is less than the third run had at that time (.46 / .46). So following links has not made the replies better so far. (.62 for the third run was on practised talks and with jumps: not the same measure.)
+
+**Which looks go wrong** (saved mind of 16 and 24 minutes, 168 to 280 talks new to it). All links alike (.45 to .76), with 2 or 3 ways to go no better than with 8. Of the misses .37 went to a place that another piece of the reply needs, .14 lay on the way of one, .10 were another place of the same word, .39 had nothing to do with the reply. So more than half of the misses are about *who* needs it and not about *whether* it is needed: a blank piece knows only its part to play ("something is said of this"), not what it is for. In puzzles the question itself says what is missing.
+
+**What a reply rests on** (6,000 practised talks). On one statement in .77, on two in .16, on none but the question in .07; there are 3 statements to choose from on average. Words of the reply: .39 from the question, .31 from a statement, .30 the mind's own. Puzzles: on one in .90, of 13.5.
+So the thing to be found is a whole statement and not a place for each word. That is what the owner's eyes would do.
+
+**Mended on the way:** a piece that turned to another in the very round in which that one went looked at nothing afterwards. It was there from the beginning and did harm only now.

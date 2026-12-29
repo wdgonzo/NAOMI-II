@@ -319,3 +319,6 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 
 ## `rethink_2026-12-29b/`: third run of the rethinker (stopped at 32 minutes, no mark reached)
 `best.pt` fits the code of 270ccdb. `where.py` where it looks and where it should, `paths.py` whether links lead there, `notes.py` with and without notes.
+
+## `rethink_2026-12-29c/`: fourth run of the rethinker, along links only (stopped at 24 minutes, its mark not reached)
+`misses.py`, `toward.py` which looks go wrong; `statements.py` on how many statements a reply rests; `lost.py` whether a piece ever looks at nothing.
