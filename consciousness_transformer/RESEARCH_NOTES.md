@@ -6573,3 +6573,16 @@ The routes in talks were written down by a maker that chose among all of memory.
 **Could they follow links?** (384 talks, 863 such jumps.) .97 are joined by links (up, down, the same word or person elsewhere), .88 within four steps. But much lies as near: within two steps .45 of the memory. So a way exists, and at each step there is still something to choose.
 
 **Not decided:** how a piece finds its place in talks. That is a matter of the design and the owner's to say.
+
+### Mind: it follows links, and only links. Built, not trained (2026-12-29, afternoon)
+
+The owner: "it should definitely be follow link not just blind? otherwise it's not really traversing anything."
+
+`naomi.rethink.linked` says what a link is, for the mind and for its teacher alike: up and down a tree, the same word or person elsewhere, what was said just before or after, and back to the question. All else is shut off. A link by a word that stands everywhere counts as longer than one by a rare word. Where the ways written down in the pack jump, the teacher fills in the shortest way along links, and from any other place it leads there along links too.
+
+- **It still arrives:** talks 256 of 256 whichever right deed is taken (best, any, least), in 7.5 to 8.7 rounds on average (before 7.0 to 7.5); puzzles 256 of 256 by the best (the others were not finished).
+- **Fewer ways to go:** on average 5 places from where it stands in talks and 9 in puzzles, before all of memory. A mind that knows nothing hits the right one in .23 of the looks in talks and in .02 to .03 in puzzles.
+- Every reply in 4,000 talks and 4,000 puzzles could be reached.
+- **An exam for looking alone** (`finds`): led by what is right through talks that are new to it, does it know where to look next? It is run at every exam from now on. The mind of the third run had .62 on practised talks, where it could jump.
+
+**Mark, set before the run:** the right place in .90 of the looks in talks with new words after about 20 minutes. If not, links alone are not enough, and the next thing is the owner's eyes that build a tree (`MODEL_DEFINITION_V2.md`).

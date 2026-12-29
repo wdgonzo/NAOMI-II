@@ -22,7 +22,7 @@ import torch.nn.functional as F
 import repair
 from naomi.maker import NOBODY, Meanings, tree
 from naomi.mind import RELATIONS
-from naomi.rethink import ADD, BLANK, DRAFT, DROP, FIRST, FULL, LOOK, NAME, NOTHING, OPEN, TAKE, WRITE, Ground, Rethinker, act, back, begin, draft, looks, outgrown, wider, without
+from naomi.rethink import ADD, BLANK, DRAFT, DROP, FIRST, FULL, LOOK, NAME, NOTHING, OPEN, TAKE, WRITE, Ground, Rethinker, act, back, begin, draft, linked, looks, outgrown, wider, without
 from naomi.thinker import ASKED
 from train_maker import Course, goal_of, heard, written
 from train_thinker import ROOT
@@ -38,10 +38,19 @@ class Lessons(Course):
         s = self.space
         word, _far, self.lies = s.near(s.at)                    # what the decoder calls each point, and where that word lies
         self.word, name = word, word.cpu().numpy()
-        self.goals = repair.goals(pack["train"], name)
+        self.goals = self.goals_of(pack["train"], self.train)
         self.order = self.order[torch.from_numpy(self.goals["fine"]).to(dev)[self.order]]
         words, first = np.unique(name, return_index=True)
         self.words, self.first = torch.from_numpy(words).to(dev), torch.from_numpy(first).to(dev)
+
+    @torch.no_grad()
+    def goals_of(self, d, on_dev) -> dict:
+        """The right replies to the talks ``d`` (``on_dev``: the same on the device), and the ways to them, along links as the mind has to go"""
+        g, (T, N) = repair.goals({k: np.asarray(v) for k, v in d.items()}, self.word.cpu().numpy()), d["row"].shape
+        for lo in range(0, T, 256):
+            far = linked(begin(heard(on_dev, torch.arange(lo, min(lo + 256, T), device=self.word.device)), self.space, 1))
+            repair.along(g, far[:, :N, :N].cpu().numpy(), lo)
+        return g
 
     def exchanged(self, dev):
         """As in ``Course``; where it is not known which words fill the sentences: every meaning that the practice says, exchanged with another in the same form."""
@@ -78,7 +87,7 @@ def called(g: Ground, c: Lessons, row) -> torch.Tensor:
 def lesson(g, c, goal, row, ch):
     """What is right to do, for every piece of ``ch``"""
     n = (lambda x: x.cpu().numpy())
-    got = repair.teach(n(ch[0]), n(ch[1]), n(called(g, c, row)), goal, n(g.up), n(g.rel), n(g.layer), n(g.at), n(g.how))
+    got = repair.teach(n(ch[0]), n(ch[1]), n(called(g, c, row)), goal, n(g.up), n(g.rel), n(g.layer), n(g.at), n(g.how), n(linked(g)))
     return [torch.from_numpy(x).to(g.up.device) for x in got]
 
 
@@ -175,6 +184,30 @@ def score(net, d, talks, s, size=128, limit=60, most=0, right=None, notes=True):
             **{k: round(float(np.mean(v)), 1) for k, v in sorted(long_.items())}, **({k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())} if len(by) > 1 else {})}, r, t
 
 
+@torch.no_grad()
+def finds(net, c, d, most, limit=60) -> dict:
+    """Does it know where to look? It is led through the talks ``d``, new to it, by what is right, and asked at every place that it has to go on from: {share right, how many ways there are from there, how many places it was asked at}"""
+    net.eval()
+    d = {k: v[:most] for k, v in d.items()}
+    goals, got = c.goals_of({k: v.cpu().numpy() for k, v in d.items()}, d), []
+    ids = torch.from_numpy(np.nonzero(goals["fine"])[0]).to(c.word.device)
+    for ids in ids.split(64):
+        b, goal = heard(d, ids), {k: v[ids.cpu().numpy()] for k, v in goals.items()}
+        g = begin(b, c.space)
+        for _ in range(limit):
+            if g.ended.all():
+                break
+            ch = net.look(g, c.space)
+            good, look, news, point, known, ready = lesson(g, c, goal, b.row, (ch.b, ch.i))
+            k = known & good[:, LOOK]
+            got.append(torch.stack([(ch.look.argmax(1) == look)[k].float(), (ch.look > -1e3).sum(1)[k].float()], 1))
+            deed, to = taught_deed(good, look, news, 0.0)
+            g = act(g, ch.b, ch.i, deed, to, c.point(point), ready, ch.note)
+    net.train()
+    got = torch.cat(got)
+    return {"right place": round(float(got[:, 0].mean()), 3), "ways to go": round(float(got[:, 1].mean()), 1), "asked": len(got)}
+
+
 def b_memory(b, s):
     """As much of naomi.maker's memory as is needed to run the way that is shown"""
     from naomi.maker import Memory, hangs_below
@@ -193,7 +226,7 @@ def load(path) -> Rethinker:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack", required=True), ap.add_argument("--out", default="runs/rethink"), ap.add_argument("--begin", default="", help="a mind to go on from"), ap.add_argument("--minutes", type=float, default=60), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
-    ap.add_argument("--width", type=int, default=160), ap.add_argument("--batch", type=int, default=64), ap.add_argument("--rounds", type=int, default=24, help="so many rounds are practised on the same talks at most"), ap.add_argument("--span", type=int, default=3, help="rounds that are learned from together: what is noted in one shows its worth in the next"), ap.add_argument("--groups", type=int, default=16, help="so many batches of talks are under way, and it goes from one to the next"), ap.add_argument("--few", type=int, default=0, help="only so many talks, to try it out")
+    ap.add_argument("--width", type=int, default=160), ap.add_argument("--batch", type=int, default=64), ap.add_argument("--rounds", type=int, default=40, help="so many rounds are practised on the same talks at most"), ap.add_argument("--span", type=int, default=3, help="rounds that are learned from together: what is noted in one shows its worth in the next"), ap.add_argument("--groups", type=int, default=16, help="so many batches of talks are under way, and it goes from one to the next"), ap.add_argument("--few", type=int, default=0, help="only so many talks, to try it out")
     ap.add_argument("--share", type=float, default=0.35, help="how much of the practice is puzzles"), ap.add_argument("--damaged", type=float, default=0.5, help="how often it begins from a damaged reply, not from an empty page"), ap.add_argument("--blur", type=float, default=0.5), ap.add_argument("--points", type=float, default=0.5), ap.add_argument("--judge", type=float, default=0.5)
     ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--every", type=float, default=8.0), ap.add_argument("--exam", type=int, default=280), ap.add_argument("--patience", type=int, default=5, help="so many exams without a better one, and it stops"), ap.add_argument("--limit", type=int, default=60), ap.add_argument("--seed", type=int, default=0), ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args()
@@ -219,6 +252,7 @@ def main():
         for p, q in zip(live, calm):
             was = p.clone()
             p.copy_(q), q.copy_(was)
+    places = (lambda most: {f"looks, {k}": finds(net, c, d, most) for c in courses for k, (d, _t) in c.tests.items() if "nobody" not in k})
     exam = (lambda most: {k: score(net, d, talks, c.space, limit=a.limit, most=most)[0] for c in courses for k, (d, talks) in c.tests.items()})
     t0, last, n, since, tot, best = time.time(), time.time(), 0, 0, defaultdict(float), -1.0
     worse, chance, done = 0, torch.Generator().manual_seed(a.seed), 0.0
@@ -286,6 +320,7 @@ def main():
             swap()
             before = time.time()
             got = exam(a.exam)
+            got.update(places(a.exam))
             t0 += time.time() - before
             mem = f"{torch.cuda.max_memory_allocated() / 1e9:.1f} GB " if dev != "cpu" else ""
             print(f"update {n} {(time.time() - t0) / 60:.1f} min {mem}" + " ".join(f"{k} {float(v) / max(1, since):.3f}" for k, v in tot.items()) + " " + json.dumps(got), flush=True)

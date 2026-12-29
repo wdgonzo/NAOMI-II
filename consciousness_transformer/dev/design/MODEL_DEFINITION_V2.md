@@ -46,7 +46,7 @@ That last part is new. Each piece looks for its own answer. So there is no fixed
 | | |
 |---|---|
 | **Go** | one link: up, down, to the same person or thing elsewhere, earlier or later |
-| **Jump** | make a point and go to what fits it best, in the conversation or in storage. This is also how it looks things up |
+| ~~Jump~~ | taken out by the owner on 2026-12-29: a jump to a place that nothing leads to is no traversing. **It only follows links:** up and down a tree, the same word or person elsewhere, what was said just before or after, and back to the question. Which one is learned, by meaning |
 | **Write** | fill or change its meaning: take what it stands at, add, turn round, or a free point |
 | **Grow or cut** | add a piece below itself, or remove itself |
 | **Open** | "this may be wrong", and look again |
@@ -64,7 +64,7 @@ There is no limit on rounds. Time running out is no answer.
 
 Following links finds things. Thinking also has to *work things out*. Two things make that possible:
 
-- **It reckons with meanings.** Compare, add up all that hangs below, search with a point it made up, and write a new point number by number.
+- **It reckons with meanings.** Compare, add up all that hangs below, choose among links by meaning, and write a new point number by number.
 - **Thoughts are working space.** A piece can add a thought, read it later, write over it and add more without end. What it has to do next can itself be written there as a meaning.
 
 Together that is a machine with a tape: the thoughts are the tape, meanings are the symbols, and the state is a meaning too. **So whatever any computer can work out, some set of decisions on this workspace can.** That is what Turing complete means.
@@ -193,6 +193,15 @@ Every new version is measured on the same tests as the last.
 - **It is slow:** many rounds.
 - **Keeping is hard to learn from nothing.** The published work began with large pretrained models.
 - **Practice is not life.** Trial 8 has .91 on practice and 42 of 100 on the fixed test. This design does not solve that by itself.
+
+## If following links alone is not enough: eyes that build a tree (the owner's idea, 2026-12-29)
+
+A piece sets not one eye but several, each with a part to play: one on who does it, one on what is done, one on what it is done to, and more when the mind wants a fuller sentence. What the eyes stand on makes a small tree by itself: a thought. That tree is then held against what is known, and gets a **truthiness** before anything is built on it. So a look yields a statement that can be right or wrong, and not only a place.
+
+- It fits what is there: a thought is a tree beside the draft (`APART`), each of its pieces already has a spot and a part to play, and the spots move along links.
+- Not there yet: that they are set together, and the truthiness. For that the opposites have to be stored as links, and it has to be said how strong evidence and authority count (the trust dial).
+- It is no step towards a transformer: a few eyes on links, not everything looking at everything.
+- **When:** after links alone have been tried.
 
 ## Not answered yet
 

@@ -179,12 +179,67 @@ def _told(row, who, up, turn, source, say, somebody, gsay, gfree, gway, glen):
     return out
 
 
-def goals(d: dict, say: np.ndarray, most: int = 24, longest: int = 40) -> dict:
+def goals(d: dict, say: np.ndarray, most: int = 24, longest: int = 64) -> dict:
     """``d``: the talks as numbers; ``say`` [P]: the decoder's word for each point -> the right reply of each and the way to every piece of it, and which talks it could be made out for (``fine``)"""
     a = {k: v.astype(np.int64) for k, v in d.items()}
     g = dict(zip(("say", "up", "rel", "free", "way", "long", "copies", "fine"), _goals(a["row"], a["who"], a["rel"], a["up"], a["turn"], a["source"], a["deed"], a["to"], say.astype(np.int64), NOBODY, most, longest)))
     g["peeks"] = _told(a["row"], a["who"], a["up"], a["turn"], a["source"], say.astype(np.int64), NOBODY, g["say"], g["free"], g["way"], g["long"])
     return g
+
+
+@njit(cache=True)
+def _next(far, barred, a, z):
+    """The first step from ``a`` on the shortest way to ``z`` along links, not through what is ``barred``; -1 if there is none"""
+    if far[a, z] > 0:
+        return z
+    G, big = len(far), 10 ** 6
+    left, done = np.full(G, big), np.zeros(G, np.bool_)
+    left[z] = 0
+    while True:
+        y = -1
+        for q in range(G):
+            if not done[q] and left[q] < big and (y < 0 or left[q] < left[y]):
+                y = q
+        if y < 0:
+            return -1
+        done[y] = True
+        if y == a:
+            break
+        for q in range(G):
+            if far[q, y] > 0 and not done[q] and (q == a or not barred[q]) and far[q, y] + left[y] < left[q]:
+                left[q] = far[q, y] + left[y]
+    best = -1
+    for q in range(G):
+        if far[a, q] > 0 and not barred[q] and far[a, q] + left[q] == left[a]:
+            best = q                                            # of two as near, what was said later
+    return best
+
+
+@njit(cache=True)
+def _along(way, long_, say, far, fine):
+    """Each way step by step along links: what lay between two places that nothing joins is filled in"""
+    longest, none = way.shape[2], np.zeros(far.shape[1], np.bool_)
+    for t in range(len(way)):
+        for y in range(way.shape[1]):
+            if say[t, y] < 0 or long_[t, y] < 2 or not fine[t]:
+                continue
+            old, n = way[t, y, :long_[t, y]].copy(), 1
+            for z in old[1:]:
+                at = way[t, y, n - 1]
+                while at != z and fine[t]:
+                    at = _next(far[t], none, at, z)
+                    if at < 0 or n >= longest:
+                        fine[t] = False
+                    else:
+                        way[t, y, n] = at
+                        n += 1
+            long_[t, y] = n
+
+
+def along(g: dict, far, lo: int):
+    """``g``: the goals; ``far`` [T, N, N]: how far each two of what was heard are apart (naomi.rethink.linked), for the talks from ``lo`` on"""
+    k = slice(lo, lo + len(far))
+    _along(g["way"][k], g["long"][k], g["say"][k], far, g["fine"][k])
 
 
 @njit(cache=True)
@@ -206,7 +261,7 @@ def _rest(t, y, say, layer, at, of, back, gsay, gup, gfree, gway, glen):
 
 
 @njit(cache=True)
-def _teach(b, i, say, up, rel, layer, at, how, gsay, gup, grel, gfree, gway, glen, gcopies, gpeeks):
+def _teach(b, i, say, up, rel, layer, at, how, far, gsay, gup, grel, gfree, gway, glen, gcopies, gpeeks):
     """See ``teach``"""
     n, (B, G), D = len(b), say.shape, gsay.shape[1]
     good, look, news, point, known = np.zeros((n, DEEDS), np.bool_), np.full(n, -1, np.int64), np.zeros((n, 32), np.bool_), np.full(n, -1, np.int64), np.ones(n, np.bool_)
@@ -320,14 +375,17 @@ def _teach(b, i, say, up, rel, layer, at, how, gsay, gup, grel, gfree, gway, gle
                                 stack.append((hit, q))
                 if whole and hung:
                     good[m, TAKE] = True
-        elif gpeeks[t, y]:                                      # practice goes on from there, but that it should have looked there is not taught
-            known[m], good[m, LOOK], look[m] = False, True, way[k + 1]
         else:
-            good[m, LOOK], look[m] = True, way[k + 1]           # not to be blank first: the top would then take the question over again, and so on without end, each step of it right
+            step = _next(far[t], layer[t] == DRAFT, spot, way[k + 1])
+            if step < 0:
+                known[m], good[m, NOTHING] = False, True
+                continue
+            known[m] = not gpeeks[t, y]                         # practice goes there, but that it should have looked there is not taught
+            good[m, LOOK], look[m] = True, step          # not to be blank first: the top would then take the question over again, and so on without end, each step of it right
     return good, look, news, point, known, ready
 
 
-def teach(b, i, say, g: dict, up, rel, layer, at, how):
+def teach(b, i, say, g: dict, up, rel, layer, at, how, far):
     """For every piece (``b``: of which talk, ``i``: which node): ``good`` [n, DEEDS] all that brings it closer; ``look``: where to, if it looks on; ``news`` [n, relations]: as what a new piece is missing below it (as TOP: beside it); ``point``: the word it should write;
-    ``known``: whether it may be learned from. And [B] ``ready``: the draft is right. ``say`` [B, G]: what each node is called by the decoder, HOLE for a blank piece."""
-    return _teach(*(np.ascontiguousarray(x).astype(np.int64) for x in (b, i, say, up, rel, layer, at, how)), *(g[k].astype(np.int64) for k in ("say", "up", "rel")), g["free"], g["way"].astype(np.int64), g["long"].astype(np.int64), g["copies"], g["peeks"])
+    ``known``: whether it may be learned from. And [B] ``ready``: the draft is right. ``say`` [B, G]: what each node is called by the decoder, HOLE for a blank piece; ``far`` [B, G, G]: naomi.rethink.linked."""
+    return _teach(*(np.ascontiguousarray(x).astype(np.int64) for x in (b, i, say, up, rel, layer, at, how, far)), *(g[k].astype(np.int64) for k in ("say", "up", "rel")), g["free"], g["way"].astype(np.int64), g["long"].astype(np.int64), g["copies"], g["peeks"])

@@ -3,7 +3,7 @@ import torch
 
 from naomi.maker import Meanings
 from naomi.mind import REL_ID
-from naomi.rethink import ADD, ALL, APART, BLANK, CORRECT, DRAFT, DROP, FULL, KEEP, KEPT, LOOK, NAME, NOTHING, OPEN, SPOT_UNDER, TAKE, THOUGHT, TOP, UNDER, WRITE, Rethinker, act, back, begin, draft, looks, may, outgrown, sight, without
+from naomi.rethink import ADD, ALL, APART, BLANK, CORRECT, DRAFT, DROP, FULL, KEEP, KEPT, LOOK, NAME, NOTHING, OPEN, SPOT_UNDER, TAKE, THOUGHT, TOP, UNDER, WRITE, Rethinker, act, back, begin, draft, linked, looks, may, outgrown, sight, without
 from naomi.thinker import ASKED, TOLD, Batch
 
 SUB, OBJ = REL_ID["SUBJECT"], REL_ID["OBJECT"]
@@ -245,3 +245,25 @@ def test_who_goes_in_circles_tries_something_else():
     first = {int(net.choose(c)[0]) for _ in range(20)}
     again = {int(net.choose(c, None, torch.tensor([True]))[0]) for _ in range(40)}
     assert first == {LOOK} and again == {LOOK, ADD}
+
+
+def test_it_only_looks_where_a_link_leads():
+    s = space()
+    g = begin(talk(), s)
+    far = linked(g)[0]
+    real, up = g.layer[0] >= 0, g.up[0]
+    assert not far[~real].any() and not far[:, ~real].any() and not far.diagonal().any()
+    for x in torch.nonzero(real)[:, 0].tolist():
+        if up[x] >= 0:
+            assert far[x, up[x]] == far[up[x], x] == 2              # up and down
+    c = Rethinker(K, 4, 16, 2).look(g, s)
+    can = c.look[0] > -1e3
+    assert torch.equal(can, far[g.at[0, 6]] > 0) and can.any() and not can.all()
+    # a word that stands everywhere leads less than a rare one
+    b = Batch(**{f: getattr(talk(), f) for f in Batch.__dataclass_fields__})
+    h = begin(b, s)
+    h.heard[0, [0, 1, 2, 3]] = h.heard[0, 0].clone()
+    h.heard[0, [4, 5]] = torch.ones(K)
+    h.who[0, :6] = -1
+    h.up[0, :6] = -1
+    assert linked(h)[0, 0, 1] > linked(h)[0, 4, 5] > 0

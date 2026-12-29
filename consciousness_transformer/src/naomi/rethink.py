@@ -6,7 +6,9 @@ a point in USVS that says what it is after. It is only ever a mixture of what th
 
 **A round.** Every piece sees itself, what it hangs on, what hangs on it and beside it, its spot, and what that hangs on and has hanging on it (``sight``). It does one thing (``act``), all pieces at the same time. Then the whole draft is judged: go on, or end the turn.
 
-**Not only going along links.** Meanings are reckoned with: compared, summed over all that hangs below, searched for by a point that the piece makes up, and written new, number by number. As pieces can be added without end, read again, and
+**It looks along links** (``linked``), never at a place that nothing leads to: up and down a tree, to the same word or person elsewhere, to what was said just before or after, and back to the question. Which link to follow is learned, by meaning.
+
+**Not only going along links.** Meanings are reckoned with: compared, summed over all that hangs below, and written new, number by number. As pieces can be added without end, read again, and
 written over by what stands beside them, the workspace is a tape, and what is written on it says what to do next: any machine that can be written down can be run on it (tests/test_rethink.py runs one, by nothing but ``sight`` and ``act``).
 
 No dimension is named in this file, and nothing here says what one means."""
@@ -120,6 +122,27 @@ def below(g: Ground) -> torch.Tensor:
     """[B, G, G] whether the second is the first or hangs somewhere below it"""
     real = g.layer >= 0
     return hangs_below(g.up) & real[:, :, None] & real[:, None]
+
+
+def linked(g: Ground, same=None) -> torch.Tensor:
+    """[B, G, G] how far it is from the first to the second along one link, 0 where there is none. A link by a word that stands everywhere leads less than one by a rare word, and is longer. ``same``: which two are the same somebody or thing, if that is known already"""
+    real, G = g.layer >= 0, g.up.shape[1]
+    all_ = torch.arange(G, device=g.up.device)
+    if same is None:
+        u = F.normalize(g.heard.float(), dim=-1, eps=1e-4)
+        same = (g.who[:, :, None] == g.who[:, None]) & (g.who >= 0)[:, :, None] | (u @ u.transpose(1, 2) > 0.999)
+    pair = real[:, :, None] & real[:, None] & (all_[:, None] != all_)
+    same = same & pair
+    top = real & ~g.piece & (g.up < 0)
+    when = torch.where(top, g.turn, 10 ** 6)
+    later = torch.where(when[:, None] > when[:, :, None], when[:, None], 10 ** 6).amin(2)      # [B, G] when the next was said
+    after = (top[:, :, None] & top[:, None]) & (when[:, None] == later[:, :, None])
+    home = torch.zeros_like(real).scatter(1, (top & (g.layer == ASKED)).float().argmax(1, keepdim=True), True) & (g.layer == ASKED) & top
+    over = g.up[:, :, None] == all_
+    out = torch.where(home[:, None], 6, 0).expand(-1, G, -1)
+    out = torch.where(after | after.transpose(1, 2), 6, out)
+    out = torch.where(same, 1 + (2 * torch.log2(1.0 + same.sum(2, keepdim=True))).round().long(), out)
+    return torch.where(over | over.transpose(1, 2), 2, out) * pair
 
 
 def sight(g: Ground, b, i) -> torch.Tensor:
@@ -283,7 +306,7 @@ class Rethinker(nn.Module):
         self.out = nn.LayerNorm(W)
         self.deed, self.new = nn.Linear(W, DEEDS), nn.Linear(W, len(RELATIONS) + 1)
         self.want, self.node, self.seek, self.sharp = nn.Linear(W, W), nn.Linear(W, W), nn.Linear(W, dims), nn.Parameter(torch.zeros(()))
-        self.led = two(4 * FITS + 10 + W, 1)
+        self.led = two(4 * FITS + 12 + W, 1)
         self.keep, self.lean, self.own, self.open = nn.Linear(W, dims), nn.Linear(W, dims), two(W, dims), nn.Linear(W, 6)
         for x in (self.keep, self.lean):
             nn.init.normal_(x.weight, std=0.01), nn.init.zeros_(x.bias)
@@ -336,7 +359,7 @@ class Rethinker(nn.Module):
             h = h + (a @ v).reshape(n, h.shape[-1])
             h = h + mix(calm2(h))
         h = self.out(h)
-        # where to look next: anything may be found, but all that comes back is a place
+        # where to look next: along one of the links from where it stands
         u = F.normalize(g.heard.float(), dim=-1, eps=1e-4)
         sought = F.normalize(self.seek(h) + g.heard[b, i].float(), dim=-1, eps=1e-4)
         near = (torch.zeros_like(u).index_put((b, i), sought.to(u.dtype)) @ u.transpose(1, 2))[b, i]          # talk by talk: all points once for every piece would fill the machine
@@ -346,12 +369,13 @@ class Rethinker(nn.Module):
         all_ = torch.arange(G, device=b.device)[None]
         mine = g.turn[b, spot.clamp(min=0)][:, None]
         links = torch.stack([(g.up[b] == spot[:, None]), all_ == g.up[b, spot.clamp(min=0)][:, None], elsewhere[b, spot.clamp(min=0)], g.been[b, i], g.turn[b] > mine, g.turn[b] < mine, last[b] > 0, first[b] > 0, g.by[b] >= 0], -1).float()
-        links = torch.cat([links, noted[..., None]], -1)
+        far = linked(g, elsewhere)[b, spot.clamp(min=0)]
+        links = torch.cat([links, noted[..., None], far[..., None] / 8, ((g.layer[b] == ASKED) & (g.up[b] < 0)).float()[..., None]], -1)
         head, their = over.clamp(min=0), g.up[b].clamp(min=0)
         f = [fits[b, i], fits[b, spot.clamp(min=0)], fits[b, head] * (over >= 0)[:, None, None], fits[b, head].gather(1, their[..., None].expand(-1, -1, FITS)) * ((over >= 0)[:, None] & (g.up[b] >= 0))[..., None]]
         view = self.node(e)[b]
         score = (self.want(h)[:, None] * view).sum(-1) / h.shape[-1] ** 0.5 + near * self.sharp.exp() + self.led(torch.cat([*f, links, self.want(h)[:, None] * view], -1))[..., 0]
-        score = score.masked_fill(~real[b] | (all_ == spot[:, None]), -1e4).log_softmax(-1)
+        score = score.masked_fill(far == 0, -1e4).log_softmax(-1)
         # a point of its own: number by number, some of what the piece says, some of what it looks at, and what it adds
         gate, K = self.open(h).sigmoid()[..., None], self.basic
         gate = torch.cat([gate[:, :3].expand(-1, -1, K), gate[:, 3:].expand(-1, -1, g.point.shape[-1] - K)], -1)

@@ -11,7 +11,7 @@ import train_rethink as T  # noqa: E402
 from naomi.builder import DONE, JUMP, SAY, TAKE, UP, WORK  # noqa: E402
 from naomi.maker import ADD, DROP, NAME, WRITE, tree  # noqa: E402
 from naomi.mind import REL_ID  # noqa: E402
-from naomi.rethink import ADD as ADD_, DEEDS, LOOK, NAME as SAY_WHO, Rethinker, WRITE as SAY_THIS, act, begin, draft  # noqa: E402
+from naomi.rethink import ADD as ADD_, DEEDS, LOOK, NAME as SAY_WHO, Rethinker, WRITE as SAY_THIS, act, begin, draft, linked  # noqa: E402
 from naomi.thinker import ASKED, TOLD  # noqa: E402
 
 TOP, SUB, OBJ, MOD = (REL_ID[x] for x in ("ROOT", "SUBJECT", "OBJECT", "MODIFICATION"))
@@ -50,6 +50,8 @@ def led(g, c, b, goal, rounds=60, first=None):
         writes = good[:, SAY_THIS] | good[:, SAY_WHO]
         for x, y in zip(t[writes].tolist(), i[writes].tolist()):         # only with what it rests on before its eyes
             assert int(g.at[x, y]) in ways[x]
+        far = linked(g)[t, g.at[t, i]]
+        assert (far.gather(1, look.clamp(min=0)[:, None])[:, 0] > 0)[good[:, LOOK]].all()       # it is only ever sent along a link
         deed, to = T.taught_deed(good, look, news, 0.0)
         if first is not None:                                   # of all that is right, what comes first in this order
             deed = (good * (1 + first)).argmax(1)
