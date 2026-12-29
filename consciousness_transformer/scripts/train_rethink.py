@@ -262,6 +262,9 @@ def main():
                 mine = alone[ch.b]
                 deed, to, made = torch.where(mine, own, deed), torch.where(mine, own_to, to), torch.where(mine[:, None], ch.made, made)
             g = act(g, ch.b, ch.i, deed, to, made, ready, ch.note)          # only through the notes does one round learn from the next
+            full = int((g.layer >= 0).sum(1).max())
+            if full > 400:                                      # it only grows: practice begins anew, nothing is forbidden
+                break
         if parts:
             opt.zero_grad(set_to_none=True)
             (total / parts).backward()
@@ -273,7 +276,7 @@ def main():
             n += 1
         g = replace(g, note=g.note.detach())
         full = int((g.layer >= 0).sum(1).max())
-        tot["overgrown"] += full > 400                          # it only grows: practice begins anew, nothing is forbidden
+        tot["overgrown"] += full > 400
         under_way[turn] = None if full > 400 or rounds >= a.rounds or g.ended.float().mean() > 0.9 else [c, b, goal, g, alone, rounds]
         if done >= 1 or (time.time() - last) / 60 >= a.every:
             swap()

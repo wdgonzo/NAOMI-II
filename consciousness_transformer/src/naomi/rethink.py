@@ -341,18 +341,22 @@ class Rethinker(nn.Module):
         return deed, to, (p > 0.5) if draw is None else torch.rand(p.shape, generator=draw, device=p.device) < p
 
     @torch.no_grad()
-    def go(self, g: Ground, s: Meanings, limit: int, taught=FIRST, draw=None, keep: bool = False, notes: bool = True):
-        """By itself until the turn is over. ``limit`` is for whoever runs it: who is not done then has not answered. ``notes``: whether it may keep any, to see what they are worth. -> (how things stand, rounds [B], [(before, choice, deed, to, end)])"""
-        rounds, story = torch.zeros_like(g.ended, dtype=torch.long), []
+    def go(self, g: Ground, s: Meanings, limit: int, taught=FIRST, draw=None, keep: bool = False, notes: bool = True, room: int = 500):
+        """By itself until the turn is over. ``limit`` is for whoever runs it: who is not done then has not answered. ``notes``: whether it may keep any, to see what they are worth. ``room``: whose workspace holds more nodes than the machine has room for has not answered either. -> (how things stand, rounds [B], [(before, choice, deed, to, end)])"""
+        rounds, story, lost = torch.zeros_like(g.ended, dtype=torch.long), [], torch.zeros_like(g.ended)
         for _ in range(limit):
-            if g.ended.all():
+            if (g.ended | lost).all():
                 break
             c = self.look(g, s, taught)
             deed, to, end = self.choose(c, draw)
             if keep:
                 story.append((g, c, deed, to, end))
             rounds = rounds + ~g.ended
-            g = act(g, c.b, c.i, deed, to, c.made, end, c.note if notes else None)
+            g = act(g, c.b, c.i, deed, to, c.made, end & ~lost, c.note if notes else None)
+            much = (g.layer >= 0).sum(1) > room
+            if much.any():
+                lost = lost | much
+                g.layer[much[:, None] & g.piece] = -1
         return g, rounds, story
 
 

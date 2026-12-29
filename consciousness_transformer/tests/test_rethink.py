@@ -199,3 +199,13 @@ def test_a_note_is_made_of_what_was_seen_and_says_what_comes_next():
     after.deed[:, LOOK].sum().backward()                        # and what comes of it teaches what to note
     assert net.jot.weight.grad.abs().sum() > 0 and net.hold.weight.grad.abs().sum() > 0
     assert not act(h, torch.tensor([0]), torch.tensor([6]), torch.tensor([DROP]), torch.tensor([-1]), torch.zeros(1, K)).note[0, new].any()
+
+
+def test_who_outgrows_the_machine_has_not_answered():
+    s = space()
+    net = Rethinker(K, 4, 16, 2).eval()
+    with torch.no_grad():
+        net.deed.weight.zero_(), net.deed.bias.zero_(), net.ready[-1].weight.zero_()
+        net.deed.bias[ADD], net.ready[-1].bias[0] = 9.0, -9.0
+    g, _n, _s = net.go(begin(talk(), s), s, 30, room=40)
+    assert not g.ended.any() and g.up.shape[1] < 100 and not g.piece.any()
