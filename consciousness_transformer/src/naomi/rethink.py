@@ -128,7 +128,8 @@ def act(g: Ground, b, i, deed, to, made, end=None) -> Ground:
             lost = low[b[k], i[k]].clone()
             if not itself:
                 lost[torch.arange(int(k.sum()), device=b.device), i[k]] = False
-            gone.view(-1).scatter_reduce_(0, (b[k][:, None] * g.up.shape[1] + torch.arange(g.up.shape[1], device=b.device)).flatten(), lost.flatten(), "amax", include_self=True)
+            t, x = torch.nonzero(lost, as_tuple=True)
+            gone[b[k][t], x] = True
     stays = ~gone[b, i]
     b, i, deed, to, made = b[stays], i[stays], deed[stays], to[stays], made[stays]
     spot = was.at[b, i]
