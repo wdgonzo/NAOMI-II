@@ -9,16 +9,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import repair  # noqa: E402
 import train_rethink as T  # noqa: E402
 from naomi.builder import DONE, JUMP, SAY, TAKE, UP, WORK  # noqa: E402
-from naomi.maker import ADD, NAME, WRITE, tree  # noqa: E402
+from naomi.maker import ADD, DROP, NAME, WRITE, tree  # noqa: E402
 from naomi.mind import REL_ID  # noqa: E402
-from naomi.rethink import NAME as SAY_WHO, Rethinker, WRITE as SAY_THIS, act, begin, draft  # noqa: E402
+from naomi.rethink import ADD as ADD_, DEEDS, LOOK, NAME as SAY_WHO, Rethinker, WRITE as SAY_THIS, act, begin, draft  # noqa: E402
 from naomi.thinker import ASKED, TOLD  # noqa: E402
 
 TOP, SUB, OBJ, MOD = (REL_ID[x] for x in ("ROOT", "SUBJECT", "OBJECT", "MODIFICATION"))
 K, P = 24, 12
 
 
-def lessons():
+def lessons(other_top=False):
     """Told: 1(2 somebody 0, 3). Told: 1(2 somebody 1, 6). Asked: 1(4 who, 6)? -> 1(somebody 1, 6). And: is it 1(somebody 0, 6)? -> 1(somebody 0, 3, 5 'no'), 7."""
     torch.manual_seed(0)
     place = torch.randn(P, K).numpy() * 3
@@ -27,6 +27,8 @@ def lessons():
     who = [[-1, 0, -1, -1, 1, -1, -1, -1, -1], [-1, 0, -1, -1, 1, -1, -1, 0, -1]]
     ways = [[(WORK, 0), (TAKE, -1), (DONE, -1), (WORK, 1), (JUMP, 5), (UP, -1), (JUMP, 4), (NAME, -1), (DONE, -1), (SAY, -1)],
             [(WORK, 0), (TAKE, -1), (DONE, -1), (WORK, 2), (JUMP, 1), (UP, -1), (JUMP, 2), (WRITE, 3), (DONE, -1), (WORK, 0), (JUMP, 0), (ADD, MOD), (WRITE, 5), (DONE, -1), (ADD, TOP), (JUMP, 0), (WRITE, 7), (DONE, -1), (SAY, -1)]]
+    if other_top:                                               # nothing of the second question is left: only the 3 that was told
+        ways[1] = [(WORK, 0), (TAKE, -1), (DONE, -1), (WORK, 1), (DROP, -1), (WORK, 2), (DROP, -1), (WORK, 0), (JUMP, 2), (WRITE, 3), (DONE, -1), (SAY, -1)]
     deed, to = np.full((2, 20), -1), np.full((2, 20), -1)
     for t, w in enumerate(ways):
         for k, (a, b) in enumerate(w):
@@ -37,7 +39,7 @@ def lessons():
     return T.Lessons({"train": d, "tests": {}, "kinds": ["x"], "train kinds": [0, 0], "said": np.arange(1, P), "plain": {"place": place.astype(np.float32), "basic": 4, "kinds": 16, "words": words}}, "cpu")
 
 
-def led(g, c, b, goal, rounds=60):
+def led(g, c, b, goal, rounds=60, first=None):
     ways = [{int(w[n - 1]) for w, n in zip(goal["way"][t], goal["long"][t]) if n} for t in range(2)]
     for _ in range(rounds):
         t, i = torch.nonzero(g.piece & ~g.ended[:, None], as_tuple=True)
@@ -49,6 +51,9 @@ def led(g, c, b, goal, rounds=60):
         for x, y in zip(t[writes].tolist(), i[writes].tolist()):         # only with what it rests on before its eyes
             assert int(g.at[x, y]) in ways[x]
         deed, to = T.taught_deed(good, look, news, 0.0)
+        if first is not None:                                   # of all that is right, what comes first in this order
+            deed = (good * (1 + first)).argmax(1)
+            to = torch.where(deed == LOOK, look, torch.where(deed == ADD_, news.long().argmax(1), -1))
         g = act(g, t, i, deed, to, c.point(point), ready)
     return g
 
@@ -88,3 +93,18 @@ def test_it_can_be_learned_from():
     got = T.losses(ch, *T.lesson(g, c, c.goals, b.row, (ch.b, ch.i)), c, g)
     sum(got).backward()
     assert all(torch.isfinite(x) for x in got) and all(p.grad is None or torch.isfinite(p.grad).all() for p in net.parameters())
+
+
+def test_whatever_is_right_leads_there():
+    """Every deed that is called right has to be: whichever is chosen each time, it must not go round in circles."""
+    for c in (lessons(), lessons(True)):
+        ids = torch.arange(2)
+        b, goal = T.heard(c.train, ids), c.goals
+        want = T.goal_of(T.b_memory(b, c.space), c.space, c.train, ids)
+        for seed in range(12):
+            torch.manual_seed(seed)
+            g = begin(b, c.space)
+            if seed % 2:
+                g = T.damage(T.right_one(b, c, goal), c, torch.full((2,), 0.5))
+            g = led(g, c, b, goal, first=torch.rand(DEEDS) if seed else torch.arange(DEEDS).float())
+            assert ((tree(draft(g), c.space.near) == want).all(1) & g.ended).all()

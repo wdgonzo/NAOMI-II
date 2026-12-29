@@ -323,9 +323,7 @@ def _teach(b, i, say, up, rel, layer, at, how, gsay, gup, grel, gfree, gway, gle
         elif gpeeks[t, y]:                                      # practice goes on from there, but that it should have looked there is not taught
             known[m], good[m, LOOK], look[m] = False, True, way[k + 1]
         else:
-            good[m, LOOK], look[m] = True, way[k + 1]
-            if how[t, x] == 1:
-                good[m, OPEN] = True
+            good[m, LOOK], look[m] = True, way[k + 1]           # not to be blank first: the top would then take the question over again, and so on without end, each step of it right
     return good, look, news, point, known, ready
 
 
