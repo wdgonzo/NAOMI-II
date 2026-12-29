@@ -3,7 +3,7 @@ import torch
 
 from naomi.maker import Meanings
 from naomi.mind import REL_ID
-from naomi.rethink import ADD, ALL, APART, BLANK, CORRECT, DRAFT, DROP, FULL, KEEP, KEPT, LOOK, NAME, NOTHING, OPEN, SPOT_UNDER, TAKE, THOUGHT, TOP, UNDER, WRITE, Rethinker, act, begin, draft, sight
+from naomi.rethink import ADD, ALL, APART, BLANK, CORRECT, DRAFT, DROP, FULL, KEEP, KEPT, LOOK, NAME, NOTHING, OPEN, SPOT_UNDER, TAKE, THOUGHT, TOP, UNDER, WRITE, Rethinker, act, begin, draft, outgrown, sight, without
 from naomi.thinker import ASKED, TOLD, Batch
 
 SUB, OBJ = REL_ID["SUBJECT"], REL_ID["OBJECT"]
@@ -209,3 +209,16 @@ def test_who_outgrows_the_machine_has_not_answered():
         net.deed.bias[ADD], net.ready[-1].bias[0] = 9.0, -9.0
     g, _n, _s = net.go(begin(talk(), s), s, 30, room=40)
     assert not g.ended.any() and g.up.shape[1] < 100 and not g.piece.any()
+
+
+def test_the_largest_go_first():
+    s = space()
+    b = talk()
+    g = begin(Batch(**{f: torch.cat([getattr(b, f)] * 3) for f in Batch.__dataclass_fields__}), s)
+    for _ in range(3):                                          # the second grows
+        t, i = torch.nonzero(g.piece, as_tuple=True)
+        k = t == 1
+        g = act(g, t[k], i[k], torch.full_like(i[k], ADD), torch.full_like(i[k], OBJ), torch.zeros(int(k.sum()), K))
+    assert outgrown(g, 12, 10 ** 6).tolist() == [False, True, False] == outgrown(g, 100, 60).tolist() and not outgrown(g, 100, 10 ** 6).any()
+    h = without(g, outgrown(g, 12, 10 ** 6))
+    assert h.piece.sum(1).tolist() == [1, 0, 1] and h.up.shape[1] == 7 == h.been.shape[2] and torch.equal(h.point[1, :6], g.point[1, :6])

@@ -80,6 +80,27 @@ def wider(g: Ground, more: int) -> Ground:
     return replace(g, point=F.pad(g.point, (0, 0, 0, more)), heard=F.pad(g.heard, (0, 0, 0, more)), note=F.pad(g.note, (0, 0, 0, more)), been=F.pad(g.been, (0, more, 0, more)), **{k: F.pad(getattr(g, k), (0, more), value=0 if k in ZERO else -1) for k in PLAIN})
 
 
+def narrower(g: Ground) -> Ground:
+    """Without the empty places at the end."""
+    used = torch.nonzero((g.layer >= 0).any(0))
+    G = int(used.max()) + 1 if len(used) else 1
+    return replace(g, been=g.been[:, :G, :G], **{k: getattr(g, k)[:, :G] for k in (*POINTS, *PLAIN)})
+
+
+def outgrown(g: Ground, room: int, most: int) -> torch.Tensor:
+    """[B] whose workspace is more than the machine has room for: more than ``room`` nodes, or, where all together hold too many (pieces times places over ``most``), the largest."""
+    size, pieces = (g.layer >= 0).sum(1), (g.piece & ~g.ended[:, None]).sum(1)
+    much = size > room
+    order = (pieces * ~much).argsort()
+    return much.scatter(0, order, much[order] | ((pieces * ~much)[order].cumsum(0) * int(size.max().clamp(max=room)) > most))
+
+
+def without(g: Ground, those) -> Ground:
+    """``those`` [B] have no pieces any more."""
+    g = replace(g, layer=torch.where(those[:, None] & g.piece, -1, g.layer))
+    return narrower(g)
+
+
 def below(g: Ground) -> torch.Tensor:
     """[B, G, G] whether the second is the first or hangs somewhere below it"""
     real = g.layer >= 0
@@ -303,6 +324,7 @@ class Rethinker(nn.Module):
         # where to look next: anything may be found, but all that comes back is a place
         u = F.normalize(g.heard.float(), dim=-1, eps=1e-4)
         sought = F.normalize(self.seek(h) + g.heard[b, i].float(), dim=-1, eps=1e-4)
+        near = (torch.zeros_like(u).index_put((b, i), sought.to(u.dtype)) @ u.transpose(1, 2))[b, i]          # talk by talk: all points once for every piece would fill the machine
         elsewhere = (fits[..., 0] > 0) | (fits[..., 1] > 0.999)                                     # the same somebody or the very same thing
         after = (g.turn[:, None] > g.turn[:, :, None]) & elsewhere
         last, first = (~after.any(2)).float(), (~after.transpose(1, 2).any(2)).float()             # nobody spoke of it later, or before
@@ -313,7 +335,7 @@ class Rethinker(nn.Module):
         head, their = over.clamp(min=0), g.up[b].clamp(min=0)
         f = [fits[b, i], fits[b, spot.clamp(min=0)], fits[b, head] * (over >= 0)[:, None, None], fits[b, head].gather(1, their[..., None].expand(-1, -1, FITS)) * ((over >= 0)[:, None] & (g.up[b] >= 0))[..., None]]
         view = self.node(e)[b]
-        score = (self.want(h)[:, None] * view).sum(-1) / h.shape[-1] ** 0.5 + (u[b] @ sought[..., None])[..., 0] * self.sharp.exp() + self.led(torch.cat([*f, links, self.want(h)[:, None] * view], -1))[..., 0]
+        score = (self.want(h)[:, None] * view).sum(-1) / h.shape[-1] ** 0.5 + near * self.sharp.exp() + self.led(torch.cat([*f, links, self.want(h)[:, None] * view], -1))[..., 0]
         score = score.masked_fill(~real[b] | (all_ == spot[:, None]), -1e4).log_softmax(-1)
         # a point of its own: number by number, some of what the piece says, some of what it looks at, and what it adds
         gate, K = self.open(h).sigmoid()[..., None], self.basic
@@ -322,7 +344,7 @@ class Rethinker(nn.Module):
         # what it notes: some of the old note, and some of what is in sight
         pick = ((self.jot(h)[:, None] * self.what(t)).sum(-1) / h.shape[-1] ** 0.5).masked_fill(~there, -1e4).softmax(-1)
         stays = self.hold(h).sigmoid()
-        note = stays * g.note[b, i].float() + (1 - stays) * (pick[:, None] @ (says[row, j] * there[..., None]))[:, 0]
+        note = stays * g.note[b, i].float() + (1 - stays) * (torch.zeros_like(fits[..., 0]).index_put((row, i[:, None].expand_as(j), j), (pick * there).to(fits.dtype), accumulate=True) @ says)[b, i]
         # the draft as a whole
         mine_ = (g.layer[b, i] == DRAFT).float()[:, None]
         most = torch.full((B, h.shape[-1]), -1e4, device=h.device, dtype=h.dtype).scatter_reduce(0, b[:, None].expand_as(h), torch.where(mine_ > 0, h, torch.full_like(h, -1e4)), "amax")
@@ -341,7 +363,7 @@ class Rethinker(nn.Module):
         return deed, to, (p > 0.5) if draw is None else torch.rand(p.shape, generator=draw, device=p.device) < p
 
     @torch.no_grad()
-    def go(self, g: Ground, s: Meanings, limit: int, taught=FIRST, draw=None, keep: bool = False, notes: bool = True, room: int = 500):
+    def go(self, g: Ground, s: Meanings, limit: int, taught=FIRST, draw=None, keep: bool = False, notes: bool = True, room: int = 300):
         """By itself until the turn is over. ``limit`` is for whoever runs it: who is not done then has not answered. ``notes``: whether it may keep any, to see what they are worth. ``room``: whose workspace holds more nodes than the machine has room for has not answered either. -> (how things stand, rounds [B], [(before, choice, deed, to, end)])"""
         rounds, story, lost = torch.zeros_like(g.ended, dtype=torch.long), [], torch.zeros_like(g.ended)
         for _ in range(limit):
@@ -353,10 +375,9 @@ class Rethinker(nn.Module):
                 story.append((g, c, deed, to, end))
             rounds = rounds + ~g.ended
             g = act(g, c.b, c.i, deed, to, c.made, end & ~lost, c.note if notes else None)
-            much = (g.layer >= 0).sum(1) > room
+            much = outgrown(g, room, 10 ** 6)
             if much.any():
-                lost = lost | much
-                g.layer[much[:, None] & g.piece] = -1
+                lost, g = lost | much & ~g.ended, without(g, much & ~g.ended)
         return g, rounds, story
 
 

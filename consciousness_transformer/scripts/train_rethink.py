@@ -22,7 +22,7 @@ import torch.nn.functional as F
 import repair
 from naomi.maker import NOBODY, Meanings, tree
 from naomi.mind import RELATIONS
-from naomi.rethink import ADD, BLANK, DRAFT, DROP, FIRST, FULL, LOOK, NAME, NOTHING, OPEN, TAKE, WRITE, Ground, Rethinker, act, begin, draft, wider
+from naomi.rethink import ADD, BLANK, DRAFT, DROP, FIRST, FULL, LOOK, NAME, NOTHING, OPEN, TAKE, WRITE, Ground, Rethinker, act, begin, draft, outgrown, wider, without
 from naomi.thinker import ASKED
 from train_maker import Course, goal_of, heard, written
 from train_thinker import ROOT
@@ -262,9 +262,11 @@ def main():
                 mine = alone[ch.b]
                 deed, to, made = torch.where(mine, own, deed), torch.where(mine, own_to, to), torch.where(mine[:, None], ch.made, made)
             g = act(g, ch.b, ch.i, deed, to, made, ready, ch.note)          # only through the notes does one round learn from the next
-            full = int((g.layer >= 0).sum(1).max())
-            if full > 400:                                      # it only grows: practice begins anew, nothing is forbidden
-                break
+            much = outgrown(g, 260, 150_000) & ~g.ended
+            if much.any():                                      # they only grow: these talks are left, nothing is forbidden
+                tot["overgrown"] += int(much.sum())
+                g = without(g, much)
+                g = replace(g, ended=g.ended | much)
         if parts:
             opt.zero_grad(set_to_none=True)
             (total / parts).backward()
@@ -275,9 +277,7 @@ def main():
             torch._foreach_lerp_(calm, live, max(1e-3, 1 / (n + 2)))
             n += 1
         g = replace(g, note=g.note.detach())
-        full = int((g.layer >= 0).sum(1).max())
-        tot["overgrown"] += full > 400
-        under_way[turn] = None if full > 400 or rounds >= a.rounds or g.ended.float().mean() > 0.9 else [c, b, goal, g, alone, rounds]
+        under_way[turn] = None if rounds >= a.rounds or g.ended.float().mean() > 0.9 else [c, b, goal, g, alone, rounds]
         if done >= 1 or (time.time() - last) / 60 >= a.every:
             swap()
             before = time.time()
