@@ -1,4 +1,4 @@
-# NAOMI's mind: the definition
+# NAOMI's mind: the definition (first version; replaced on 2026-12-28 by MODEL_DEFINITION_V2.md)
 
 **Approved by the owner on 2026-12-26 (second draft, with his decisions in it).** Only he changes it.
 
