@@ -316,3 +316,6 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 
 ## `rethink_2026-12-29/`: second run of the rethinker (stopped, no mark reached)
 `best.pt` and the scripts fit the code of 89a96e7. `part1.log` before the teacher was mended, `part2.log` after. `any_right.py` whether any right deed leads there, `stuck.py` the first step that goes wrong, `circles.py` who goes in circles, `again.py` what trying something else brings, `writing.py` the words.
+
+## `rethink_2026-12-29b/`: third run of the rethinker (stopped at 32 minutes, no mark reached)
+`best.pt` fits the code of 270ccdb. `where.py` where it looks and where it should, `paths.py` whether links lead there, `notes.py` with and without notes.

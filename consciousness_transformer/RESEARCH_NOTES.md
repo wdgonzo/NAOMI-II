@@ -6546,3 +6546,30 @@ One T4, 2.3 compute units, about 40 + 24 minutes of practice, stopped by hand wh
 **Also:** adding a word like "yes" before the rest is right is no longer called wrong. What is taught can now be told from what a piece sees in .96 of cases (the same rough count as above; 8 x 64 talks).
 
 **Machines.** Google twice gave a machine after the CLI had stopped waiting; both were found and shown to be ours by the number of the request, one was given back, one used. `colab/rent.py` keeps the number and waits. Workspaces that outgrow the memory are left out one by one.
+
+### Mind: the third run: no better after half an hour, and why: in talks it is sent to places nothing leads to (2026-12-29, noon)
+
+One T4, 1.1 compute units, stopped at 32 minutes by the rule set before (new words, both, under .10). From the beginning, with copying, trying something else in circles, and the clearer teacher. **No mark reached.** `runs/rethink_2026-12-29b/` (fits 270ccdb). The fixed test was not run.
+
+| at 32 minutes | new words, both | new wording, both | puzzles 1-3, both | puzzles 4-6, both | never ends (new words) |
+|---|---|---|---|---|---|
+| second run | .01 | .03 | .56 | .51 | .83 |
+| this one | .02 | .04 | .55 | .51 | .34 |
+| mark | .70 | .55 | .90 | .80 | .02 |
+
+So the repairs of the morning cured much of the hanging and next to nothing else. Single replies right: new words .096, new wording .111. By kind the puzzles are all or nothing: changed 1.0, which one 1.0, how it is .90, who has it .85; by kind .10, more than 0, who is it 0. Why the last ones fail was not looked into.
+
+**The notes** (160 of each, the saved mind): right with them .08 and .13, without them .04 and .06. A small count, but the first sign that they are used. Puzzles without notes were not finished.
+**Copying:** no plain copy went wrong any more. Words that it has to find itself are right in .60.
+
+**Where to look** (led by the teacher; 256 talks, 256 puzzles). The figure of .96 for how clear the teacher is counted *what* to do and left out *where*.
+
+| | right place | |
+|---|---|---|
+| puzzles | .98 | three quarters of the looks go one link up or down |
+| talks | .62 | .37 of the looks go to another sentence and another word, right in .59 |
+
+The routes in talks were written down by a maker that chose among all of memory. Nothing at the place where a piece stands leads to the next. Several looks in a row at .62 leave little.
+**Could they follow links?** (384 talks, 863 such jumps.) .97 are joined by links (up, down, the same word or person elsewhere), .88 within four steps. But much lies as near: within two steps .45 of the memory. So a way exists, and at each step there is still something to choose.
+
+**Not decided:** how a piece finds its place in talks. That is a matter of the design and the owner's to say.
