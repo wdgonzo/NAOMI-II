@@ -8,11 +8,12 @@ set -u; PACK=$1; OUT=$2; export RUNS=$3; S=${NAME:-naomi-think}; D=$(cd "$(dirna
 HELD=$(colab sessions 2>/dev/null) || { echo "CANNOT TELL WHAT IS RUNNING"; exit 1; }
 exec 9> /tmp/naomi-run.lock
 if ! flock -n 9 || ! grep -q "No active sessions" <<< "$HELD"; then echo "ANOTHER RUN IS NOT DONE YET: nothing was started"; exit 1; fi
-trap 'colab stop -s $S; colab sessions' EXIT
+trap 'colab stop -s $S; [ -n "${GOT:-}" ] || sleep 60; colab sessions | tee /dev/stderr | grep -q "^\[?\]" && echo "A MACHINE WITHOUT A NAME IS RUNNING: look whose it is"' EXIT
 trap 'exit 1' TERM INT
 look() { echo "$1" | timeout 90 colab exec -s $S --timeout 60 2>/dev/null; }
 GOT=
-for g in ${GPU:-T4}; do timeout 150 colab new -s $S --gpu $g && GOT=$g && break; colab stop -s $S; done        # GPU="L4 T4": the first that can be had
+# a request that is cut off may still be granted later, and then nobody knows whose it is: the CLI gets the time to look whether it was
+for g in ${GPU:-T4}; do COLAB_CLI_ASSIGN_RETRIES=1 timeout 420 colab new -s $S --gpu $g && GOT=$g && break; colab stop -s $S; done        # GPU="L4 T4": the first that can be had
 [ -n "$GOT" ] || exit 1; echo "RENTED $GOT"
 PARTS=$(mktemp -d); split -b 24M -d "$PACK" "$PARTS/part"          # a big file goes in pieces: one that breaks off is sent again, not all of it
 for f in "$PARTS"/part*; do for try in 1 2 3; do colab upload -s $S "$f" /content/$(basename $f) && break; sleep 3; done || exit 1; done
