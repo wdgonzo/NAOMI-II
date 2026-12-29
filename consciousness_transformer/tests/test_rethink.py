@@ -3,7 +3,7 @@ import torch
 
 from naomi.maker import Meanings
 from naomi.mind import REL_ID
-from naomi.rethink import ADD, ALL, APART, BLANK, CORRECT, DRAFT, DROP, FULL, KEEP, KEPT, LOOK, NAME, NOTHING, OPEN, SPOT_UNDER, TAKE, THOUGHT, TOP, UNDER, WRITE, Rethinker, act, begin, draft, outgrown, sight, without
+from naomi.rethink import ADD, ALL, APART, BLANK, CORRECT, DRAFT, DROP, FULL, KEEP, KEPT, LOOK, NAME, NOTHING, OPEN, SPOT_UNDER, TAKE, THOUGHT, TOP, UNDER, WRITE, Rethinker, act, back, begin, draft, looks, may, outgrown, sight, without
 from naomi.thinker import ASKED, TOLD, Batch
 
 SUB, OBJ = REL_ID["SUBJECT"], REL_ID["OBJECT"]
@@ -222,3 +222,26 @@ def test_the_largest_go_first():
     assert outgrown(g, 12, 10 ** 6).tolist() == [False, True, False] == outgrown(g, 100, 60).tolist() and not outgrown(g, 100, 10 ** 6).any()
     h = without(g, outgrown(g, 12, 10 ** 6))
     assert h.piece.sum(1).tolist() == [1, 0, 1] and h.up.shape[1] == 7 == h.been.shape[2] and torch.equal(h.point[1, :6], g.point[1, :6])
+
+
+def test_a_word_is_taken_as_it_is():
+    s = space()
+    g = one(begin(talk(), s), 6, LOOK, 2)
+    assert may(g, torch.tensor([0]), torch.tensor([6]), ALL)[0, NAME]
+    g = one(g, 6, NAME)
+    assert torch.equal(g.point[0, 6], g.point[0, 2]) and g.who[0, 6] == -1 and int(g.piece.sum()) == 1 and torch.equal(g.point[0, 6], g.heard[0, 6])
+
+
+def test_who_goes_in_circles_tries_something_else():
+    """A mind that would look to and fro for ever: its first choice is always to look, its second to add."""
+    s = space()
+    g = begin(talk(), s)
+    a, b = one(g, 6, LOOK, 0), one(one(g, 6, LOOK, 0), 6, LOOK, 3)
+    assert back(looks(b), [looks(g)]).all() and not back(looks(a), [looks(g)]).any() and not back(looks(one(g, 6, ADD, OBJ)), [looks(g), looks(a)]).any()
+    net = Rethinker(K, 4, 16, 2).eval()
+    c = net.look(g, s)
+    c.deed[:] = torch.log(torch.tensor([1e-9] * len(c.deed[0])))
+    c.deed[0, LOOK], c.deed[0, ADD] = -0.5, -0.9
+    first = {int(net.choose(c)[0]) for _ in range(20)}
+    again = {int(net.choose(c, None, torch.tensor([True]))[0]) for _ in range(40)}
+    assert first == {LOOK} and again == {LOOK, ADD}

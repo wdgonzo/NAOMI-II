@@ -80,6 +80,21 @@ def wider(g: Ground, more: int) -> Ground:
     return replace(g, point=F.pad(g.point, (0, 0, 0, more)), heard=F.pad(g.heard, (0, 0, 0, more)), note=F.pad(g.note, (0, 0, 0, more)), been=F.pad(g.been, (0, more, 0, more)), **{k: F.pad(getattr(g, k), (0, more), value=0 if k in ZERO else -1) for k in PLAIN})
 
 
+def looks(g: Ground) -> torch.Tensor:
+    """[B] a number for how things stand with all pieces, notes left aside: the same again means that it goes in circles."""
+    i = torch.arange(1, g.up.shape[1] + 1, device=g.up.device, dtype=torch.float64)
+    each = torch.stack([g.up + 1, g.rel, g.how, g.who + 1, g.at + 1, (g.point.double() * 1000).round().sum(-1)], -1).double() @ torch.tensor([7.77, 31.1, 211.3, 17.3, 1.37, 0.013], device=i.device, dtype=torch.float64)
+    return ((each + 1) * (i * 0.7548776662466927 % 1 + 0.5) * g.piece).sum(1)
+
+
+def back(now: torch.Tensor, before: list) -> torch.Tensor:
+    """[B] who stands where it stood before"""
+    out = torch.zeros_like(now, dtype=torch.bool)
+    for x in before:
+        out |= (x - now).abs() < 1e-6
+    return out
+
+
 def narrower(g: Ground) -> Ground:
     """Without the empty places at the end."""
     used = torch.nonzero((g.layer >= 0).any(0))
@@ -123,7 +138,7 @@ def may(g: Ground, b, i, taught) -> torch.Tensor:
     out = torch.zeros(len(i), DEEDS, dtype=torch.bool, device=i.device)
     out[:, list(taught)] = True
     spot = g.at[b, i]
-    out[:, NAME] &= (spot >= 0) & (g.who[b, spot.clamp(min=0)] >= 0)
+    out[:, NAME] &= (spot >= 0) & (g.how[b, spot.clamp(min=0)] == FULL)      # be the same as what is there: somebody, or any word
     out[:, TAKE] &= spot >= 0
     out[:, CORRECT] &= (spot >= 0) & ~g.piece[b, spot.clamp(min=0)]
     out[:, OPEN] &= g.how[b, i] == FULL
@@ -354,23 +369,29 @@ class Rethinker(nn.Module):
         return Choice(b, i, self.deed(h).masked_fill(~may(g, b, i, taught), -1e4).log_softmax(-1), score, self.new(h).log_softmax(-1), made, end, note)
 
     @staticmethod
-    def choose(c: Choice, draw=None):
-        """(deed, to, end)"""
+    def choose(c: Choice, draw=None, again=None):
+        """(deed, to, end). ``again`` [B]: who is back where it was: the first choice led there, so it draws among all, each as likely as it is sure of it"""
         pick = (lambda lp: lp.argmax(-1) if draw is None else torch.multinomial(lp.float().exp(), 1, generator=draw)[:, 0]) if len(c.b) else (lambda lp: lp.new_zeros(0, dtype=torch.long))
         deed = pick(c.deed)
         to = torch.where(deed == LOOK, pick(c.look), torch.where(deed == ADD, pick(c.rel), -1))
+        if again is not None and again.any() and len(c.b):
+            other = [torch.multinomial(x.float().exp(), 1)[:, 0] for x in (c.deed, c.look, c.rel)]
+            k = again[c.b]
+            deed, to = torch.where(k, other[0], deed), torch.where(k, torch.where(other[0] == LOOK, other[1], torch.where(other[0] == ADD, other[2], -1)), to)
         p = c.end.sigmoid()
         return deed, to, (p > 0.5) if draw is None else torch.rand(p.shape, generator=draw, device=p.device) < p
 
     @torch.no_grad()
     def go(self, g: Ground, s: Meanings, limit: int, taught=FIRST, draw=None, keep: bool = False, notes: bool = True, room: int = 300):
         """By itself until the turn is over. ``limit`` is for whoever runs it: who is not done then has not answered. ``notes``: whether it may keep any, to see what they are worth. ``room``: whose workspace holds more nodes than the machine has room for has not answered either. -> (how things stand, rounds [B], [(before, choice, deed, to, end)])"""
-        rounds, story, lost = torch.zeros_like(g.ended, dtype=torch.long), [], torch.zeros_like(g.ended)
+        rounds, story, lost, stood = torch.zeros_like(g.ended, dtype=torch.long), [], torch.zeros_like(g.ended), []
         for _ in range(limit):
             if (g.ended | lost).all():
                 break
             c = self.look(g, s, taught)
-            deed, to, end = self.choose(c, draw)
+            now = looks(g)
+            deed, to, end = self.choose(c, draw, back(now, stood))
+            stood.append(now)
             if keep:
                 story.append((g, c, deed, to, end))
             rounds = rounds + ~g.ended

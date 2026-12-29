@@ -58,6 +58,8 @@ Asking is a draft that is a question. Giving up is a draft that means "I don't k
 
 There is no limit on rounds. Time running out is no answer.
 
+**When it is back where it was** (2026-12-29), its first choice has led it in a circle. Then it draws among all it could do, each as likely as it is sure of it.
+
 ## Not a pure crawler: it computes
 
 Following links finds things. Thinking also has to *work things out*. Two things make that possible:

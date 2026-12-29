@@ -313,3 +313,6 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 
 ## `rethink_2026-12-28/`: first run of the rethinker (stopped at 32 minutes, no mark reached)
 `best.pt` (`scripts/train_rethink.py: load`), `w160.log`, and the scripts that looked into it (`own.py` what it does against what is right, `story.py` round by round, `teach_noise.py` the teacher against itself, `still.py` ways out of a standstill). `best.pt` and the scripts fit the code of a8e794e, `teach_noise2.py` the code of 2026-12-29. They need the pack, which is not in the repository, at the place written in them.
+
+## `rethink_2026-12-29/`: second run of the rethinker (stopped, no mark reached)
+`best.pt` and the scripts fit the code of 89a96e7. `part1.log` before the teacher was mended, `part2.log` after. `any_right.py` whether any right deed leads there, `stuck.py` the first step that goes wrong, `circles.py` who goes in circles, `again.py` what trying something else brings, `writing.py` the words.

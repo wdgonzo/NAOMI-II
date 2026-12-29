@@ -22,7 +22,7 @@ import torch.nn.functional as F
 import repair
 from naomi.maker import NOBODY, Meanings, tree
 from naomi.mind import RELATIONS
-from naomi.rethink import ADD, BLANK, DRAFT, DROP, FIRST, FULL, LOOK, NAME, NOTHING, OPEN, TAKE, WRITE, Ground, Rethinker, act, begin, draft, outgrown, wider, without
+from naomi.rethink import ADD, BLANK, DRAFT, DROP, FIRST, FULL, LOOK, NAME, NOTHING, OPEN, TAKE, WRITE, Ground, Rethinker, act, back, begin, draft, looks, outgrown, wider, without
 from naomi.thinker import ASKED
 from train_maker import Course, goal_of, heard, written
 from train_thinker import ROOT
@@ -224,7 +224,7 @@ def main():
     worse, chance, done = 0, torch.Generator().manual_seed(a.seed), 0.0
 
     def fresh():
-        """A batch of talks, from an empty page or from a damaged reply: [the course, the talks, what is right, how things stand, who goes by what the mind does itself, rounds so far]"""
+        """A batch of talks, from an empty page or from a damaged reply: [the course, the talks, what is right, how things stand, who goes by what the mind does itself, rounds so far, how it stood in each]"""
         c = courses[int(len(courses) > 1 and float(torch.rand((), generator=chance)) < a.share)]
         ids = c.some(a.batch)
         b, goal = heard(c.train, ids), {k: v[ids.cpu().numpy()] for k, v in c.goals.items()}
@@ -234,7 +234,7 @@ def main():
                 g, much = right_one(b, c, goal), torch.rand(len(ids), device=dev) ** 2
                 for _ in range(1 + int(torch.randint(3, (), generator=chance))):
                     g = damage(g, c, much)
-        return [c, b, goal, g, torch.rand(len(ids), device=dev) < 0.25 + 0.5 * done, 0]
+        return [c, b, goal, g, torch.rand(len(ids), device=dev) < 0.25 + 0.5 * done, 0, []]
     under_way, turn = [None] * a.groups, 0
     while done < 1:
         done = max((time.time() - t0) / 60 / a.minutes, n / a.updates if a.updates else 0)
@@ -242,7 +242,7 @@ def main():
         turn = (turn + 1) % a.groups
         if under_way[turn] is None:
             under_way[turn] = fresh()
-        c, b, goal, g, alone, rounds = under_way[turn]
+        c, b, goal, g, alone, rounds, stood = under_way[turn]
         for x in opt.param_groups:
             x["lr"] = a.lr * min(1.0, (n + 1) / 300) * max(0.03, 1 - done)
         total, parts = 0.0, 0
@@ -260,7 +260,9 @@ def main():
                 made = c.point(point)
                 e = torch.randn_like(made)
                 made = made + e / e.norm(dim=-1, keepdim=True) * a.blur * torch.rand(len(made), 1, device=dev)
-                own, own_to, _end = net.choose(ch, None)
+                now = looks(g)
+                own, own_to, _end = net.choose(ch, None, back(now, stood))
+                stood.append(now)
                 mine = alone[ch.b]
                 deed, to, made = torch.where(mine, own, deed), torch.where(mine, own_to, to), torch.where(mine[:, None], ch.made, made)
             g = act(g, ch.b, ch.i, deed, to, made, ready, ch.note)          # only through the notes does one round learn from the next
@@ -279,7 +281,7 @@ def main():
             torch._foreach_lerp_(calm, live, max(1e-3, 1 / (n + 2)))
             n += 1
         g = replace(g, note=g.note.detach())
-        under_way[turn] = None if rounds >= a.rounds or g.ended.float().mean() > 0.9 else [c, b, goal, g, alone, rounds]
+        under_way[turn] = None if rounds >= a.rounds or g.ended.float().mean() > 0.9 else [c, b, goal, g, alone, rounds, stood]
         if done >= 1 or (time.time() - last) / 60 >= a.every:
             swap()
             before = time.time()

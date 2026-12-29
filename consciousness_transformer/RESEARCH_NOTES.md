@@ -6519,3 +6519,30 @@ The mind of `dev/design/MODEL_DEFINITION_V2.md` (`src/naomi/rethink.py`, 1.42 mi
 **The note** (the owner said yes on 2026-12-29). Each piece keeps a point in USVS that is only ever a mixture of what it has seen, beginning with nothing. Nobody says what is to be noted: three rounds are learned from together, so what was noted shows its worth in what comes after. A new piece gets the note of the one that made it. 1.59 million weights. The last test now also takes the notes away, to see what they are worth.
 
 `best.pt` of the first run does not fit this version (it fits a8e794e). The marks stay as they were.
+
+### Mind: the second run: conversations leave zero, no mark is reached; three faults found (2026-12-29)
+
+One T4, 2.3 compute units, about 40 + 24 minutes of practice, stopped by hand when practice had stopped getting better. `runs/rethink_2026-12-29/` (`part1.log`, `part2.log`, `best.pt`, which fits 89a96e7). The last test (words exchanged, links scrambled, without notes) was not run, nor the fixed test: **what the notes are worth is not known.**
+
+| | new words, both | new wording, both | puzzles 1-3, both | puzzles 4-6, both | never ends (new words) |
+|---|---|---|---|---|---|
+| first run, 32 min | 0 | 0 | .39 | .26 | .93 |
+| this one, 32 min | .01 | .03 | .56 | .51 | .83 |
+| 40 min | .01 | .02 | .59 | .53 | .75 |
+| teacher mended, 8 more | .02 | .04 | .57 | .54 | .60 |
+| 24 more | .03 | .06 | .59 | .53 | .63 |
+| mark | .70 | .55 | .90 | .80 | .02 |
+
+(280 of each.) So the mixed practice, the clearer teacher and the notes together did better in the same time; which of them did it is not told apart.
+
+**Fault 1, mended in the middle of the run: the teacher called a circle right.** A top word that says something wrong could be made blank ("right"), a blank top takes the question over again ("right"), and so on without end. Whoever always chose the least lucky of the right deeds never arrived in 27% of talks. The check always took the best one and so never saw it. There is a test now that takes any.
+
+**Fault 2: a word could not simply be copied.** 69% of the words in the replies to talks are the same as one before the piece's eyes. Only for somebody was there a deed for that; every other word had to be made up again, number by number. When it wrote a wrong word as its first mistake, it was the same one in 29 of 34 cases: "is" came out as next to nothing. Now `NAME` takes any word as it is.
+
+**Fault 3: it goes in circles and does not notice.** 119 of 125 practised talks that did not end were back at exactly the same state every 1 to 6 rounds. Drawing by how sure it is, only when back where it was, on the saved mind without training (160 of each): never ends .53 -> .36 and .61 -> .41, right .08 -> .10 and .14 -> .19, both .03 -> .03 and .08 -> .10. A help, no cure. Always drawing is worse. It is built in now, in practice too.
+
+**What remains even so:** of the talks with new words that end, about one in four is right (.10 of .37). It ends too early or with a wrong word. And in 251 of 256 talks at least one step was not what the teacher calls right.
+
+**Also:** adding a word like "yes" before the rest is right is no longer called wrong. What is taught can now be told from what a piece sees in .96 of cases (the same rough count as above; 8 x 64 talks).
+
+**Machines.** Google twice gave a machine after the CLI had stopped waiting; both were found and shown to be ours by the number of the request, one was given back, one used. `colab/rent.py` keeps the number and waits. Workspaces that outgrow the memory are left out one by one.

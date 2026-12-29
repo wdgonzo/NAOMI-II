@@ -189,7 +189,7 @@ def goals(d: dict, say: np.ndarray, most: int = 24, longest: int = 40) -> dict:
 
 @njit(cache=True)
 def _rest(t, y, say, layer, at, of, back, gsay, gup, gfree, gway, glen):
-    """What the mind says of the whole (``y``) is added when the rest is right: is it?"""
+    """What the mind says of the whole (``y``) is written when the rest is right: is it?"""
     for z in range(gsay.shape[1]):
         if gsay[t, z] >= 0 and z != y and not gfree[t, z]:
             x = back[t, z]
@@ -262,7 +262,7 @@ def _teach(b, i, say, up, rel, layer, at, how, gsay, gup, grel, gfree, gway, gle
             kids |= layer[t, k] == DRAFT and up[t, k] == x
         if right:
             for z in range(D):
-                if gsay[t, z] >= 0 and back[t, z] < 0 and gup[t, z] == y and (not gfree[t, z] or _rest(t, z, say, layer, at, of, back, gsay, gup, gfree, gway, glen)):
+                if gsay[t, z] >= 0 and back[t, z] < 0 and gup[t, z] == y:
                     good[m, ADD] = news[m, grel[t, z]] = True
             if gup[t, y] < 0:                                   # another tree beside this one: the first of them makes it
                 one = True
@@ -286,7 +286,7 @@ def _teach(b, i, say, up, rel, layer, at, how, gsay, gup, grel, gfree, gway, gle
             else:
                 good[m, LOOK], look[m] = True, start
             continue
-        if gfree[t, y] and gup[t, y] >= 0 and not _rest(t, y, say, layer, at, of, back, gsay, gup, gfree, gway, glen):      # it came too early. Whether the rest is right it cannot see: practice waits, and that is not taught
+        if gfree[t, y] and gup[t, y] >= 0 and at[t, x] == gway[t, y, max(glen[t, y] - 1, 0)] and not _rest(t, y, say, layer, at, of, back, gsay, gup, gfree, gway, glen):      # whether the rest is right it cannot see: practice waits, and that is not taught
             known[m], good[m, NOTHING] = False, True
             continue
         k = long_ - 1
@@ -296,7 +296,7 @@ def _teach(b, i, say, up, rel, layer, at, how, gsay, gup, grel, gfree, gway, gle
             if gsay[t, y] == HOLE:
                 good[m, OPEN] = True
                 continue
-            if gsay[t, y] >= NOBODY:
+            if gsay[t, y] >= NOBODY or say[t, spot] == gsay[t, y] and layer[t, spot] >= 0:       # the same as what it looks at: nothing has to be made up
                 good[m, NAME] = True
             else:
                 good[m, WRITE], point[m] = True, gsay[t, y]
