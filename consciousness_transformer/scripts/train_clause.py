@@ -188,13 +188,13 @@ def score(net, D, talks, most=0, size=128, turns=2, hide=False):
 def load(path, dev="cpu"):
     d = torch.load(path, map_location=dev, weights_only=True)
     net = ClauseNet(**d["config"]).to(dev)
-    net.load_state_dict(d["state"])
+    net.load_state_dict({k: v.float() for k, v in d["state"].items()})
     return net.eval()
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pack"), ap.add_argument("--out", default="runs/clause"), ap.add_argument("--minutes", type=float, default=20), ap.add_argument("--updates", type=int, default=0), ap.add_argument("--few", type=int, default=0)
+    ap.add_argument("--pack"), ap.add_argument("--out", default="runs/clause"), ap.add_argument("--minutes", type=float, default=20), ap.add_argument("--updates", type=int, default=0), ap.add_argument("--few", type=int, default=0), ap.add_argument("--begin", default="", help="a net to go on from")
     ap.add_argument("--wide", type=int, default=384), ap.add_argument("--batch", type=int, default=192), ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--turns", type=int, default=2, help="how many times it reads all")
     ap.add_argument("--share", type=float, default=0.35, help="puzzles among the talks"), ap.add_argument("--more", type=float, default=0.0, help="how often a statement comes too that is not needed"), ap.add_argument("--blur", type=float, default=0.2, help="how far off its own first sentence may be when it says the second")
     ap.add_argument("--every", type=float, default=3), ap.add_argument("--exam", type=int, default=280), ap.add_argument("--patience", type=int, default=4), ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
@@ -207,7 +207,7 @@ def main():
     courses = [Talks(pack, dev, None, a.few)]
     if beside and a.share:
         courses.append(Talks(beside, dev, courses[0].c.space.near, a.few))
-    net = ClauseNet(courses[0].c.space.at.shape[1], a.wide).to(dev)
+    net = load(a.begin, dev).train() if a.begin else ClauseNet(courses[0].c.space.at.shape[1], a.wide).to(dev)
     print(f"clause net: {sum(p.numel() for p in net.parameters())} weights; {[len(c.order) for c in courses]} talks and puzzles; ready after {time.time() - t0:.0f}s", flush=True)
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.02)
     live = [p.detach() for p in net.parameters()]
@@ -252,7 +252,7 @@ def main():
             worse = 0 if first > best + 0.002 else worse + (first > 0)
             if first >= best:
                 best = first
-                torch.save({"config": net.config, "state": net.state_dict(), "score": got}, out / "best.pt")
+                torch.save({"config": net.config, "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "score": got}, out / "best.pt")
             print(f"update {n} {(paused - t0) / 60:.1f} min {torch.cuda.max_memory_allocated() / 1e9 if dev.type == 'cuda' else 0:.1f} GB {' '.join(f'{k} {float(v) / since:.3f}' for k, v in tot.items())} {json.dumps(got)}", flush=True)
             torch._foreach_copy_(live, keep)
             tot, since, last = defaultdict(float), 0, time.time()

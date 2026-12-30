@@ -6693,3 +6693,21 @@ Trying the folding on the real clauses found a fault that random meanings had no
 The exam was tried before the net: the right reply handed in is right (1.0 in talks, .99 / .97 in puzzles, which have blanks), subject and object exchanged is wrong, and the question repeated is wrong. The longest batch keeps 2.3 GB. Nothing is known yet of whether it learns. Marks are in the proposal, set before the run.
 
 **First try on a T4 (the same evening): nothing was trained.** The one-minute trial ran out of memory in its exam and the machine was given back after about 5 minutes. The exam made a copy of all meanings (250 MB) for every talk. On the CPU they are kept as they are used and nothing is copied, so the dry run could not show it. Now one is shared (tested), and the exam was measured with the meanings kept as on the GPU: 1 GB at most.
+
+## 2026-12-29 — Rethink until ready: the clause net learns; no mark reached
+
+T4, 20 minutes, 5081 updates of 192, the right statements given (`runs/clause_2026-12-29/`). Both of a pair, all talks of the exams:
+
+| | reached | mark | the question alone |
+|---|---|---|---|
+| talks, new words | .329 | .70 | 0 |
+| talks, new wording | .253 | .55 | 0 |
+| puzzles, 1 to 3 steps | .501 | .90 | 0 |
+| puzzles, 4 to 6 steps | .398 | .80 | 0 |
+| opposites that nobody said | 0 | - | 0 |
+
+- **It had not finished.** On talks it practised .321, the same as on new words: nothing is learned by heart, and the exam was still rising (.19, .32, .36 in the last three, on 280 talks), with the learning rate going down.
+- **Not to be compared straight with the runs before:** those had to find the statements themselves. Best on talks among the minds that are no transformer: the maker (2026-12-28) .18 / .12, after 40 minutes; the rethinker .06 at most. Trial 8, the transformer, had .89 / .71 after 110 minutes, without being given the statements. On puzzles the crawler (.98 / .93) is far ahead.
+- **Where it fails** (400 talks each): a meaning that is a slot of what it read is right in .94 (new words) / .84 (new wording); one inside a phrase that it read .36 / .31; one that is nowhere in what it read .60 / .50. When it fails it often says a blend that is no word at all. Kinds near 0: two facts put together (grandfather becomes uncle), "nobody said", opposites (the pair is in no statement; that needs stored links).
+- **The needed statements are given, in the order they were said.** In a puzzle that is a good part of the work (which of 15 statements matter), so .50 / .40 is not what it would do by itself.
+- **A fault of the folding seen in the examples:** a reply with six people one below the other ("the driver of the lady of the barber of ...") is not read back even when it is handed in right. So the longest "who is it" cannot be marked right as things are. Of the puzzles with 4 to 6 steps 400 of 2,400 have a phrase with 12 to 18 things in it; one of them was looked at and failed, how many do is not measured (with up to 9 things all of 8 each were read back). None of the talks has more than 5. If all 400 fail, .83 is the most that can be reached there. The check of 139 phrases before the run held none that failed.

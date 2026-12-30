@@ -328,3 +328,5 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 
 ## `eyes_2026-12-29/`: first run of the eyes that land on a statement (.87 of talks with new words, mark .90)
 `best.pt` (`scripts/train_eyes.py: load`), `eyes_score.json`, `eyes_misses.py` what goes wrong, `eyes_ends.py` how clean the key is.
+
+- `runs/clause_2026-12-29/clause_best.pt` (halves): the clause net after 20 minutes. `train_clause.load(path)`. Scores in `clause_score.json`; `inside.py` and `examples.py` look at what it says.

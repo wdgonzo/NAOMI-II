@@ -1,0 +1,194 @@
+{
+ "without help": {
+  "new words": {
+   "right": 0.43,
+   "both": 0.329,
+   "sentences": 0.984,
+   "which slots": 0.973,
+   "things": 0.839,
+   "what hangs there, at least": 0.903,
+   "by kind": {
+    "change": 0.38,
+    "elsewhere": 0.22,
+    "known": 0.64,
+    "meaning": 0.45,
+    "nobody_said": 0.09,
+    "pronouns": 0.27,
+    "story": 0.65,
+    "talk": 0.2,
+    "time": 0.15,
+    "told": 0.38,
+    "two_facts": 0.02
+   }
+  },
+  "new wording": {
+   "right": 0.324,
+   "both": 0.253,
+   "sentences": 0.957,
+   "which slots": 0.866,
+   "things": 0.728,
+   "what hangs there, at least": 0.856,
+   "by kind": {
+    "change": 0.39,
+    "elsewhere": 0.24,
+    "known": 0.72,
+    "meaning": 0.26,
+    "nobody_said": 0.0,
+    "pronouns": 0.1,
+    "story": 0.57,
+    "talk": 0.27,
+    "time": 0.08,
+    "told": 0.14,
+    "two_facts": 0.0
+   }
+  },
+  "opposites nobody said": {
+   "right": 0.0,
+   "both": 0.0,
+   "sentences": 1.0,
+   "which slots": 1.0,
+   "things": 0.667,
+   "what hangs there, at least": 0.858
+  },
+  "1 to 3 steps": {
+   "right": 0.645,
+   "both": 0.501,
+   "sentences": 1.0,
+   "which slots": 0.956,
+   "things": 0.923,
+   "what hangs there, at least": 0.921,
+   "by kind": {
+    "by kind": 0.65,
+    "changed": 0.69,
+    "how it is": 0.02,
+    "more than": 0.6,
+    "which one": 0.7,
+    "who has it": 0.51,
+    "who is it": 0.34
+   }
+  },
+  "4 to 6 steps": {
+   "right": 0.544,
+   "both": 0.398,
+   "sentences": 1.0,
+   "which slots": 0.943,
+   "things": 0.913,
+   "what hangs there, at least": 0.904,
+   "by kind": {
+    "by kind": 0.61,
+    "changed": 0.62,
+    "more than": 0.12,
+    "which one": 0.6,
+    "who has it": 0.43,
+    "who is it": 0.0
+   }
+  }
+ },
+ "the question alone": {
+  "new words": {
+   "right": 0.019,
+   "both": 0.0,
+   "sentences": 0.689,
+   "which slots": 0.542,
+   "things": 0.314,
+   "what hangs there, at least": 0.776,
+   "by kind": {
+    "change": 0.0,
+    "elsewhere": 0.0,
+    "known": 0.0,
+    "meaning": 0.0,
+    "nobody_said": 0.0,
+    "pronouns": 0.0,
+    "story": 0.0,
+    "talk": 0.0,
+    "time": 0.0,
+    "told": 0.0,
+    "two_facts": 0.0
+   }
+  },
+  "new wording": {
+   "right": 0.029,
+   "both": 0.0,
+   "sentences": 0.627,
+   "which slots": 0.504,
+   "things": 0.286,
+   "what hangs there, at least": 0.731,
+   "by kind": {
+    "change": 0.0,
+    "elsewhere": 0.0,
+    "known": 0.0,
+    "meaning": 0.0,
+    "nobody_said": 0.0,
+    "pronouns": 0.0,
+    "story": 0.0,
+    "talk": 0.0,
+    "time": 0.0,
+    "told": 0.0,
+    "two_facts": 0.0
+   }
+  },
+  "opposites nobody said": {
+   "right": 0.0,
+   "both": 0.0,
+   "sentences": 1.0,
+   "which slots": 0.607,
+   "things": 0.559,
+   "what hangs there, at least": 0.731
+  },
+  "1 to 3 steps": {
+   "right": 0.004,
+   "both": 0.0,
+   "sentences": 0.999,
+   "which slots": 0.383,
+   "things": 0.277,
+   "what hangs there, at least": 0.639,
+   "by kind": {
+    "by kind": 0.0,
+    "changed": 0.0,
+    "how it is": 0.0,
+    "more than": 0.0,
+    "which one": 0.0,
+    "who has it": 0.0,
+    "who is it": 0.0
+   }
+  },
+  "4 to 6 steps": {
+   "right": 0.005,
+   "both": 0.0,
+   "sentences": 1.0,
+   "which slots": 0.284,
+   "things": 0.229,
+   "what hangs there, at least": 0.636,
+   "by kind": {
+    "by kind": 0.0,
+    "changed": 0.0,
+    "more than": 0.0,
+    "which one": 0.0,
+    "who has it": 0.0,
+    "who is it": 0.0
+   }
+  }
+ },
+ "on talks it practised": {
+  "right": 0.424,
+  "both": 0.321,
+  "sentences": 0.986,
+  "which slots": 0.973,
+  "things": 0.83,
+  "what hangs there, at least": 0.902,
+  "by kind": {
+   "change": 0.35,
+   "elsewhere": 0.19,
+   "known": 0.71,
+   "meaning": 0.38,
+   "nobody_said": 0.03,
+   "opposite": 0.0,
+   "pronouns": 0.23,
+   "story": 0.71,
+   "talk": 0.36,
+   "time": 0.18,
+   "told": 0.48,
+   "two_facts": 0.07
+  }
+ }
+}
