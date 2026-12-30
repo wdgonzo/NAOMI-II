@@ -6742,3 +6742,22 @@ From the question alone 0. **No mark reached.** The exam at .46 from minute 15 o
 - Puzzles: three kinds are at 1.0, "more than" and "who has it" near .7; "who is it" 0 when long (six people one below the other are not read back, see 2026-12-29).
 
 **Changed:** the owner's own order, phrases before the clause they stand in, which I had kept to for full clauses only. Now a phrase with anything in it that has a meaning of its own is read by itself as a small clause ("in the hill", not "the hill"). The net is the same and can go on from what it learned. 4.0 clauses to read instead of 2.9 in talks, 4.8 instead of 2.9 in puzzles. Counted again on the exams: no word that decides between yes and no is only inside a phrase any more (74 and 54 replies were).
+
+## 2026-12-30 — Rethink until ready: phrases first helps a little; it often has the answer and does not say it
+
+T4 (again no L4), going on from the net of the night before, phrases read as small clauses. It stopped by itself after 25 minutes. Both of a pair, all talks:
+
+| | before | now | mark |
+|---|---|---|---|
+| talks, new words | .464 | **.490** | .70 |
+| talks, new wording | .324 | **.339** | .55 |
+| puzzles, 1 to 3 steps | .751 | **.779** | .90 |
+| puzzles, 4 to 6 steps | .727 | **.728** | .80 |
+| talks it practised | .430 | .470 | - |
+
+From the question alone 0. **No mark reached, and my explanation held only in part.** Undecided between yes and no: .40 -> .30 in new words, .51 -> .46 in new wording.
+- **Is the answer there and not said?** Yes or no was read off by a plain linear fit (made on practised talks, tried on the exam's; the net before this run, with phrases first). Off what it keeps in mind: `elsewhere` .81, `time` .77, `change` .91, `two_facts` .87. What it says is decided at all in only .33, .20, .72 and .74 of them. Straight off how the slots compare: .65, .44, .73, .74. So reading works out a good part, it is faint in what it keeps, and the rest is not worked out.
+- **Guess, not shown:** how the slots compare with the question is 1,344 of about 4,000 numbers that are squeezed together with everything else into one mind of 384.
+- **It is not to be trained longer as it is.**
+
+**Stored facts so far** (the owner asked): in the talks there is about one stored statement each, never more than three, only "is a kind of" and "is the opposite of" from WordNet, put there because the word is in the question. Puzzles have none. Where the reply needs one, it is right in .78 (68 talks), where not in .53 (232); new wording .58 and .41 (the net of the night before, 300 talks each). The only larger store that was ever tried (5,997 facts, 2026-12-14, another mind) lowered its score from .29 to .17 when all were laid before it at once. A large store that the mind searches by itself has not been tried.

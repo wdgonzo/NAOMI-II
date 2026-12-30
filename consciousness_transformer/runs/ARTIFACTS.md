@@ -331,3 +331,4 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 
 - `runs/clause_2026-12-29/clause_best.pt` (halves): the clause net after 20 minutes. `train_clause.load(path)`. Scores in `clause_score.json`; `inside.py` and `examples.py` look at what it says.
 - `runs/clause_2026-12-30/clause_best.pt`: the clause net after 35 minutes more. `kinds.py`, `yes_no.py`, `where_it_decides.py` look at its mistakes (they read a file made by `train_clause.py --prepare`).
+- `runs/clause_2026-12-30b/clause_best.pt`: the clause net with phrases read first (data cut by `clauses.cut` as of 56b43de).
