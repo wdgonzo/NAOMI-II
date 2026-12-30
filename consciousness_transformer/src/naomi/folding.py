@@ -77,8 +77,8 @@ def unfold(x: torch.Tensor, turn: torch.Tensor, s: Sayable, most: int = 24) -> l
             if len(m):
                 dot = z @ m.T
                 gain = (2 * dot - m2).masked_fill((dot < THERE * m2) | (m2 < 1e-6), -1.0)
-                v, k = gain.max(1)
-                out += [(float(v[i]), paths[i], (kind, int(k[i]))) for i in range(len(paths)) if v[i] > 0]
+                v, k = (z.tolist() for z in gain.max(1))        # brought over at once: asking the GPU one by one takes longer than the work
+                out += [(v[i], paths[i], (kind, k[i])) for i in range(len(paths)) if v[i] > 0]
         return sorted(out, key=lambda e: -e[0])
     rest = x.clone()
     while len(found) < most:

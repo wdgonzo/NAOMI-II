@@ -37,6 +37,8 @@ class Talks:
         self.train = Clauses(c, c.goals, c.train, dev)
         self.tests = {k: (Clauses(c, c.test_goals[k], d, dev), talks) for k, (d, talks) in c.tests.items()}
         self.order = c.order[self.train.fine[c.order]]
+        for D in (self.train, *(D for D, _t in self.tests.values())):
+            D.out = {}                                          # what is read out of a right reply, once it was asked for
 
     def some(self, n):
         N, wide = len(self.order), min(len(self.order), 16 * n)
@@ -93,8 +95,8 @@ def loss_of(out, aim, on, last, c, bank):
     return {"there": there, "thing": thing, "hangs": hangs, "from": -took}
 
 
-def sayable(D, t, mix, near):
-    """What there is a word for in the talk ``t``, and who is spoken of"""
+def sayable(D, t, mix, words):
+    """What there is a word for in the talk ``t``, and who is spoken of. ``words``: (meanings, forms, small words), the same for all talks and never copied"""
     pts, dev = {}, D.code.device
     for p in range(3):
         for x in D.rows[p][D.at[p][t]:D.at[p][t + 1]].tolist():
@@ -102,7 +104,7 @@ def sayable(D, t, mix, near):
                 pts.setdefault(x[5], x[4])
     who = torch.tensor(sorted(pts), device=dev, dtype=torch.long)
     at = torch.tensor([pts[w] for w in sorted(pts)], device=dev, dtype=torch.long)
-    return Sayable(near.big.float(), near.forms.float(), near.small.float(), D.c.space.at[at].float() + D.somebody(who, mix))
+    return Sayable(*words, D.c.space.at[at].float() + D.somebody(who, mix))
 
 
 def called(x, near, s, whose):
@@ -138,6 +140,7 @@ def score(net, D, talks, most=0, size=128, turns=2, hide=False):
     """-> ({share right, both of a pair, how many slots were right ...}, right [n])"""
     net.eval()
     talks, near, rights, count = talks[:most] if most else talks, D.c.space.near, [], defaultdict(list)
+    all_ = near.big.float(), near.forms.float(), near.small.float()
     for lo in range(0, len(talks), size):
         ids = torch.arange(lo, min(lo + size, len(talks)), device=D.start.device)
         mix = torch.randperm(CODES, device=ids.device)
@@ -156,15 +159,19 @@ def score(net, D, talks, most=0, size=128, turns=2, hide=False):
             fits = some == want
             b, r = torch.nonzero(some & want, as_tuple=True)
             for t in here[b].unique().tolist():
-                words.setdefault(t, sayable(D, int(ids[t]), mix, near))
+                words.setdefault(t, sayable(D, int(ids[t]), mix, all_))
             if len(b):
                 w = called(y[b, r, 0], near, words, here[b]) == called(a[b, r, 0], near, words, here[b])
                 count["things"].append(w)
                 fits[b, r] &= w
                 near_ = ((y[b, r, 1] - a[b, r, 1]) ** 2).sum(1) < NEAR
                 for i in torch.nonzero(~near_ & fits.all(1)[b] & ok[here[b]])[:, 0].tolist():         # read out only where all depends on it: it takes time
-                    v = (lambda z: same(unfold(z[b[i], r[i], 1].float(), net.turn, words[int(here[b[i]])])))
-                    near_[i] = v(y) == v(a)
+                    t = int(here[b[i]])
+                    v = (lambda z: same(unfold(z[b[i], r[i], 1].float(), net.turn, words[t])))
+                    place = int(ids[t]), k, int(r[i])
+                    if place not in D.out:
+                        D.out[place] = v(a)
+                    near_[i] = v(y) == D.out[place]
                 count["what hangs there, at least"].append(near_)
                 fits[b, r] &= near_
             ok[here] &= fits.all(1)

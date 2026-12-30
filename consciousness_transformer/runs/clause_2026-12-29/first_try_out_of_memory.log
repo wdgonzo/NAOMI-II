@@ -1,0 +1,25 @@
+## trial
+clause net: 5991418 weights; [83126, 82177] talks and puzzles; ready after 157s
+[W1230 03:41:48.414798478 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 14483456, total: 15637086208).
+[W1230 03:41:48.438018715 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 14483456, total: 15637086208).
+[W1230 03:41:48.440228373 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 14483456, total: 15637086208).
+Traceback (most recent call last):
+  File "/content/N/consciousness_transformer/scripts/train_clause.py", line 266, in <module>
+    main()
+    ~~~~^^
+  File "/content/N/consciousness_transformer/scripts/train_clause.py", line 243, in main
+    got = exam(a.exam)
+  File "/content/N/consciousness_transformer/scripts/train_clause.py", line 212, in exam
+    return {k: score(net, D, talks, most, turns=a.turns)[0] for c in courses for k, (D, talks) in c.tests.items()}
+               ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+  File "/content/N/consciousness_transformer/scripts/train_clause.py", line 159, in score
+    words.setdefault(t, sayable(D, int(ids[t]), mix, near))
+                        ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/content/N/consciousness_transformer/scripts/train_clause.py", line 105, in sayable
+    return Sayable(near.big.float(), near.forms.float(), near.small.float(), D.c.space.at[at].float() + D.somebody(who, mix))
+                   ~~~~~~~~~~~~~~^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 240.00 MiB. GPU 0 has a total capacity of 14.56 GiB of which 93.81 MiB is free. Including non-PyTorch memory, this process has 14.47 GiB memory in use. Of the allocated memory 14.13 GiB is allocated by PyTorch, and 203.03 MiB is reserved by PyTorch but unallocated.
+THE TRIAL DID NOT TRAIN: nothing else is run
+

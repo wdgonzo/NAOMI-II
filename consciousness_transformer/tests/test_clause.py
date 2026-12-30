@@ -58,3 +58,13 @@ def test_a_whole_clause_as_one_thing_is_what_cutting_would_make_of_it():
     x[0, 0, 0], x[0, S, 0], x[0, S, 1] = a, b, c
     w = n.whole(x)[0]
     assert torch.allclose(w[0], a) and torch.allclose(w[1], (b + c) @ n.turn[S], atol=1e-5)
+
+
+def test_the_words_are_not_copied_for_every_talk():
+    from types import SimpleNamespace as N
+
+    import train_clause as T
+    rows = torch.tensor([[0, 0, 0, 0, 1, 0, 0, 1, 0], [1, 0, 0, 0, 2, 0, 0, 1, 0]])
+    d = N(code=torch.zeros(1), rows=[rows] * 3, at=[torch.tensor([0, 1, 2])] * 3, c=N(space=N(at=torch.randn(3, 4))), somebody=lambda who, mix: torch.zeros(len(who), 4))
+    words = torch.randn(5, 2), torch.randn(2, 2), torch.randn(3, 2)
+    assert all(T.sayable(d, t, None, words).big is words[0] for t in (0, 1))
