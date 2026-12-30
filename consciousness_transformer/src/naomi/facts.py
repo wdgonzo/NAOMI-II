@@ -13,7 +13,9 @@ class Facts:
         """``links`` [n, 3] (from, kind from 1 up, to); ``size``: how many meanings there are"""
         x = np.asarray(links, dtype=np.int64).reshape(-1, 3)
         assert len(x) == 0 or x[:, 1].min() > 0
-        x = np.unique(np.concatenate([x, np.stack([x[:, 2], -x[:, 1], x[:, 0]], 1)]), axis=0)
+        there = set(map(tuple, x.tolist()))                     # what holds both ways ("is the opposite of") needs no way back
+        back = [(t, -k, f) for f, k, t in there if (t, k, f) not in there]
+        x = np.unique(np.concatenate([x, np.array(back, dtype=np.int64).reshape(-1, 3)]), axis=0)
         self.size, self.kind, self.to = size, x[:, 1], x[:, 2]
         self.at = np.searchsorted(x[:, 0], np.arange(size + 1))
 

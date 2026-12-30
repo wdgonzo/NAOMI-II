@@ -18,3 +18,8 @@ def test_one_gets_there_step_by_step():
 
 def test_a_new_fact_is_there_at_once():
     assert F.added([(4, KIND, 2)]).way([4], 2, 1)[0] == [(4, KIND, 2)] and len(F) == 3
+
+
+def test_what_holds_both_ways_is_there_once():
+    f = Facts([(0, KIND, 1), (1, KIND, 0)], 2)
+    assert f.of(0) == [(KIND, 1)] and f.of(1) == [(KIND, 0)]

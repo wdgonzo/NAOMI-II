@@ -140,7 +140,7 @@ class Worlds:
     """``part``: "train", or "new" for the quarter of the words that training never shows."""
 
     def __init__(self, part: str = "train", lang: str = "en", phrasing: str = "train", wide: bool = False):
-        """``wide``: with the words of data/talks/wide_<lang>.json as well, which are for practice alone.
+        """``wide``: with the words of data/talks/wide_<lang>.json and the ways of saying things of ways_<lang>.json as well, which are for practice alone.
 
         ``phrasing``: "new" for the ways of saying things that training never shows, wherever there is one."""
         d = data(lang)
@@ -153,7 +153,10 @@ class Worlds:
             return new if part == "new" else [y for i, y in enumerate(x) if i % 4 != 3]
         self.w = cut({k: v for k, v in d["words"].items() if k not in ("number", "day", "color", "more", "verb", "doing", "job")})
         self.w.update({k: d["words"][k] for k in ("number", "day", "color", "more", "verb", "doing", "job")})
+        self.ways = {}
         if wide:
+            assert phrasing == "train"
+            self.ways = json.loads((ROOT / "data" / "talks" / f"ways_{lang}.json").read_text(encoding="utf-8"))
             assert part == "train"
             more = json.loads((ROOT / "data" / "talks" / f"wide_{lang}.json").read_text(encoding="utf-8"))
             self.w.update({k: self.w[k] + v for k, v in more.items() if k in self.w})
@@ -193,7 +196,7 @@ class Worlds:
     def _say(self, where, key, fill) -> S:
         frames = self.d[where][key]
         kept = frames[3::4]
-        frames = kept if kept and self.phrasing == "new" else [x for i, x in enumerate(frames) if i % 4 != 3]
+        frames = kept if kept and self.phrasing == "new" else [x for i, x in enumerate(frames) if i % 4 != 3] + self.ways.get(where, {}).get(key, [])
         k = self.chosen.setdefault((where, key), self.r.randrange(len(frames)))         # said the same way in both of a pair
         frame, openers = frames[k], self.d["openers"].get(where)
         if openers and key not in self.d["openers"]["not"]:         # "By the way, ...": changes nothing

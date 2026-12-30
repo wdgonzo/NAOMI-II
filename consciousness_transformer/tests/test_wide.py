@@ -16,6 +16,15 @@ def test_no_word_of_the_exams_is_practised():
     assert len(more) > 700 and not more & held
 
 
+def test_no_way_of_saying_of_the_exams_is_practised():
+    import re
+    plain = (lambda s: re.sub(r"[^\w{}. ]", "", s.lower()).strip(" ."))
+    d, more = Worlds().d, json.loads((ROOT / "data" / "talks" / "ways_en.json").read_text())
+    held = {plain(f) for w in ("said", "asked") for v in d[w].values() for f in v[3::4]}
+    new = [f for w in ("said", "asked") for v in more[w].values() for f in v]
+    assert len(new) > 500 and not {plain(f) for f in new} & held
+
+
 def test_the_exams_stay_as_they_are():
     assert Worlds("new", phrasing="new").w == Worlds("new").w
     a, b = Worlds("train").w, Worlds("train", wide=True).w

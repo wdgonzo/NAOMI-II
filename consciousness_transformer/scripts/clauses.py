@@ -137,15 +137,16 @@ class Clauses:
     def small(self) -> dict:
         """All that cannot be worked out in a moment, as arrays"""
         n = (lambda x: [n(y) for y in x] if isinstance(x, list) else x.cpu().numpy().astype(np.int32) if x.dtype == torch.long else x.cpu().numpy())
-        return {"paths": list(self.paths), **{k: n(getattr(self, k)) for k in self.KEPT}}
+        return {"paths": list(self.paths), **{k: n(getattr(self, k)) for k in (*self.KEPT, "stand", "way") if hasattr(self, k)}}
 
     @classmethod
     def of(cls, d: dict, c, dev) -> "Clauses":
         self = cls.__new__(cls)
         t = (lambda x: [t(y) for y in x] if isinstance(x, list) else torch.from_numpy(x).to(dev, torch.long if x.dtype == np.int32 else None))
         self.c, self.paths = c, {p: i for i, p in enumerate(d["paths"])}
-        for k in self.KEPT:
-            setattr(self, k, t(d[k]))
+        for k in (*self.KEPT, "stand", "way"):
+            if k in d:
+                setattr(self, k, t(d[k]))
         self.ready(dev)
         return self
 

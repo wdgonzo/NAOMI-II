@@ -6796,3 +6796,19 @@ By kind (new words): somewhere else .38 -> .85, change .62 -> .83, time .24 -> .
 - **The form** is the same fault that yes and no had: half of "has bought" and half of "bought". The form that it says lies exactly between the two and is in none of the right replies looked at (all 408 are the one past). That is all that is wrong in the 30 of 34 wrong replies about what was told that were looked at for the verb.
 - **A clause inside the clause** ("You only said *that he saved a pillow*") has to be made in one piece in a single slot. That it orders a smaller clause and puts it there is part of the design of the owner and is not built.
 - **To pick one source for a word instead of mixing** does not do (tried on the net before this run, no training): .62 right falls to .11. A word is put together from parts (yes + to work + past), and each part has to be picked by itself.
+
+## 2026-12-30 — Rethink until ready: parts are picked, smaller clauses are ordered, links are followed, more ways of saying things (built, not trained)
+
+The owner: build first, then train. Four things for one run, each with a score of its own.
+
+**1. Nothing that is a choice is mixed.** A word is put together from what is meant (taken from what was read, or made), the form (one of 183: 13 forms and 170 small words), and whether "yes" or "no" goes with it. Each is picked; then they are added. If every pick is right the right reply comes out: worst error 0 over 5,089 slots of 1,000 talks and puzzles. And with the form apart, what is meant lies ready in what was read in .91 of the slots of talks and .99 in puzzles (before, form and meaning together, about .55 in talks): there is far less to make up.
+
+**2. A clause inside the reply is ordered.** Where a clause or a phrase stands in a slot and none like it was read, the same net says a smaller clause for that slot, and in it a smaller one again. Folded, each is what stood in the slot (worst error 1e-12, 1,065 of them). For this a phrase that holds a phrase counts as one as well ("the man in the hill"): 4.4 clauses to read in talks instead of 4.0, 5.8 in puzzles instead of 4.8.
+
+**3. It follows links itself** (`naomi.follow`, `scripts/ways.py`). It stands at the words of the question, sees the links that go out from there and from wherever it has got to, takes one or stops. What it took is read as a statement ("a hawk is a bird of prey"). Practised by the shortest way to what the reply needs; in the exam it gets nothing out of storage and has to find it: a second mark beside each exam ("finding its facts itself"), with how often it got to the right place and how often it stayed where nothing is needed. On a made-up world of 32 things it learns to go two steps and stop.
+
+**4. More ways of telling and asking:** 845 beside the 822 that were practised (`data/talks/ways_en.json`), a good part of them a statement put into "I wonder if ..." and the like. None is one of the exams' (tested).
+
+Taken together a step keeps about 8 GB at 384 (measured at 64). A net that has learned nothing ordered clauses in clauses without end: 64 for a sentence is the most, which no right reply comes near.
+
+**Set before the run.** Marks as before (.70 / .55 / .90 / .80). Beside that, for each part: opposites that nobody said, finding the fact itself, **.50** (now 0); the right place found in **.80** of the questions that need a fact; the form alone to blame in under a third of what it was (36 of 420).

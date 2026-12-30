@@ -56,7 +56,8 @@ A clause of 2 or 3 parts inside a clause with 2 more: all right in 100 of 100 ea
 - **The question's clauses are read first, then the statements', innermost first, one at a time, all of it twice.** 16 places to keep things in, however long the talk is. At each clause it takes or keeps, place by place.
 - **It says a clause:** each slot is from the question, from what it kept, its own, or empty. A second sentence is said after reading the first like any other clause.
 - **It learns from the right reply alone,** back through all it read. No teacher for the steps.
-- **Not built:** orders from above for a reply with a clause inside a clause (it can only take such a clause whole, or hang one thing in its own), going again over its reply, the eyes slot by slot.
+- **Added on 2026-12-30:** phrases are read as clauses too; a tag for what it judged; every part of a word picked by itself; smaller clauses ordered inside the reply; links of what is known followed one by one (`src/naomi/follow.py`).
+- **Not built:** going again over its reply, the eyes slot by slot.
 
 Checked without training: handed the right reply, the exam says right in 1.0 of 100 talks of each kind (.99 / .97 of puzzles: the others have a blank and cannot be said), also with a blur of .3; with subject and object exchanged 0; with the question for a reply 0. Of the heads of slots in talks .55 lie in a clause that it reads (.31 the question's, .22 the statement's, the same slot), .45 are its own.
 

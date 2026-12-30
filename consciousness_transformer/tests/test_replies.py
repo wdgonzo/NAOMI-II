@@ -201,7 +201,7 @@ def test_what_was_made_ready_before_is_the_same_and_folded_right(made, tmp_path)
     from naomi.clause import SLOTS, ClauseNet
     from naomi.folding import bind
     a = C.Talks(made[0].pack, "cpu")
-    C.prepared([a, a], tmp_path / "ready.gz", [0, 1, 2])
+    C.prepared([a, a], tmp_path / "ready.gz", [0, 1, 2], [])
     b = C.ready(pickle.load(gzip.open(tmp_path / "ready.gz")), "cpu")[1]
     ids, mix, D = torch.arange(len(a.train.fine)), torch.randperm(CODES), a.train
     names = list(D.paths)
