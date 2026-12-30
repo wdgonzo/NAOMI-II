@@ -6685,3 +6685,9 @@ One T4, 1.06 compute units, stopped at 32 minutes by the rule set before (new wo
 **The same talks were done before by a mind that saw all at once** (thinker, trial 8: .91 / .78, other words). But that mind was close to a transformer and 8.3 of its 9.3 million weights were tables, which the owner has ruled out. What it does on talks without them was never measured (.39 / .12 without tables is on puzzles). So that a mind without tables can learn them from what is there is not shown by it.
 
 **Not decided:** that a piece sees at once all that the eyes have found, and is made with its object in it, instead of blank and sent for a walk. The eyes walk from statement to statement; the draft does not walk within one.
+
+## 2026-12-29 — Rethink until ready: the clause net is built, not trained
+
+The owner's design: noun phrases first, then the innermost clause, one clause at a time with all its slots, by one small net (`naomi.clause`). What is in a slot is folded into one vector (`naomi.folding`).
+Trying the folding on the real clauses found a fault that random meanings had not shown: putting numbers in another order lost a third of the phrases, because small words are one number or two. Turning the space instead: every phrase of 139 in replies is read back, .99 to 1.0 of those in statements.
+The exam was tried before the net: the right reply handed in is right (1.0 in talks, .99 / .97 in puzzles, which have blanks), subject and object exchanged is wrong, and the question repeated is wrong. The longest batch keeps 2.3 GB. Nothing is known yet of whether it learns. Marks are in the proposal, set before the run.
