@@ -1,0 +1,87 @@
+{
+ "by themselves": {
+  "new words": {
+   "exactly": 0.866,
+   "all there": 0.905,
+   "first": 0.965,
+   "statements": 1.179,
+   "by kind": {
+    "change": 0.74,
+    "elsewhere": 0.84,
+    "known": 0.92,
+    "meaning": 0.95,
+    "nobody_said": 0.91,
+    "pronouns": 0.89,
+    "story": 0.73,
+    "talk": 0.92,
+    "time": 0.93,
+    "told": 0.98,
+    "two_facts": 0.73
+   }
+  },
+  "new wording": {
+   "exactly": 0.767,
+   "all there": 0.841,
+   "first": 0.923,
+   "statements": 1.238,
+   "by kind": {
+    "change": 0.5,
+    "elsewhere": 0.71,
+    "known": 1.0,
+    "meaning": 0.81,
+    "nobody_said": 0.92,
+    "pronouns": 0.66,
+    "story": 0.71,
+    "talk": 0.65,
+    "time": 0.92,
+    "told": 0.92,
+    "two_facts": 0.65
+   }
+  },
+  "opposites nobody said": {
+   "exactly": 1.0,
+   "all there": 1.0,
+   "first": 1.0,
+   "statements": 0.693,
+   "by kind": {
+    "opposite": 1.0
+   }
+  },
+  "1 to 3 steps": {
+   "exactly": 0.934,
+   "all there": 0.946,
+   "first": 0.962,
+   "statements": 1.844,
+   "by kind": {
+    "by kind": 0.78,
+    "changed": 0.92,
+    "how it is": 1.0,
+    "more than": 0.85,
+    "which one": 1.0,
+    "who has it": 1.0,
+    "who is it": 1.0
+   }
+  },
+  "4 to 6 steps": {
+   "exactly": 0.432,
+   "all there": 0.432,
+   "first": 0.933,
+   "statements": 3.803,
+   "by kind": {
+    "by kind": 0.35,
+    "changed": 0.42,
+    "more than": 0.07,
+    "which one": 0.62,
+    "who has it": 0.41,
+    "who is it": 0.72
+   }
+  }
+ },
+ "words meaning something else, exactly": {
+  "new words": 0.849,
+  "new wording": 0.749,
+  "opposites nobody said": 1.0,
+  "1 to 3 steps": 0.824,
+  "4 to 6 steps": 0.293
+ }
+}

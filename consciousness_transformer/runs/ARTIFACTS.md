@@ -322,3 +322,6 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 
 ## `rethink_2026-12-29c/`: fourth run of the rethinker, along links only (stopped at 24 minutes, its mark not reached)
 `misses.py`, `toward.py` which looks go wrong; `statements.py` on how many statements a reply rests; `lost.py` whether a piece ever looks at nothing.
+
+## `eyes_2026-12-29/`: first run of the eyes that land on a statement (.87 of talks with new words, mark .90)
+`best.pt` (`scripts/train_eyes.py: load`), `eyes_score.json`, `eyes_misses.py` what goes wrong, `eyes_ends.py` how clean the key is.

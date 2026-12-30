@@ -6625,3 +6625,23 @@ The owner's idea, and his word on opposites: "newest statement for now". `src/na
 So .60 is what costs nothing, and .97 is the most that there is to get in talks. Practice has puzzles that need 3 statements at most, the exam with 4 to 6 steps needs 4 or 5.
 
 **Mark, set before the run:** just the right statements in .90 of the talks with new words, after 20 minutes at most. If it is met: the draft is made from what the eyes found. If not, it is not worth joining them to the draft as they are.
+
+### Mind: the eyes' first run: just the right statements in .87 of talks with new words. The mark of .90 is not reached (2026-12-29, night)
+
+One T4, 20 minutes of practice, 0.6 compute units with one start that ran out of memory (128 talks at a time instead of the 64 that had been measured). `runs/eyes_2026-12-29/`. The fixed test was not run.
+
+| by themselves, whole exam | just the right ones | all of them, maybe more | the first one right | without learning | words meaning something else |
+|---|---|---|---|---|---|
+| talks, new words | **.866** (mark .90) | .905 | .965 | .60 | .849 |
+| talks, new wording | .767 | .841 | .923 | .63 | .749 |
+| opposites nobody said | 1.0 | 1.0 | 1.0 | .69 | 1.0 |
+| puzzles, 1-3 steps | .934 | .946 | .962 | .21 | .824 |
+| puzzles, 4-6 steps | .432 | .432 | .933 | 0 | .293 |
+
+On the 280 of the exams on the way: .725, .821, .836, .850, .843 at 4, 8, 12, 16, 20 minutes: it had stopped getting better in talks; the long puzzles were still rising.
+
+**What goes wrong** (600 talks with new words): stops too early .068, no link leads there .035, one too many .022, another one .015. Practice never needs more than 3 statements; of the long puzzles .46 stop too early.
+**The key is not clean.** In .13 of the talks with new words (.23 with new wording) it asks for a statement that no word of the reply comes from, only because the way that was written down passed it. Judged only by where the words come from, .907 hold all of them, and .873 (against .860 by the key, same 600) hold these and nothing that was not at least on the way. So the key explains little of what is missing.
+**They hardly go by meaning in talks.** With all words meaning something else they lose .02. They go by the same words and people, by order and by the parts of the sentence. So this says nothing about whether they would find a statement that says it in other words.
+
+**The newest goes:** talks where something changed were .81 to .86 right on the exams on the way (without learning .21), with new wording .50.
