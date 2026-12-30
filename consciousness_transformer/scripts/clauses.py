@@ -102,34 +102,87 @@ class Clauses:
         self.at = [torch.searchsorted(r[:, 0].contiguous(), torch.arange(len(turn) + 1, device=dev)) for r in self.rows]
         self.start = torch.from_numpy(self.start).to(dev)
         self.fine = torch.from_numpy(self.fine).to(dev)
-        self.turn, deep = turns(s.at.shape[1]).to(dev), max(1, max(map(len, self.paths)))
-        self.ways = torch.tensor([list(p) + [0] * (deep - len(p)) for p in self.paths], device=dev)     # [paths, deepest]
+        self.ready(dev)
+
+    def ready(self, dev):
+        s = self.c.space
+        self.turn = turns(s.at.shape[1]).to(dev)
         gen = torch.Generator().manual_seed(7)
         code = torch.randn(CODES, s.at.shape[1], generator=gen)
         code[:, :s.basic] = 0
         self.code = (code / code.norm(dim=1, keepdim=True)).to(dev)
+        self.once()
+
+    KEPT = "rows", "at", "start", "fine"
+
+    def small(self) -> dict:
+        """All that cannot be worked out in a moment, as arrays"""
+        n = (lambda x: [n(y) for y in x] if isinstance(x, list) else x.cpu().numpy().astype(np.int32) if x.dtype == torch.long else x.cpu().numpy())
+        return {"paths": list(self.paths), **{k: n(getattr(self, k)) for k in self.KEPT}}
+
+    @classmethod
+    def of(cls, d: dict, c, dev) -> "Clauses":
+        self = cls.__new__(cls)
+        t = (lambda x: [t(y) for y in x] if isinstance(x, list) else torch.from_numpy(x).to(dev, torch.long if x.dtype == np.int32 else None))
+        self.c, self.paths = c, {p: i for i, p in enumerate(d["paths"])}
+        for k in self.KEPT:
+            setattr(self, k, t(d[k]))
+        self.ready(dev)
+        return self
+
+    @torch.no_grad()
+    def once(self):
+        """Every point is bound to every place where it hangs anywhere in these talks, once: in a batch it is only looked up. ``place``: for each row, which of them; as part of its slot, and as part of the clause as one thing"""
+        s, dev, P = self.c.space, self.code.device, len(self.paths)
+        whole = sorted({(int(r), int(p)) for x in self.rows[:2] for r, p in x[:, 2:4].unique(dim=0).tolist() if r})
+        names, more = list(self.paths), {}
+        for r, p in whole:                                      # where it hangs in the whole clause: below its slot
+            more.setdefault((r,) + names[p], len(more) + P)
+        deep = max(map(len, [*names, *more]))
+        self.ways = torch.tensor([list(p) + [0] * (deep - len(p)) for p in (*names, *more)], device=dev)
+        in_whole = torch.zeros(ROLES * P, dtype=torch.long, device=dev)
+        for r, p in whole:
+            in_whole[r * P + p] = more[(r,) + names[p]]
+        N, W, A = len(s.at), len(self.c.where), len(self.ways)
+        things, self.place = [], []
+        for part, x in enumerate(self.rows):
+            v = torch.where(x[:, 5] >= 0, x[:, 4], N + x[:, 4]) if part < 2 else torch.where(x[:, 8] >= 0, 2 * N + torch.searchsorted(self.c.words, x[:, 8].contiguous()).clamp(max=W - 1), x[:, 4].clamp(min=0))
+            things.append(torch.stack([v * A + x[:, 3], v * A + in_whole[x[:, 2] * P + x[:, 3]]], 1))       # the clause itself hangs nowhere: way 0
+        all_ = torch.cat(things).unique()
+        self.place = [torch.searchsorted(all_, t) for t in things]
+        self.bound = torch.empty(len(all_), s.at.shape[1], dtype=torch.half if dev.type == "cuda" else torch.float, device=dev)
+        for lo in range(0, len(all_), 4096):
+            v, p = all_[lo:lo + 4096].div(A, rounding_mode="floor"), all_[lo:lo + 4096] % A
+            y = torch.where((v < N)[:, None], s.at[v.clamp(max=N - 1)].float(), torch.where((v < 2 * N)[:, None], self.c.lies[(v - N).clamp(0, N - 1)].float(), self.c.where[(v - 2 * N).clamp(min=0)].float()))
+            self.bound[lo:lo + 4096] = bind(y, self.turn, self.ways[p]).to(self.bound.dtype)
+        some = torch.cat([torch.cat([x[:, 3], in_whole[x[:, 2] * P + x[:, 3]]])[torch.cat([x[:, 5], x[:, 5]]) >= 0] for x in self.rows]).unique()
+        self.code_at = torch.zeros(A, dtype=torch.long, device=dev)
+        self.code_at[some] = torch.arange(len(some), device=dev)
+        self.codes = torch.stack([bind(self.code, self.turn, self.ways[p].expand(CODES, -1)) for p in some]) if len(some) else self.code[None]
+        self.in_whole = in_whole
 
     def somebody(self, who, mix):
         """The point by which each is told apart. ``mix`` [CODES]: which gets which"""
         return self.code[mix[who.clamp(min=0) % CODES]] * (who >= 0)[:, None]
 
-    def folded(self, part, ids, mix):
-        """The clauses of ``ids`` [B] -> ([B, C, ROLES, 2, K] every slot: the thing itself, and what hangs there; [B, C, 3] when it was said, whether it is needed (1; 2 if not, 0 where there is no clause) and where it comes from)"""
-        s, r = self.c.space, self.rows[part]
+    def folded(self, part, ids, mix, whole=False):
+        """The clauses of ``ids`` [B] -> ([B, C, ROLES, 2, K] every slot: the thing itself, and what hangs there; [B, C, 3] when it was said, whether it is needed (1; 2 if not, 0 where there is no clause) and where it comes from); ``whole``: and [B, C, 2, K] each clause as one thing"""
+        r, P = self.rows[part], len(self.paths)
         lo, hi = self.at[part][ids], self.at[part][ids + 1]
         n = hi - lo
         b = torch.repeat_interleave(torch.arange(len(ids), device=r.device), n)
         k = torch.arange(int(n.sum()), device=r.device) - torch.repeat_interleave(n.cumsum(0) - n, n) + lo[b]
         x = r[k]
-        if part == 2:
-            v = torch.where((x[:, 8] >= 0)[:, None], self.c.point(x[:, 8]), s.at[x[:, 4].clamp(min=0)])
-        else:
-            v = torch.where((x[:, 5] >= 0)[:, None], s.at[x[:, 4]], self.c.lies[x[:, 4]].to(s.at.dtype))
-        v = v + self.somebody(x[:, 5], mix)
+        place, some, whose = self.place[part][k], (x[:, 5] >= 0)[:, None], mix[x[:, 5].clamp(min=0) % CODES]
+        v = self.bound[place[:, 0]].float() + self.codes[self.code_at[x[:, 3]], whose] * some
         C, K = max(1, int(x[:, 1].max()) + 1) if len(x) else 1, v.shape[1]
         below = x[:, 3] > 0
-        v = bind(v.float(), self.turn, self.ways[x[:, 3]])
         out = torch.zeros(len(ids) * C * ROLES * 2, K, device=v.device).index_add_(0, ((b * C + x[:, 1]) * ROLES + x[:, 2]) * 2 + below.long(), v)
         note = torch.zeros(len(ids), C, 3, dtype=torch.long, device=v.device)
         note[b, x[:, 1]] = torch.stack([x[:, 6], x[:, 7] if part else torch.ones_like(x[:, 7]), x[:, 8] if part < 2 else x[:, 8] * 0], 1)
-        return out.view(len(ids), C, ROLES, 2, K), note
+        out = out.view(len(ids), C, ROLES, 2, K)
+        if not whole:
+            return out, note
+        v = self.bound[place[:, 1]].float() + self.codes[self.code_at[self.in_whole[x[:, 2] * P + x[:, 3]]], whose] * some
+        one = torch.zeros(len(ids) * C * 2, K, device=v.device).index_add_(0, (b * C + x[:, 1]) * 2 + (x[:, 2] > 0).long(), v)
+        return out, note, one.view(len(ids), C, 2, K)

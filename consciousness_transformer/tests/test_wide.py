@@ -1,0 +1,22 @@
+"""More words for practice (data/talks/wide_en.json) are no words of the exams"""
+import json
+
+from worlds import ROOT, Worlds
+
+
+def flat(x):
+    return [x] if isinstance(x, str) else [y for v in (x.values() if isinstance(x, dict) else x) for y in flat(v)] if isinstance(x, (dict, list)) else []
+
+
+def test_no_word_of_the_exams_is_practised():
+    from replies import of_opposites
+    more = {w.lower() for k, v in json.loads((ROOT / "data" / "talks" / "wide_en.json").read_text()).items() if k != "_doc" for w in flat(v)}
+    new, old = Worlds("new").w, Worlds("train").w
+    held = {w.lower() for k in new if new[k] != old[k] for w in flat(new[k])} | {w for p in of_opposites(10, 10)[2][1] for w in p}
+    assert len(more) > 700 and not more & held
+
+
+def test_the_exams_stay_as_they_are():
+    assert Worlds("new", phrasing="new").w == Worlds("new").w
+    a, b = Worlds("train").w, Worlds("train", wide=True).w
+    assert len(b["things"]) > 2 * len(a["things"]) and b["things"][:len(a["things"])] == a["things"]

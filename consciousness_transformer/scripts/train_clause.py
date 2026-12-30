@@ -12,6 +12,7 @@ import pickle
 import time
 from collections import defaultdict
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import torch
@@ -20,8 +21,10 @@ import torch.nn.functional as F
 from clauses import CODES, Clauses
 from naomi.clause import SLOTS, ClauseNet
 from naomi.folding import Sayable, same, unfold
+from naomi.maker import Meanings
 from naomi.objects import apart, named
 from naomi.thinker import SAID
+from naomi.words_near import Near
 from train_maker import SHARP, written
 from train_rethink import Lessons
 
@@ -37,6 +40,7 @@ class Talks:
         self.train = Clauses(c, c.goals, c.train, dev)
         self.tests = {k: (Clauses(c, c.test_goals[k], d, dev), talks) for k, (d, talks) in c.tests.items()}
         self.order = c.order[self.train.fine[c.order]]
+        self.practised = [(c.kinds[k], 0) for k in c.pack["train kinds"][:1400]][:len(self.train.fine)]
         for D in (self.train, *(D for D, _t in self.tests.values())):
             D.out = {}                                          # what is read out of a right reply, once it was asked for
 
@@ -46,6 +50,33 @@ class Talks:
         return self.order[lo + torch.randint(wide, (n,), device=self.order.device)]
 
 
+def prepared(courses, path):
+    """Writes ``courses`` as ``ready`` reads them. On a rented machine nothing has to be cut into clauses any more."""
+    n, near = (lambda x: x.cpu().numpy()), courses[0].c.space.near
+    out = {"words": [n(near.big.half()), n(near.forms), n(near.small)], "courses": []}
+    for T in courses:
+        c = T.c
+        out["courses"].append({"at": n(c.space.at), "basic": c.space.basic, "kinds": c.space.kinds, **{k: n(getattr(c, k)) for k in ("lies", "words", "where", "said")}, "order": n(T.order), "train": T.train.small(),
+                               "practised": [(c.kinds[k], 0) for k in c.pack["train kinds"][:1400]][:len(T.train.fine)], "tests": {k: (D.small(), talks) for k, (D, talks) in T.tests.items()}})
+    with gzip.open(path, "wb", compresslevel=3) as f:
+        pickle.dump(out, f, protocol=4)
+
+
+def ready(d, dev) -> list:
+    """What ``prepared`` wrote -> the courses"""
+    t = (lambda x: torch.from_numpy(x).to(dev))
+    big, forms, small = map(t, d["words"])
+    near, out = Near(big if torch.device(dev).type == "cuda" else big.float(), forms.float(), small.float()), []
+    for x in d["courses"]:
+        T = Talks.__new__(Talks)
+        T.c = SimpleNamespace(space=Meanings(t(x["at"]), x["basic"], x["kinds"], near), **{k: t(x[k]) for k in ("lies", "words", "where", "said")})
+        T.train, T.tests, T.order, T.practised = Clauses.of(x["train"], T.c, dev), {k: (Clauses.of(D, T.c, dev), talks) for k, (D, talks) in x["tests"].items()}, t(x["order"]), x["practised"]
+        for D in (T.train, *(D for D, _t in T.tests.values())):
+            D.out = {}
+        out.append(T)
+    return out
+
+
 def packed(x, on):
     """[B, C, ...] with those first that count, in their order, and no more than there are"""
     k = (~on).long().argsort(dim=1, stable=True)[:, :max(1, int(on.sum(1).max()))]
@@ -53,9 +84,9 @@ def packed(x, on):
 
 
 def reading(D, ids, mix, more=0.0, hide=False):
-    """-> (the question, [B, C, ...] clauses, [B, C] where from, [B, C] whether there is one): the question first, then what is needed, as it was said. ``more``: how often a statement comes too that is not. ``hide``: the question alone"""
-    q, qn = D.folded(0, ids, mix)
-    s, sn = D.folded(1, ids, mix)
+    """-> (the question, [B, C, ...] clauses, [B, C] where from, [B, C] whether there is one, the question as one thing, [B, C, 2, K] each clause as one): the question first, then what is needed, as it was said. ``more``: how often a statement comes too that is not. ``hide``: the question alone"""
+    q, qn, q1 = D.folded(0, ids, mix, True)
+    s, sn, s1 = D.folded(1, ids, mix, True)
     q, s = q[:, :, :SLOTS], s[:, :, :SLOTS]
     on = (sn[..., 1] == 1) & (not hide)
     if more:
@@ -64,15 +95,16 @@ def reading(D, ids, mix, more=0.0, hide=False):
         on = on | other & (sn[..., 0] == one) & (torch.rand(len(ids), 1, device=s.device) < more)
     x, on, src = torch.cat([q, s], 1), torch.cat([qn[..., 1] == 1, on], 1), torch.cat([qn[..., 2], sn[..., 2]], 1)
     last = (D.start[ids, 0] - 1).clamp(min=0)
-    return q[torch.arange(len(ids), device=q.device), last], packed(x, on), packed(src, on), packed(on, on)
+    b = torch.arange(len(ids), device=q.device)
+    return q[b, last], packed(x, on), packed(src, on), packed(on, on), q1[b, last], packed(torch.cat([q1, s1], 1), on)
 
 
-def read(net, asked, x, src, on, turns=2):
+def read(net, asked, x, src, on, asked1=None, x1=None, turns=2):
     """All of it, ``turns`` times over: the second time it knows what is coming"""
-    s = net.start(asked)
+    s = net.start(asked, asked1)
     for _ in range(turns):
         for k in range(x.shape[1]):
-            s = net.read(s, x[:, k], src[:, k], on[:, k])
+            s = net.read(s, x[:, k], src[:, k], on[:, k], None if x1 is None else x1[:, k])
     return s
 
 
@@ -122,8 +154,7 @@ def called(x, near, s, whose):
 @torch.no_grad()
 def said(net, D, ids, mix, turns=2, limit=6, hide=False):
     """By itself -> [([B, SLOTS, 2, K], [B] whether it says that at all)] sentence after sentence, each cleaned as the decoder reads it: what is not there is nothing"""
-    asked, x, src, on = reading(D, ids, mix, hide=hide)
-    s, out, going = read(net, asked, x, src, on, turns), [], torch.ones(len(ids), dtype=torch.bool, device=ids.device)
+    s, out, going = read(net, *reading(D, ids, mix, hide=hide), turns=turns), [], torch.ones(len(ids), dtype=torch.bool, device=ids.device)
     for _ in range(limit):
         r = net.say(s)
         y = r.clause * (r.there > 0)[..., None, None]
@@ -194,7 +225,7 @@ def load(path, dev="cpu"):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pack"), ap.add_argument("--out", default="runs/clause"), ap.add_argument("--minutes", type=float, default=20), ap.add_argument("--updates", type=int, default=0), ap.add_argument("--few", type=int, default=0), ap.add_argument("--begin", default="", help="a net to go on from")
+    ap.add_argument("--pack"), ap.add_argument("--out", default="runs/clause"), ap.add_argument("--minutes", type=float, default=20), ap.add_argument("--updates", type=int, default=0), ap.add_argument("--few", type=int, default=0), ap.add_argument("--also", nargs="*", default=[], help="more packs of talks to practise on"), ap.add_argument("--prepare", default="", help="only writes all of it, ready to train on, to FILE; that is a pack too"), ap.add_argument("--begin", default="", help="a net to go on from")
     ap.add_argument("--wide", type=int, default=384), ap.add_argument("--batch", type=int, default=192), ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--turns", type=int, default=2, help="how many times it reads all")
     ap.add_argument("--share", type=float, default=0.35, help="puzzles among the talks"), ap.add_argument("--more", type=float, default=0.0, help="how often a statement comes too that is not needed"), ap.add_argument("--blur", type=float, default=0.2, help="how far off its own first sentence may be when it says the second")
     ap.add_argument("--every", type=float, default=3), ap.add_argument("--exam", type=int, default=280), ap.add_argument("--patience", type=int, default=4), ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
@@ -203,10 +234,20 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(0)
     pack = pickle.load(gzip.open(a.pack, "rb"))
-    beside = pack.pop("beside", None)
-    courses = [Talks(pack, dev, None, a.few)]
-    if beside and a.share:
+    if "courses" in pack:
+        courses = ready(pack, dev)
+    else:                                                       # talks, more talks, puzzles
+        beside = pack.pop("beside")
+        courses = [Talks(pack, dev, None, a.few)]
+        for f in a.also:
+            also = pickle.load(gzip.open(f, "rb"))
+            also["tests"] = {}
+            courses.append(Talks(also, dev, courses[0].c.space.near, a.few))
         courses.append(Talks(beside, dev, courses[0].c.space.near, a.few))
+    if a.prepare:
+        return prepared(courses, a.prepare)
+    del pack
+    talks_of = torch.tensor([float(len(T.order)) for T in courses[:-1]])
     net = load(a.begin, dev).train() if a.begin else ClauseNet(courses[0].c.space.at.shape[1], a.wide).to(dev)
     print(f"clause net: {sum(p.numel() for p in net.parameters())} weights; {[len(c.order) for c in courses]} talks and puzzles; ready after {time.time() - t0:.0f}s", flush=True)
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.02)
@@ -219,16 +260,16 @@ def main():
         return {k: score(net, D, talks, most, turns=a.turns)[0] for c in courses for k, (D, talks) in c.tests.items()}
     while done < 1:
         done = max((time.time() - t0) / 60 / a.minutes, n / a.updates if a.updates else 0)
-        T = courses[int(len(courses) > 1 and float(torch.rand((), generator=chance)) < a.share)]
+        T = courses[-1] if float(torch.rand((), generator=chance)) < a.share else courses[int(torch.multinomial(talks_of, 1, generator=chance))]
         ids, mix, D = T.some(a.batch), torch.randperm(CODES, device=dev), T.train
         aim = D.folded(2, ids, mix)[0][:, :, :SLOTS]
-        s = read(net, *reading(D, ids, mix, a.more), a.turns)
+        s = read(net, *reading(D, ids, mix, a.more), turns=a.turns)
         rest = aim[..., 1, :].flatten(0, 2)
         bank = torch.cat([torch.zeros_like(rest[:1]), rest[(rest ** 2).sum(1) > THERE][:1500]])
         parts, long_ = defaultdict(float), D.start[ids, 2]
         for k in range(aim.shape[1]):
             on = long_ > k
-            for name, v in loss_of(net.say(s), aim[:, k], on, long_ == k + 1, T.c, bank).items():
+            for name, v in loss_of(net.say(s, (aim[:, k, :, 0] ** 2).sum(-1) > THERE), aim[:, k], on, long_ == k + 1, T.c, bank).items():
                 parts[name] = parts[name] + v * (on.float().mean() if k else 1.0)
             if k + 1 < aim.shape[1]:
                 e = torch.randn_like(aim[:, k])
@@ -264,7 +305,7 @@ def main():
     end = {"without help": exam(0)}
     end["the question alone"] = {k: score(net, D, talks, turns=a.turns, hide=True)[0] for c in courses for k, (D, talks) in c.tests.items()}
     c = courses[0]                                              # talks it practised: does it know them, and only them?
-    end["on talks it practised"] = score(net, c.train, [(c.c.kinds[k], 0) for k in c.c.pack["train kinds"][:1400]][:len(c.train.fine)], turns=a.turns)[0]
+    end["on talks it practised"] = score(net, c.train, c.practised, turns=a.turns)[0]
     json.dump(end, open(out / "score.json", "w"), indent=1)
     print("end", json.dumps(end), flush=True)
 

@@ -6711,3 +6711,14 @@ T4, 20 minutes, 5081 updates of 192, the right statements given (`runs/clause_20
 - **Where it fails** (400 talks each): a meaning that is a slot of what it read is right in .94 (new words) / .84 (new wording); one inside a phrase that it read .36 / .31; one that is nowhere in what it read .60 / .50. When it fails it often says a blend that is no word at all. Kinds near 0: two facts put together (grandfather becomes uncle), "nobody said", opposites (the pair is in no statement; that needs stored links).
 - **The needed statements are given, in the order they were said.** In a puzzle that is a good part of the work (which of 15 statements matter), so .50 / .40 is not what it would do by itself.
 - **A fault of the folding seen in the examples:** a reply with six people one below the other ("the driver of the lady of the barber of ...") is not read back even when it is handed in right. So the longest "who is it" cannot be marked right as things are. Of the puzzles with 4 to 6 steps 400 of 2,400 have a phrase with 12 to 18 things in it; one of them was looked at and failed, how many do is not measured (with up to 9 things all of 8 each were read back). None of the talks has more than 5. If all 400 fail, .83 is the most that can be reached there. The check of 139 phrases before the run held none that failed.
+
+## 2026-12-30 — Rethink until ready: less work for each step of training, and more talks (nothing trained)
+
+The owner: scale the data, not the net, and go on as long as it gets better.
+- **Less work, the same result** (checked: the same replies to seven digits, the same losses). Every word is bound to every place where it hangs once and then looked up; a clause is folded whole once and not at every reading; what hangs in a slot is made only where the reply has that slot. A step on talks did about 246 thousand million sums, now 128 (puzzles 184 -> 87). How much faster that is on a GPU is not measured.
+- **The machine trains at once:** `train_clause.py --prepare` cuts all talks into clauses here (minutes there before, twice).
+- **More talks:** 85,188 beside the 83,126 there were, with 859 more words (`data/talks/wide_en.json`), 36 of them verbs. None is a word of the exams or means the same as one (tested); the exams are the same talks. The ways of asking and telling, and the eleven kinds of talk, are the same as before: that is not broader yet.
+- **They are harder for it:** the net of yesterday has .20 (both of a pair) on 200 of them and .35 on 200 of the old. So what it could do rested in part on the few words that it knew.
+- With twice the talks an hour has fewer rounds through each.
+
+Marks for the next run, unchanged: new words .70, new wording .55, puzzles .90 / .80. What will be done after it, by new words: .60 or more, it is joined to the eyes; .45 to .60, it gets to look inside phrases; under .45 and no longer rising, the design is thought over.

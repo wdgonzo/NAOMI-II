@@ -44,7 +44,7 @@ def made(tmp_path_factory):
     d = tmp_path_factory.mktemp("r")
     sets, keep = {"train": talks(), "new words": talks()}, R.drawn_from
     space_file(d / "space.npz")
-    R.drawn_from = lambda *_a: sets
+    R.drawn_from = lambda *_a, **_k: sets
     try:
         R.pack(str(d / "p.gz"), 3, 3, "", str(d / "space.npz"), 1)
     finally:
@@ -192,3 +192,31 @@ def test_ways_are_right_for_all_kinds_of_talks():
     sets = {"train": R.drawn_from(24, 1)["train"]}
     _make, out, left = R.numbered(sets, R.trees_of(sets, "", 1))
     assert left["train"] == (0, 0)
+
+
+def test_what_was_made_ready_before_is_the_same_and_folded_right(made, tmp_path):
+    """The clauses that the rented machine reads from a file, looked up where they were bound once, are those that binding each word where it hangs gives"""
+    import train_clause as C
+    from clauses import CODES, ROLES
+    from naomi.clause import SLOTS, ClauseNet
+    from naomi.folding import bind
+    a = C.Talks(made[0].pack, "cpu")
+    C.prepared([a, a], tmp_path / "ready.gz")
+    b = C.ready(pickle.load(gzip.open(tmp_path / "ready.gz")), "cpu")[1]
+    ids, mix, D = torch.arange(len(a.train.fine)), torch.randperm(CODES), a.train
+    names = list(D.paths)
+    for part in range(3):
+        x, y = D.folded(part, ids, mix)[0], b.train.folded(part, ids, mix)[0]
+        assert torch.allclose(x, y, atol=1e-6)
+        z = torch.zeros_like(x)
+        for t, k, slot, path, row, who, _w, _n, src in D.rows[part].tolist():
+            v = a.c.space.at[row] + D.code[mix[who]] if who >= 0 else a.c.point(torch.tensor([src]))[0] if part == 2 else a.c.lies[row]
+            z[t, k, slot, int(path > 0)] += bind(v[None].float(), D.turn, torch.tensor([list(names[path]) or [0]]))[0]
+        assert torch.allclose(x, z, atol=1e-5) and x.shape[2] == ROLES
+    net = ClauseNet(x.shape[-1], wide=32, narrow=8, places=4)
+    q = C.reading(D, ids, mix)
+    assert torch.allclose(net.whole(q[0]), q[4], atol=1e-5) and torch.allclose(net.whole(q[1][:, -1]), q[5][:, -1], atol=1e-5)
+    assert set(C.score(net, *b.tests["new words"])[0]) >= {"right", "both"}
+    s = C.read(net, *q)
+    those = torch.rand(len(ids), SLOTS) < 0.5
+    assert torch.allclose(net.say(s).clause[those], net.say(s, those).clause[those], atol=1e-6)

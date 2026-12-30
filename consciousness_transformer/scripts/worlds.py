@@ -139,8 +139,10 @@ class Read:
 class Worlds:
     """``part``: "train", or "new" for the quarter of the words that training never shows."""
 
-    def __init__(self, part: str = "train", lang: str = "en", phrasing: str = "train"):
-        """``phrasing``: "new" for the ways of saying things that training never shows, wherever there is one."""
+    def __init__(self, part: str = "train", lang: str = "en", phrasing: str = "train", wide: bool = False):
+        """``wide``: with the words of data/talks/wide_<lang>.json as well, which are for practice alone.
+
+        ``phrasing``: "new" for the ways of saying things that training never shows, wherever there is one."""
         d = data(lang)
         self.d, self.lang, self.phrasing = d, lang, phrasing
 
@@ -151,6 +153,10 @@ class Worlds:
             return new if part == "new" else [y for i, y in enumerate(x) if i % 4 != 3]
         self.w = cut({k: v for k, v in d["words"].items() if k not in ("number", "day", "color", "more", "verb", "doing", "job")})
         self.w.update({k: d["words"][k] for k in ("number", "day", "color", "more", "verb", "doing", "job")})
+        if wide:
+            assert part == "train"
+            more = json.loads((ROOT / "data" / "talks" / f"wide_{lang}.json").read_text(encoding="utf-8"))
+            self.w.update({k: self.w[k] + v for k, v in more.items() if k in self.w})
         self.groups = [getattr(self, g) for g in ("told", "elsewhere", "pronouns", "time", "change", "two_facts", "nobody_said", "meaning", "known", "talk", "story")]
 
     # ---- drawing: nothing twice in one pair

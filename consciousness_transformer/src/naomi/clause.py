@@ -27,6 +27,8 @@ class State:
     asked: torch.Tensor         # [B, SLOTS, PARTS, K] the question
     kept: torch.Tensor          # [B, places, PARTS, K]
     mind: torch.Tensor          # [B, wide]
+    one: torch.Tensor           # [B, PARTS, K] the question as one thing
+    asks: torch.Tensor          # [B, ...] how the question looks to it
 
 
 @dataclass
@@ -81,32 +83,36 @@ class ClauseNet(nn.Module):
         there = ((x ** 2).sum(-1) > 1e-6).float()
         return torch.cat([torch.stack([f(x[:, :, k]) for k, f in enumerate(self.seen)], 2).flatten(1), there.flatten(1)], 1)
 
-    def start(self, question) -> State:
+    def start(self, question, one=None) -> State:
+        """``one``: the question as one thing (``whole``), if that is known already"""
         B, K = len(question), question.shape[-1]
-        return State(question, question.new_zeros(B, self.places, PARTS, K), question.new_zeros(B, self.wide))
+        return State(question, question.new_zeros(B, self.places, PARTS, K), question.new_zeros(B, self.wide), self.whole(question) if one is None else one, self.view(question))
 
-    def read(self, s: State, clause, source, on=None) -> State:
-        """``clause`` [B, SLOTS, PARTS, K]; ``source`` [B] where it comes from; ``on`` [B] who reads at all"""
-        x = self.take_in(torch.cat([self.view(clause), self.view(s.asked), self.view(s.kept), alike(clause, s.asked), alike(clause, s.kept), self.source(source)], 1))
+    def read(self, s: State, clause, source, on=None, one=None) -> State:
+        """``clause`` [B, SLOTS, PARTS, K]; ``source`` [B] where it comes from; ``on`` [B] who reads at all; ``one`` [B, PARTS, K] the clause as one thing, if that is known already"""
+        one = self.whole(clause) if one is None else one
+        x = self.take_in(torch.cat([self.view(clause), s.asks, self.view(s.kept), alike(clause, s.asked), alike(clause, s.kept), self.source(source)], 1))
         mind = self.go_on(x, s.mind)
         how = self.keep(torch.cat([mind, x], 1)).view(len(x), self.places, PARTS, SLOTS + 2).softmax(-1)
-        new = torch.cat([clause, self.whole(clause)[:, None]], 1)
+        new = torch.cat([clause, one[:, None]], 1)
         kept = how[..., :1] * s.kept + torch.einsum("brps,bspk->brpk", how[..., 1:], new)
         if on is not None:
             mind, kept = torch.where(on[:, None], mind, s.mind), torch.where(on[:, None, None, None], kept, s.kept)
         return replace(s, mind=mind, kept=kept)
 
-    def say(self, s: State) -> Reply:
+    def say(self, s: State, those=None) -> Reply:
+        """``those`` [B, SLOTS]: only in these slots is what it makes itself asked for; none: in all"""
         B, R = len(s.mind), self.places
-        h = self.think(torch.cat([s.mind, self.view(s.kept), self.view(s.asked), alike(s.asked, s.kept)], 1))
-        things = torch.cat([s.kept, s.asked, self.whole(s.asked)[:, None]], 1)
+        h = self.think(torch.cat([s.mind, self.view(s.kept), s.asks, alike(s.asked, s.kept)], 1))
+        things = torch.cat([s.kept, s.asked, s.one[:, None]], 1)
         sources = torch.cat([things, torch.zeros_like(things[:, :1])], 1)
         whence = self.choose(h).view(B, SLOTS, PARTS, R + SLOTS + 3).log_softmax(-1)
         own = self.point(self.own(h).view(B, SLOTS, PARTS, 64))
         link = self.link(h).view(B, SLOTS, -1)
         which, how, any_ = link[..., :R + SLOTS].softmax(-1), link[..., R + SLOTS:-1].softmax(-1), link[..., -1:].sigmoid()
-        bears = torch.einsum("bst,btk->bsk", which, things[:, :-1].sum(2))
-        hung = torch.einsum("bsr,bsk,rkj->bsj", how, bears, self.turn[1:SLOTS + 1])
-        own = torch.stack([own[:, :, 0], own[:, :, 1] + any_ * hung], 2)
+        b, t = torch.nonzero(torch.ones_like(how[..., 0], dtype=torch.bool) if those is None else those, as_tuple=True)
+        bears = torch.einsum("bst,btk->bsk", which, things[:, :-1].sum(2))[b, t]
+        hung = (how[b, t][..., None] * torch.einsum("nk,rkj->nrj", bears, self.turn[1:SLOTS + 1])).sum(1)
+        own = torch.stack([own[:, :, 0], own[:, :, 1].index_put((b, t), any_[b, t] * hung, accumulate=True)], 2)
         p = whence.exp()
         return Reply(torch.einsum("bspt,btpk->bspk", p[..., :-1], sources) + p[..., -1:] * own, self.there(h), self.more(h)[:, 0], whence, sources.transpose(1, 2))
