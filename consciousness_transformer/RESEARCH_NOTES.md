@@ -6645,3 +6645,19 @@ On the 280 of the exams on the way: .725, .821, .836, .850, .843 at 4, 8, 12, 16
 **They hardly go by meaning in talks.** With all words meaning something else they lose .02. They go by the same words and people, by order and by the parts of the sentence. So this says nothing about whether they would find a statement that says it in other words.
 
 **The newest goes:** talks where something changed were .81 to .86 right on the exams on the way (without learning .21), with new wording .50.
+
+### Mind: a reply is made of objects, from what the eyes found. Built, not trained (2026-12-29, night)
+
+The owner: "the reply is supposed to be a usvs object tree NOT just direct matches to existing objects but it should be able to make objects of arbitrary usvs depth and the decoder should have the job of taking that out". This was in `RULES_AND_GOALS.md` ("One vector may be 'red ball'; the decoder splits it") and not in what was built: every vector was taken for the nearest word, in practice and in the exams.
+
+**Can the decoder take them apart in USVS 5?** Not tried before (99% was measured in the old space). Any of the 92,730 meanings put together at random in one vector, 200 of each, how many not told: just these meanings found in 1.0 / 1.0 / .995 / 1.0 / 1.0 for 1 / 2 / 3 / 4 / 6 of them; blurred by .5: 1.0 / .985 / .98 / .99 / .96. The form 1.0. (`naomi.objects.apart`; `CLEAR` was .3 then and is .4 now.) Real vectors of the mind may be off in ways that chance is not.
+
+**What was built.** `src/naomi/objects.py`: `apart`, and `meant`, by which a reply is judged now: by what the decoder takes out of it, the same whether what describes a thing is in its vector or has a piece of its own. What a piece writes may have anything in sight put in or taken out. Who takes a tree over takes objects. The teacher has one piece for each thing.
+**From what the eyes found:** only the question and the found statements are before the mind's eyes; in practice the right ones, and in .3 one too many; in the exams what `runs/eyes_2026-12-29/best.pt` finds.
+A word that the mind says of its own accord, and where only who knows the reply could tell by which statement, is now taught to be said by the question. Before, looking there was not taught at all.
+
+**Checked before any training:** the right replies read back as themselves in 1,000 of 1,000 talks (a first version lost the last piece of 47: the merging had left gaps). Whoever does what is right arrives: talks 256 of 256 whichever right deed is taken, puzzles 256 of 256, in 7.4 to 9.1 rounds. .29 of the replies in practice have an object of more than one meaning (3 at most). **Of those in the exams .37 are never seen in practice.** 1.64 million weights.
+
+**Not done, though said:** the key of the eyes was not cleaned and they were not given practice that needs more statements; the first would bring about one talk in a hundred, the second would take away what the exam with 4 to 6 steps is there to show. They are as they were.
+
+**Marks as before** (new words both .70, new wording .55, puzzles .90 / .80). The eyes find just the right statements in .87 of single talks, so .70 of pairs is within reach but not by much. Rule set before the run: if after about half an hour fewer than .20 of the pairs with new words are right, it is stopped.

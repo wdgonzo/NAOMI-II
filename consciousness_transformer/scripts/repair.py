@@ -187,6 +187,59 @@ def goals(d: dict, say: np.ndarray, most: int = 24, longest: int = 64) -> dict:
     return g
 
 
+BLEND = 10 ** 7                 # numbers from here up to HOLE: objects of more than one meaning
+
+
+def number(parts, form, near) -> "torch.Tensor":
+    """The number that a thing goes by, from what the decoder took out of it (naomi.objects.apart): the word's own if it is one, else one for the whole"""
+    from naomi.objects import named
+    F, V = len(near.forms), len(near.big)
+    one = parts[..., 0] * F + form
+    out = one.where(parts[..., 0] >= 0, V * F - 1 - form)
+    return out.where(parts[..., 1] < 0, BLEND + named(parts, form) % (4 * 10 ** 8))
+
+
+def fold(g: dict, d: dict, F: int, V: int, bare: int, describes, longest: int, name) -> dict:
+    """The right replies with one piece for each thing: what only describes it goes into its vector. ``F``, ``V``: forms and meanings of the decoder, ``bare``: the form that says nothing; ``name(lists of meanings, forms)`` -> their numbers. -> {number: (meanings, form)} of all that came to be. Changes ``g``."""
+    say, up, rel, way, long_ = g["say"], g["up"], g["rel"], g["way"], g["long"]
+    means = (say >= 0) & (say < V * F)
+    T, D = say.shape
+    head = np.maximum(up, 0).astype(np.int64)
+    bears = np.zeros((T, D), bool)
+    t, y = np.nonzero((say >= 0) & (up >= 0))
+    bears[t, up[t, y]] = True
+    into = means & (say % F == bare) & np.isin(rel, describes) & (up >= 0) & ~bears & np.take_along_axis(means, head, 1)
+    heads = {}
+    for t, y in zip(*np.nonzero(into)):
+        heads.setdefault((t, int(up[t, y])), []).append(int(y))
+    keys = list(heads)
+    parts = [sorted([int(say[k]) // F, *(int(say[k[0], y]) // F for y in heads[k])], reverse=True) for k in keys]
+    forms = [int(say[k]) % F for k in keys]
+    for k, n in zip(keys, name(parts, forms) if keys else ()):
+        t, x = k
+        for y in heads[k]:
+            end, mine = way[t, x, long_[t, x] - 1], way[t, y, :long_[t, y]].copy()
+            if long_[t, y] and d["up"][t, mine[-1]] != end and mine[-1] != end:      # it was found elsewhere: there first, and then where the thing is
+                both = np.concatenate([mine, way[t, x, :long_[t, x]]])
+                if len(both) > longest:
+                    g["fine"][t] = False
+                else:
+                    way[t, x, :len(both)], long_[t, x] = both, len(both)
+            g["peeks"][t, x] |= g["peeks"][t, y]
+            say[t, y], up[t, y], long_[t, y], way[t, y] = -1, -1, 0, -1
+        say[t, x] = n
+    out = {int(say[k]): (p, f) for k, p, f in zip(keys, parts, forms)}
+    for t in {k[0] for k in keys}:                              # no empty places between the pieces that are left
+        left = np.nonzero(say[t] >= 0)[0]
+        new = np.full(D + 1, -1)
+        new[left] = np.arange(len(left))
+        order = np.concatenate([left, np.nonzero(say[t] < 0)[0]])
+        up[t] = new[up[t]]
+        for x in (say, up, rel, way, long_, g["free"], g["peeks"]):
+            x[t] = x[t][order]
+    return out
+
+
 @njit(cache=True)
 def _next(far, barred, a, z):
     """The first step from ``a`` on the shortest way to ``z`` along links, not through what is ``barred``; -1 if there is none"""
@@ -261,7 +314,7 @@ def _rest(t, y, say, layer, at, of, back, gsay, gup, gfree, gway, glen):
 
 
 @njit(cache=True)
-def _teach(b, i, say, up, rel, layer, at, how, far, gsay, gup, grel, gfree, gway, glen, gcopies, gpeeks):
+def _teach(b, i, say, up, rel, layer, at, how, far, things, into, gsay, gup, grel, gfree, gway, glen, gcopies, gpeeks):
     """See ``teach``"""
     n, (B, G), D = len(b), say.shape, gsay.shape[1]
     good, look, news, point, known = np.zeros((n, DEEDS), np.bool_), np.full(n, -1, np.int64), np.zeros((n, 32), np.bool_), np.full(n, -1, np.int64), np.ones(n, np.bool_)
@@ -359,21 +412,21 @@ def _teach(b, i, say, up, rel, layer, at, how, far, gsay, gup, grel, gfree, gway
                 stack, hung, whole = [(spot, y)], 0, True
                 while len(stack) and whole:
                     a, z = stack.pop()
-                    whole &= say[t, a] == gsay[t, z]
-                    ka = [q for q in range(G) if layer[t, q] >= 0 and up[t, q] == a]
+                    whole &= things[t, a] == gsay[t, z]         # things, each with what describes it
+                    ka = [q for q in range(G) if layer[t, q] >= 0 and up[t, q] == a and not into[t, q]]
                     kz = [q for q in range(D) if gsay[t, q] >= 0 and gup[t, q] == z]
                     whole &= len(ka) == len(kz)
                     if whole:
                         for q in kz:
                             hit = -1
                             for r in ka:
-                                if say[t, r] == gsay[t, q] and rel[t, r] == grel[t, q]:
+                                if things[t, r] == gsay[t, q] and rel[t, r] == grel[t, q]:
                                     hit = r
                             whole &= hit >= 0
                             hung += 1
                             if hit >= 0:
                                 stack.append((hit, q))
-                if whole and hung:
+                if whole and (hung or things[t, spot] != say[t, spot]):
                     good[m, TAKE] = True
         else:
             step = _next(far[t], layer[t] == DRAFT, spot, way[k + 1])
@@ -385,10 +438,10 @@ def _teach(b, i, say, up, rel, layer, at, how, far, gsay, gup, grel, gfree, gway
     return good, look, news, point, known, ready
 
 
-def teach(b, i, say, g: dict, up, rel, layer, at, how, far):
+def teach(b, i, say, g: dict, up, rel, layer, at, how, far, things, into):
     """For every piece (``b``: of which talk, ``i``: which node): ``good`` [n, DEEDS] all that brings it closer; ``look``: where to, if it looks on; ``news`` [n, relations]: as what a new piece is missing below it (as TOP: beside it); ``point``: the word it should write;
-    ``known``: whether it may be learned from. And [B] ``ready``: the draft is right. ``say`` [B, G]: what each node is called by the decoder, HOLE for a blank piece; ``far`` [B, G, G]: naomi.rethink.linked."""
-    return _teach(*(np.ascontiguousarray(x).astype(np.int64) for x in (b, i, say, up, rel, layer, at, how, far)), *(g[k].astype(np.int64) for k in ("say", "up", "rel")), g["free"], g["way"].astype(np.int64), g["long"].astype(np.int64), g["copies"], g["peeks"])
+    ``known``: whether it may be learned from. And [B] ``ready``: the draft is right. ``say`` [B, G]: what each node is called by the decoder, HOLE for a blank piece; ``far`` [B, G, G]: naomi.rethink.linked; ``things`` [B, G]: what each is called with all that describes it, and ``into``: that it is in the vector of what it hangs on."""
+    return _teach(*(np.ascontiguousarray(x).astype(np.int64) for x in (b, i, say, up, rel, layer, at, how, far, things, into)), *(g[k].astype(np.int64) for k in ("say", "up", "rel")), g["free"], g["way"].astype(np.int64), g["long"].astype(np.int64), g["copies"], g["peeks"])
 
 
 @njit(cache=True)

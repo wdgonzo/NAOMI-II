@@ -8,7 +8,7 @@ a point in USVS that says what it is after. It is only ever a mixture of what th
 
 **It looks along links** (``linked``), never at a place that nothing leads to: up and down a tree, to the same word or person elsewhere, to what was said just before or after, and back to the question. Which link to follow is learned, by meaning.
 
-**Not only going along links.** Meanings are reckoned with: compared, summed over all that hangs below, and written new, number by number. As pieces can be added without end, read again, and
+**Not only going along links.** Meanings are reckoned with: compared, summed over all that hangs below, and written new, number by number, with anything in sight put in or taken out. What a piece says is an object (``naomi.objects``): one vector with all that describes it, which need not be a word. What the decoder takes out of it is the decoder's work. As pieces can be added without end, read again, and
 written over by what stands beside them, the workspace is a tape, and what is written on it says what to do next: any machine that can be written down can be run on it (tests/test_rethink.py runs one, by nothing but ``sight`` and ``act``).
 
 No dimension is named in this file, and nothing here says what one means."""
@@ -23,6 +23,7 @@ import torch.nn.functional as F
 from .builder import FILLED, OPEN as EMPTY
 from .maker import Desk, Meanings, hangs_below
 from .mind import REL_ID, RELATIONS
+from .objects import held, whole
 from .thinker import ASKED, SAID as DRAFT, STORED, THOUGHT, TOLD, Batch
 
 KEPT, LAYERS = 5, 6                                             # what it put into memory itself, beside told, asked, stored; and thoughts and the draft
@@ -50,6 +51,7 @@ class Ground:
     by: torch.Tensor            # what it was replaced by, -1
     been: torch.Tensor          # [B, G, G] where a piece has looked since it was last blank
     ended: torch.Tensor         # [B] the turn is over
+    basic: int = 0              # so many of the numbers of a point are basic dimensions
 
     @property
     def piece(self):
@@ -67,7 +69,7 @@ def begin(b: Batch, s: Meanings, room: int = 8) -> Ground:
     here, some, dev = b.turn >= 0, b.who >= 0, b.row.device
     start = ((b.source == ASKED) & (b.up < 0) & here).float().argmax(1)
     g = Ground(s.at[b.row] * here[..., None], s.at[b.mix] * (here & ~some)[..., None], torch.zeros_like(s.at[b.row]), torch.where(here, b.who, -1), torch.where(here, b.up, -1), torch.where(here, b.rel, 0), torch.where(here, b.source, -1), b.turn.clone(), here.long(),
-               torch.full((B, N), -1, device=dev), torch.full((B, N), -1, device=dev), torch.zeros(B, N, N, dtype=torch.bool, device=dev), torch.zeros(B, dtype=torch.bool, device=dev))
+               torch.full((B, N), -1, device=dev), torch.full((B, N), -1, device=dev), torch.zeros(B, N, N, dtype=torch.bool, device=dev), torch.zeros(B, dtype=torch.bool, device=dev), s.basic)
     g = wider(g, room)
     i = torch.arange(B, device=dev)
     g.layer[:, N], g.rel[:, N], g.at[:, N], g.how[:, N] = DRAFT, TOP, start, BLANK
@@ -200,8 +202,12 @@ def act(g: Ground, b, i, deed, to, made, end=None, note=None) -> Ground:
     spot = was.at[b, i]
     # what is new: (which piece makes it, what it is a copy of or -1)
     copies = is_(TAKE) | is_(KEEP) | is_(CORRECT)
+    into, objects = torch.zeros_like(gone), was.point           # who takes a tree over takes things, each with all that describes it in its one vector
+    if is_(TAKE).any():
+        into = held(was.up, was.rel, was.layer >= 0, was.who, was.point, g.basic)
+        objects = whole(was.point, was.up, into)
     source = torch.where(is_(TAKE), spot, i)
-    c, x = torch.nonzero(low[b, source.clamp(min=0)] & copies[:, None], as_tuple=True)
+    c, x = torch.nonzero(low[b, source.clamp(min=0)] & copies[:, None] & ~(into[b] & is_(TAKE)[:, None] & (torch.arange(g.up.shape[1], device=b.device) != source[:, None])), as_tuple=True)
     itself = is_(TAKE)[c] & (x == source[c])                    # a tree is taken over into the piece itself
     fresh = torch.nonzero(is_(ADD) | is_(APART))[:, 0]
     who_makes = torch.cat([c[~itself], fresh])
@@ -235,6 +241,9 @@ def act(g: Ground, b, i, deed, to, made, end=None, note=None) -> Ground:
     k = is_(NAME) | is_(TAKE)
     g.point[b[k], i[k]], g.who[b[k], i[k]] = was.point[b[k], spot[k]], was.who[b[k], spot[k]]
     g.heard[b[k], i[k]] = was.point[b[k], spot[k]] * (was.who[b[k], spot[k]] < 0)[:, None]
+    k = is_(TAKE)
+    g.point[b[k], i[k]] = objects[b[k], spot[k]]
+    g.heard[b[k], i[k]] = objects[b[k], spot[k]] * (was.who[b[k], spot[k]] < 0)[:, None]
     k = is_(WRITE) | is_(NAME) | is_(TAKE)
     g.how[b[k], i[k]] = FULL
     k = is_(OPEN)
@@ -266,7 +275,7 @@ def act(g: Ground, b, i, deed, to, made, end=None, note=None) -> Ground:
         hung = where[(who_makes * width + over.clamp(min=0))]
         g.up[bb, new] = torch.where(cp, torch.where(top, -1, hung), torch.where((d == APART) | (to[who_makes] == TOP), torch.where((d == APART), -1, was.up[bb, one]), one))
         g.rel[bb, new] = torch.where(cp, torch.where(top, TOP, was.rel[bb, src]), torch.where(d == APART, TOP, to[who_makes]))
-        full = was.point[bb, src] * cp[:, None]
+        full = torch.where((d == TAKE)[:, None], objects[bb, src], was.point[bb, src]) * cp[:, None]
         g.point[bb, new] = full
         g.who[bb, new] = torch.where(cp, was.who[bb, src], -1)
         g.heard[bb, new] = full * (g.who[bb, new] < 0)[:, None]
@@ -312,6 +321,8 @@ class Rethinker(nn.Module):
         for x in (self.keep, self.lean):
             nn.init.normal_(x.weight, std=0.01), nn.init.zeros_(x.bias)
         self.ready = two(2 * W, 1)
+        self.give, self.part = nn.Linear(W, W), nn.Linear(W, W)                                     # how much of the point of each node in sight goes into a new one, or is taken out of it
+        nn.init.normal_(self.give.weight, std=0.01), nn.init.zeros_(self.give.bias)
         self.after, self.jot, self.what, self.hold = nn.Linear(dims, W, bias=False), nn.Linear(W, W), nn.Linear(W, W), nn.Linear(W, 1)     # what the note says to it; which of what it sees it notes, and how much of the old note stays
 
     def compare(self, g: Ground, low, kinds: int) -> torch.Tensor:
@@ -381,6 +392,9 @@ class Rethinker(nn.Module):
         gate, K = self.open(h).sigmoid()[..., None], self.basic
         gate = torch.cat([gate[:, :3].expand(-1, -1, K), gate[:, 3:].expand(-1, -1, g.point.shape[-1] - K)], -1)
         made = gate[:, 0] * g.point[b, i].float() * (1 + self.keep(h)) + gate[:, 1] * g.point[b, spot.clamp(min=0)].float() * (spot >= 0)[:, None] * (1 + self.lean(h)) + gate[:, 2] * self.own(h)
+        # and anything in sight, more or less of it, put in or taken out: so a thing gets what describes it, or is freed of it
+        much = 1.5 * torch.tanh((self.give(h)[:, None] * self.part(t)).sum(-1) / h.shape[-1] ** 0.5) * there
+        made = made + (torch.zeros_like(fits[..., 0]).index_put((row, i[:, None].expand_as(j), j), much.to(fits.dtype), accumulate=True) @ (g.point.float() * (g.who < 0)[..., None]))[b, i]
         # what it notes: some of the old note, and some of what is in sight
         pick = ((self.jot(h)[:, None] * self.what(t)).sum(-1) / h.shape[-1] ** 0.5).masked_fill(~there, -1e4).softmax(-1)
         stays = self.hold(h).sigmoid()

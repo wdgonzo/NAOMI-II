@@ -207,7 +207,17 @@ A piece sets not one eye but several, each with a part to play: one on who does 
 
 1. **The eyes land on a statement, all together:** one on what it says, and one on each part that hangs there. A fuller sentence gets more eyes. They only go where a link leads: to a statement that shares a word or somebody with the question or with one they have found, or that was said just before or after. Round after round they go to one more, or it is enough. Enough at once: nobody said anything about it.
 2. **Is it true?** What was found is held against what is known: said, contradicted, never said. *Not built yet but for "never said".* When two say opposite things, **the newest goes for now** (the owner, 2026-12-29); the old one stays and is marked as replaced. The trust dial comes later. *So far the eyes see which of two that are alike is newer and learn to go there; the mark is not set yet, because it is not settled what tells a statement that replaces another from one that is only like it ("likes tea", "likes cake").*
-3. **The reply is made from it:** the draft looks only at the question and at what was found. *Not built yet: first the eyes have to find the right ones.*
+3. **The reply is made from it:** the draft looks only at the question and at what was found. Setting the eyes again when the draft comes to nothing is not built yet.
+
+## What a reply is made of: objects (the owner, 2026-12-29)
+
+"The reply is supposed to be a usvs object tree NOT just direct matches to existing objects but it should be able to make objects of arbitrary usvs depth and the decoder should have the job of taking that out."
+
+- **Every thing is one object:** one free vector that holds it and all that describes it, however much that is. It need not be a word, nor ever have been said. Who did what to whom stays in the branches (`src/naomi/objects.py`).
+- **The mind makes the vector number by number:** some of what the piece says, some of what it looks at, something of its own, and anything in sight put in or taken out, each with a weight of its own. Whoever takes a tree over takes objects.
+- **The decoder takes it apart:** which meanings it is the sum of, among all 92,730 that people have a word for, and in which form. Nobody tells it how many they are.
+- **The exam judges what the decoder takes out,** not which nodes were hit: the same whether what describes a thing is in its vector or has a piece of its own.
+- *Not yet:* memory still holds one node for each word, as the encoder gives them; and practice only asks for objects that the right replies in the pack come to.
 
 ## Not answered yet
 

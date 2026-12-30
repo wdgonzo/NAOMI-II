@@ -9,7 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import repair  # noqa: E402
 import train_rethink as T  # noqa: E402
 from naomi.builder import DONE, JUMP, SAY, TAKE, UP, WORK  # noqa: E402
-from naomi.maker import ADD, DROP, NAME, WRITE, tree  # noqa: E402
+from naomi.maker import ADD, DROP, NAME, WRITE  # noqa: E402
+from naomi.objects import meant  # noqa: E402
 from naomi.mind import REL_ID  # noqa: E402
 from naomi.rethink import ADD as ADD_, DEEDS, LOOK, NAME as SAY_WHO, Rethinker, WRITE as SAY_THIS, act, begin, draft, linked  # noqa: E402
 from naomi.thinker import ASKED, TOLD  # noqa: E402
@@ -62,12 +63,14 @@ def led(g, c, b, goal, rounds=60, first=None):
 
 def test_it_leads_to_the_right_reply_from_anywhere():
     c = lessons()
-    assert c.goals["fine"].all() and not c.goals["peeks"][0].any() and c.goals["peeks"][1].any()      # two statements have as much to do with the second question: where to look is not taught there
-    assert (c.goals["say"][1] >= 0).sum() == 5 and (c.goals["up"][1][c.goals["say"][1] >= 0] < 0).sum() == 2       # the second sentence stands beside the first
+    assert c.goals["fine"].all() and not c.goals["peeks"].any()
+    free = c.goals["free"][1]
+    assert free.any() and (c.goals["way"][1][free, 0] == 6).any()            # two statements have as much to do with the second question: what it says of its own accord, it says by the question
+    assert (c.goals["say"][1] >= 0).sum() == 4 and repair.BLEND <= c.goals["say"][1][0] < repair.HOLE and (c.goals["up"][1][c.goals["say"][1] >= 0] < 0).sum() == 2       # the second sentence stands beside the first, and what describes the first is in it
     ids = torch.arange(2)
     b, goal = T.heard(c.train, ids), c.goals
-    want = T.goal_of(T.b_memory(b, c.space), c.space, c.train, ids)
-    right = (lambda g: bool(((tree(draft(g), c.space.near) == want).all(1) & g.ended).all()))
+    want = T.goal_tree(c.train, ids, c.space)
+    right = (lambda g: bool(((meant(draft(g), c.space.near, c.space.basic) == want).all(1) & g.ended).all()))
     assert right(led(begin(b, c.space), c, b, goal))
     assert right(led(T.right_one(b, c, goal), c, b, goal, 2))
     net = Rethinker(K, 4, 16, 2).eval()
@@ -102,11 +105,26 @@ def test_whatever_is_right_leads_there():
     for c in (lessons(), lessons(True)):
         ids = torch.arange(2)
         b, goal = T.heard(c.train, ids), c.goals
-        want = T.goal_of(T.b_memory(b, c.space), c.space, c.train, ids)
+        want = T.goal_tree(c.train, ids, c.space)
         for seed in range(12):
             torch.manual_seed(seed)
             g = begin(b, c.space)
             if seed % 2:
                 g = T.damage(T.right_one(b, c, goal), c, torch.full((2,), 0.5))
             g = led(g, c, b, goal, first=torch.rand(DEEDS) if seed else torch.arange(DEEDS).float())
-            assert ((tree(draft(g), c.space.near) == want).all(1) & g.ended).all()
+            assert ((meant(draft(g), c.space.near, c.space.basic) == want).all(1) & g.ended).all()
+
+
+def test_what_describes_a_thing_goes_into_its_one_piece():
+    """1 bears 2, which 3 describes; and 4 at 1. Three forms, and the first says nothing."""
+    F, V, D = 3, 100, 6
+    mod = REL_ID["MODIFICATION"]
+    n = (lambda x: x * F)
+    g = {"say": np.array([[n(1) + 1, n(2), n(3), n(4) + 2, -1, -1]]), "up": np.array([[-1, 0, 1, 0, -1, -1]]), "rel": np.array([[TOP, OBJ, mod, SUB, 0, 0]]), "free": np.zeros((1, D), bool), "peeks": np.zeros((1, D), bool), "fine": np.ones(1, bool),
+         "way": np.array([[[0, -1, -1, -1], [5, -1, -1, -1], [6, 8, -1, -1], [1, -1, -1, -1], [-1] * 4, [-1] * 4]]), "long": np.array([[1, 1, 2, 1, 0, 0]])}
+    d = {"up": np.array([[-1, 0, 0, -1, 3, 3, -1, 6, 7]])}
+    seen = []
+    made = repair.fold(g, d, F, V, 0, (mod,), 4, lambda parts, forms: seen.append((parts, forms)) or [repair.BLEND + 5])
+    assert seen == [([[3, 2]], [0])] and made == {repair.BLEND + 5: ([3, 2], 0)}
+    assert g["say"][0].tolist() == [n(1) + 1, repair.BLEND + 5, n(4) + 2, -1, -1, -1] and g["up"][0, :3].tolist() == [-1, 0, 0] and g["rel"][0, :3].tolist() == [TOP, OBJ, SUB]
+    assert g["way"][0, 1].tolist() == [6, 8, 5, -1] and g["long"][0, :3].tolist() == [1, 3, 1]      # it was found elsewhere: there first, and then where the thing is

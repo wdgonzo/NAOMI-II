@@ -20,11 +20,12 @@ import torch
 import torch.nn.functional as F
 
 import repair
-from naomi.maker import NOBODY, Meanings, tree
+from naomi.maker import NOBODY, Meanings
 from naomi.mind import RELATIONS
+from naomi.objects import DESCRIBES, apart, held, meant, mixed
 from naomi.rethink import ADD, BLANK, DRAFT, DROP, FIRST, FULL, LOOK, NAME, NOTHING, OPEN, TAKE, WRITE, Ground, Rethinker, act, back, begin, draft, linked, looks, outgrown, wider, without
 from naomi.thinker import ASKED
-from train_maker import Course, goal_of, heard, written
+from train_maker import Course, heard, shown, written
 from train_thinker import ROOT
 
 
@@ -38,19 +39,65 @@ class Lessons(Course):
         s = self.space
         word, _far, self.lies = s.near(s.at)                    # what the decoder calls each point, and where that word lies
         self.word, name = word, word.cpu().numpy()
+        F, V = len(s.near.forms), len(s.near.big)
+        self.bare = int(torch.nonzero((s.near.forms == 0).all(1))[0, 0])
+        self.things = {}                                        # objects of more than one meaning: number -> (its meanings, its form)
         self.goals = self.goals_of(pack["train"], self.train)
+        self.test_goals = {k: self.goals_of({a: b.cpu().numpy() for a, b in d.items()}, d) for k, (d, _t) in self.tests.items()}
+        self.seen = {k: v["lit"] for k, v in self.test_goals.items() if "lit" in v}        # what is before its eyes in the exams: the right statements, until eyes of its own are set (``sees``)
         self.order = self.order[torch.from_numpy(self.goals["fine"]).to(dev)[self.order]]
         words, first = np.unique(name, return_index=True)
-        self.words, self.first = torch.from_numpy(words).to(dev), torch.from_numpy(first).to(dev)
+        words, lies = torch.from_numpy(words).to(dev), self.lies[torch.from_numpy(first).to(dev)]
+        if self.things:
+            more = [torch.cat([s.near.forms[f], s.near.big[torch.tensor(p, device=dev)].float().sum(0)]) for p, f in self.things.values()]
+            words, lies = torch.cat([words, torch.tensor(list(self.things), device=dev)]), torch.cat([lies, torch.stack(more).to(lies.dtype)])
+        order = words.argsort()
+        self.words, self.where = words[order], lies[order]
 
     @torch.no_grad()
     def goals_of(self, d, on_dev) -> dict:
         """The right replies to the talks ``d`` (``on_dev``: the same on the device), and the ways to them, along links as the mind has to go"""
-        g, (T, N) = repair.goals({k: np.asarray(v) for k, v in d.items()}, self.word.cpu().numpy()), d["row"].shape
+        d, near, dev = {k: np.asarray(v) for k, v in d.items()}, self.space.near, self.word.device
+        name, (T, N) = self.word.cpu().numpy(), d["row"].shape
+        g = repair.goals(d, name)
+        top, _need, _alike = repair.needed(d, name, g)
+        asked = (d["source"] == ASKED) & (d["turn"] >= 0)
+        # what the reply rests on, and the question: no more is before its eyes. What it says of its own accord, and only who knows the reply could tell by what, it says by the question
+        start = (asked & (d["up"] < 0)).argmax(1)
+        t, y = np.nonzero(g["peeks"])
+        g["way"][t, y], g["long"][t, y] = -1, 1
+        g["way"][t, y, 0] = start[t]
+        g["peeks"][:] = False
+        used = np.zeros((T, N + 1), bool)
+        at = np.where((np.arange(g["way"].shape[2]) < g["long"][..., None]) & (g["say"] >= 0)[..., None], g["way"], N).reshape(T, -1).astype(np.int64)
+        np.put_along_axis(used, np.where(at < N, np.take_along_axis(np.pad(top, ((0, 0), (0, 1)), constant_values=N), at, 1), N), True, 1)
+        lit = asked | (top >= 0) & np.take_along_axis(used, np.maximum(top, 0), 1)
+        F = len(near.forms)
+
+        def named(parts, forms):
+            p = torch.full((len(parts), max(2, max(map(len, parts)))), -1)
+            for k, x in enumerate(parts):
+                p[k, :len(x)] = torch.tensor(x)
+            return repair.number(p, torch.tensor(forms), near).tolist()
+        self.things.update(repair.fold(g, d, F, len(near.big), self.bare, DESCRIBES, g["way"].shape[2], named))
+        g["lit"] = torch.from_numpy(lit).to(dev)
         for lo in range(0, T, 256):
-            far = linked(begin(heard(on_dev, torch.arange(lo, min(lo + 256, T), device=self.word.device)), self.space, 1))
-            repair.along(g, far[:, :N, :N].cpu().numpy(), lo)
+            ids = torch.arange(lo, min(lo + 256, T), device=dev)
+            far = linked(begin(before(heard(on_dev, ids), g["lit"][ids]), self.space, 1))[:, :N, :N].cpu().numpy()
+            repair.along(g, np.pad(far, ((0, 0), (0, N - far.shape[1]), (0, N - far.shape[2]))), lo)
         return g
+
+    @torch.no_grad()
+    def sees(self, eyes):
+        """In the exams it has before its eyes what they find, and nothing else."""
+        for k, (d, _t) in self.tests.items():
+            for lo in range(0, len(d["row"]), 128):
+                ids = torch.arange(lo, min(lo + 128, len(d["row"])), device=self.word.device)
+                x = eyes.scene(begin(heard(d, ids), self.space, 1), self.space.kinds)
+                lit = x.asked | (x.top >= 0) & eyes.go(x)[0].gather(1, x.top.clamp(min=0))
+                n = min(lit.shape[1], self.seen[k].shape[1])
+                self.seen[k][ids] = False
+                self.seen[k][lo:lo + 128, :n] = lit[:, :n]
 
     def exchanged(self, dev):
         """As in ``Course``; where it is not known which words fill the sentences: every meaning that the practice says, exchanged with another in the same form."""
@@ -67,7 +114,7 @@ class Lessons(Course):
     def point(self, word):
         """[n, K] where the words lie; somebody and a blank have no point"""
         k = torch.searchsorted(self.words, word).clamp(max=len(self.words) - 1)
-        return self.lies[self.first[k]] * (self.words[k] == word)[:, None]
+        return self.where[k] * (self.words[k] == word)[:, None]
 
 
 @torch.no_grad()
@@ -80,14 +127,39 @@ def called(g: Ground, c: Lessons, row) -> torch.Tensor:
     out[:, :N] = torch.where(old[:, :N], c.word[row], out[:, :N])
     b, x = torch.nonzero(g.piece & (g.how == FULL) & (g.who < 0), as_tuple=True)
     if len(b):
-        out[b, x] = c.space.near(g.point[b, x])[0]
+        out[b, x] = repair.number(*apart(g.point[b, x], c.space.near), c.space.near)
     return out
+
+
+def things(g: Ground, c, say) -> tuple:
+    """([B, G] what each node of memory is called with all that describes it, [B, G] what is in the vector of what it hangs on). ``say``: ``called``"""
+    near = c.space.near
+    F, V = len(near.forms), len(near.big)
+    into = held(g.up, g.rel, (g.layer >= 0) & ~g.piece, g.who, g.point, g.basic)
+    word = (say >= 0) & (say < V * F)
+    sets = torch.where(word, mixed(say.div(F, rounding_mode="floor") + 7), 0)
+    head = g.up.clamp(min=0)
+    some = torch.zeros_like(say).scatter_add(1, head, into.long()) > 0
+    sets = sets.scatter_add(1, head, sets * into)
+    return torch.where(some, repair.BLEND + mixed(sets + mixed(say % F + 10 ** 6)) % (4 * 10 ** 8), say), into
+
+
+def before(b, lit):
+    """The talks with only that before its eyes which ``lit`` [B, N or more] says; what is not there stays in memory"""
+    return replace(b, turn=torch.where(lit[:, :b.turn.shape[1]], b.turn, -1))
+
+
+def goal_tree(d, ids, s) -> torch.Tensor:
+    """The right replies, by what the decoder takes out of them"""
+    b = heard(d, ids)
+    return meant(shown(b_memory(b, s), s, d["deed"][ids].long(), d["to"][ids].long())[1], s.near, s.basic)
 
 
 def lesson(g, c, goal, row, ch):
     """What is right to do, for every piece of ``ch``"""
     n = (lambda x: x.cpu().numpy())
-    got = repair.teach(n(ch[0]), n(ch[1]), n(called(g, c, row)), goal, n(g.up), n(g.rel), n(g.layer), n(g.at), n(g.how), n(linked(g)))
+    say = called(g, c, row)
+    got = repair.teach(n(ch[0]), n(ch[1]), n(say), goal, n(g.up), n(g.rel), n(g.layer), n(g.at), n(g.how), n(linked(g)), *map(n, things(g, c, say)))
     return [torch.from_numpy(x).to(g.up.device) for x in got]
 
 
@@ -160,7 +232,7 @@ def taught_deed(good, look, news, slip, draw=None):
 
 
 @torch.no_grad()
-def score(net, d, talks, s, size=128, limit=60, most=0, right=None, notes=True):
+def score(net, d, talks, s, size=128, limit=60, most=0, right=None, notes=True, lit=None):
     """By itself -> ({share right, both of a pair, ...}, right [n], rounds [n]). ``right``: the talks as they were, if ``d`` was tampered with"""
     net.eval()
     if most and most < len(talks):
@@ -170,8 +242,10 @@ def score(net, d, talks, s, size=128, limit=60, most=0, right=None, notes=True):
     for lo in range(0, len(talks), size):
         ids = slice(lo, lo + size)
         b = heard(d, ids)
+        if lit is not None:
+            b = before(b, lit[:len(talks)][ids])
         g, n, _s = net.go(begin(b, s), s, limit, notes=notes)
-        rights.append((tree(draft(g), s.near) == goal_of(b_memory(heard(right, ids), s), s, right, ids)).all(1) & g.ended), rounds.append(torch.where(g.ended, n, -1))
+        rights.append((meant(draft(g), s.near, s.basic) == goal_tree(right, ids, s)).all(1) & g.ended), rounds.append(torch.where(g.ended, n, -1))
     net.train()
     r, t = torch.cat(rights).cpu().numpy(), torch.cat(rounds).cpu().numpy()
     both, by, long_ = r[::2] & r[1::2], defaultdict(list), defaultdict(list)
@@ -185,14 +259,13 @@ def score(net, d, talks, s, size=128, limit=60, most=0, right=None, notes=True):
 
 
 @torch.no_grad()
-def finds(net, c, d, most, limit=60) -> dict:
-    """Does it know where to look? It is led through the talks ``d``, new to it, by what is right, and asked at every place that it has to go on from: {share right, how many ways there are from there, how many places it was asked at}"""
+def finds(net, c, k, most, limit=60) -> dict:
+    """Does it know where to look? It is led through the talks of the exam ``k``, new to it, by what is right, and asked at every place that it has to go on from: {share right, how many ways there are from there, how many places it was asked at}"""
     net.eval()
-    d = {k: v[:most] for k, v in d.items()}
-    goals, got = c.goals_of({k: v.cpu().numpy() for k, v in d.items()}, d), []
+    d, goals, got = {a: v[:most] for a, v in c.tests[k][0].items()}, {a: v[:most] for a, v in c.test_goals[k].items()}, []
     ids = torch.from_numpy(np.nonzero(goals["fine"])[0]).to(c.word.device)
     for ids in ids.split(64):
-        b, goal = heard(d, ids), {k: v[ids.cpu().numpy()] for k, v in goals.items()}
+        b, goal = before(heard(d, ids), goals["lit"][ids]), {a: v[ids.cpu().numpy()] for a, v in goals.items() if a != "lit"}
         g = begin(b, c.space)
         for _ in range(limit):
             if g.ended.all():
@@ -227,7 +300,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack", required=True), ap.add_argument("--out", default="runs/rethink"), ap.add_argument("--begin", default="", help="a mind to go on from"), ap.add_argument("--minutes", type=float, default=60), ap.add_argument("--updates", type=int, default=0, help="stop after so many")
     ap.add_argument("--width", type=int, default=160), ap.add_argument("--batch", type=int, default=64), ap.add_argument("--rounds", type=int, default=40, help="so many rounds are practised on the same talks at most"), ap.add_argument("--span", type=int, default=3, help="rounds that are learned from together: what is noted in one shows its worth in the next"), ap.add_argument("--groups", type=int, default=16, help="so many batches of talks are under way, and it goes from one to the next"), ap.add_argument("--few", type=int, default=0, help="only so many talks, to try it out")
-    ap.add_argument("--share", type=float, default=0.35, help="how much of the practice is puzzles"), ap.add_argument("--damaged", type=float, default=0.5, help="how often it begins from a damaged reply, not from an empty page"), ap.add_argument("--blur", type=float, default=0.5), ap.add_argument("--points", type=float, default=0.5), ap.add_argument("--judge", type=float, default=0.5)
+    ap.add_argument("--share", type=float, default=0.35, help="how much of the practice is puzzles"), ap.add_argument("--more", type=float, default=0.3, help="how often it has a statement before its eyes that is not needed"), ap.add_argument("--eyes", default="", help="the eyes that find the statements in the exams (train_eyes.py); none: the right ones are given"), ap.add_argument("--damaged", type=float, default=0.5, help="how often it begins from a damaged reply, not from an empty page"), ap.add_argument("--blur", type=float, default=0.35), ap.add_argument("--points", type=float, default=0.5), ap.add_argument("--judge", type=float, default=0.5)
     ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--every", type=float, default=8.0), ap.add_argument("--exam", type=int, default=280), ap.add_argument("--patience", type=int, default=5, help="so many exams without a better one, and it stops"), ap.add_argument("--limit", type=int, default=60), ap.add_argument("--seed", type=int, default=0), ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args()
     torch.manual_seed(a.seed)
@@ -238,6 +311,13 @@ def main():
     courses = [Lessons(pack, dev, None, a.few)]
     if a.share and beside:
         courses.append(Lessons(beside, dev, courses[0].space.near, a.few))
+    given = [dict(c.seen) for c in courses]                      # the right statements
+    if a.eyes:
+        from train_eyes import load as load_eyes
+        eyes = load_eyes(a.eyes, dev)
+        for c in courses:
+            c.seen = {k: v.clone() for k, v in c.seen.items()}
+            c.sees(eyes)
     net = Rethinker(len(pack["plain"]["dims"]), pack["plain"]["basic"], a.width).to(dev)
     if a.begin:
         net.load_state_dict(load(a.begin).state_dict())
@@ -252,8 +332,8 @@ def main():
         for p, q in zip(live, calm):
             was = p.clone()
             p.copy_(q), q.copy_(was)
-    places = (lambda most: {f"looks, {k}": finds(net, c, d, most) for c in courses for k, (d, _t) in c.tests.items() if "nobody" not in k})
-    exam = (lambda most: {k: score(net, d, talks, c.space, limit=a.limit, most=most)[0] for c in courses for k, (d, talks) in c.tests.items()})
+    places = (lambda most: {f"looks, {k}": finds(net, c, k, most) for c in courses for k in c.tests if "nobody" not in k})
+    exam = (lambda most: {k: score(net, d, talks, c.space, limit=a.limit, most=most, lit=c.seen[k])[0] for c in courses for k, (d, talks) in c.tests.items()})
     t0, last, n, since, tot, best = time.time(), time.time(), 0, 0, defaultdict(float), -1.0
     worse, chance, done = 0, torch.Generator().manual_seed(a.seed), 0.0
 
@@ -261,8 +341,12 @@ def main():
         """A batch of talks, from an empty page or from a damaged reply: [the course, the talks, what is right, how things stand, who goes by what the mind does itself, rounds so far, how it stood in each]"""
         c = courses[int(len(courses) > 1 and float(torch.rand((), generator=chance)) < a.share)]
         ids = c.some(a.batch)
-        b, goal = heard(c.train, ids), {k: v[ids.cpu().numpy()] for k, v in c.goals.items()}
+        b, goal = heard(c.train, ids), {k: v[ids.cpu().numpy()] for k, v in c.goals.items() if k != "lit"}
         with torch.no_grad():
+            lit = c.goals["lit"][ids][:, :b.turn.shape[1]]
+            other = (b.turn >= 0) & ~lit                        # now and then a statement too many, as the eyes find them
+            one = torch.where(other, b.turn, -1).gather(1, (other * torch.rand(other.shape, device=dev)).argmax(1, keepdim=True))
+            b = before(b, lit | (b.turn == one) & other & (torch.rand(len(ids), 1, device=dev) < a.more))
             g = begin(b, c.space)
             if float(torch.rand((), generator=chance)) < a.damaged:
                 g, much = right_one(b, c, goal), torch.rand(len(ids), device=dev) ** 2
@@ -318,10 +402,10 @@ def main():
         under_way[turn] = None if rounds >= a.rounds or g.ended.float().mean() > 0.9 else [c, b, goal, g, alone, rounds, stood]
         if done >= 1 or (time.time() - last) / 60 >= a.every:
             swap()
-            before = time.time()
+            paused = time.time()
             got = exam(a.exam)
             got.update(places(a.exam))
-            t0 += time.time() - before
+            t0 += time.time() - paused
             mem = f"{torch.cuda.max_memory_allocated() / 1e9:.1f} GB " if dev != "cpu" else ""
             print(f"update {n} {(time.time() - t0) / 60:.1f} min {mem}" + " ".join(f"{k} {float(v) / max(1, since):.3f}" for k, v in tot.items()) + " " + json.dumps(got), flush=True)
             tot, since, last, first = defaultdict(float), 0, time.time(), next(iter(got.values()))["both"]
@@ -336,11 +420,12 @@ def main():
     end, c = {"without help": exam(0)}, courses[0]
     for name, x in zip(("talks", "puzzles"), courses):
         other = x.exchanged(dev)
-        end[f"{name}, without its notes"] = {k: score(net, d, t, x.space, limit=a.limit, notes=False)[0] for k, (d, t) in x.tests.items()}
-        end[f"{name}, words meaning something else"] = {k: score(net, d, t, other, limit=a.limit)[0] for k, (d, t) in x.tests.items()}
-        end[f"{name}, links at random"] = {k: score(net, scrambled(d), t, x.space, limit=a.limit, right=d)[0] for k, (d, t) in x.tests.items()}
+        end[f"{name}, without its notes"] = {k: score(net, d, t, x.space, limit=a.limit, notes=False, lit=x.seen[k])[0] for k, (d, t) in x.tests.items()}
+        end[f"{name}, given the right statements"] = {k: score(net, d, t, x.space, limit=a.limit, lit=given[courses.index(x)][k])[0] for k, (d, t) in x.tests.items()}
+        end[f"{name}, words meaning something else"] = {k: score(net, d, t, other, limit=a.limit, lit=x.seen[k])[0] for k, (d, t) in x.tests.items()}
+        end[f"{name}, links at random"] = {k: score(net, scrambled(d), t, x.space, limit=a.limit, right=d, lit=x.seen[k])[0] for k, (d, t) in x.tests.items()}
     few = slice(0, 1400)
-    end["on talks it practised"] = score(net, {k: v[few] for k, v in c.train.items()}, [(c.kinds[k], 0) for k in c.pack["train kinds"][few]][:len(c.train["row"])], c.space, limit=a.limit)[0]
+    end["on talks it practised"] = score(net, {k: v[few] for k, v in c.train.items()}, [(c.kinds[k], 0) for k in c.pack["train kinds"][few]][:len(c.train["row"])], c.space, limit=a.limit, lit=c.goals["lit"])[0]
     print("end", json.dumps(end), flush=True)
     (out / "score.json").write_text(json.dumps(end, indent=1))
 
