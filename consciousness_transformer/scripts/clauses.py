@@ -1,6 +1,6 @@
 """The practice of ``train_clause.py``: each talk as clauses, the innermost first, every clause as slots, and in every slot one thing with all that hangs on it, folded into two vectors (naomi.folding): the thing itself, and what hangs there.
 
-A clause is a top, or whatever has somebody or something that does it or that it is done to. A slot is the relation in which a thing hangs directly at what the clause says; what the clause says itself is slot 0."""
+A clause is a top, or whatever has somebody or something that does it or that it is done to. A phrase is read as one too, before what it stands in, if anything with a meaning of its own hangs in it ("in the hill", and not "the hill"): what is inside it lies in a slot once, and can be held against what was asked. A slot is the relation in which a thing hangs directly at what the clause says; what the clause says itself is slot 0."""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -42,7 +42,7 @@ def cut(nodes, up, rel, small, into=()) -> list:
     def go(x):
         for k in kids[x]:
             go(k)
-        if up[x] < 0 or any(rel[k] in CORE for k in kids[x]):
+        if up[x] < 0 or any(rel[k] in CORE or not small(k) for k in kids[x]):
             out.append((x, [(j, 0, ()) for j in [x] + tells[x]] + [(k, p[0], p[1:]) for k, p in under(x, ())]))
     for t in tops:
         go(t)

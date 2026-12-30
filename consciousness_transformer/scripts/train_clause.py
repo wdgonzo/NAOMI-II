@@ -302,10 +302,11 @@ def main():
                 print("no better any more", flush=True)
                 break
     net = load(out / "best.pt", dev)
-    end = {"without help": exam(0)}
-    end["the question alone"] = {k: score(net, D, talks, turns=a.turns, hide=True)[0] for c in courses for k, (D, talks) in c.tests.items()}
+    most = a.exam if a.minutes <= 1 else 0                      # a trial shows that it runs: all the talks would take longer than the trial
+    end = {"without help": exam(most)}
+    end["the question alone"] = {k: score(net, D, talks, most, turns=a.turns, hide=True)[0] for c in courses for k, (D, talks) in c.tests.items()}
     c = courses[0]                                              # talks it practised: does it know them, and only them?
-    end["on talks it practised"] = score(net, c.train, c.practised, turns=a.turns)[0]
+    end["on talks it practised"] = score(net, c.train, c.practised, most, turns=a.turns)[0]
     json.dump(end, open(out / "score.json", "w"), indent=1)
     print("end", json.dumps(end), flush=True)
 

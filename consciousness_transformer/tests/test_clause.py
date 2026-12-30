@@ -68,3 +68,11 @@ def test_the_words_are_not_copied_for_every_talk():
     d = N(code=torch.zeros(1), rows=[rows] * 3, at=[torch.tensor([0, 1, 2])] * 3, c=N(space=N(at=torch.randn(3, 4))), somebody=lambda who, mix: torch.zeros(len(who), 4))
     words = torch.randn(5, 2), torch.randn(2, 2), torch.randn(3, 2)
     assert all(T.sayable(d, t, None, words).big is words[0] for t in (0, 1))
+
+
+def test_a_phrase_is_read_by_itself_before_what_it_stands_in():
+    #   0 went( 1 she, 2 to( 3 hill( 4 the ) ) )
+    P = REL_ID["PREPOSITION"]
+    up, rel = np.array([-1, 0, 0, 2, 3]), np.array([0, S, M, P, REL_ID["SPECIFICATION"]])
+    got = cut(range(5), up, rel, lambda x: x in (2, 4))
+    assert [h for h, _i in got] == [2, 0] and (3, P, ()) in got[0][1] and (3, M, (P,)) in got[1][1]

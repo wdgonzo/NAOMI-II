@@ -6722,3 +6722,23 @@ The owner: scale the data, not the net, and go on as long as it gets better.
 - With twice the talks an hour has fewer rounds through each.
 
 Marks for the next run, unchanged: new words .70, new wording .55, puzzles .90 / .80. What will be done after it, by new words: .60 or more, it is joined to the eyes; .45 to .60, it gets to look inside phrases; under .45 and no longer rising, the design is thought over.
+
+## 2026-12-30 — Rethink until ready: the clause net levels off; it cannot look inside phrases
+
+T4 (no L4 was to be had), going on from the net of 2026-12-29 with twice the talks and 859 more words. It stopped by itself after 35 of 60 minutes: no better any more. Both of a pair, all talks:
+
+| | before | now | mark |
+|---|---|---|---|
+| talks, new words | .329 | **.464** | .70 |
+| talks, new wording | .253 | **.324** | .55 |
+| puzzles, 1 to 3 steps | .501 | **.751** | .90 |
+| puzzles, 4 to 6 steps | .398 | **.727** | .80 |
+| talks it practised | .321 | .430 | - |
+
+From the question alone 0. **No mark reached.** The exam at .46 from minute 15 on. On practised talks it is no better than on new ones: it cannot do its practice either, so more of the same data is not what is missing.
+- **Halved work was not half the time:** 1,180 talks a second against 810.
+- **Yes or no:** of 604 replies in new words with a yes or a no, 408 were right, 3 wrong, and in 193 it said half of each. Were these all right, .54 instead of .46.
+- **Why:** where the word that decides is inside a phrase of the question or the statement ("in the hill"), it is undecided in .84 (new words) and .85 (new wording); where it is a slot of its own in both, in .20 and .41. Where the words are the same and only their places differ ("Marta worked before Zoe"), in .55 and .48.
+- Puzzles: three kinds are at 1.0, "more than" and "who has it" near .7; "who is it" 0 when long (six people one below the other are not read back, see 2026-12-29).
+
+**Changed:** the owner's own order, phrases before the clause they stand in, which I had kept to for full clauses only. Now a phrase with anything in it that has a meaning of its own is read by itself as a small clause ("in the hill", not "the hill"). The net is the same and can go on from what it learned. 4.0 clauses to read instead of 2.9 in talks, 4.8 instead of 2.9 in puzzles. Counted again on the exams: no word that decides between yes and no is only inside a phrase any more (74 and 54 replies were).
