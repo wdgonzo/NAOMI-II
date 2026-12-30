@@ -1,0 +1,230 @@
+{
+ "without help": {
+  "new words": {
+   "right": 0.677,
+   "both": 0.559,
+   "tag": 0.985,
+   "tag, it is so": 0.98,
+   "tag, it is not so": 0.988,
+   "tag, unknown": 0.945,
+   "sentences": 0.99,
+   "which slots": 0.986,
+   "things": 0.923,
+   "what hangs there, at least": 0.959,
+   "by kind": {
+    "change": 0.83,
+    "elsewhere": 0.85,
+    "known": 0.69,
+    "meaning": 0.48,
+    "nobody_said": 0.09,
+    "pronouns": 0.58,
+    "story": 0.92,
+    "talk": 0.4,
+    "time": 0.46,
+    "told": 0.42,
+    "two_facts": 0.25
+   }
+  },
+  "new wording": {
+   "right": 0.454,
+   "both": 0.35,
+   "tag": 0.876,
+   "tag, it is so": 0.865,
+   "tag, it is not so": 0.826,
+   "tag, unknown": 0.767,
+   "sentences": 0.95,
+   "which slots": 0.865,
+   "things": 0.785,
+   "what hangs there, at least": 0.897,
+   "by kind": {
+    "change": 0.66,
+    "elsewhere": 0.46,
+    "known": 0.78,
+    "meaning": 0.31,
+    "nobody_said": 0.02,
+    "pronouns": 0.17,
+    "story": 0.66,
+    "talk": 0.27,
+    "time": 0.29,
+    "told": 0.08,
+    "two_facts": 0.1
+   }
+  },
+  "opposites nobody said": {
+   "right": 0.0,
+   "both": 0.0,
+   "tag": 0.983,
+   "tag, it is not so": 0.0,
+   "sentences": 1.0,
+   "which slots": 1.0,
+   "things": 0.667,
+   "what hangs there, at least": 0.858
+  },
+  "1 to 3 steps": {
+   "right": 0.818,
+   "both": 0.781,
+   "tag": 0.972,
+   "tag, it is so": 0.88,
+   "tag, it is not so": 0.915,
+   "sentences": 1.0,
+   "which slots": 0.956,
+   "things": 0.985,
+   "what hangs there, at least": 0.95,
+   "by kind": {
+    "by kind": 1.0,
+    "changed": 1.0,
+    "how it is": 0.7,
+    "more than": 0.7,
+    "which one": 1.0,
+    "who has it": 0.73,
+    "who is it": 0.34
+   }
+  },
+  "4 to 6 steps": {
+   "right": 0.752,
+   "both": 0.728,
+   "tag": 0.971,
+   "tag, it is so": 0.665,
+   "tag, it is not so": 1.0,
+   "sentences": 1.0,
+   "which slots": 0.943,
+   "things": 0.991,
+   "what hangs there, at least": 0.936,
+   "by kind": {
+    "by kind": 1.0,
+    "changed": 1.0,
+    "more than": 0.67,
+    "which one": 1.0,
+    "who has it": 0.7,
+    "who is it": 0.0
+   }
+  }
+ },
+ "the question alone": {
+  "new words": {
+   "right": 0.09,
+   "both": 0.0,
+   "tag": 0.352,
+   "tag, it is so": 0.735,
+   "tag, it is not so": 0.289,
+   "tag, unknown": 0.384,
+   "sentences": 0.673,
+   "which slots": 0.534,
+   "things": 0.367,
+   "what hangs there, at least": 0.821,
+   "by kind": {
+    "change": 0.0,
+    "elsewhere": 0.0,
+    "known": 0.0,
+    "meaning": 0.0,
+    "nobody_said": 0.0,
+    "pronouns": 0.0,
+    "story": 0.0,
+    "talk": 0.0,
+    "time": 0.0,
+    "told": 0.0,
+    "two_facts": 0.0
+   }
+  },
+  "new wording": {
+   "right": 0.079,
+   "both": 0.0,
+   "tag": 0.326,
+   "tag, it is so": 0.78,
+   "tag, it is not so": 0.132,
+   "tag, unknown": 0.315,
+   "sentences": 0.609,
+   "which slots": 0.473,
+   "things": 0.352,
+   "what hangs there, at least": 0.789,
+   "by kind": {
+    "change": 0.0,
+    "elsewhere": 0.0,
+    "known": 0.0,
+    "meaning": 0.0,
+    "nobody_said": 0.0,
+    "pronouns": 0.0,
+    "story": 0.0,
+    "talk": 0.0,
+    "time": 0.0,
+    "told": 0.0,
+    "two_facts": 0.0
+   }
+  },
+  "opposites nobody said": {
+   "right": 0.0,
+   "both": 0.0,
+   "tag": 0.93,
+   "tag, it is not so": 0.0,
+   "sentences": 0.97,
+   "which slots": 0.777,
+   "things": 0.436,
+   "what hangs there, at least": 0.749
+  },
+  "1 to 3 steps": {
+   "right": 0.0,
+   "both": 0.0,
+   "tag": 0.217,
+   "tag, it is so": 0.186,
+   "tag, it is not so": 0.81,
+   "sentences": 0.954,
+   "which slots": 0.344,
+   "things": 0.209,
+   "what hangs there, at least": 0.613,
+   "by kind": {
+    "by kind": 0.0,
+    "changed": 0.0,
+    "how it is": 0.0,
+    "more than": 0.0,
+    "which one": 0.0,
+    "who has it": 0.0,
+    "who is it": 0.0
+   }
+  },
+  "4 to 6 steps": {
+   "right": 0.0,
+   "both": 0.0,
+   "tag": 0.254,
+   "tag, it is so": 0.355,
+   "tag, it is not so": 0.65,
+   "sentences": 1.0,
+   "which slots": 0.282,
+   "things": 0.175,
+   "what hangs there, at least": 0.599,
+   "by kind": {
+    "by kind": 0.0,
+    "changed": 0.0,
+    "more than": 0.0,
+    "which one": 0.0,
+    "who has it": 0.0,
+    "who is it": 0.0
+   }
+  }
+ },
+ "on talks it practised": {
+  "right": 0.671,
+  "both": 0.564,
+  "tag": 0.992,
+  "tag, it is so": 1.0,
+  "tag, it is not so": 0.99,
+  "tag, unknown": 0.944,
+  "sentences": 0.994,
+  "which slots": 0.988,
+  "things": 0.92,
+  "what hangs there, at least": 0.961,
+  "by kind": {
+   "change": 0.86,
+   "elsewhere": 0.91,
+   "known": 0.74,
+   "meaning": 0.43,
+   "nobody_said": 0.07,
+   "opposite": 0.0,
+   "pronouns": 0.57,
+   "story": 0.98,
+   "talk": 0.41,
+   "time": 0.73,
+   "told": 0.46,
+   "two_facts": 0.3
+  }
+ }
+}

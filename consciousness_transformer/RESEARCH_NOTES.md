@@ -6774,3 +6774,25 @@ Is what the exams need there? The shortest way was looked up, from the words of 
 This says that there is a way, not that the net finds it: it has to learn to choose. And the exams were made from the same wordnet, so it says nothing of knowledge at large.
 
 **The owner on practice:** skills one by one, like logic gates. The tag is the first. What is mere arithmetic (adding a describer, folding, how near two things are) stays as it is; to be learned are the choices: same or other, not, both, before and after, one step and then the next.
+
+**Set before the run of the tag:** the tag right in .85 of the yes-or-no questions with new words (so and not so together), and both of a pair in talks with new words .60 (it is .49). The marks of the plan stay (.70 / .55 / .90 / .80).
+
+## 2026-12-30 — Rethink until ready: the tag is learned at once; what is left is mostly the form of the verb and clauses inside the reply
+
+T4, one hour, going on from the net of the same day. Both of a pair, all talks:
+
+| | before | now | set before |
+|---|---|---|---|
+| tag, new words: so / not so / unknown | - | **.980 / .988 / .945** | .85: **met** |
+| talks, new words | .490 | **.559** | .60: missed; mark .70 |
+| talks, new wording | .339 | .350 | mark .55 |
+| puzzles, 1 to 3 / 4 to 6 steps | .779 / .728 | .781 / .728 | marks .90 / .80 |
+| talks it practised | .470 | .564 | - |
+
+From the question alone 0. The tag was right in .88 of all questions after one minute, in .96 after fifteen (280 talks). In new wording it is right in .876, and the replies there went down again after minute 10 (.41 to .32 on 280 talks): it holds on to the wordings that it knows.
+By kind (new words): somewhere else .38 -> .85, change .62 -> .83, time .24 -> .46, two facts .10 -> .25; what was told **.74 -> .42**, see below.
+
+**What is to blame** in 420 talks, before -> now, where it is alone to blame (new words): yes and no mixed 26 -> **0**; the form of the verb 31 -> 36; another thing or a blend 26 -> 31; a clause inside the clause 26 -> 26; what hangs on a thing 7 -> 9. In new wording now: form 46, thing 26, clause inside 23, small word 13, what hangs 11, yes and no 10.
+- **The form** is the same fault that yes and no had: half of "has bought" and half of "bought". The form that it says lies exactly between the two and is in none of the right replies looked at (all 408 are the one past). That is all that is wrong in the 30 of 34 wrong replies about what was told that were looked at for the verb.
+- **A clause inside the clause** ("You only said *that he saved a pillow*") has to be made in one piece in a single slot. That it orders a smaller clause and puts it there is part of the design of the owner and is not built.
+- **To pick one source for a word instead of mixing** does not do (tried on the net before this run, no training): .62 right falls to .11. A word is put together from parts (yes + to work + past), and each part has to be picked by itself.
