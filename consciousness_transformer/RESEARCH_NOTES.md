@@ -6661,3 +6661,27 @@ A word that the mind says of its own accord, and where only who knows the reply 
 **Not done, though said:** the key of the eyes was not cleaned and they were not given practice that needs more statements; the first would bring about one talk in a hundred, the second would take away what the exam with 4 to 6 steps is there to show. They are as they were.
 
 **Marks as before** (new words both .70, new wording .55, puzzles .90 / .80). The eyes find just the right statements in .87 of single talks, so .70 of pairs is within reach but not by much. Rule set before the run: if after about half an hour fewer than .20 of the pairs with new words are right, it is stopped.
+
+### Mind: the first run with eyes and objects: the best puzzles so far, conversations still at nothing (2026-12-29, night)
+
+One T4, 1.06 compute units, stopped at 32 minutes by the rule set before (new words both under .20). `runs/objects_2026-12-29/` (fits 79157e7). The last test and the fixed test were not run.
+
+| minutes | new words, both | new wording, both | puzzles 1-3, both | puzzles 4-6, both | right place: talks | puzzles 1-3 |
+|---|---|---|---|---|---|---|
+| 8 | 0 | 0 | 0 | 0 | .51 | .92 |
+| 16 | 0 | 0 | .61 | .35 | .60 | .98 |
+| 24 | 0 | 0 | .61 | .35 | .64 | .98 |
+| 32 | .014 | .014 | **.62** | .35 | .68 | .98 |
+| best before | .03 | .06 | .59 | .53 | .65 | .93 |
+| mark | .70 | .55 | .90 | .80 | | |
+
+(The best before were from other runs, and judged by words, not by what the decoder takes out.) Short puzzles are the best so far, and in half the time. The long ones cannot be better than the eyes, which find .43 of them.
+
+**In talks it does not know where to look, though only the right statement and the question are before it.** So it was not the size of memory that stood in the way.
+**It hardly ever writes a word of its own** (saved mind, led, 256 practised talks): of 381 places where it is right to write, it does so in about 23. In most it goes on looking. The vector that it would have written is right in .45 of them, so it is not mainly that it does not know the word.
+
+**Why, as far as this shows it.** A new piece is made blank, with nothing but the part it is to play. Then it walks, one link in a round, to where its meaning lies, or writes something of its own. Whether it is to walk or to write, and where to, depends on what is to be said there; and nobody has decided that: the one that added it said "something is said of this" and no more. The teacher knows the reply and so knows what each blank is for. In puzzles the question itself says what is missing. That this is the cause is likely and not proven.
+
+**The same talks were done before by a mind that saw all at once** (thinker, trial 8: .91 / .78, other words): so they can be learned from what is there.
+
+**Not decided:** that a piece sees at once all that the eyes have found, and is made with its object in it, instead of blank and sent for a walk. The eyes walk from statement to statement; the draft does not walk within one.
