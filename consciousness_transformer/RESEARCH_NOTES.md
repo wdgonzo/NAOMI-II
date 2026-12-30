@@ -6682,6 +6682,6 @@ One T4, 1.06 compute units, stopped at 32 minutes by the rule set before (new wo
 
 **Why, as far as this shows it.** A new piece is made blank, with nothing but the part it is to play. Then it walks, one link in a round, to where its meaning lies, or writes something of its own. Whether it is to walk or to write, and where to, depends on what is to be said there; and nobody has decided that: the one that added it said "something is said of this" and no more. The teacher knows the reply and so knows what each blank is for. In puzzles the question itself says what is missing. That this is the cause is likely and not proven.
 
-**The same talks were done before by a mind that saw all at once** (thinker, trial 8: .91 / .78, other words): so they can be learned from what is there.
+**The same talks were done before by a mind that saw all at once** (thinker, trial 8: .91 / .78, other words). But that mind had tables of how words stand to each other; without them it had .39 / .12 (see above). So that they can be learned from what is there, by a mind without tables, is not shown by it.
 
 **Not decided:** that a piece sees at once all that the eyes have found, and is made with its object in it, instead of blank and sent for a walk. The eyes walk from statement to statement; the draft does not walk within one.
