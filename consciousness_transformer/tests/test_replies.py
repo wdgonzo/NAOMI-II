@@ -213,10 +213,36 @@ def test_what_was_made_ready_before_is_the_same_and_folded_right(made, tmp_path)
             v = a.c.space.at[row] + D.code[mix[who]] if who >= 0 else a.c.point(torch.tensor([src]))[0] if part == 2 else a.c.lies[row]
             z[t, k, slot, int(path > 0)] += bind(v[None].float(), D.turn, torch.tensor([list(names[path]) or [0]]))[0]
         assert torch.allclose(x, z, atol=1e-5) and x.shape[2] == ROLES
-    net = ClauseNet(x.shape[-1], wide=32, narrow=8, places=4)
+    net = C.begun(a.c.space.near, [0, 1, 2], a.c.space, wide=32)
     q = C.reading(D, ids, mix)
     assert torch.allclose(net.whole(q[0]), q[4], atol=1e-5) and torch.allclose(net.whole(q[1][:, -1]), q[5][:, -1], atol=1e-5)
     assert set(C.score(net, *b.tests["new words"])[0]) >= {"right", "both"}
     s = C.read(net, *q)
-    those = torch.rand(len(ids), SLOTS) < 0.5
-    assert torch.allclose(net.say(s).clause[those], net.say(s, those).clause[those], atol=1e-6)
+    assert net.picked(net.say(s), s.tag).shape == q[0].shape
+
+
+def test_with_every_pick_right_the_right_reply_comes_out(made):
+    """What is learned from is enough: from the parts that are to be picked, and the smaller clauses in their slots, each clause of each reply is put together as it was"""
+    import train_clause as C
+    from clauses import CODES
+    from naomi.clause import SLOTS
+    a = C.Talks(made[0].pack, "cpu")
+    D, near = a.train, a.c.space.near
+    net = C.begun(near, [0, 1, 2], a.c.space, wide=32)
+    ids, mix = torch.arange(len(D.fine))[D.fine], torch.randperm(CODES)
+    every = D.folded(3, ids, mix)[0][:, :, :SLOTS]
+    stands, at = D.stands(ids, every.shape[1])
+    inner = torch.zeros(*every.shape[:2], SLOTS, dtype=torch.bool)
+    for b, c in (stands >= 0).nonzero().tolist():
+        inner[b, stands[b, c], at[b, c]] = True
+        assert torch.allclose(net.whole(every[b, c][None])[0], every[b, stands[b, c], at[b, c]], atol=1e-5)
+    of, k = ((every[:, :, 0, 0] ** 2).sum(-1) > 1e-6).nonzero(as_tuple=True)
+    tag = torch.full((len(ids),), 3)
+    s = C.read(net, *C.reading(D, ids, mix))
+    p = C.right(net, every[of, k], inner[of, k], net.say(s, tag).sources, of, tag)
+    src = net.say(s, tag).sources[of[p["n"]]]
+    whence = torch.where(p["fits"].any(-1), p["fits"].float().argmax(-1), src.shape[2])
+    out = net.put_together(src, p["to"], whence, p["form"], p["answers"], p["tag"])
+    assert len(out) and torch.allclose(out, every[of, k][p["n"], p["slot"]], atol=0.15)
+    s = C.all_loss(net, D, ids, mix, s, tag, 0.2, near.big[:8].float())
+    assert all(torch.isfinite(v) for v in s.values()) and {"form", "whence", "own", "smaller", "answers", "there"} <= set(s)

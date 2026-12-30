@@ -40,13 +40,25 @@ def cut(nodes, up, rel, small, into=()) -> list:
                 p = p + (BESIDE,)
 
     def go(x):
-        for k in kids[x]:
-            go(k)
-        if up[x] < 0 or any(rel[k] in CORE or not small(k) for k in kids[x]):
+        inside = [go(k) for k in kids[x]]                       # each of them, whatever comes of the others
+        if up[x] < 0 or any(inside) or any(rel[k] in CORE or not small(k) for k in kids[x]):
             out.append((x, [(j, 0, ()) for j in [x] + tells[x]] + [(k, p[0], p[1:]) for k, p in under(x, ())]))
+            return True
+        return False
     for t in tops:
         go(t)
     return out
+
+
+def where(clauses, up, rel) -> dict:
+    """head of a clause -> (head of the clause that it stands in, the slot), for each that is all there is in its slot. What stands beside another in a slot is not in it"""
+    out = {}
+    for x, items in clauses:
+        beside = {slot for _y, slot, path in items if path[:1] == (BESIDE,)}
+        for y, slot, path in items:
+            if slot and path == () and slot not in beside and up[y] == x:
+                out[y] = x, slot
+    return {y: out[y] for y, _i in clauses if y in out}
 
 
 class Clauses:
@@ -92,13 +104,20 @@ class Clauses:
             if any(g[y] == repair.HOLE for y in mine) or any(g[y] >= NOBODY and int(g[y] - NOBODY) not in first for y in mine):
                 self.fine[t] = False
                 continue
-            cs = [c for c in cut(mine, goals["up"][t], goals["rel"][t], lambda y: no_small(g[y])) if goals["up"][t][c[0]] < 0]
-            for k, (head, items) in enumerate(sorted(cs)):       # each sentence whole: a clause inside it is in its slot
+            every = cut(mine, goals["up"][t], goals["rel"][t], lambda y: no_small(g[y]))
+            cs = sorted(c for c in every if goals["up"][t][c[0]] < 0)            # each sentence whole: a clause inside it is in its slot
+            every = cs + [c for c in every if goals["up"][t][c[0]] >= 0]         # and all of them, those inside after the sentences
+            number, stands = {c[0]: k for k, c in enumerate(every)}, where(every, goals["up"][t], goals["rel"][t])
+            rows[4] += [(t, number[y], number[x], slot) for y, (x, slot) in stands.items()]
+            for k, (head, items) in enumerate(every):
                 for y, slot, path in items:
                     w = int(g[y])
-                    rows[2].append((t, k, slot, self.paths.setdefault(path, len(self.paths)), first[w - NOBODY] if w >= NOBODY else -1, w - NOBODY if w >= NOBODY else -1, 0, 1, w if w < NOBODY else -1))
+                    if k < len(cs):
+                        rows[2].append((t, k, slot, self.paths.setdefault(path, len(self.paths)), first[w - NOBODY] if w >= NOBODY else -1, w - NOBODY if w >= NOBODY else -1, 0, 1, w if w < NOBODY else -1))
+                    rows[3].append((t, k, slot, self.paths.setdefault(path, len(self.paths)), first[w - NOBODY] if w >= NOBODY else -1, w - NOBODY if w >= NOBODY else -1, 0, 1, w if w < NOBODY else -1))
             self.start[t] = n[0], n[1], len(cs)
-        self.rows = [torch.tensor(rows[k], dtype=torch.long, device=dev) for k in range(3)]
+        self.rows = [torch.tensor(rows[k], dtype=torch.long, device=dev) for k in range(4)]
+        self.inner = torch.tensor(rows[4], dtype=torch.long, device=dev).view(-1, 4)        # (talk, clause of the reply, the one that it stands in, the slot)
         self.at = [torch.searchsorted(r[:, 0].contiguous(), torch.arange(len(turn) + 1, device=dev)) for r in self.rows]
         self.start = torch.from_numpy(self.start).to(dev)
         self.fine = torch.from_numpy(self.fine).to(dev)
@@ -113,7 +132,7 @@ class Clauses:
         self.code = (code / code.norm(dim=1, keepdim=True)).to(dev)
         self.once()
 
-    KEPT = "rows", "at", "start", "fine"
+    KEPT = "rows", "at", "start", "fine", "inner"
 
     def small(self) -> dict:
         """All that cannot be worked out in a moment, as arrays"""
@@ -164,6 +183,16 @@ class Clauses:
     def somebody(self, who, mix):
         """The point by which each is told apart. ``mix`` [CODES]: which gets which"""
         return self.code[mix[who.clamp(min=0) % CODES]] * (who >= 0)[:, None]
+
+    def stands(self, ids, C):
+        """[B, C] of each clause of the reply (part 3): which one it stands in, and in which slot; -1 where in none"""
+        lo, hi = torch.searchsorted(self.inner[:, 0].contiguous(), ids), torch.searchsorted(self.inner[:, 0].contiguous(), ids, right=True)
+        n = hi - lo
+        b = torch.repeat_interleave(torch.arange(len(ids), device=ids.device), n)
+        x = self.inner[torch.arange(int(n.sum()), device=ids.device) - torch.repeat_interleave(n.cumsum(0) - n, n) + lo[b]]
+        out = torch.full((2, len(ids), C), -1, dtype=torch.long, device=ids.device)
+        out[0, b, x[:, 1]], out[1, b, x[:, 1]] = x[:, 2], x[:, 3]
+        return out[0], out[1]
 
     def folded(self, part, ids, mix, whole=False):
         """The clauses of ``ids`` [B] -> ([B, C, ROLES, 2, K] every slot: the thing itself, and what hangs there; [B, C, 3] when it was said, whether it is needed (1; 2 if not, 0 where there is no clause) and where it comes from); ``whole``: and [B, C, 2, K] each clause as one thing"""

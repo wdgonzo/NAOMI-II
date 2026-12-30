@@ -11,6 +11,7 @@ import json
 import pickle
 import time
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -25,7 +26,7 @@ from naomi.maker import Meanings
 from naomi.objects import apart, named
 from naomi.thinker import SAID
 from naomi.words_near import Near
-from train_maker import SHARP, written
+from train_maker import SHARP
 from train_rethink import Lessons
 
 NEAR = 0.02                     # so near to what is right, nothing else can be read out of it
@@ -123,23 +124,89 @@ def read(net, asked, x, src, on, asked1=None, x1=None, turns=2):
     return s
 
 
-def loss_of(out, aim, on, last, c, bank):
-    """``aim`` [B, SLOTS, 2, K], ``on`` [B] whether there is such a sentence, ``last`` [B] whether it is the last one -> parts of the loss"""
-    size = (aim ** 2).sum(-1) > THERE
-    say = F.binary_cross_entropy_with_logits(out.there, size[..., 0].float(), reduction="none")
-    there = (say * on[:, None]).sum() / on.sum() + (F.binary_cross_entropy_with_logits(out.more, (~last).float(), reduction="none") * on).sum() / on.sum()
-    b, r = torch.nonzero(size[..., 0] & on[:, None], as_tuple=True)
-    thing = written(out.clause[b, r, 0].float(), aim[b, r, 0], c.space, c.said).mean()
-    made, to = out.clause[b, r, 1].float(), aim[b, r, 1]        # what hangs there: nearer to what is right than to all else that hangs anywhere in these talks
+def right(net, aim, inner, sources, of, tag) -> dict:
+    """What is to be picked for each slot so that ``aim`` [N, SLOTS, 2, K] comes out. ``inner`` [N, SLOTS]: a clause of its own stands there; ``of`` [N] in which talk; ``tag`` [B].
+    n, slot: the slots with anything in them [n]; for them ``fits`` [n, 2, sources] where it can be taken from, ``form``, ``answers``, ``smaller``, and ``to`` [n, 2, K] what is left to be taken or made"""
+    K = net.basic
+    n, slot = torch.nonzero((aim[:, :, 0] ** 2).sum(-1) > THERE, as_tuple=True)
+    to, t = aim[n, slot].float().clone(), tag[of[n]]
+    tagged = net.tagged[t]
+    much = (to[:, 0, K:] @ torch.linalg.pinv(net.tagged[:2]))               # how much of yes and of no is in it
+    answers = (t < 2) & (much.gather(1, t.clamp(max=1)[:, None])[:, 0] > 0.8)
+    to[:, 0, K:] -= tagged * answers[:, None]
+    far, form = torch.cdist(to[:, 0, :K], net.forms).min(1)
+    form = torch.where(far < 0.03, form, len(net.forms))
+    src = sources[of[n]].float()
+    fits = torch.stack([((src[:, 0, :, K:] - to[:, 0, None, K:]) ** 2).sum(-1), ((src[:, 1] - to[:, 1, None]) ** 2).sum(-1)], 1) < 1e-2
+    fits[:, 0] &= (form < len(net.forms))[:, None] | (((src[:, 0, :, :K] - to[:, 0, None, :K]) ** 2).sum(-1) < 1e-2)
+    return dict(n=n, slot=slot, to=to, fits=fits, form=form, answers=answers, smaller=inner[n, slot] & ~fits[:, 1].any(-1), tag=t)
+
+
+def apart_from(made, to, bank) -> torch.Tensor:
+    """[n] how far what it made is from being nearer to what is right than to all in ``bank``"""
     far = (lambda x, y: (x ** 2).sum(1)[:, None] + (y ** 2).sum(1) - 2 * x @ y.T)
-    right = ((made - to) ** 2).sum(1)
+    d = ((made - to) ** 2).sum(1)
     others = far(made, bank).masked_fill(far(to, bank) < 1e-3, 1e4)
-    hangs = (F.cross_entropy(-SHARP * torch.cat([right[:, None], others], 1), torch.zeros(len(b), dtype=torch.long, device=b.device), reduction="none") + right).mean()
-    # where what is right lies in one of the sources already, it is better taken than made
-    fits = ((out.sources[b] - aim[b, r][:, :, None]) ** 2).sum(-1) < 1e-2
-    some = fits.any(-1)
-    took = (out.whence[b, r, :, :-1].masked_fill(~fits, -1e4).logsumexp(-1) * some).sum() / some.sum().clamp(min=1)
-    return {"there": there, "thing": thing, "hangs": hangs, "from": -took}
+    return F.cross_entropy(-SHARP * torch.cat([d[:, None], others], 1), torch.zeros(len(made), dtype=torch.long, device=made.device), reduction="none") + d
+
+
+def loss_of(net, out, aim, inner, tag, banks, last=None) -> dict:
+    """``out``: Reply of N clauses, ``aim`` [N, SLOTS, 2, K], ``inner`` [N, SLOTS], ``tag`` [B], ``banks``: (meanings, things that hang) to be told apart from; ``last`` [N]: whether no sentence follows -> parts of the loss, each a mean"""
+    K, p = net.basic, right(net, aim, inner, out.sources, out.of, tag)
+    n, slot, to = p["n"], p["slot"], p["to"]
+    want = torch.zeros_like(out.there)
+    want[n, slot] = 1.0
+    loss = {"there": F.binary_cross_entropy_with_logits(out.there, want, reduction="none").sum(1).mean()}
+    if last is not None:
+        loss["there"] = loss["there"] + F.binary_cross_entropy_with_logits(out.more, (~last).float())
+    loss["smaller"] = F.binary_cross_entropy_with_logits(out.smaller[n, slot], p["smaller"].float())
+    k = ~p["smaller"]                                           # what the smaller clause says is practised there
+    n, slot, to, fits = n[k], slot[k], to[k], p["fits"][k]
+    loss["form"], loss["answers"] = F.cross_entropy(out.form[n, slot], p["form"][k]), F.binary_cross_entropy_with_logits(out.answers[n, slot], p["answers"][k].float())
+    some = fits.any(-1)                                         # what lies in one of the sources is taken, else made
+    goal = torch.cat([fits, ~some[..., None]], -1)
+    loss["whence"] = -out.whence[n, slot].masked_fill(~goal, -1e4).logsumexp(-1).sum(1).mean()
+    mixed, own = out.mixed()[n, slot].float(), out.own[n, slot].float()
+    made = lambda x, w: apart_from(x[w, 0, K:], to[w, 0, K:], banks[0]).sum() + apart_from(x[w, 1], to[w, 1], banks[1]).sum()
+    every = torch.ones_like(some[:, 0])
+    loss["mixed"] = made(mixed, every) / len(n)                 # how what is worth keeping gets kept
+    loss["own"] = (apart_from(own[~some[:, 0], 0, K:], to[~some[:, 0], 0, K:], banks[0]).sum() + apart_from(own[~some[:, 1], 1], to[~some[:, 1], 1], banks[1]).sum()) / len(n)
+    return loss
+
+
+def all_loss(net, D, ids, mix, s, tag, blur, some) -> dict:
+    """Every sentence of the right reply, and every clause within it, said from ``s``; between two sentences the first is read, up to ``blur`` off. ``some`` [m, meanings]: words to be told apart from"""
+    every = D.folded(3, ids, mix)[0][:, :, :SLOTS]
+    stands, at = D.stands(ids, every.shape[1])
+    K, sentences, B = net.basic, D.start[ids, 2], len(ids)
+    inner = torch.zeros(B, every.shape[1], SLOTS, dtype=torch.bool, device=ids.device)
+    b, c = torch.nonzero(stands >= 0, as_tuple=True)
+    inner[b, stands[b, c], at[b, c]] = True
+    flat = every.flatten(0, 2)
+    things = flat[(flat[:, 0] ** 2).sum(-1) > THERE]
+    banks = torch.cat([torch.zeros_like(some[:1]), things[:, 0, K:][:1500], some]), torch.cat([torch.zeros_like(flat[:1, 1]), things[:, 1][(things[:, 1] ** 2).sum(1) > THERE][:1500]])
+    parts, count = defaultdict(float), defaultdict(float)
+    for k in range(int(sentences.max())):
+        on = torch.nonzero(sentences > k)[:, 0]
+        r, which = net.say(s, tag), torch.full((B,), k, device=ids.device)
+        r = replace(r, **{f: getattr(r, f)[on] for f in ("of", "mind", "there", "more", "whence", "own", "form", "answers", "smaller")})
+        which, first = which[on], True
+        while len(r.of):
+            for name, v in loss_of(net, r, every[r.of, which], inner[r.of, which], tag, banks, sentences[r.of] == k + 1 if first else None).items():
+                name = name if first or name in ("smaller",) else name + " within"
+                parts[name], count[name] = parts[name] + v * len(r.of), count[name] + len(r.of)
+            row = torch.full((B, every.shape[1]), -1, dtype=torch.long, device=ids.device)
+            row[r.of, which] = torch.arange(len(r.of), device=ids.device)
+            b, c = torch.nonzero((stands >= 0) & (row.gather(1, stands.clamp(min=0)) >= 0), as_tuple=True)
+            if not len(b):
+                break
+            r, which, first = net.within(r, row[b, stands[b, c]], at[b, c]), c, False
+        if k + 1 < int(sentences.max()):
+            y = every[:, k]
+            e = torch.randn_like(y)
+            y = y + e / e.norm(dim=-1, keepdim=True) * blur * torch.rand(B, 1, 1, 1, device=ids.device) * (y ** 2).sum(-1, keepdim=True).sqrt()
+            s = net.read(s, y, torch.full_like(ids, SAID), sentences > k + 1, judge=False)
+    return {k: v / count[k] for k, v in parts.items()}
 
 
 def sayable(D, t, mix, words):
@@ -174,7 +241,7 @@ def said(net, D, ids, mix, turns=2, limit=6, hide=False, note=None):
         note.append(s.tag)
     for _ in range(limit):
         r = net.say(s)
-        y = r.clause * (r.there > 0)[..., None, None]
+        y = net.picked(r, s.tag)
         out.append((y, going))
         going = going & (r.more > 0)
         if not going.any():
@@ -239,11 +306,22 @@ def score(net, D, talks, most=0, size=128, turns=2, hide=False):
             **({"by kind": {k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}} if len(by) > 1 else {})}, r
 
 
+def begun(near, says, space, path="", wide=384):
+    """A new net that knows where the forms, the small words, yes and no lie; or the one at ``path``, whatever it has not learned yet as new"""
+    d = torch.load(path, map_location="cpu", weights_only=True) if path else {"config": {"dims": space.at.shape[1], "wide": wide}, "state": {}}
+    words = torch.cat([near.forms, near.small]).float()
+    net = ClauseNet(**{**d["config"], "basic": space.basic, "words": len(words)})
+    lacks = net.load_state_dict({k: v.float() for k, v in d["state"].items()}, strict=False)
+    assert not lacks.unexpected_keys, lacks
+    net.forms.copy_(words)
+    net.tagged[:2] = near.big[says[:2]].float().cpu()
+    return net
+
+
 def load(path, dev="cpu"):
     d = torch.load(path, map_location=dev, weights_only=True)
     net = ClauseNet(**d["config"]).to(dev)
-    lacks = net.load_state_dict({k: v.float() for k, v in d["state"].items()}, strict=False)
-    assert not lacks.unexpected_keys and all(k.startswith(("judge.", "told.")) for k in lacks.missing_keys), lacks       # nets from before the tag
+    net.load_state_dict({k: v.float() for k, v in d["state"].items()})
     return net.eval()
 
 
@@ -276,13 +354,14 @@ def main():
         for D in (T.train, *(D for D, _t in T.tests.values())):
             D.says = courses[0].c.space.near.big[says].float()
     talks_of = torch.tensor([float(len(T.order)) for T in courses[:-1]])
-    net = load(a.begin, dev).train() if a.begin else ClauseNet(courses[0].c.space.at.shape[1], a.wide).to(dev)
+    near, big = courses[0].c.space.near, courses[0].c.space.near.big
+    net = begun(near, says, courses[0].c.space, a.begin, a.wide).to(dev)
     print(f"clause net: {sum(p.numel() for p in net.parameters())} weights; {[len(c.order) for c in courses]} talks and puzzles; ready after {time.time() - t0:.0f}s", flush=True)
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.02)
     live = [p.detach() for p in net.parameters()]
     calm, chance = [p.clone() for p in live], torch.Generator().manual_seed(0)
     n = since = worse = 0
-    best, tot, last, t0, done = -1.0, defaultdict(float), time.time(), time.time(), 0.0
+    best, tot, met, last, t0, done = -1.0, defaultdict(float), defaultdict(int), time.time(), time.time(), 0.0
 
     def exam(most):
         return {k: score(net, D, talks, most, turns=a.turns)[0] for c in courses for k, (D, talks) in c.tests.items()}
@@ -290,20 +369,9 @@ def main():
         done = max((time.time() - t0) / 60 / a.minutes, n / a.updates if a.updates else 0)
         T = courses[-1] if float(torch.rand((), generator=chance)) < a.share else courses[int(torch.multinomial(talks_of, 1, generator=chance))]
         ids, mix, D = T.some(a.batch), torch.randperm(CODES, device=dev), T.train
-        aim = D.folded(2, ids, mix)[0][:, :, :SLOTS]
-        s = read(net, *reading(D, ids, mix, a.more), turns=a.turns)
-        rest = aim[..., 1, :].flatten(0, 2)
-        bank = torch.cat([torch.zeros_like(rest[:1]), rest[(rest ** 2).sum(1) > THERE][:1500]])
-        parts, long_, tag = defaultdict(float), D.start[ids, 2], tags(D, aim[:, 0], D.says)
-        parts["tag"] = F.cross_entropy(s.judged, tag)           # what it says is practised with the right tag: to judge and to say it are learned apart
-        for k in range(aim.shape[1]):
-            on = long_ > k
-            for name, v in loss_of(net.say(s, (aim[:, k, :, 0] ** 2).sum(-1) > THERE, tag), aim[:, k], on, long_ == k + 1, T.c, bank).items():
-                parts[name] = parts[name] + v * (on.float().mean() if k else 1.0)
-            if k + 1 < aim.shape[1]:
-                e = torch.randn_like(aim[:, k])
-                y = aim[:, k] + e / e.norm(dim=-1, keepdim=True) * a.blur * torch.rand(len(ids), 1, 1, 1, device=dev) * (aim[:, k] ** 2).sum(-1, keepdim=True).sqrt()
-                s = net.read(s, y, torch.full_like(ids, SAID), long_ > k + 1, judge=False)
+        s, tag = read(net, *reading(D, ids, mix, a.more), turns=a.turns), tags(D, D.folded(2, ids, mix)[0][:, 0, :SLOTS], D.says)
+        parts = {"tag": F.cross_entropy(s.judged, tag),         # what it says is practised with the right tag: to judge and to say it are learned apart
+                 **all_loss(net, D, ids, mix, s, tag, a.blur, big[torch.randint(len(big), (2048,), device=dev)].float())}
         for x in opt.param_groups:
             x["lr"] = a.lr * min(1.0, (n + 1) / 300) * max(0.03, 1 - done)
         opt.zero_grad(set_to_none=True)
@@ -312,7 +380,7 @@ def main():
             opt.step()
         torch._foreach_lerp_(calm, live, max(1e-3, 1 / (n + 2)))
         for k, v in parts.items():
-            tot[k] += v.detach()
+            tot[k], met[k] = tot[k] + v.detach(), met[k] + 1
         since, n = since + 1, n + 1
         if done >= 1 or (time.time() - last) / 60 >= a.every:
             keep, paused = [p.clone() for p in live], time.time()
@@ -323,9 +391,9 @@ def main():
             if first >= best:
                 best = first
                 torch.save({"config": net.config, "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "score": got}, out / "best.pt")
-            print(f"update {n} {(paused - t0) / 60:.1f} min {torch.cuda.max_memory_allocated() / 1e9 if dev.type == 'cuda' else 0:.1f} GB {' '.join(f'{k} {float(v) / since:.3f}' for k, v in tot.items())} {json.dumps(got)}", flush=True)
+            print(f"update {n} {(paused - t0) / 60:.1f} min {torch.cuda.max_memory_allocated() / 1e9 if dev.type == 'cuda' else 0:.1f} GB {' '.join(f'{k} {float(v) / met[k]:.3f}' for k, v in tot.items())} {json.dumps(got)}", flush=True)
             torch._foreach_copy_(live, keep)
-            tot, since, last = defaultdict(float), 0, time.time()
+            tot, met, since, last = defaultdict(float), defaultdict(int), 0, time.time()
             t0 += time.time() - paused
             if worse >= a.patience:
                 print("no better any more", flush=True)

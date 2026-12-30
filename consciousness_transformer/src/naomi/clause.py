@@ -3,7 +3,8 @@
 A clause is slots: what it says, and one for each relation in which something hangs directly on that. In every slot is one thing with all that hangs on it, folded (naomi.folding): the thing itself, and what hangs there. So a clause has always the same size, however much is in it, and what is inside a clause has been folded into its slot before it is its turn.
 Talks of any length are read clause by clause by the same weights, with places to keep things in that do not get more: what the net has read is only there as far as it kept it. Nothing looks at all words at once.
 
-At every clause it lines up the slots with those of the question and with what it keeps, and says for every place whether to keep what is there or to take what is in one of the slots. In the end it says for every slot of the reply where that comes from: the question, what it kept, a thing of its own making, or nothing. What it said is read like any other clause, before it says the next.
+At every clause it lines up the slots with those of the question and with what it keeps, and says for every place whether to keep what is there or to take what is in one of the slots. In the end it says for every slot of the reply where that comes from: the question, what it kept, a thing of its own making, or nothing.
+Nothing that is a choice is mixed: a word is put together from parts, and each part is picked - what is meant, in which form, and whether the "yes" or "no" of the tag goes with it. Then they are added. What has a clause or a phrase in it that it did not read is ordered: the same net says a smaller clause for that slot, and in that one a smaller one again, and each is folded into its slot. What it said is read like any other clause, before it says the next.
 
 Beside that it judges: with every clause it reads it holds that against the question, and sets a tag (TAGS): that it is so, that it is not so, that it cannot be known, or that this was not what was asked. A tag is one of these and never something between, and what it says is said with the tag in view.
 
@@ -22,6 +23,7 @@ from .folding import BESIDE, turns
 
 SLOTS = BESIDE                  # what the clause says, and the relations. What stands beside a thing is in what hangs on that thing
 PARTS = 2                       # the thing itself, and what hangs there
+MOST = 64                       # clauses in one sentence: only so that a net that has learned nothing yet comes to an end
 TAGS = SO, NOT_SO, UNKNOWN, OTHER = range(4)            # nothing has been read that settles it: UNKNOWN
 
 
@@ -42,11 +44,22 @@ class State:
 
 @dataclass
 class Reply:
-    clause: torch.Tensor        # [B, SLOTS, PARTS, K]
-    there: torch.Tensor         # [B, SLOTS] whether there is anything in it
-    more: torch.Tensor          # [B] whether another sentence follows
-    whence: torch.Tensor        # [B, SLOTS, PARTS, sources] log of how much of it is from where
-    sources: torch.Tensor       # [B, PARTS, sources, K] what those are; the last two: nothing, and its own (which is not in here)
+    """What it would say, before anything is picked; of N clauses, each in the talk ``of``"""
+    of: torch.Tensor            # [N] which talk
+    mind: torch.Tensor          # [N, wide] what it says this clause with; a smaller one is ordered from here
+    there: torch.Tensor         # [N, SLOTS] whether there is anything in it
+    more: torch.Tensor          # [N] whether another sentence follows
+    whence: torch.Tensor        # [N, SLOTS, PARTS, sources] log of how likely each is taken; the last two: nothing, and its own
+    sources: torch.Tensor       # [B, PARTS, sources - 1, K] what those are, by talk; its own is not in here
+    own: torch.Tensor           # [N, SLOTS, PARTS, K]
+    form: torch.Tensor          # [N, SLOTS, forms and small words + 1]; the last: as it is where the meaning is taken from
+    answers: torch.Tensor       # [N, SLOTS] whether the word of the tag goes with it
+    smaller: torch.Tensor       # [N, SLOTS] whether it is to be a smaller clause
+
+    def mixed(self) -> torch.Tensor:
+        """[N, SLOTS, PARTS, K] all sources by how likely they are: only to learn from"""
+        p = self.whence.exp()
+        return torch.einsum("nspt,nptk->nspk", p[..., :-1], self.sources[self.of]) + p[..., -1:] * self.own
 
 
 def alike(a, b) -> torch.Tensor:
@@ -60,10 +73,11 @@ def alike(a, b) -> torch.Tensor:
 
 
 class ClauseNet(nn.Module):
-    def __init__(self, dims: int, wide: int = 384, narrow: int = 32, places: int = 16, sources: int = 8):
+    def __init__(self, dims: int, wide: int = 384, narrow: int = 32, places: int = 16, sources: int = 8, basic: int = 0, words: int = 0):
+        """``basic``: how many of the dimensions are those of forms and small words; ``words``: how many forms and small words there are"""
         super().__init__()
-        self.config = dict(dims=dims, wide=wide, narrow=narrow, places=places, sources=sources)
-        self.places, self.wide = places, wide
+        self.config = dict(dims=dims, wide=wide, narrow=narrow, places=places, sources=sources, basic=basic, words=words)
+        self.places, self.wide, self.basic = places, wide, basic
         self.seen = nn.ModuleList(nn.Linear(dims, narrow, bias=False) for _ in range(PARTS))        # what of a meaning matters to where things go
         self.source = nn.Embedding(sources, 32)
         S, R = SLOTS, places
@@ -79,12 +93,18 @@ class ClauseNet(nn.Module):
         self.link = nn.Linear(wide, S * (R + S + SLOTS + 1))    # its own thing may bear another: which, and how that hangs there
         self.judge = nn.Sequential(nn.Linear(2 * PARTS * (S * S + S * R) + 2 * wide + len(TAGS), 256), nn.GELU(), nn.LayerNorm(256), nn.Linear(256, 2 * len(TAGS)))
         self.told = nn.Embedding(len(TAGS), wide)               # what a tag does to what is said
+        self.form, self.answers, self.smaller = nn.Linear(64, words + 1), nn.Linear(wide, S), nn.Linear(wide, S)
+        self.slot = nn.Embedding(S, 64)
+        self.order = nn.Sequential(nn.Linear(wide + 64, wide), nn.GELU(), nn.LayerNorm(wide), nn.Linear(wide, wide), nn.GELU())
+        self.register_buffer("forms", torch.zeros(words, basic))                    # where the forms and small words lie: from the language's words, not learned
+        self.register_buffer("tagged", torch.zeros(len(TAGS), dims - basic))        # and what is said for a tag; zeros where nothing is
         self.register_buffer("turn", turns(dims), persistent=False)
         with torch.no_grad():                                   # at first everything is kept as it is, and what is read goes nowhere
             self.keep.weight *= 0.1
             b = self.keep.bias.view(R, PARTS, S + 2)
             b.zero_()
             b[..., 0] = 2.0
+            self.smaller.bias.fill_(-2.0)
             self.told.weight.zero_()
 
     def whole(self, x) -> torch.Tensor:
@@ -117,19 +137,45 @@ class ClauseNet(nn.Module):
             mind, kept = torch.where(on[:, None], mind, s.mind), torch.where(on[:, None, None, None], kept, s.kept)
         return replace(s, mind=mind, kept=kept, judged=judged)
 
-    def say(self, s: State, those=None, tag=None) -> Reply:
-        """``tag`` [B]: to be said with this one, not with its own. ``those`` [B, SLOTS]: only in these slots is what it makes itself asked for; none: in all"""
-        B, R = len(s.mind), self.places
+    def say(self, s: State, tag=None) -> Reply:
+        """The next sentence. ``tag`` [B]: to be said with this one, not with its own"""
         h = self.think(torch.cat([s.mind, self.view(s.kept), s.asks, alike(s.asked, s.kept)], 1)) + self.told(s.tag if tag is None else tag)
         things = torch.cat([s.kept, s.asked, s.one[:, None]], 1)
-        sources = torch.cat([things, torch.zeros_like(things[:, :1])], 1)
-        whence = self.choose(h).view(B, SLOTS, PARTS, R + SLOTS + 3).log_softmax(-1)
-        own = self.point(self.own(h).view(B, SLOTS, PARTS, 64))
-        link = self.link(h).view(B, SLOTS, -1)
+        return self.parts(h, torch.arange(len(h), device=h.device), torch.cat([things, torch.zeros_like(things[:, :1])], 1).transpose(1, 2))
+
+    def within(self, r: Reply, n, slot) -> Reply:
+        """A smaller clause for each ``slot`` [M] of the clauses ``n`` [M] of ``r``"""
+        return self.parts(self.order(torch.cat([r.mind[n], self.slot(slot)], 1)), r.of[n], r.sources)
+
+    def parts(self, h, of, sources) -> Reply:
+        N, R = len(h), self.places
+        code = self.own(h).view(N, SLOTS, PARTS, 64)
+        own, link = self.point(code), self.link(h).view(N, SLOTS, R + 2 * SLOTS + 1)
         which, how, any_ = link[..., :R + SLOTS].softmax(-1), link[..., R + SLOTS:-1].softmax(-1), link[..., -1:].sigmoid()
-        b, t = torch.nonzero(torch.ones_like(how[..., 0], dtype=torch.bool) if those is None else those, as_tuple=True)
-        bears = torch.einsum("bst,btk->bsk", which, things[:, :-1].sum(2))[b, t]
-        hung = (how[b, t][..., None] * torch.einsum("nk,rkj->nrj", bears, self.turn[1:SLOTS + 1])).sum(1)
-        own = torch.stack([own[:, :, 0], own[:, :, 1].index_put((b, t), any_[b, t] * hung, accumulate=True)], 2)
-        p = whence.exp()
-        return Reply(torch.einsum("bspt,btpk->bspk", p[..., :-1], sources) + p[..., -1:] * own, self.there(h), self.more(h)[:, 0], whence, sources.transpose(1, 2))
+        bears = torch.einsum("nst,ntk->nsk", which, sources[:, :, :R + SLOTS].sum(1)[of])
+        hung = sum(how[..., k, None] * (bears @ self.turn[k + 1]) for k in range(SLOTS))
+        own = torch.stack([own[:, :, 0], own[:, :, 1] + any_ * hung], 2)
+        return Reply(of, h, self.there(h), self.more(h)[:, 0], self.choose(h).view(N, SLOTS, PARTS, R + SLOTS + 3).log_softmax(-1), sources, own, self.form(code[:, :, 0]), self.answers(h), self.smaller(h))
+
+    def put_together(self, sources, own, whence, form, answers, tag) -> torch.Tensor:
+        """[n, PARTS, K] from what was picked for n slots. ``sources`` [n, PARTS, T, K], ``own`` [n, PARTS, K], ``whence`` [n, PARTS], ``form`` [n], ``answers`` [n] bool, ``tag`` [n]"""
+        K, every = self.basic, torch.cat([sources, own[:, :, None]], 2)
+        out = every.gather(2, whence[..., None, None].expand(-1, -1, 1, every.shape[-1]))[:, :, 0].clone()
+        given = form < len(self.forms)
+        out[:, 0, :K] = torch.where(given[:, None], self.forms[form.clamp(max=len(self.forms) - 1)], out[:, 0, :K])
+        out[:, 0, K:] += self.tagged[tag] * answers[:, None]
+        return out
+
+    @torch.no_grad()
+    def picked(self, r: Reply, tag, left: int = 0) -> torch.Tensor:
+        """[N, SLOTS, PARTS, K] the clauses, every part of them picked and the smaller ones in their slots"""
+        N, left = len(r.of), left or MOST * len(r.of)
+        there = r.there > 0
+        n, slot = torch.nonzero(there, as_tuple=True)
+        out = torch.zeros(N, SLOTS, PARTS, r.own.shape[-1], device=r.own.device)
+        if len(n):
+            out[n, slot] = self.put_together(r.sources[r.of[n]], r.own[n, slot], r.whence[n, slot].argmax(-1), r.form[n, slot].argmax(-1), r.answers[n, slot] > 0, tag[r.of[n]]).to(out.dtype)
+        n, slot = torch.nonzero(there & (r.smaller > 0), as_tuple=True)
+        if 0 < len(n) < left:
+            out[n, slot] = self.whole(self.picked(self.within(r, n, slot), tag, left - len(n))).to(out.dtype)
+        return out

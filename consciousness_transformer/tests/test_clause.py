@@ -12,7 +12,10 @@ D = 40
 
 def net():
     torch.manual_seed(0)
-    return ClauseNet(D, wide=48, narrow=8, places=5)
+    n = ClauseNet(D, wide=48, narrow=8, places=5, basic=6, words=7)
+    n.forms.copy_(torch.randn(7, 6))
+    n.tagged[:2] = torch.randn(2, D - 6)
+    return n
 
 
 def test_the_innermost_clause_comes_first_and_is_in_its_slot_too():
@@ -40,8 +43,9 @@ def test_a_clause_of_any_size_and_any_number_of_them_go_through():
     for _ in range(30):
         s = n.read(s, torch.randn(3, SLOTS, PARTS, D), torch.zeros(3, dtype=torch.long))
     r = n.say(s)
-    assert s.kept.shape == (3, 5, PARTS, D) and r.clause.shape == (3, SLOTS, PARTS, D) and torch.isfinite(r.clause).all()
-    r.clause.sum().backward()
+    assert s.kept.shape == (3, 5, PARTS, D) and r.mixed().shape == (3, SLOTS, PARTS, D) and torch.isfinite(r.mixed()).all()
+    assert n.picked(r, s.tag).shape == (3, SLOTS, PARTS, D)
+    r.mixed().sum().backward()
     assert n.go_on.weight_ih.grad.abs().sum() > 0
 
 
@@ -92,10 +96,10 @@ def test_the_tag_is_one_of_four_and_unknown_before_anything_is_read():
 def test_what_is_said_depends_on_the_tag():
     n = net()
     s = n.start(torch.randn(1, SLOTS, PARTS, D))
-    a, b = (n.say(s, tag=torch.tensor([k])).clause for k in (0, 1))
+    a, b = (n.say(s, tag=torch.tensor([k])).form for k in (0, 1))
     assert torch.equal(a, b)                    # nothing learned of it yet
     torch.nn.init.normal_(n.told.weight)
-    a, b = (n.say(s, tag=torch.tensor([k])).clause for k in (0, 1))
+    a, b = (n.say(s, tag=torch.tensor([k])).form for k in (0, 1))
     assert not torch.allclose(a, b)
 
 
@@ -107,3 +111,41 @@ def test_the_right_tag_is_read_off_the_right_reply():
     w, aim = torch.linalg.qr(torch.randn(20, 20))[0][:4], torch.zeros(4, SLOTS, PARTS, 25)
     aim[0, 0, 0, 5:], aim[1, 3, 0, 5:], aim[2, 0, 0, 5:], aim[3, 2, 0, 5:] = w[0] + w[3], w[1], w[2], w[2]
     assert tags(N(c=N(space=N(basic=5))), aim, w[:3]).tolist() == [SO, NOT_SO, UNKNOWN, OTHER]
+
+
+def test_a_word_is_put_together_from_what_was_picked():
+    from naomi.clause import NOT_SO
+    n, src, own = net(), torch.randn(1, PARTS, 9, D), torch.randn(1, PARTS, D)
+    at = (lambda w, f, a: n.put_together(src, own, torch.tensor([w]), torch.tensor([f]), torch.tensor([a]), torch.tensor([NOT_SO]))[0])
+    y = at([4, 9], 2, True)
+    assert torch.allclose(y[0, :6], n.forms[2]) and torch.allclose(y[0, 6:], src[0, 0, 4, 6:] + n.tagged[NOT_SO]) and torch.equal(y[1], own[0, 1])
+    assert torch.equal(at([4, 0], 7, False)[0], src[0, 0, 4])           # the form as it is there
+
+
+def test_a_smaller_clause_is_ordered_inside_a_smaller_clause():
+    """Told for each slot whether there is anything, and whether that is to be a clause: two levels down it ends, and all of it lies in the slot, folded"""
+    n = net()
+    s = n.start(torch.randn(1, SLOTS, PARTS, D))
+    level, within = [0], n.within
+
+    def parts(r):
+        k = level[0]
+        level[0] += 1
+        r.there[:], r.smaller[:] = -1, -1
+        r.there[:, 0] = r.there[:, S] = 1
+        if k < 2:
+            r.there[:, O] = r.smaller[:, O] = 1
+        return r
+    n.within = lambda r, a, b: parts(within(r, a, b))
+    y = n.picked(parts(n.say(s)), s.tag)[0]
+    assert level[0] == 3 and (y[O, 0] ** 2).sum() > 0
+    inner = y[O, 1] @ n.turn[O].T @ n.turn[S].T         # who does it, in the clause within the clause
+    assert (y[O, 1] ** 2).sum() > (y[S, 1] ** 2).sum() * 0 and torch.isfinite(inner).all()
+
+
+def test_a_net_that_orders_without_end_comes_to_one():
+    n = net()
+    torch.nn.init.constant_(n.smaller.bias, 50.0)
+    torch.nn.init.constant_(n.there.bias, 50.0)
+    s = n.start(torch.randn(2, SLOTS, PARTS, D))
+    assert torch.isfinite(n.picked(n.say(s), s.tag)).all()
