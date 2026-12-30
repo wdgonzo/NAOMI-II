@@ -5,6 +5,8 @@ Talks of any length are read clause by clause by the same weights, with places t
 
 At every clause it lines up the slots with those of the question and with what it keeps, and says for every place whether to keep what is there or to take what is in one of the slots. In the end it says for every slot of the reply where that comes from: the question, what it kept, a thing of its own making, or nothing. What it said is read like any other clause, before it says the next.
 
+Beside that it judges: with every clause it reads it holds that against the question, and sets a tag (TAGS): that it is so, that it is not so, that it cannot be known, or that this was not what was asked. A tag is one of these and never something between, and what it says is said with the tag in view.
+
     s = net.start(question)                 # the clause of the question that all others are in
     s = net.read(s, clause, source)         # again and again
     reply = net.say(s)"""
@@ -20,6 +22,7 @@ from .folding import BESIDE, turns
 
 SLOTS = BESIDE                  # what the clause says, and the relations. What stands beside a thing is in what hangs on that thing
 PARTS = 2                       # the thing itself, and what hangs there
+TAGS = SO, NOT_SO, UNKNOWN, OTHER = range(4)            # nothing has been read that settles it: UNKNOWN
 
 
 @dataclass
@@ -29,6 +32,12 @@ class State:
     mind: torch.Tensor          # [B, wide]
     one: torch.Tensor           # [B, PARTS, K] the question as one thing
     asks: torch.Tensor          # [B, ...] how the question looks to it
+    judged: torch.Tensor        # [B, TAGS] how much speaks for each tag so far
+
+    @property
+    def tag(self) -> torch.Tensor:
+        """[B]"""
+        return self.judged.argmax(1)
 
 
 @dataclass
@@ -68,12 +77,15 @@ class ClauseNet(nn.Module):
         self.own = nn.Linear(wide, S * PARTS * 64)
         self.point = nn.Linear(64, dims)
         self.link = nn.Linear(wide, S * (R + S + SLOTS + 1))    # its own thing may bear another: which, and how that hangs there
+        self.judge = nn.Sequential(nn.Linear(2 * PARTS * (S * S + S * R) + 2 * wide + len(TAGS), 256), nn.GELU(), nn.LayerNorm(256), nn.Linear(256, 2 * len(TAGS)))
+        self.told = nn.Embedding(len(TAGS), wide)               # what a tag does to what is said
         self.register_buffer("turn", turns(dims), persistent=False)
         with torch.no_grad():                                   # at first everything is kept as it is, and what is read goes nowhere
             self.keep.weight *= 0.1
             b = self.keep.bias.view(R, PARTS, S + 2)
             b.zero_()
             b[..., 0] = 2.0
+            self.told.weight.zero_()
 
     def whole(self, x) -> torch.Tensor:
         """[B, SLOTS, PARTS, K] -> [B, PARTS, K] a clause folded into one thing: what it says, with all the rest hanging on it"""
@@ -86,24 +98,29 @@ class ClauseNet(nn.Module):
     def start(self, question, one=None) -> State:
         """``one``: the question as one thing (``whole``), if that is known already"""
         B, K = len(question), question.shape[-1]
-        return State(question, question.new_zeros(B, self.places, PARTS, K), question.new_zeros(B, self.wide), self.whole(question) if one is None else one, self.view(question))
+        return State(question, question.new_zeros(B, self.places, PARTS, K), question.new_zeros(B, self.wide), self.whole(question) if one is None else one, self.view(question), F.one_hot(torch.full((B,), UNKNOWN, device=question.device), len(TAGS)).float())
 
-    def read(self, s: State, clause, source, on=None, one=None) -> State:
-        """``clause`` [B, SLOTS, PARTS, K]; ``source`` [B] where it comes from; ``on`` [B] who reads at all; ``one`` [B, PARTS, K] the clause as one thing, if that is known already"""
+    def read(self, s: State, clause, source, on=None, one=None, judge=True) -> State:
+        """``clause`` [B, SLOTS, PARTS, K]; ``source`` [B] where it comes from; ``on`` [B] who reads at all; ``one`` [B, PARTS, K] the clause as one thing, if that is known already; ``judge``: whether it bears on the tag (what it said itself does not)"""
         one = self.whole(clause) if one is None else one
-        x = self.take_in(torch.cat([self.view(clause), s.asks, self.view(s.kept), alike(clause, s.asked), alike(clause, s.kept), self.source(source)], 1))
-        mind = self.go_on(x, s.mind)
+        same = torch.cat([alike(clause, s.asked), alike(clause, s.kept)], 1)
+        x = self.take_in(torch.cat([self.view(clause), s.asks, self.view(s.kept), same, self.source(source)], 1))
+        mind, judged = self.go_on(x, s.mind), s.judged
+        if judge:
+            new, much = self.judge(torch.cat([same, x, mind, judged.softmax(-1)], 1)).chunk(2, 1)
+            judged = judged + much.sigmoid() * (new - judged)
+            judged = judged if on is None else torch.where(on[:, None], judged, s.judged)
         how = self.keep(torch.cat([mind, x], 1)).view(len(x), self.places, PARTS, SLOTS + 2).softmax(-1)
         new = torch.cat([clause, one[:, None]], 1)
         kept = how[..., :1] * s.kept + torch.einsum("brps,bspk->brpk", how[..., 1:], new)
         if on is not None:
             mind, kept = torch.where(on[:, None], mind, s.mind), torch.where(on[:, None, None, None], kept, s.kept)
-        return replace(s, mind=mind, kept=kept)
+        return replace(s, mind=mind, kept=kept, judged=judged)
 
-    def say(self, s: State, those=None) -> Reply:
-        """``those`` [B, SLOTS]: only in these slots is what it makes itself asked for; none: in all"""
+    def say(self, s: State, those=None, tag=None) -> Reply:
+        """``tag`` [B]: to be said with this one, not with its own. ``those`` [B, SLOTS]: only in these slots is what it makes itself asked for; none: in all"""
         B, R = len(s.mind), self.places
-        h = self.think(torch.cat([s.mind, self.view(s.kept), s.asks, alike(s.asked, s.kept)], 1))
+        h = self.think(torch.cat([s.mind, self.view(s.kept), s.asks, alike(s.asked, s.kept)], 1)) + self.told(s.tag if tag is None else tag)
         things = torch.cat([s.kept, s.asked, s.one[:, None]], 1)
         sources = torch.cat([things, torch.zeros_like(things[:, :1])], 1)
         whence = self.choose(h).view(B, SLOTS, PARTS, R + SLOTS + 3).log_softmax(-1)

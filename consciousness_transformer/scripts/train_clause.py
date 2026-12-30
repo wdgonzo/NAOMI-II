@@ -19,7 +19,7 @@ import torch
 import torch.nn.functional as F
 
 from clauses import CODES, Clauses
-from naomi.clause import SLOTS, ClauseNet
+from naomi.clause import NOT_SO, OTHER, SLOTS, SO, TAGS, UNKNOWN, ClauseNet
 from naomi.folding import Sayable, same, unfold
 from naomi.maker import Meanings
 from naomi.objects import apart, named
@@ -50,10 +50,10 @@ class Talks:
         return self.order[lo + torch.randint(wide, (n,), device=self.order.device)]
 
 
-def prepared(courses, path):
+def prepared(courses, path, says):
     """Writes ``courses`` as ``ready`` reads them. On a rented machine nothing has to be cut into clauses any more."""
     n, near = (lambda x: x.cpu().numpy()), courses[0].c.space.near
-    out = {"words": [n(near.big.half()), n(near.forms), n(near.small)], "courses": []}
+    out = {"says": says, "words": [n(near.big.half()), n(near.forms), n(near.small)], "courses": []}
     for T in courses:
         c = T.c
         out["courses"].append({"at": n(c.space.at), "basic": c.space.basic, "kinds": c.space.kinds, **{k: n(getattr(c, k)) for k in ("lies", "words", "where", "said")}, "order": n(T.order), "train": T.train.small(),
@@ -74,6 +74,21 @@ def ready(d, dev) -> list:
         for D in (T.train, *(D for D, _t in T.tests.values())):
             D.out = {}
         out.append(T)
+    return out
+
+
+SAYS = "yes.n.01", "no.a.01", "know.v.01"                      # meanings by which a right reply shows which tag was right
+
+
+def tags(D, aim, words):
+    """[B] the tag that is right, from the right reply's first sentence ``aim`` [B, SLOTS, 2, K]. ``words`` [3, meanings]: SAYS. Knowing is the main thing said only where it is not known"""
+    v = aim[:, :, 0, D.c.space.basic:].float()
+    much = (v @ torch.linalg.pinv(words.float()))               # [B, SLOTS, 3] how much of each is in it
+    yes, no = much[..., 0].amax(1), much[..., 1].amax(1)
+    out = torch.full((len(aim),), OTHER, device=aim.device)
+    out[much[:, 0, 2] > 0.8] = UNKNOWN
+    out[(yes > 0.8) & (yes > no)] = SO
+    out[(no > 0.8) & (no > yes)] = NOT_SO
     return out
 
 
@@ -152,9 +167,11 @@ def called(x, near, s, whose):
 
 
 @torch.no_grad()
-def said(net, D, ids, mix, turns=2, limit=6, hide=False):
+def said(net, D, ids, mix, turns=2, limit=6, hide=False, note=None):
     """By itself -> [([B, SLOTS, 2, K], [B] whether it says that at all)] sentence after sentence, each cleaned as the decoder reads it: what is not there is nothing"""
     s, out, going = read(net, *reading(D, ids, mix, hide=hide), turns=turns), [], torch.ones(len(ids), dtype=torch.bool, device=ids.device)
+    if note is not None:
+        note.append(s.tag)
     for _ in range(limit):
         r = net.say(s)
         y = r.clause * (r.there > 0)[..., None, None]
@@ -162,7 +179,7 @@ def said(net, D, ids, mix, turns=2, limit=6, hide=False):
         going = going & (r.more > 0)
         if not going.any():
             break
-        s = net.read(s, y, torch.full_like(ids, SAID), going)
+        s = net.read(s, y, torch.full_like(ids, SAID), going, judge=False)
     return out
 
 
@@ -176,7 +193,13 @@ def score(net, D, talks, most=0, size=128, turns=2, hide=False):
         ids = torch.arange(lo, min(lo + size, len(talks)), device=D.start.device)
         mix = torch.randperm(CODES, device=ids.device)
         aim, n = D.folded(2, ids, mix)
-        aim, got = aim[:, :, :SLOTS], said(net, D, ids, mix, turns, hide=hide)
+        note = []
+        aim, got = aim[:, :, :SLOTS], said(net, D, ids, mix, turns, hide=hide, note=note)
+        if note and getattr(D, "says", None) is not None:
+            tag = tags(D, aim[:, 0], D.says)
+            count["tag"].append((note[0] == tag)[D.fine[ids]])
+            for name, t in (("tag, it is so", SO), ("tag, it is not so", NOT_SO), ("tag, unknown", UNKNOWN)):
+                count[name].append((note[0] == tag)[D.fine[ids] & (tag == t)])
         ok = D.fine[ids].clone()
         long_ = sum(going.long() for _y, going in got)
         count["sentences"].append((long_ == D.start[ids, 2])[ok])
@@ -212,14 +235,15 @@ def score(net, D, talks, most=0, size=128, turns=2, hide=False):
     both, by = r[::2] & r[1::2], defaultdict(list)
     for x, i in zip(both, range(0, len(r), 2)):
         by[talks[i][0]].append(x)
-    return {"right": round(float(r.mean()), 3), "both": round(float(both.mean()), 3), **{k: round(float(torch.cat(v).float().mean()), 3) for k, v in count.items()},
+    return {"right": round(float(r.mean()), 3), "both": round(float(both.mean()), 3), **{k: round(float(torch.cat(v).float().mean()), 3) for k, v in count.items() if sum(map(len, v))},
             **({"by kind": {k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}} if len(by) > 1 else {})}, r
 
 
 def load(path, dev="cpu"):
     d = torch.load(path, map_location=dev, weights_only=True)
     net = ClauseNet(**d["config"]).to(dev)
-    net.load_state_dict({k: v.float() for k, v in d["state"].items()})
+    lacks = net.load_state_dict({k: v.float() for k, v in d["state"].items()}, strict=False)
+    assert not lacks.unexpected_keys and all(k.startswith(("judge.", "told.")) for k in lacks.missing_keys), lacks       # nets from before the tag
     return net.eval()
 
 
@@ -244,9 +268,13 @@ def main():
             also["tests"] = {}
             courses.append(Talks(also, dev, courses[0].c.space.near, a.few))
         courses.append(Talks(beside, dev, courses[0].c.space.near, a.few))
+    says = pack["says"] if "says" in pack else [pack["plain"]["words"]["senses"].index(x) for x in SAYS]
     if a.prepare:
-        return prepared(courses, a.prepare)
+        return prepared(courses, a.prepare, says)
     del pack
+    for T in courses:                                           # the meanings by which the right tag is read off a right reply
+        for D in (T.train, *(D for D, _t in T.tests.values())):
+            D.says = courses[0].c.space.near.big[says].float()
     talks_of = torch.tensor([float(len(T.order)) for T in courses[:-1]])
     net = load(a.begin, dev).train() if a.begin else ClauseNet(courses[0].c.space.at.shape[1], a.wide).to(dev)
     print(f"clause net: {sum(p.numel() for p in net.parameters())} weights; {[len(c.order) for c in courses]} talks and puzzles; ready after {time.time() - t0:.0f}s", flush=True)
@@ -266,15 +294,16 @@ def main():
         s = read(net, *reading(D, ids, mix, a.more), turns=a.turns)
         rest = aim[..., 1, :].flatten(0, 2)
         bank = torch.cat([torch.zeros_like(rest[:1]), rest[(rest ** 2).sum(1) > THERE][:1500]])
-        parts, long_ = defaultdict(float), D.start[ids, 2]
+        parts, long_, tag = defaultdict(float), D.start[ids, 2], tags(D, aim[:, 0], D.says)
+        parts["tag"] = F.cross_entropy(s.judged, tag)           # what it says is practised with the right tag: to judge and to say it are learned apart
         for k in range(aim.shape[1]):
             on = long_ > k
-            for name, v in loss_of(net.say(s, (aim[:, k, :, 0] ** 2).sum(-1) > THERE), aim[:, k], on, long_ == k + 1, T.c, bank).items():
+            for name, v in loss_of(net.say(s, (aim[:, k, :, 0] ** 2).sum(-1) > THERE, tag), aim[:, k], on, long_ == k + 1, T.c, bank).items():
                 parts[name] = parts[name] + v * (on.float().mean() if k else 1.0)
             if k + 1 < aim.shape[1]:
                 e = torch.randn_like(aim[:, k])
                 y = aim[:, k] + e / e.norm(dim=-1, keepdim=True) * a.blur * torch.rand(len(ids), 1, 1, 1, device=dev) * (aim[:, k] ** 2).sum(-1, keepdim=True).sqrt()
-                s = net.read(s, y, torch.full_like(ids, SAID), long_ > k + 1)
+                s = net.read(s, y, torch.full_like(ids, SAID), long_ > k + 1, judge=False)
         for x in opt.param_groups:
             x["lr"] = a.lr * min(1.0, (n + 1) / 300) * max(0.03, 1 - done)
         opt.zero_grad(set_to_none=True)

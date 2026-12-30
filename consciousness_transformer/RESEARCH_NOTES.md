@@ -6761,3 +6761,16 @@ From the question alone 0. **No mark reached, and my explanation held only in pa
 - **It is not to be trained longer as it is.**
 
 **Stored facts so far** (the owner asked): in the talks there is about one stored statement each, never more than three, only "is a kind of" and "is the opposite of" from WordNet, put there because the word is in the question. Puzzles have none. Where the reply needs one, it is right in .78 (68 talks), where not in .53 (232); new wording .58 and .41 (the net of the night before, 300 talks each). The only larger store that was ever tried (5,997 facts, 2026-12-14, another mind) lowered its score from .29 to .17 when all were laid before it at once. A large store that the mind searches by itself has not been tried.
+
+## 2026-12-30 — Rethink until ready: a tag for what it judged, and facts to follow (built, nothing trained)
+
+**The tag** (the owner's idea). With every clause it reads, the net judges what was asked: it is so, it is not so, it cannot be known, or this was no such question. One of the four, never something between; unknown until something settles it. It is learned, from the right reply, and practised by itself: what it says is practised with the right tag, so that judging and saying are two skills with a score each. Nothing in the code decides it. Read off the right replies, the tag fits all 1,536 "Yes", "No" and "I don't know" of the first two exams that can be practised, and the first words of no other. The net of today goes on from where it was: with the tag it says the same as before until it learns to use it.
+
+**The facts.** `naomi.facts`: links from meaning to meaning, seen only from where one stands, a new one there at once. `scripts/build_facts.py`: 113,463 from WordNet (73,510 a kind of, 18,347 like, 7,954 a member of, 7,222 the opposite of, 5,314 a part of, 1,116 others) between the 92,730 meanings that the decoder has words for.
+Is what the exams need there? The shortest way was looked up, from the words of the question:
+- opposites that nobody said: 300 of 300, one step, 10 links to choose from (median);
+- "is a / what is a" with yes or a kind for an answer: 97 of 97 in new words, 113 of 114 in new wording, 1 to 5 steps, 16 and 18 links on the way (median), 141 at most;
+- 21 where the answer is no ("Does an aunt count as a flower?"): no way, as it should be.
+This says that there is a way, not that the net finds it: it has to learn to choose. And the exams were made from the same wordnet, so it says nothing of knowledge at large.
+
+**The owner on practice:** skills one by one, like logic gates. The tag is the first. What is mere arithmetic (adding a describer, folding, how near two things are) stays as it is; to be learned are the choices: same or other, not, both, before and after, one step and then the next.

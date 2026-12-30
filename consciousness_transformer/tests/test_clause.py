@@ -76,3 +76,34 @@ def test_a_phrase_is_read_by_itself_before_what_it_stands_in():
     up, rel = np.array([-1, 0, 0, 2, 3]), np.array([0, S, M, P, REL_ID["SPECIFICATION"]])
     got = cut(range(5), up, rel, lambda x: x in (2, 4))
     assert [h for h, _i in got] == [2, 0] and (3, P, ()) in got[0][1] and (3, M, (P,)) in got[1][1]
+
+
+def test_the_tag_is_one_of_four_and_unknown_before_anything_is_read():
+    from naomi.clause import UNKNOWN
+    n = net()
+    s = n.start(torch.randn(3, SLOTS, PARTS, D))
+    assert s.tag.tolist() == [UNKNOWN] * 3
+    x, src = torch.randn(3, SLOTS, PARTS, D), torch.zeros(3, dtype=torch.long)
+    t = n.read(s, x, src, torch.tensor([True, True, False]))
+    assert not torch.equal(t.judged[0], s.judged[0]) and torch.equal(t.judged[2], s.judged[2])
+    assert torch.equal(n.read(t, x, src, judge=False).judged, t.judged)      # what it said itself settles nothing
+
+
+def test_what_is_said_depends_on_the_tag():
+    n = net()
+    s = n.start(torch.randn(1, SLOTS, PARTS, D))
+    a, b = (n.say(s, tag=torch.tensor([k])).clause for k in (0, 1))
+    assert torch.equal(a, b)                    # nothing learned of it yet
+    torch.nn.init.normal_(n.told.weight)
+    a, b = (n.say(s, tag=torch.tensor([k])).clause for k in (0, 1))
+    assert not torch.allclose(a, b)
+
+
+def test_the_right_tag_is_read_off_the_right_reply():
+    from types import SimpleNamespace as N
+
+    from naomi.clause import NOT_SO, OTHER, SO, UNKNOWN
+    from train_clause import tags
+    w, aim = torch.linalg.qr(torch.randn(20, 20))[0][:4], torch.zeros(4, SLOTS, PARTS, 25)
+    aim[0, 0, 0, 5:], aim[1, 3, 0, 5:], aim[2, 0, 0, 5:], aim[3, 2, 0, 5:] = w[0] + w[3], w[1], w[2], w[2]
+    assert tags(N(c=N(space=N(basic=5))), aim, w[:3]).tolist() == [SO, NOT_SO, UNKNOWN, OTHER]
