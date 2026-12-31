@@ -6854,3 +6854,24 @@ English in, English out, with the clause net of 12-30d, its crawl over the word 
 70 talks of the exam "new words", typed in as text: **41 right word for word** (before two mends of the decoding 40; the net alone, tree to tree, has .56 on one version). So reading and saying lose little here. The mends: "n't" for the small word NOT, so that the decoder says "do not know"; the plain present is given to a verb that has none, or it said "she live". No training, and nothing was looked at but these talks and a handful of typed ones.
 
 **Wrong, seen by hand:** "James is not patient. Is James patient?" -> "Yes, he is patient" (with "did not break" it is right); a parted "who is broken" gives nonsense; "above" comes out as "over"; "the" is sometimes left out before an adjective (the net's own). A question about what a word means fails after unrelated statements in the same talk: it has never practised with clutter, which is the next thing built.
+
+## 2026-12-31 - Answer from memory: it goes to the sentences it needs by itself (built, not trained yet)
+
+Four things in one training run, as the owner asked:
+
+1. **The crawl over sentences** (`src/naomi/seek.py`, `scripts/shared.py`). It has read the question, looks at every sentence of the talk by itself, goes to one, reads it, looks again, or stops. What was said before and after bears on it through a summary that always has the same size. This replaces being handed what is needed. Measured first: a shared word alone does not reach 10-16 % of what is needed ("he" that the reader left open, "my name", "who has the fruit" of a seed). So all that was said *in this talk* is looked at, and what is shared (the same thing, or a kind of it) is told to it. Of *stored* sentences only those that speak of something asked about will be looked at; that is not built yet.
+2. **Things side by side.** What stands beside a thing is a slot now, so "bread, milk and cheese" is ordered as a smaller clause beside another. The trained weights are carried over (`grown`): the same talks, the same replies, up to rounding.
+3. **Names of several words** are one somebody (`names_joined`), and "Curie" alone is found again. No training needed.
+4. **Practice:** sentences of other talks among the right ones, only where they cannot change the reply; 12,000 pairs of a new kind (`plainly`): "is not", "does not have", two things, two people, "who is she", "likes", "where does she live".
+
+**From the owner's own try of the chat:** what was told on the line of a question was forgotten (mended). Bob was "she": the list of names had 144; now 7,573 (Names Corpus, M. Kantrowitz, `data/names_README.txt`). "Is blue a color?" is *read* wrongly, as "a color is blue", with every colour word but not in "Blue is a color": for the next training of the reader. "Is gold a metal?" goes from the wrong meaning of gold (coins): only the usual meaning is followed so far.
+
+**Marks, set before the run** (both of a pair right, nothing given but what was said):
+
+| | now, with what is needed given | mark, finding all itself |
+|---|---|---|
+| talks, new words | .81 | .70 |
+| talks, new wording | .54 | .50 |
+| talks, new words, among sentences of other talks | - | .60 |
+| the new kind, new words / new wording | - | .80 / .60 |
+| puzzles, 1 to 3 / 4 to 6 steps | .79 / .73 | .75 / .65 |
