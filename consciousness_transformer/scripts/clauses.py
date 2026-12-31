@@ -145,6 +145,7 @@ class Clauses:
 
     KEPT = "rows", "at", "start", "fine", "inner"
     MORE = "stand", "way", "asks", "among", "far", "safe", "word", "free", "plain"      # where links lead (ways.py), what sentences share and which words may be others (shared.py)
+    pairs = drills = None                                       # shared.kinds_asked, shared.drills
     trade = None                                                # see ``others_for``
 
     def small(self) -> dict:
@@ -218,7 +219,19 @@ class Clauses:
         (r, much), nouns = self.trade, self.nouns
         r = r[b]
         swaps = self.plain[t] & (m >= 0) & self.free[m.clamp(min=0)] & ((m * r[:, 0] + r[:, 1]) % 1009 < much)
-        return torch.where(swaps, nouns[(m * r[:, 2] + r[:, 3]) % 1000003 % len(nouns)], m)
+        new = nouns[(m * r[:, 2] + r[:, 3]) % 1000003 % len(nouns)]
+        out = torch.where(swaps, new, m)
+        if self.pairs is not None:                              # whether one is a kind of the other
+            (x, k, wrong), d, on = self.pairs[t].unbind(1), self.drills[r[:, 2] % len(self.drills)], (r[:, 1] % 1009 < much) & (m >= 0)
+            out = torch.where(on & (m == x), d[:, 0], torch.where(on & (m == k), d[:, 1], torch.where(on & (m == wrong), new, out)))
+        return out
+
+    def drilled(self, ids):
+        """[B] whether the talks ``ids`` ask about something else than they did, that has to be found along the links; and which drill it is"""
+        if self.trade is None or self.pairs is None:
+            return torch.zeros_like(ids, dtype=torch.bool), torch.zeros_like(ids)
+        r, much = self.trade
+        return (self.pairs[ids, 0] >= 0) & (r[:, 1] % 1009 < much), r[:, 2] % len(self.drills)
 
     def difference(self, part, x, b, t):
         """What is to be added to the rows ``x`` where a word is another -> (which rows, [k, K] from the meaning that was there to the other)"""

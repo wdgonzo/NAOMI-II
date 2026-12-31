@@ -268,7 +268,7 @@ Tree-first `MindLoopNet` (`consciousness_transformer/src/naomi/mind.py`) over sy
 - **Proposed next core architecture (`dev/design/THOUGHT_LOOP_DESIGN.md`, awaiting review):** address the root limitation behind `v6–v8`'s 11 pointer/graft/1-node-synth heads by evolving an explicit intermediate USVS working-thought `Tree` step by step over pointer-bound entities + anchored USVS vector synthesis (`v_new = a @ mem_raw + delta`), proved first on controlled multi-step causal & counterfactual tasks before scaling to FairytaleQA `valid.json`.
 - **Open evaluation discipline:** Keep `test.json` untouched during diagnostics; retain text metrics alongside USVS `score_pair`/`tree_usvs_cosine` plus structural checks (negation, entity binding, counterfactual invariance, abstention) since USVS geometry alone does not guarantee factual/binding correctness.
 
-**2026-12-31: it finds the sentences it needs itself** (`src/naomi/seek.py`): built and tested, not trained yet. Marks are in the ledger.
+**2026-12-31: it finds the sentences it needs itself** (`src/naomi/seek.py`): both of a pair right in .86 with words never met and .56 with wording never met, nothing given; 38 of 50 talks as people type them. An audit found no leak and much that is easy: see the ledger. Stored sentences can be asked about (`/read` in the chat): 5 of 20 so far.
 
 ---
 

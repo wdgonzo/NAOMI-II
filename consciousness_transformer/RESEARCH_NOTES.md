@@ -6885,3 +6885,39 @@ Four things in one training run, as the owner asked:
 **"Why" (`reasons`, 8,000 pairs):** what people go to a place for, and that somebody is there; the same with another place beside it; "The bakery sells bread. That is why people go there."; and nobody said why. The owner's own talk (Bob, the gas station, chips) is not in the practice and is tried afterwards. No place to write down a conclusion yet: that comes after this run, so that a bad result can be laid at one door.
 
 **Mark, set before the run:** why, new words, finding all itself, both of a pair: .60. The marks of the entry before stay.
+
+## 2026-12-31 - Answer from memory: it finds what it needs itself, 86 of 100 pairs (run `clause_2026-12-31`, T4, 85 min, 2.5 units)
+
+Both of a pair right, nothing given but what was said:
+
+| | mark | got |
+|---|---|---|
+| talks, new words | .70 | **.860** |
+| talks, new wording | .50 | **.560** |
+| new words, among sentences of other talks | .60 | **.850** |
+| the new kind (`plainly`), new words / new wording | .80 / .60 | **.835** / .370 |
+| why, new words | .60 | **.825** (new wording .760) |
+| puzzles, 1 to 3 / 4 to 6 steps | .75 / .65 | **.784** / .563 |
+
+It went to all that is needed in .986 of the talks and to nothing else in .998. The question alone: 0. Two-step talks, which had only one of their two facts before: .71. Missed: new wording of the new kind, and the long puzzles ("who is it" and "more than" with 4 to 6 steps are at 0).
+
+**A set of 50 talks as people type them** (`data/talks/typed_en.json`, `scripts/check_typed_talks.py`; a third are the owner's), word for word, from English to English: 12-30d **20**, this one **33**. The owner's own "why is Bob at the gas station" is right.
+
+### An audit for shortcuts, by an agent that had not seen the work (the owner asked for it)
+
+No answer leaks into the exam in which it finds everything itself. But: (1) a table with no net at all, which copies from the last sentence that shares a word with the question, gets .54 of the pairs of the main exam, .84 of `plainly`, .16 of `why`. So the mark of `plainly` says little, and `why`, two-step talks and new wording say most. (2) What was put between the needed sentences hardly ever spoke of the same people. (3) The judge takes the nearest word, however far, so blur did not show. (4) "New words" has old verbs, colours and days. (5) `owned` gave itself away. (6) The best net was chosen on talks that were then reported.
+Done about it: `crowded` (many facts about the same few people), `owned` mended, "clear words" (the share of words that lie on a word) and "of those it was not chosen by" in every score, the typed talks.
+
+### What it keeps, it chooses (`ClauseNet(chooses=True)`)
+
+The owner saw meanings run into each other. Measured: 18 % of what it kept in a place was a blend (no source above .8), and half of what it then had to make up were words that it had been told and lost. Making it say only real words made it worse (.65 to .59): what it makes up is wrong, not merely blurred. So it has to choose what it keeps: one thing, as it was read. Run `clause_2026-12-31b` (48 min; it stopped too early, before its small steps, and that rule is changed): .816 / .570, `crowded` .770, typed **36**.
+
+### The reader learned questions that begin with is or are (`trees_2026-12-31`, T4, 14 min)
+
+Of 24,000 sentences of the treebanks 125 are such questions. "Is blue a color?" was read as "a color is blue". 4,000 drills (`data/reading/drills_en.json`, `scripts/drill_reader.py`) beside the treebanks of eight languages: whole trees of drills with words never met .787 to **1.000**, of GUM dev .570 to .576. Typed talks with it: **38**.
+
+**How it says things** (no training): "they" was said as "there" (one misprint in a treebank against 1,847, and the first was taken); "does not have"; "tell" or "say" by what hangs on it, as in the replies of the practice (`scripts/words_said.py`).
+
+**Built, in run `clause_2026-12-31c`:** words that nothing hangs on are others each time, any noun there is, the same all through a talk ("The kettle is fast" was right and "The sky is big" was not); thoughts: "I think that the key is in the bag" is a sentence that it says to itself, reads and does not speak (`chains`); 203 more ways of saying the new kinds.
+**Built for the run after it:** "is X a Y" about any noun of the wordnet, one to four links up, from any meaning of the word ("Is gold a metal?").
+**Stored sentences** (`/read FILE` in the chat): of these only what shares something with the question, or with what was read since, is ever looked at. A made-up village of 33 sentences, 20 questions (`scripts/check_village.py`): 5 right with 12-31b.

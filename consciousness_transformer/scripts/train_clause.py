@@ -31,7 +31,7 @@ from naomi.thinker import SAID, STORED
 from naomi.words_near import Near
 from train_maker import SHARP
 from train_rethink import Lessons
-from shared import Kinds, shares, words_free
+from shared import MEANINGS, Kinds, drills, kinds_asked, shares, words_free
 from ways import statements, ways, word_of
 
 NEAR = 0.02                     # so near to what is right, nothing else can be read out of it
@@ -219,7 +219,12 @@ def looks(net, s, w, k, been, last):
     of = w.of[k]
     b, c = torch.nonzero((of >= 0) & ~been.gather(1, of.clamp(min=0)), as_tuple=True)
     since = ((w.among[k][..., None] >> torch.arange(2, device=k.device) & 1) * been[:, None, :, None]).amax(2)
-    return net.seek(net, s, w.x[k[b], c], b, of[b, c], w.open[k] & ~been, torch.stack([w.asks[k], since[..., 0] + 2 * since[..., 1]], -1), last)
+    open_ = w.open[k] & ~been
+    if getattr(w, "far", None) is not None:                     # what is stored and not of this talk is only seen by what it shares with the question, or with what was read since
+        open_ = open_ & (~w.far[k] | (w.asks[k] > 0) | since.any(-1))
+        seen = open_[b, of[b, c]]
+        b, c = b[seen], c[seen]
+    return net.seek(net, s, w.x[k[b], c], b, of[b, c], open_, torch.stack([w.asks[k], since[..., 0] + 2 * since[..., 1]], -1), last)
 
 
 def seeking(net, w, k):
@@ -418,10 +423,15 @@ def said(net, D, ids, mix, turns=2, limit=6, hide=False, note=None, know=None, f
     drop = None if know is None else torch.ones_like(ids, dtype=torch.bool)
     if find:
         w = sentences(D, ids, mix, others, drop)
+        if hasattr(D, "stored"):                                # [talks, sentences] which of them lie in storage; nothing else was put between them
+            w.far = D.stored[ids][:, torch.nonzero(D.sentences[ids[0]])[:, 0]]
         been = sought(net, w)
     s, out, going = read(net, *(chosen(w, been) if find else reading(D, ids, mix, hide=hide, drop=drop)), turns=turns), [], torch.ones(len(ids), dtype=torch.bool, device=ids.device)
     if know is not None:
         way = net.follow.go(s.mind, s.asked[:, :, 0, net.basic:].float(), D.stand[ids], know.links, know.points)
+        meant = getattr(D, "meant", None)                       # another meaning of a word that is asked about -> the one that it is read with: what is told of the one is told of the word
+        if meant is not None and way.numel():
+            way = torch.stack([meant[way[..., 0].clamp(min=0)].where(way[..., 0] >= 0, way[..., 0]), way[..., 1], meant[way[..., 2].clamp(min=0)].where(way[..., 2] >= 0, way[..., 2])], -1)
         s = reads_facts(net, s, way, know)
     if note is not None:
         note.append(s.tag)
@@ -572,7 +582,10 @@ def stands(D, ids, k):
     if D.trade is None:
         return s
     b = k[:, None].expand_as(s).flatten()
-    return D.other(b, ids[b], s.flatten()).view(s.shape)
+    s, (on, which) = D.other(b, ids[b], s.flatten()).view(s.shape), D.drilled(ids)
+    if D.pairs is None:
+        return s
+    return torch.cat([s, torch.where(on[k, None], D.drills[which[k], 2:2 + MEANINGS], -1)], 1)          # and what else the word can mean
 
 
 def begun(near, says, space, path="", wide=384, kinds=0, chooses=False):
@@ -643,6 +656,7 @@ def main():
     if a.prepare:
         return prepared(courses, a.prepare, says, senses, np.load(a.facts) if a.facts else None)
     know = Known(pack["facts"], courses[0].c.space.near, courses[0].c.space.basic, dev) if pack.get("facts") else None
+    facts = pack.get("facts")
     del pack
     for T in courses:                                           # the meanings by which the right tag is read off a right reply
         for D in (T.train, *(D for D, _t in T.tests.values())):
@@ -651,6 +665,15 @@ def main():
     near, big = courses[0].c.space.near, courses[0].c.space.near.big
     net = begun(near, says, courses[0].c.space, a.begin, a.wide, know.kinds if know else 0, a.chooses).to(dev)
     print(f"clause net: {sum(p.numel() for p in net.parameters())} weights; {[len(c.order) for c in courses]} talks and puzzles; ready after {time.time() - t0:.0f}s", flush=True)
+    if a.others and know:
+        table = drills(Facts(facts["links"], len(facts["senses"])), list(facts["senses"])).to(dev)
+        for T in courses[:-1]:
+            D = T.train
+            tag = torch.cat([tags(D, D.folded(2, i, torch.arange(CODES, device=dev))[0][:, :, :SLOTS], D.says) for i in torch.arange(len(D.fine), device=dev).split(512)])
+            kinds_asked(D, tag)
+            D.drills = table
+            D.asking = torch.nonzero((D.pairs >= 0).any(1))[:, 0]
+        print("asked whether one is a kind of the other:", [int((T.train.pairs >= 0).any(1).sum()) for T in courses[:-1]], flush=True)
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.02)
     live = [p.detach() for p in net.parameters()]
     calm, chance = [p.clone() for p in live], torch.Generator().manual_seed(0)
@@ -673,10 +696,19 @@ def main():
         net.sure = min(1.0, 3 * done)
         T = courses[-1] if float(torch.rand((), generator=chance)) < a.share else courses[int(torch.multinomial(talks_of, 1, generator=chance))]
         ids, mix, D = T.some(a.batch), torch.randperm(CODES, device=dev), T.train
+        if D.pairs is not None and len(D.asking):               # there are few of these talks, and with what is known of the world as many as one likes
+            few = len(ids) // 10
+            ids[:few] = D.asking[torch.randint(len(D.asking), (few,), device=dev)]
         D.others_for(len(ids) if a.others else 0, a.others)
         tag, way = tags(D, D.folded(2, ids, mix)[0][:, :, :SLOTS], D.says), D.way[ids] if know and hasattr(D, "way") else None
         find = None if way is None else (way[:, 0, 0] >= 0) & (torch.rand(len(ids), device=dev) < 0.6)           # these get what they need along the links
-        led = {}
+        led, given = {}, way
+        if find is not None:
+            on, which = D.drilled(ids)
+            if on.any():
+                way = torch.where(on[:, None, None], D.drills[which, 2 + MEANINGS:].view(-1, 4, 3)[:, :way.shape[1]], way)
+                given, find = way.clone(), find | on
+                given[on, 0, 0] = D.drills[which[on], 0]        # whichever of its meanings it was found by, it is told of the word
         if know:
             w = sentences(D, ids, mix, torch.rand(len(ids), device=dev) * (torch.rand(len(ids), device=dev) < a.clutter), find)
             k = torch.nonzero(w.open.any(1) & (torch.rand(len(ids), device=dev) < 0.6))[:, 0]
@@ -691,7 +723,7 @@ def main():
             k = torch.nonzero(find | (way[:, 0, 0] == -1))[:, 0]
             led["follow"], hit = net.follow.loss(s.mind[k], s.asked[k, :, 0, net.basic:].float(), stands(D, ids, k), way[k], know.links, know.points)
             tot["(right link)"], met["(right link)"] = tot["(right link)"] + hit, met["(right link)"] + 1
-            s = reads_facts(net, s, torch.where(find[:, None, None], way, -1), know)
+            s = reads_facts(net, s, torch.where(find[:, None, None], given, -1), know)
         parts = {**led,         # what it says is practised with the right tag: to judge and to say it are learned apart
                  **all_loss(net, D, ids, mix, s, tag, a.blur, big[torch.randint(len(big), (2048,), device=dev)].float())}
         D.others_for(0)

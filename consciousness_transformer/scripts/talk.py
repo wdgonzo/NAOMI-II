@@ -6,7 +6,8 @@ Tell it things, then ask. A line that ends in "?" is a question and gets a reply
   /why      what it judged, and which facts it went to for the last reply
   /heard    all that it has been told
   /tree     how it read the last line
-  /new      starts over            /bye      ends"""
+  /read F   reads a text file and keeps every sentence of it
+  /new      starts over (what it has read stays)            /bye      ends"""
 from __future__ import annotations
 
 import argparse
@@ -97,6 +98,7 @@ class Talk:
 
     def new(self):
         self.trees, self.last = [], None
+        self.stored = getattr(self, "stored", [])               # what it has read stays, whatever talk begins
 
     def hear(self, text: str) -> list:
         from naomi.tree import names_joined, walk
@@ -108,6 +110,18 @@ class Talk:
             self.trees.append(t)
         return got
 
+    def store(self, text: str) -> int:
+        """Reads a text and keeps every sentence of it"""
+        from naomi.tree import names_joined, walk
+        from naomi.types import KIND_NAME
+        from replies import read
+        known, n = {n.lemma for x in self.stored for n, _d, _p in walk(x.root) if n.kind == KIND_NAME}, len(self.stored)
+        for t in read(text):
+            t.root = names_joined(t.root, known)
+            known |= {n.lemma for n, _d, _p in walk(t.root) if n.kind == KIND_NAME}
+            self.stored.append(t)
+        return len(self.stored) - n
+
     @torch.no_grad()
     def reply(self) -> str:
         """To what was said last"""
@@ -115,7 +129,7 @@ class Talk:
         from naomi.clause import SLOTS
         from naomi.maker import Meanings
         from naomi.objects import held
-        from naomi.thinker import ASKED
+        from naomi.thinker import ASKED, STORED
         from naomi.tree import walk
         from naomi.types import KIND_NAME
         from naomi.words import is_open
@@ -123,8 +137,9 @@ class Talk:
         from shared import shares
         from steps import told_plainly
         from ways import word_of
-        nodes = [n for t in self.trees for n, _d, _p in walk(t.root)]
-        t = self.num.talk(self.trees)
+        trees = [*self.stored, *self.trees]
+        nodes = [n for t in trees for n, _d, _p in walk(t.root)]
+        t = self.num.talk(trees)
         t = {k: np.array(t[k]) for k in ("row", "who", "rel", "up", "turn", "source")}
         names = {}
         for n, who in zip(nodes, t["who"][len(t["who"]) - len(nodes):]):
@@ -140,11 +155,16 @@ class Talk:
         D = Clauses.of({"paths": list(paths), "rows": table, "at": [np.array([0, len(r)], np.int32) for r in table], "start": np.array([n], np.int32), "fine": np.array([True]), "inner": np.zeros((0, 4), np.int32)}, c, "cpu")
         word = word_of(D)
         asked = list(dict.fromkeys(int(word[r[4]]) for r in rows[0] if r[5] < 0 and word[r[4]] >= 0)) or [-1]
-        D.stand = torch.tensor([asked])
+        D.stand, D.meant = self.meanings(asked, nodes, word)
         note, ids, mix = [], torch.zeros(1, dtype=torch.long), torch.arange(self.C.CODES)
         find = hasattr(self.net, "seek")                        # does it know which of what it was told to go to?
         if find:
             shares(D, word, self.kinds)
+            before = max(t["turn"]) + 1 - len(trees)            # what comes to mind of the words themselves comes first
+            turns = torch.arange(D.asks.shape[1])
+            D.stored = ((turns >= before) & (turns < before + len(self.stored)))[None]
+            D.sentences = torch.zeros(1, len(turns), dtype=torch.bool)
+            D.sentences[0, [r[6] for r in rows[1] if r[8] != STORED]] = True
         said = self.C.said(self.net, D, ids, mix, note=note, know=self.know, find=find)
         s = self.C.sayable(D, 0, mix, (self.near.big, self.near.forms, self.near.small))
         whose = sorted({r[5] for p in rows for r in p if r[5] >= 0})
@@ -162,13 +182,27 @@ class Talk:
                 tree = self.tree_of(y[0, :SLOTS], s, [names[w] for w in whose], lemmas)
                 if tree is not None:
                     text = self.decoder.say(tree, "en")[0].text
-                    words = [w[:1].upper() + w[1:] if w in called or w == "i" else w for w in text.split()]
+                    words = [w[:1].upper() + w[1:] if w.split("'")[0] in called or w == "i" else w for w in text.split()]
                     if len(words) > 1 and any(n.pos == "INTJ" for n in tree.root.children) and words[0] in ("yes", "no"):
                         words[0] += ","
                     text = " ".join(words)
                     text = text[:1].upper() + text[1:] + "."
                     self.last["thoughts"].append(text) if thinks else out.append(text)
         return " ".join(out) or "..."
+
+    def meanings(self, asked, nodes, word):
+        """The words asked about stand for all that they can mean: gold is a metal, whatever else it is. -> (where the crawl starts, for each meaning the one it is read with)"""
+        at, meant, out = {s: i for i, s in enumerate(self.senses)}, torch.arange(len(self.senses)), list(asked)
+        for x in nodes:
+            if x.senses and not x.senses[0].startswith("fn."):
+                m = int(word[self.num.point(x)])
+                if m in asked:
+                    for s in x.senses:
+                        k = at.get(s, -1)
+                        if k >= 0 and k not in out:
+                            out.append(k)
+                            meant[k] = m
+        return torch.tensor([out]), meant
 
     def tree_of(self, y, s, whose, lemmas):
         """One sentence, as the net put it together, as a tree of words"""
@@ -263,7 +297,7 @@ def main():
     t = Talk(a.net, a.words or None)
     t.hear("Hello.")
     t.new()
-    print('Tell it things, then ask something that ends in "?". /why /heard /tree /new /bye\n')
+    print('Tell it things, then ask something that ends in "?". /why /heard /tree /read FILE /new /bye\n')
     lines, last = [], []
     while True:
         try:
@@ -272,7 +306,10 @@ def main():
             break
         if line == "/bye":
             break
-        if line == "/new":
+        if line.startswith("/read"):
+            f = Path(line[5:].strip().strip('"')).expanduser()
+            print(f"         {t.store(f.read_text(encoding='utf-8'))} sentences read; {len(t.stored)} in storage" if f.is_file() else "         /read and the name of a text file")
+        elif line == "/new":
             t.new()
             lines, last = [], []
             print("(a new conversation)")

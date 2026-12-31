@@ -8,6 +8,7 @@ import torch
 
 import repair
 from build_facts import KINDS
+from naomi.clause import NOT_SO, SO
 from naomi.seek import KIND, SAME
 from naomi.thinker import STORED
 
@@ -49,6 +50,53 @@ def words_free(D, word, kinds, senses):
     if hasattr(D, "way"):
         plain &= (D.way[:, 0, 0] == -1).cpu().numpy()
     D.word, D.free, D.plain = torch.from_numpy(np.asarray(word, np.int64)), torch.from_numpy(free), torch.from_numpy(plain)
+
+
+MEANINGS = 3                    # so many other meanings of a word come with it in a drill
+
+
+def drills(facts, senses, n=80000, seed=0):
+    """"Is iron a metal?" about any noun there is and anything that it is a kind of, one to four links up: [n, 2 + MEANINGS + 4 * 3] the word in its first meaning, what it is, other meanings of the word (-1: none), and the way there, which may set out from any of these"""
+    rng, words, out = np.random.default_rng(seed), defaultdict(list), []
+    for i, s in enumerate(senses):
+        name = s.rsplit(".", 2)
+        if len(name) == 3 and name[1] == "n":
+            words[name[0]].append((int(name[2]), i))
+    words = [[i for _k, i in sorted(v)] for v in words.values()]
+    ups = (lambda m: [t for k, t in facts.of(m) if k == UP])
+    while len(out) < n:
+        w = words[rng.integers(len(words))]
+        x = goal = w[rng.integers(len(w))]
+        for _ in range(rng.integers(1, 5)):
+            up = ups(goal)
+            goal = up[rng.integers(len(up))] if up else goal
+        if goal in w:
+            continue
+        way = facts.way([x], goal, 4, {UP})[0]
+        more = ([m for m in w[1:] if m != x][:MEANINGS - (x != w[0])] + ([x] if x != w[0] else []) + [-1] * MEANINGS)[:MEANINGS]
+        out.append([w[0], goal, *more, *[v for j in range(4) for v in (way[j] if j < len(way) else (-1, -1, -1))]])
+    return torch.tensor(out)
+
+
+def kinds_asked(D, tag):
+    """Adds to ``D``: ``pairs`` [talks, 3], where nothing was told and it is asked whether one is a kind of the other: what is asked about and what it is, where that is so; where it is not so, the third is what it was wrongly asked to be. Else -1"""
+    way, stand, tag, start = (x.cpu().numpy() for x in (D.way, D.stand, tag, D.start))
+    told = np.zeros(len(way), bool)
+    r = D.rows[1].cpu().numpy()
+    told[r[r[:, 8] != STORED, 0]] = True
+    long_ = (way[:, :, 0] >= 0).sum(1)
+    known = (long_ > 0) & ~told & ((way[:, :, 1] == UP) | (way[:, :, 0] < 0)).all(1)
+    goal, out = way[np.arange(len(way)), np.maximum(long_ - 1, 0), 2], np.full((len(way), 3), -1)
+    every = set(goal[known].tolist())
+    for t in np.nonzero(known)[0]:
+        x, k, asked = way[t, 0, 0], goal[t], stand[t].tolist()
+        if tag[t] == SO and k in asked and x in asked:
+            out[t, :2] = x, k
+        elif tag[t] == NOT_SO and k not in asked:
+            wrong = [m for m in asked if m in every and m != x]
+            if len(wrong) == 1:
+                out[t, 2] = wrong[0]
+    D.pairs = torch.from_numpy(out).to(D.way.device)
 
 
 def share(a, b) -> int:

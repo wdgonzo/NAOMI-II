@@ -75,3 +75,18 @@ def test_three_things_in_one_slot_are_ordered_one_beside_the_other():
     O = REL_ID["OBJECT"]
     got = cut(range(4), np.array([-1, 0, 0, 0]), np.array([0, O, O, O]), lambda x: False)
     assert where(got) == {1: (0, O), 2: (1, BESIDE)} and [h for h, _i in got] == [2, 1, 0]
+
+
+def test_a_drill_goes_up_the_links_from_one_of_the_meanings_of_a_word():
+    from naomi.facts import Facts
+    from shared import MEANINGS, UP, drills
+    senses = ["gold.n.01", "gold.n.03", "wealth.n.01", "metal.n.01", "stuff.n.01"]
+    f = Facts([(0, UP, 2), (1, UP, 3), (3, UP, 4)], 5)
+    d = drills(f, senses, 200)
+    way = d[:, 2 + MEANINGS:].view(-1, 4, 3)
+    seen = set()
+    for x, w in zip(d.tolist(), way.tolist()):
+        steps = [s for s in w if s[0] >= 0]
+        assert steps[-1][2] == x[1] and all(a[2] == b[0] for a, b in zip(steps, steps[1:])) and steps[0][0] in (x[0], *x[2:2 + MEANINGS])
+        seen.add((senses[x[0]], senses[x[1]]))
+    assert ("gold.n.01", "stuff.n.01") in seen and ("gold.n.01", "wealth.n.01") in seen       # asked as "gold", whichever gold it is
