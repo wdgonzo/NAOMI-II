@@ -316,7 +316,7 @@ FROM = 500                      # the numbers of the sayings, beyond those of al
 
 
 def batch(d: dict, ids=slice(None)) -> Batch:
-    return Batch(**{k: v[ids].long() for k, v in d.items()})
+    return Batch(**{k: v[ids].long() for k, v in d.items() if k != "need"})
 
 
 @torch.no_grad()

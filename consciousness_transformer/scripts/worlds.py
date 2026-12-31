@@ -56,6 +56,7 @@ class Talk:
     asked: S
     reply: S
     kind: str
+    needs: tuple = ()           # for each of ``said``: 1 it takes this to know the reply, -1 it does not, 0 nothing is known of that
 
 
 @lru_cache(maxsize=None)
@@ -451,6 +452,31 @@ class Worlds:
             return [([s("isa", A=A, k=c)], q("whatishe", A=A), a("isa", A=A, k=c)) for c in (k, m)]
         return [([s("isa", A=A, k=c)], q("isa", A=A, k=k), a("yes isa" if c is k else "no isa", A=A, k=c)) for c in (k, m)]
 
+    def reasons(self):
+        """Why somebody is where he is: from what people go there for, and that he is there; or nobody said. Drawn only if asked for (``only``)"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B, p, o = self.who(), self.who(), self.place(), self.place()
+        x, y = (N(self.one([w for w in self.w["things"] + self.w["animals"] if w not in self.d["never_many"]]), "thing") for _ in range(2))
+        (_v, u, _w), (_g, h, _k) = self.one(self.w["verb"], lambda t: t[0]), self.one(self.w["verb"], lambda t: t[0])
+        turn, how, buy = r.randrange(9), r.choice(("in", "go")), "buy"
+        other = lambda *f: S(self.d["said"]["goesfor"][0], tuple(sorted(dict(zip("pux", f)).items())), "goesfor")
+        if turn < 2:
+            ask = q("whyin", A=A, p=p) if r.random() < 0.6 else q("whythere", A=A)
+            return [(self.mixed([s("goesfor", p=p, u=u, x=c), s(how, A=A, p=p)]), ask, a("wants", A=A, u=u, x=c)) for c in (x, y)]
+        if turn < 4:                            # one is known of each place: which is it?
+            one, two = s("goesfor", p=p, u=u, x=x), other(o, h, y)
+            return [([*self.mixed([one, two]), there], q("whyin", A=A, p=c), a("wants", A=A, u=g, x=z), [which, there]) for c, g, z, which in ((p, u, x, one), (o, h, y, two)) for there in [s(how, A=A, p=c)]]
+        if turn == 4:
+            there = s(how, A=A, p=p)
+            return [([why, there], q("whyin", A=A, p=p), a("wants", A=A, u=u, x=x) if c is p else a("?"), [why, there] if c is p else [there]) for c in (p, o) for why in [s("goesfor", p=c, u=u, x=x)]]
+        if turn == 5:                           # that he is there is no reason why
+            ask = q("whythere", A=A) if r.random() < 0.5 else q("whyin", A=A, p=p)
+            return [([*([s("goesfor", p=p, u=u, x=x)] if known else []), s(how, A=A, p=p)], ask, a("wants", A=A, u=u, x=x) if known else a("?")) for known in (True, False)]
+        if turn < 8:                            # "that" is all that was said before
+            return [([*([s(how, A=A, p=p)] if first else []), s("sells", p=p, x=c), s("thatwhy"), *([] if first else [s(how, A=A, p=p)])], q("whyin", A=A, p=p), a("wants", A=A, u=buy, x=c)) for first in (self.r.random() < 0.5,) for c in (x, y)]
+        all_ = [s("sells", p=p, x=x), s("thatwhy"), s(how, A=A, p=p), s("in", A=B, p=o)]
+        return [(all_, q("whyin", A=c, p=g), a("wants", A=c, u=buy, x=x) if c is A else a("?"), all_[:3] if c is A else all_[3:]) for c, g in ((A, p), (B, o))]
+
     def mixed(self, xs):
         """Either may be told first; the same way in both of a pair."""
         return xs[::-1] if self.chosen.setdefault("turned", self.r.random() < 0.4) else xs
@@ -575,6 +601,21 @@ class Worlds:
                 return out
         raise RuntimeError("nothing changes")
 
+    # ---- what it takes to know the reply
+    TAKES_ALL = "elsewhere", "pronouns", "time", "change", "two_facts", "nobody_said", "talk", "reasons"      # in these kinds all that is told bears on what is asked
+
+    def needs(self, two, kind) -> list:
+        """The words of a reply do not tell what it rests on: "he is not lonely" is said of a driver because no driver is, and that he is one is in the other sentence. Here it is known. Where the two of a pair differ in one sentence alone, it is that one"""
+        first, second = (x[0] for x in two)
+        apart = [i for i, (x, y) in enumerate(zip(first, second)) if text_of(x) != text_of(y)] if len(first) == len(second) else []
+        out = []
+        for said, _asked, _reply, *these in two:
+            if these:
+                out.append([1 if any(x is y for y in these[0]) else -1 for x in said])
+            else:
+                out.append([int(kind in self.TAKES_ALL or len(said) == 1 or apart == [i]) for i in range(len(said))])
+        return out
+
     # ---- a pair, with things beside the point around it
     def pair(self, rng: random.Random) -> Tuple[Talk, Talk]:
         while True:
@@ -589,7 +630,7 @@ class Worlds:
             except RuntimeError:
                 continue
             k = rng.randint(0, len(beside))
-            out = tuple(Talk([*beside[:k], *said, *beside[k:]], asked, reply, g.__name__) for said, asked, reply in two)
+            out = tuple(Talk([*beside[:k], *x[0], *beside[k:]], x[1], x[2], g.__name__, (*[-1] * k, *need, *[-1] * (len(beside) - k))) for x, need in zip(two, self.needs(two, g.__name__)))
             if text_of(out[0].reply) != text_of(out[1].reply):
                 return out
 
@@ -603,7 +644,7 @@ def main():
         print("##", g.__name__)
         for _ in range(a.show):
             w.start(rng)
-            for said, asked, reply in g():
+            for said, asked, reply, *_these in g():
                 print("  ", " ".join(map(text_of, said)), "|", text_of(asked), "->", text_of(reply))
     if a.count:
         frames, kinds, said = set(), Counter(), set()

@@ -6875,3 +6875,13 @@ Four things in one training run, as the owner asked:
 | talks, new words, among sentences of other talks | - | .60 |
 | the new kind, new words / new wording | - | .80 / .60 |
 | puzzles, 1 to 3 / 4 to 6 steps | .79 / .73 | .75 / .65 |
+
+## 2026-12-31 - Reason: many two-step talks had only one of their two facts
+
+**Found while adding "why":** which sentences a reply rests on was worked out from where the *words* of the reply are. "James is a driver. A driver is never lonely. Is James lonely?" was read as the second sentence alone, "Peter is the dad of Daisy. Daisy is the mother of Marta" as the second alone (so grandfather or uncle could only be guessed), "The rope was whole. Marta broke the rope" as neither. So in all runs of the clause net so far a part of the two-step talks could not be learned, and the family and rule mistakes in the ledger were laid at the net's door wrongly. Two-step talks: 1.18 needed sentences on average before, 2.0 now.
+
+**Mended:** the talks say themselves what they rest on (`worlds.Talk.needs`). All packs were drawn again; the exams are the same, word for word (checked against maker2.gz). With what is needed *given*, scores are therefore not quite comparable with before: more is given now.
+
+**"Why" (`reasons`, 8,000 pairs):** what people go to a place for, and that somebody is there; the same with another place beside it; "The bakery sells bread. That is why people go there."; and nobody said why. The owner's own talk (Bob, the gas station, chips) is not in the practice and is tried afterwards. No place to write down a conclusion yet: that comes after this run, so that a bad result can be laid at one door.
+
+**Mark, set before the run:** why, new words, finding all itself, both of a pair: .60. The marks of the entry before stay.

@@ -95,7 +95,7 @@ class Clauses:
         F, V = len(near.forms), len(near.big)
         self.paths, rows, says, self.fine = {(): 0}, defaultdict(list), [], np.asarray(goals["fine"]).copy()
         turn, up, rel, who, row, source = (d[k].cpu().numpy() for k in ("turn", "up", "rel", "who", "row", "source"))
-        lit, name = goals["lit"].cpu().numpy(), lessons.word.cpu().numpy()
+        lit, name = goals["need" if "need" in goals else "lit"].cpu().numpy(), lessons.word.cpu().numpy()
         meant = (s.at[:, s.basic:] != 0).any(1).cpu().numpy()
         no_small = (lambda w: not (w >= NOBODY or repair.BLEND <= w < repair.HOLE or w < V * F))
         self.start = np.zeros((len(turn), 3), np.int64)          # clauses of the question, of what is needed, sentences of the reply

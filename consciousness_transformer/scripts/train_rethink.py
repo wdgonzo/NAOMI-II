@@ -24,7 +24,7 @@ from naomi.maker import NOBODY, Meanings
 from naomi.mind import RELATIONS
 from naomi.objects import DESCRIBES, apart, held, meant, mixed
 from naomi.rethink import ADD, BLANK, DRAFT, DROP, FIRST, FULL, LOOK, NAME, NOTHING, OPEN, TAKE, WRITE, Ground, Rethinker, act, back, begin, draft, linked, looks, outgrown, wider, without
-from naomi.thinker import ASKED
+from naomi.thinker import ASKED, STORED
 from train_maker import Course, heard, shown, written
 from train_thinker import ROOT
 
@@ -72,6 +72,9 @@ class Lessons(Course):
         at = np.where((np.arange(g["way"].shape[2]) < g["long"][..., None]) & (g["say"] >= 0)[..., None], g["way"], N).reshape(T, -1).astype(np.int64)
         np.put_along_axis(used, np.where(at < N, np.take_along_axis(np.pad(top, ((0, 0), (0, 1)), constant_values=N), at, 1), N), True, 1)
         lit = asked | (top >= 0) & np.take_along_axis(used, np.maximum(top, 0), 1)
+        if "need" in d:                                         # who made the talks knows it better: the words of a reply do not show all that it rests on
+            told = (d["source"] != ASKED) & (d["source"] != STORED) & (d["turn"] >= 0)
+            g["need"] = torch.from_numpy(np.where(told & (d["need"] != 0), d["need"] > 0, lit)).to(dev)
         F = len(near.forms)
 
         def named(parts, forms):

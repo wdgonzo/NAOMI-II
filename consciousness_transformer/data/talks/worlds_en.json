@@ -1849,6 +1849,9 @@ null
 ]
 },
 "said": {
+"goesfor": ["People go to the {p} to {u} {x.s}.", "People only go to the {p} to {u} {x.s}.", "Everybody goes to the {p} to {u} {x.s}.", "People go to the {p} because they want to {u} {x.s}.", "The only reason to go to the {p} is to {u} {x.s}.", "Whoever goes to the {p} wants to {u} {x.s}.", "If someone goes to the {p}, they want to {u} {x.s}.", "Everyone who goes to the {p} wants to {u} {x.s}.", "You go to the {p} to {u} {x.s}."],
+"sells": ["The {p} sells {x.s}.", "The {p} has {x.s} for sale.", "You can buy {x.s} in the {p}.", "They sell {x.s} in the {p}.", "In the {p} they sell {x.s}."],
+"thatwhy": ["That is why people go there.", "That is why everybody goes there.", "People only go there for that.", "That is the only reason people go there.", "People go there for that.", "That is what people go there for."],
 "likes": ["{A} likes {x.s}.", "{A} loves {x.s}.", "{A} really likes {x.s}.", "{A} is fond of {x.s}.", "{A} likes {x.s} a lot.", "{A} has always liked {x.s}.", "I know that {A} likes {x.s}."],
 "notlikes": ["{A} does not like {x.s}.", "{A} doesn't like {x.s}.", "{A} does not like {x.s} at all.", "{A} hates {x.s}.", "{A} never liked {x.s}."],
 "liveson": ["{A} lives {r} a {p}.", "{A} is living {r} a {p}.", "{A} has always lived {r} a {p}.", "{A} lives {r} a {p} now."],
@@ -2624,6 +2627,8 @@ null
 ]
 },
 "asked": {
+"whyin": ["Why is {A} in the {p}?", "Why did {A} go to the {p}?", "Do you know why {A} is in the {p}?", "Why is {A} at the {p}?", "Can you tell me why {A} went to the {p}?", "For what reason is {A} in the {p}?", "Tell me why {A} is in the {p}.", "What is the reason that {A} is in the {p}?"],
+"whythere": ["Why is {A} there?", "Why did {A} go there?", "Do you know why {A} is there?", "Can you tell me why {A} is there?", "Tell me why {A} went there."],
 "likes": ["Does {A} like {x.s}?", "Is it true that {A} likes {x.s}?", "Do you know if {A} likes {x.s}?", "Is {A} fond of {x.s}?", "{A} likes {x.s}, right?", "Can you tell me if {A} likes {x.s}?"],
 "whatlikes": ["What does {A} like?", "Do you know what {A} likes?", "What is it that {A} likes?", "Tell me what {A} likes.", "Can you tell me what {A} likes?"],
 "wholikes": ["Who likes {x.s}?", "Do you know who likes {x.s}?", "Who is fond of {x.s}?", "Tell me who likes {x.s}.", "Can you tell me who likes {x.s}?"],
@@ -3166,6 +3171,7 @@ null
 ]
 },
 "reply": {
+"wants": ["{A.s} wants to {u} {x.s}."],
 "likes": ["{A.s} likes {x.s}."],
 "nlikes": ["{A} likes {x.s}."],
 "yes likes": ["Yes, {A.s} likes {x.s}."],

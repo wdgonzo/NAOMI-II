@@ -408,10 +408,15 @@ def numbered(sets, trees, keep: bool = False) -> tuple:
         for p in ps:
             seed, got = rng.random(), []
             for t in p:
-                r, told = random.Random(seed), []               # told in the same other way in both of a pair
-                for s in t.said:
+                r, told, need = random.Random(seed), [], []     # told in the same other way in both of a pair
+                for s, takes in zip(t.said, t.needs or [0] * len(t.said)):
+                    before = len(told)
                     told += [make.num.told_otherwise(x, r, words["beside"]) if s.key in words["narrower"] and name == "train" else x for x in reads(s)]
+                    need += [takes] * (len(told) - before)
                 got.append(make.talk([*told, *reads(t.asked)], reads(t.reply)))
+                if got[-1]:                                     # by nodes; what is stored comes before all that is told
+                    stored = max(got[-1]["turn"]) + 1 - len(reads(t.asked)) - len(told)
+                    got[-1]["need"] = [need[k - stored] if 0 <= k - stored < len(need) else 0 for k in got[-1]["turn"]]
             if all(got):
                 out[name].append((p, got))
     left = {}
@@ -446,6 +451,8 @@ def pack(path: str, pairs: int, tests: int, kept: str, plain: str, helpers: int,
 
     def numbers(gs):
         d, most = together([{k: g[k] for k in ("row", "mix", "who", "rel", "up", "turn", "source")} for g in gs], None, 1), max(len(g["deeds"] or ()) for g in gs)
+        d["need"] = np.array([g["need"] + [0] * (d["row"].shape[1] - len(g["need"])) for g in gs], dtype=np.int8)
+        assert all(len(g["need"]) == len(g["row"]) for g in gs)
         return {**d, **{f: np.array([[x[i] for x in g["deeds"] or ()] + [-1] * (most - len(g["deeds"] or ())) for g in gs], dtype=np.int16) for i, f in enumerate(("deed", "to"))}}
     df = np.bincount(num.usvs.sense_axis_idx, minlength=len(num.usvs.axes)).astype(np.float64)
     flat = (lambda name: [g for _p, got in out[name] for g in got])
