@@ -423,7 +423,7 @@ def said(net, D, ids, mix, turns=2, limit=6, hide=False, note=None, know=None, f
     drop = None if know is None else torch.ones_like(ids, dtype=torch.bool)
     if find:
         w = sentences(D, ids, mix, others, drop)
-        if hasattr(D, "stored"):                                # [talks, sentences] which of them lie in storage; nothing else was put between them
+        if hasattr(D, "stored") and bool(D.sentences.any()):                                # [talks, sentences] which of them lie in storage; nothing else was put between them
             w.far = D.stored[ids][:, torch.nonzero(D.sentences[ids[0]])[:, 0]]
         been = sought(net, w)
     s, out, going = read(net, *(chosen(w, been) if find else reading(D, ids, mix, hide=hide, drop=drop)), turns=turns), [], torch.ones(len(ids), dtype=torch.bool, device=ids.device)

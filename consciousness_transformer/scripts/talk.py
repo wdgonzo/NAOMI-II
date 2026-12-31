@@ -30,7 +30,7 @@ except ImportError:                                             # only the teach
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-NET, ENCODES, SAYS = ROOT / "runs" / "clause_2026-12-31b", ROOT / "runs" / "trees_2026-12-31" / "best.pt", ROOT / "runs" / "decoder_2026-12-25" / "best.pt"
+NET, ENCODES, SAYS = ROOT / "runs" / "clause_2026-12-31c", ROOT / "runs" / "trees_2026-12-31" / "best.pt", ROOT / "runs" / "decoder_2026-12-25" / "best.pt"
 PLACES = "naomi_words.npz", "mind_space.npz"            # where the meanings lie: too big for GitHub, and not ours to publish. Either of them does
 TAGS = "it is so", "it is not so", "it cannot be known", "that was not a yes-or-no question"
 
@@ -177,7 +177,7 @@ class Talk:
         self.last = {"tag": TAGS[int(note[0][0])], "facts": [(self.senses[a], k, self.senses[b]) for a, k, b in note[1][0].tolist() if a >= 0], "heard": n[1], "thoughts": []}
         if find:                                                # the sentences that it went to, as they were said
             turns = torch.nonzero(D.sentences[0])[:, 0]
-            self.last["went"] = [trees[int(k) - before].sentence for k in turns[note[2][0][0]].tolist()]
+            self.last["went"] = [trees[int(k) - before].sentence for k in turns[note[2][0][0][:len(turns)]].tolist()]
         out, called = [], {w for x in nodes if x.kind == KIND_NAME and x.pos == "PROPN" for w in x.token.split()}
         for y, going in said:
             if going[0]:

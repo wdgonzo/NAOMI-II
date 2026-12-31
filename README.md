@@ -22,7 +22,7 @@ NAOMI  > Anna has the lamp.
 
 A line that ends in `?` gets a reply; any other line is only remembered. `/why` what it judged and which facts it went to, `/heard` how it understood the last line, `/tree` the reply before it became words, `/new` another conversation, `/bye`.
 
-**What to expect.** This is research, not a product. Short plain sentences work best. On 70 conversations with words it never practised, typed in as text, 41 replies were right word for word (2026-12-30). It does badly at: more than a few sentences at once (it has not practised with things that do not matter, so use `/new` before asking what a word means), "is not" followed by a yes-or-no question, names of more than one word, "why" and "how", and anything about the world beyond what words mean.
+**What to expect.** This is research, not a product. Short plain sentences work best; several about the same people are fine. Of 50 talks as people type them, 39 replies were right word for word (2026-12-31). `/why` also shows which sentences it went to. `/read FILE` reads a text and keeps every sentence of it, to be asked about; that is new and mostly wrong still (2 to 6 of 20 questions). It does badly at: reasons and rules of more than two steps, full names, "how" questions, and anything about the world beyond what words mean.
 
 The older mind (`scripts/chat.py`, the thinker of 2026-12-26) still runs, and needs no word table.
 

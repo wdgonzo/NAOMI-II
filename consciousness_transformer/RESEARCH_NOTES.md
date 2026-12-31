@@ -6923,3 +6923,25 @@ Of 24,000 sentences of the treebanks 125 are such questions. "Is blue a color?" 
 **Stored sentences** (`/read FILE` in the chat): of these only what shares something with the question, or with what was read since, is ever looked at. A made-up village of 33 sentences, 20 questions (`scripts/check_village.py`): 5 right with 12-31b.
 
 **A run lost (40 min of a T4, about 1 unit), and why:** in the first try of `clause_2026-12-31c` the words that are others each time included "yes": it is a noun in the wordnet and stands in replies alone, so replies said some noun for it. The scores fell from .78 to .67, and the losses by kind of practice, with and without other words, showed it. Now only what is told or asked about can be another word, and never yes, no, know or think.
+
+## 2026-12-31 - Answer from memory: run `clause_2026-12-31c` (T4, 90 min, from 31b): better on new wording and in crowds, thoughts not learned
+
+Both of a pair right, nothing given:
+
+| | 31 | 31b | 31c |
+|---|---|---|---|
+| new words / new wording | **.860** / .560 | .816 / .570 | .843 / **.599** |
+| `crowded`, new words / new wording | - | .770 / .300 | **.870 / .535** |
+| `owned`, new words / new wording | - | .405 / .240 | **.595 / .435** |
+| why, new words / new wording | **.825 / .760** | .820 / .700 | .725 / .495 |
+| puzzles, 1 to 3 / 4 to 6 steps | .784 / .563 | .759 / .579 | .781 / **.608** |
+| `chains` (thoughts), new words | - | - | **0** |
+| typed talks (50), today's reader | 36 | **39** | **39** |
+| the village in storage (20) | 4 | **6** | 2 |
+
+(The exams of the kinds were drawn anew with more ways of saying between 31b and 31c, so their columns are not quite the same exam. "New words" and "new wording" are.)
+
+"Is X a Y" holds beyond the 20 kinds it had practised: gold is a metal, a hammer is a tool.
+**What failed.** *Thoughts:* .117 single, no pair. "I think that the key is in the bag" is three clauses deep, and in there it makes words up. A thought should be a plain sentence with a light mark ("So the key is in the bag"). *Why* and the *village* lost: more kinds share the same time, and full names were never practised (`library`, ready for the next run). "Whether" still slips in ("Yes, Tom is whether taller than Kate"), "the sky is whether big" too: swapping words did not cure it.
+The chat uses 31c. `--net runs/clause_2026-12-31b` for the other.
+**The next run is ready but for its thoughts:** `library` packs are read; `chains` has to be drawn again with the light mark.

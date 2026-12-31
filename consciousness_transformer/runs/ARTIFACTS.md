@@ -335,3 +335,6 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 - `runs/facts/wordnet.npz`: 113,463 links between meanings (`naomi.facts.Facts(z["links"], len(z["senses"]))`), made by `scripts/build_facts.py`.
 - `runs/clause_2026-12-30c/clause_best.pt`: the clause net with the tag, after an hour more. The best so far.
 - `runs/clause_2026-12-30d/clause_best.pt`: the clause net that picks, orders smaller clauses and follows links. The best so far (talks .81 / .54). It needs a file made by `train_clause.py --prepare --facts`.
+
+- `runs/clause_2026-12-31/`, `31b/`, `31c/`: the clause net that finds its sentences itself; b and c choose what they keep; c practised with other words, crowds and thoughts, and is the chat's. `typed.txt`: its replies to `data/talks/typed_en.json`. `said.json`: which word it says for a meaning (`scripts/words_said.py`).
+- `runs/trees_2026-12-31/best.pt`: the reader in use, `trees_2026-12-25` with drills on questions that begin with is or are. Trained on UD treebanks, some for non-commercial use only; none of it is in the file.
