@@ -270,6 +270,8 @@ Tree-first `MindLoopNet` (`consciousness_transformer/src/naomi/mind.py`) over sy
 
 **2026-12-31: it finds the sentences it needs itself** (`src/naomi/seek.py`): both of a pair right in .86 with words never met and .56 with wording never met, nothing given; 39 of 50 talks as people type them (20 the day before). An audit found no leak and much that is easy: see the ledger. Stored sentences can be asked about (`/read` in the chat): 5 of 20 so far.
 
+**2026-12-31, prepared and not trained yet:** what it makes itself lies where words lie, it practises making every word, and it judges what it is about to say and says it again (`sense`, `spoken` in `src/naomi/clause.py`). The run before it (`clause_2026-12-31d`) ran out of memory and gave no net.
+
 ---
 
 ## 5. Reason — executor / multi-step inference

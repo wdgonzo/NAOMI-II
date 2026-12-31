@@ -14,8 +14,11 @@ def words(x):
 
 def main():
     t, n = Talk(sys.argv[1] if len(sys.argv) > 1 else NET), 0
-    talks = json.loads((ROOT / "data" / "talks" / "typed_en.json").read_text(encoding="utf-8"))["talks"]
-    for x in talks:
+    talks = json.loads((ROOT / "data" / "talks" / "typed_en.json").read_text(encoding="utf-8"))
+    talks, first = talks["talks"] + talks["later"], len(talks["talks"])
+    for i, x in enumerate(talks):
+        if i == first:
+            print(f"{n} of {first}, and then what came later:")
         t.new()
         try:
             for line in filter(None, [x["said"], x["asked"]]):

@@ -8,6 +8,8 @@ Nothing that is a choice is mixed: a word is put together from parts, and each p
 
 Beside that it judges: with every clause it reads it holds that against the question, and sets a tag (TAGS): that it is so, that it is not so, that it cannot be known, or that this was not what was asked. A tag is one of these and never something between, and what it says is said with the tag in view.
 
+Before it says a sentence, or thinks it, it holds that against the question, what it kept and how far the words that it made lie from any word there is, and judges whether it makes sense (``sense``). If not, it reads its own attempt as something doubted and says it again, for as long as that makes more sense than what it had.
+
     s = net.start(question)                 # the clause of the question that all others are in
     s = net.read(s, clause, source)         # again and again
     reply = net.say(s)"""
@@ -23,6 +25,7 @@ from .folding import ROLES, turns
 
 SLOTS = ROLES                   # what the clause says, the relations, and what stands beside it: "bread, milk and cheese" is "bread" with a smaller clause beside it
 PARTS = 2                       # the thing itself, and what hangs there
+DOUBTED = 5                     # where a clause comes from (naomi.thinker): its own, and it made no sense
 MOST = 64                       # clauses in one sentence: only so that a net that has learned nothing yet comes to an end
 TAGS = SO, NOT_SO, UNKNOWN, OTHER = range(4)            # nothing has been read that settles it: UNKNOWN
 
@@ -73,11 +76,11 @@ def alike(a, b) -> torch.Tensor:
 
 
 class ClauseNet(nn.Module):
-    def __init__(self, dims: int, wide: int = 384, narrow: int = 32, places: int = 16, sources: int = 8, basic: int = 0, words: int = 0, chooses: bool = False):
-        """``chooses``: what it keeps in a place is one thing, as it was read, and never a blend of several. ``basic``: how many of the dimensions are those of forms and small words; ``words``: how many forms and small words there are"""
+    def __init__(self, dims: int, wide: int = 384, narrow: int = 32, places: int = 16, sources: int = 8, basic: int = 0, words: int = 0, chooses: bool = False, doubts: bool = False):
+        """``doubts``: it judges what it is about to say. ``chooses``: what it keeps in a place is one thing, as it was read, and never a blend of several. ``basic``: how many of the dimensions are those of forms and small words; ``words``: how many forms and small words there are"""
         super().__init__()
-        self.config = dict(dims=dims, wide=wide, narrow=narrow, places=places, sources=sources, basic=basic, words=words, chooses=chooses)
-        self.places, self.wide, self.basic, self.chooses = places, wide, basic, chooses
+        self.config = dict(dims=dims, wide=wide, narrow=narrow, places=places, sources=sources, basic=basic, words=words, chooses=chooses, doubts=doubts)
+        self.places, self.wide, self.basic, self.chooses, self.doubts = places, wide, basic, chooses, doubts
         self.sure = 1.0 if chooses else 0.0                     # how often it has to choose while it practises; when it is asked, always or never
         self.seen = nn.ModuleList(nn.Linear(dims, narrow, bias=False) for _ in range(PARTS))        # what of a meaning matters to where things go
         self.source = nn.Embedding(sources, 32)
@@ -96,10 +99,13 @@ class ClauseNet(nn.Module):
         self.told = nn.Embedding(len(TAGS), wide)               # what a tag does to what is said
         self.form, self.answers, self.smaller = nn.Linear(64, words + 1), nn.Linear(wide, S), nn.Linear(wide, S)
         self.slot = nn.Embedding(S, 64)
+        if doubts:
+            self.sound = nn.Sequential(nn.Linear((2 * S + R) * PARTS * (narrow + 1) + 2 * PARTS * (S * S + S * R) + wide + len(TAGS) + S, 256), nn.GELU(), nn.LayerNorm(256), nn.Linear(256, 1))
         self.order = nn.Sequential(nn.Linear(wide + 64, wide), nn.GELU(), nn.LayerNorm(wide), nn.Linear(wide, wide), nn.GELU())
         self.register_buffer("forms", torch.zeros(words, basic))                    # where the forms and small words lie: from the language's words, not learned
         self.register_buffer("tagged", torch.zeros(len(TAGS), dims - basic))        # and what is said for a tag; zeros where nothing is
         self.register_buffer("thinks", torch.zeros(dims - basic))                   # what a sentence says that is only thought
+        self.register_buffer("reach", torch.tensor(1e6))                   # how far out the farthest word lies: a thing that it makes lies no farther
         self.register_buffer("turn", turns(dims), persistent=False)
         with torch.no_grad():                                   # at first everything is kept as it is, and what is read goes nowhere
             self.keep.weight *= 0.1
@@ -159,7 +165,8 @@ class ClauseNet(nn.Module):
         which, how, any_ = link[..., :R + SLOTS].softmax(-1), link[..., R + SLOTS:-1].softmax(-1), link[..., -1:].sigmoid()
         bears = torch.einsum("nst,ntk->nsk", which, sources[:, :, :R + SLOTS].sum(1)[of])
         hung = sum(how[..., k, None] * (bears @ self.turn[k + 1]) for k in range(SLOTS - 1))
-        own = torch.stack([own[:, :, 0], own[:, :, 1] + any_ * hung], 2)
+        within = (lambda x: x * (self.reach / x.norm(dim=-1, keepdim=True).clamp(min=1e-6)).clamp(max=1.0))
+        own = torch.stack([torch.cat([own[:, :, 0, :self.basic], within(own[:, :, 0, self.basic:])], -1), within(own[:, :, 1]) + any_ * hung], 2)
         return Reply(of, h, self.there(h), self.more(h)[:, 0], self.choose(h).view(N, SLOTS, PARTS, R + SLOTS + 3).log_softmax(-1), sources, own, self.form(code[:, :, 0]), self.answers(h), self.smaller(h))
 
     def put_together(self, sources, own, whence, form, answers, tag) -> torch.Tensor:
@@ -171,16 +178,56 @@ class ClauseNet(nn.Module):
         out[:, 0, K:] += self.tagged[tag] * answers[:, None]
         return out
 
-    @torch.no_grad()
-    def picked(self, r: Reply, tag, left: int = 0) -> torch.Tensor:
+    def sense(self, s: State, y, off) -> torch.Tensor:
+        """[B] above 0: the sentence ``y`` [B, SLOTS, PARTS, K] makes sense here. ``off`` [B, SLOTS]: ``attempt``"""
+        return self.sound(torch.cat([self.view(y), s.asks, self.view(s.kept), alike(y, s.asked), alike(y, s.kept), s.mind, s.judged.softmax(-1), off], 1).float())[:, 0]
+
+    def picked(self, r: Reply, tag) -> torch.Tensor:
         """[N, SLOTS, PARTS, K] the clauses, every part of them picked and the smaller ones in their slots"""
+        return self.attempt(r, tag)[0]
+
+    @torch.no_grad()
+    def attempt(self, r: Reply, tag, near=None, itself=0.0, left: int = 0) -> tuple:
+        """``near``: what tells how far a point lies from the nearest word (naomi.words_near). ``itself``: how often it has to make a thing that it would have taken from somewhere. -> (``picked``, [N, SLOTS] how far from any word the things lie that it made, the farthest where there is a smaller clause)"""
         N, left = len(r.of), left or MOST * len(r.of)
         there = r.there > 0
         n, slot = torch.nonzero(there, as_tuple=True)
-        out = torch.zeros(N, SLOTS, PARTS, r.own.shape[-1], device=r.own.device)
+        out, off = torch.zeros(N, SLOTS, PARTS, r.own.shape[-1], device=r.own.device), torch.zeros(N, SLOTS, device=r.own.device)
         if len(n):
-            out[n, slot] = self.put_together(r.sources[r.of[n]], r.own[n, slot], r.whence[n, slot].argmax(-1), r.form[n, slot].argmax(-1), r.answers[n, slot] > 0, tag[r.of[n]]).to(out.dtype)
+            whence, own = r.whence[n, slot].argmax(-1), r.whence.shape[-1] - 1
+            if itself:
+                whence[:, 0] = torch.where(torch.rand(len(n), device=whence.device) < itself, own, whence[:, 0])
+            made = whence[:, 0] == own
+            if near is not None and made.any():
+                x = out.new_zeros(int(made.sum()), out.shape[-1])
+                x[:, self.basic:] = r.own[n[made], slot[made], 0, self.basic:].to(x.dtype)
+                off[n[made], slot[made]] = near(x)[1].to(off.dtype)
+            out[n, slot] = self.put_together(r.sources[r.of[n]], r.own[n, slot], whence, r.form[n, slot].argmax(-1), r.answers[n, slot] > 0, tag[r.of[n]]).to(out.dtype)
         n, slot = torch.nonzero(there & (r.smaller > 0), as_tuple=True)
         if 0 < len(n) < left:
-            out[n, slot] = self.whole(self.picked(self.within(r, n, slot), tag, left - len(n))).to(out.dtype)
-        return out
+            y, far = self.attempt(self.within(r, n, slot), tag, near, itself, left - len(n))
+            out[n, slot], off[n, slot] = self.whole(y).to(out.dtype), far.amax(1)
+        return out, off
+
+    @torch.no_grad()
+    def spoken(self, s: State, near, on) -> tuple:
+        """What it says next, once it is content with it. ``on`` [B] who speaks at all -> (the sentence, [B] whether another follows, the state with the verdict that it came to, [B] how much sense it makes, [B] how often it said it again)"""
+        r = self.say(s)
+        y, off = self.attempt(r, s.tag, near)
+        more, again = r.more > 0, torch.zeros_like(r.of)
+        if not self.doubts:
+            return y, more, s, torch.ones_like(r.more), again
+        much, t, tried = self.sense(s, y, off), s, y
+        going = on & (much < 0)
+        for _ in range(MOST):
+            if not going.any():
+                break
+            t = self.read(t, tried, torch.full_like(r.of, DOUBTED), going)
+            r = self.say(t)
+            tried, off = self.attempt(r, t.tag, near)
+            now = self.sense(replace(s, judged=t.judged), tried, off)
+            better = going & (now > much)
+            y, more, much = torch.where(better[:, None, None, None], tried, y), torch.where(better, r.more > 0, more), torch.where(better, now, much)
+            s, again = replace(s, judged=torch.where(better[:, None], t.judged, s.judged)), again + better
+            going = better & (much < 0)                         # it goes on for as long as it gets better
+        return y, more, s, much, again

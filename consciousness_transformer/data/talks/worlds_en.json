@@ -1850,6 +1850,9 @@ null
 ]
 },
 "said": {
+"goesforx": ["People go to the {p} for {x.s}.", "People only go to the {p} for {x.s}.", "Everybody goes to the {p} for {x.s}.", "The only reason to go to the {p} is {x.s}.", "You go to the {p} for {x.s}.", "If someone goes to the {p}, it is for {x.s}.", "People visit the {p} for {x.s}."],
+"fav": ["{A}'s favorite color is {j}.", "The favorite color of {A} is {j}.", "{A} says that {j} is the best color.", "I know that {A}'s favorite color is {j}.", "{j} is {A}'s favorite color."],
+"myfav": ["My favorite color is {j}.", "The color that I like most is {j}.", "I like {j} more than any other color.", "{j} is my favorite color."],
 "ofisj": ["{A}'s {x} is {j}.", "The {x} of {A} is {j}.", "{A}'s {x} looks {j}.", "{A}'s {x} is very {j}.", "I know that {A}'s {x} is {j}.", "{A}'s {x} is {j} now."],
 "allare": ["All {x.s} are {j}.", "{x.S} are {j}.", "Every {x} is {j}.", "{x.S} are always {j}.", "Each {x} is {j}.", "Any {x} is {j}."],
 "whois": ["Everybody who is {j} is {k}.", "Everyone who is {j} is {k}.", "Whoever is {j} is {k}.", "If someone is {j}, they are {k}.", "If you are {j}, you are {k}."],
@@ -2631,6 +2634,8 @@ null
 ]
 },
 "asked": {
+"fav": ["What is {A}'s favorite color?", "What is the favorite color of {A}?", "Do you know {A}'s favorite color?", "Which color does {A} like most?", "Tell me {A}'s favorite color."],
+"myfav": ["What is my favorite color?", "Do you know my favorite color?", "Which color do I like most?", "Tell me my favorite color.", "Can you tell me what my favorite color is?"],
 "ofisj": ["Is {A}'s {x} {j}?", "Is the {x} of {A} {j}?", "Is it true that {A}'s {x} is {j}?", "Do you know if {A}'s {x} is {j}?", "{A}'s {x} is {j}, right?", "Can you tell me if {A}'s {x} is {j}?"],
 "colorof": ["What color is {A}'s {x}?", "What is the color of {A}'s {x}?", "Which color does {A}'s {x} have?", "Do you know what color {A}'s {x} is?", "Tell me the color of {A}'s {x}.", "Can you tell me what color {A}'s {x} is?"],
 "whatabout": ["What is the {x} like?", "How is the {x}?", "What do you know about the {x}?", "Tell me about the {x}.", "What can you tell me about the {x}?", "What did I tell you about the {x}?"],
@@ -3178,6 +3183,9 @@ null
 ]
 },
 "reply": {
+"wantsx": ["{A.s} wants {x.s}."],
+"fav": ["{A}'s favorite color is {j}."],
+"myfav": ["Your favorite color is {j}."],
 "ofisj": ["{A}'s {x} is {j}."],
 "yes ofisj": ["Yes, {A}'s {x} is {j}."],
 "no ofisj": ["No, {A}'s {x} is {j}."],

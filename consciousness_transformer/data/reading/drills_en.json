@@ -4,6 +4,12 @@
 "drills": [
 [6, "Is/AUX/4/cop {colors}/NOUN/4/nsubj a/DET/4/det color/NOUN/0/root ?/PUNCT/4/punct"],
 [2, "Is/AUX/5/cop {colors}/NOUN/5/nsubj a/DET/5/det {looks}/ADJ/5/amod color/NOUN/0/root ?/PUNCT/5/punct"],
+[3, "What/PRON/0/root is/AUX/1/cop {colors}/NOUN/1/nsubj ?/PUNCT/1/punct"],
+[2, "I/PRON/2/nsubj love/VERB/0/root {colors}/NOUN/2/obj ./PUNCT/2/punct"],
+[2, "I/PRON/2/nsubj like/VERB/0/root {colors}/NOUN/2/obj ./PUNCT/2/punct"],
+[1, "{he}/PROPN/2/nsubj likes/VERB/0/root {colors}/NOUN/2/obj ./PUNCT/2/punct"],
+[2, "What/PRON/0/root is/AUX/1/cop my/PRON/5/nmod:poss favorite/ADJ/5/amod color/NOUN/1/nsubj ?/PUNCT/1/punct"],
+[2, "What/PRON/0/root is/AUX/1/cop {stuff}/NOUN/1/nsubj ?/PUNCT/1/punct"],
 [2, "{colors}/NOUN/4/nsubj is/AUX/4/cop a/DET/4/det color/NOUN/0/root ./PUNCT/4/punct"],
 [4, "Is/AUX/4/cop {stuff}/NOUN/4/nsubj a/DET/4/det {kindsof}/NOUN/0/root ?/PUNCT/4/punct"],
 [3, "Is/AUX/5/cop a?/DET/3/det {things}/NOUN/5/nsubj a?/DET/5/det {kindsof}/NOUN/0/root ?/PUNCT/5/punct"],

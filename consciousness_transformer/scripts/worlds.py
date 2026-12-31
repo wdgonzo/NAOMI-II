@@ -461,7 +461,12 @@ class Worlds:
         A, B, p, o = self.who(), self.who(), self.place(), self.place()
         x, y = (N(self.one([w for w in self.w["things"] + self.w["animals"] if w not in self.d["never_many"]]), "thing") for _ in range(2))
         (_v, u, _w), (_g, h, _k) = self.one(self.w["verb"], lambda t: t[0]), self.one(self.w["verb"], lambda t: t[0])
-        turn, how, buy = r.randrange(9), r.choice(("in", "go")), "buy"
+        turn, how, buy = r.randrange(12), r.choice(("in", "go")), "buy"
+        if turn > 8:                            # "for chips": what they do with them is not said
+            there, ask = s(how, A=A, p=p), q("whyin", A=A, p=p) if r.random() < 0.7 else q("whythere", A=A)
+            if turn == 11:
+                return [([s("goesforx", p=c, x=x), there], q("whyin", A=A, p=p), a("wantsx", A=A, x=x) if c is p else a("?")) for c in (p, o)]
+            return [(self.mixed([s("goesforx", p=p, x=c), there]), ask, a("wantsx", A=A, x=c)) for c in (x, y)]
         other = lambda *f: S(self.d["said"]["goesfor"][0], tuple(sorted(dict(zip("pux", f)).items())), "goesfor")
         if turn < 2:
             ask = q("whyin", A=A, p=p) if r.random() < 0.6 else q("whythere", A=A)
@@ -590,7 +595,12 @@ class Worlds:
         A, B = self.who(), self.who()
         x = N(self.one([w for w in self.w["things"] + self.w["animals"] if w not in self.d["never_many"]]), "thing")
         (c, e), (i, j) = (N(w, "adj") for w in r.sample(self.w["color"], 2)), self.opposite()
-        turn, like = r.randrange(9), (lambda w: N(x.word, "thing", w.word))
+        turn, like = r.randrange(11), (lambda w: N(x.word, "thing", w.word))
+        if turn == 9:
+            return [([s("myfav", j=w), *([s("fav", A=A, j=e)] if both else [])], q("myfav"), a("myfav", j=w)) for both in [r.random() < 0.5] for w in (c, N(next(k for k in self.w["color"] if k not in (c.word, e.word)), "adj"))]
+        if turn == 10:
+            one, two = s("fav", A=A, j=c), s("fav", A=B, j=e)
+            return [([one, two], q("fav", A=who), a("fav", A=who, j=w), [which]) for who, w, which in ((A, c, one), (B, e, two))]
         if turn == 0:
             return [([s("hasa", A=A, x=like(w))], q("colorof", A=A, x=x), a("ofisj", A=A, x=x, j=w)) for w in (c, e)]
         if turn == 1:

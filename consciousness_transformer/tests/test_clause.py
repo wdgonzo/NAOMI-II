@@ -167,3 +167,58 @@ def test_what_is_kept_by_choice_is_one_thing_as_it_was_read():
     n.train()
     n.read(n.start(x), x, torch.zeros(2, dtype=torch.long)).kept.square().sum().backward()
     assert n.keep.weight.grad.abs().sum() > 0           # and it can still be learned
+
+
+def doubter():
+    torch.manual_seed(0)
+    n = ClauseNet(D, wide=48, narrow=8, places=5, basic=6, words=7, doubts=True)
+    n.forms.copy_(torch.randn(7, 6))
+    return n.eval()
+
+
+def test_what_makes_no_sense_is_said_again_for_as_long_as_it_gets_better():
+    n = doubter()
+    s = n.start(torch.randn(3, SLOTS, PARTS, D))
+    near = lambda x: (None, torch.ones(len(x)))
+    marks = iter([torch.tensor([1.0, -3.0, -3.0]), torch.tensor([9.0, -2.0, -4.0]), torch.tensor([9.0, 2.0, 9.0])])
+    n.sense = lambda s, y, off: next(marks)
+    y, _more, _s, much, again = n.spoken(s, near, torch.ones(3, dtype=torch.bool))
+    assert again.tolist() == [0, 2, 0] and much.tolist() == [1.0, 2.0, -3.0]        # the first was content, the second got there, the third got no better and says what it had
+    assert torch.equal(y[0], n.picked(n.say(s), s.tag)[0]) and torch.equal(y[2], n.picked(n.say(s), s.tag)[2])
+
+
+def test_who_does_not_speak_does_not_doubt():
+    n = doubter()
+    s = n.start(torch.randn(2, SLOTS, PARTS, D))
+    n.sense = lambda s, y, off: torch.full((2,), -1.0)
+    assert n.spoken(s, lambda x: (None, torch.ones(len(x))), torch.zeros(2, dtype=torch.bool))[4].tolist() == [0, 0]
+
+
+def test_it_is_told_how_far_from_any_word_the_things_lie_that_it_made():
+    n = doubter()
+    r = n.say(n.start(torch.randn(3, SLOTS, PARTS, D)))
+    r.there[:], r.smaller[:] = 1.0, -1.0
+    near = lambda x: (None, torch.full((len(x),), 7.0))
+    r.whence[..., -1] = -99.0
+    assert (n.attempt(r, torch.zeros(3, dtype=torch.long), near)[1] == 0).all()
+    assert (n.attempt(r, torch.zeros(3, dtype=torch.long), near, 1.0)[1] == 7).all()
+
+
+def test_a_sentence_is_right_if_it_has_the_right_words():
+    import train_clause as T
+    a = torch.zeros(3, SLOTS, PARTS, 2)
+    a[:, 0, 0, 0] = 1.0
+    y = a.clone()
+    y[0, 0, 0, 0], y[1, 0, 0, 0], y[2, 3, 0, 1] = 0.8, -1.0, 1.0                    # a little off, another word, one word too many
+    assert T.as_right(y, a, lambda x: (x[:, 0].round(),)).tolist() == [True, False, False]
+
+
+def test_what_it_makes_lies_no_farther_out_than_the_farthest_word():
+    n = doubter()
+    s = n.start(torch.randn(3, SLOTS, PARTS, D))
+    before = n.say(s).own[:, :, 0, 6:]
+    n.reach.fill_(float(before.norm(dim=-1).median()))
+    after = n.say(s).own[:, :, 0, 6:]
+    assert after.norm(dim=-1).max() <= n.reach + 1e-4
+    near = before.norm(dim=-1) < n.reach
+    assert torch.allclose(before[near], after[near]) and near.any() and not near.all()

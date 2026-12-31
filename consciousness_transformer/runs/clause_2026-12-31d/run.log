@@ -1,0 +1,32 @@
+## trial
+clause net: 8495193 weights; [83126, 85224, 28000, 24000, 22000, 30000, 17762, 24000, 82177] talks and puzzles; ready after 40s
+asked whether one is a kind of the other: [4120, 4252, 0, 0, 0, 0, 0, 0]
+update 85 1.0 min 13.2 GB (right sentence) 0.982 (right link) 0.993 seek 0.055 follow 0.022 tag 0.056 there 0.112 smaller 0.031 form 0.063 answers 0.011 whence 0.141 mixed 0.693 own 0.706 there within 0.044 form within 0.065 answers within 0.004 whence within 0.348 mixed within 0.636 own within 1.981 {"new words, finding all itself": {"right": 0.905, "both": 0.84, "all that is needed": 0.975, "nothing else": 1.0, "fact found": 1.0, "stays where nothing is needed": 1.0, "tag": 0.985, "tag, it is so": 0.981, "tag, it is not so": 0.976, "tag, unknown": 1.0, "sentences": 0.995, "which slots": 0.99
+end {"with nothing given (finding all itself), and with what is needed given": {"new words, finding all itself": {"right": 0.915, "both": 0.86, "all that is needed": 0.975, "nothing else": 1.0, "fact found": 1.0, "stays where nothing is needed": 1.0, "tag": 0.985, "tag, it is so": 0.981, "tag, it is not so": 0.976, "tag, unknown": 1.0, "sentences": 0.995, "which slots": 0.991, "things": 0.976, "clear words": 0.848, "what hangs there, at least": 0.99, "by kind": {"change": 0.71, "elsewhere": 0.85, "known": 0.92, "meaning": 1.0, "nobody_said": 0.67, "pronouns": 1.0, "story": 0.93, "talk": 1.0, "
+## clause
+clause net: 8495193 weights; [83126, 85224, 28000, 24000, 22000, 30000, 17762, 24000, 82177] talks and puzzles; ready after 41s
+asked whether one is a kind of the other: [4120, 4252, 0, 0, 0, 0, 0, 0]
+[W1231 21:22:56.610861880 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 10289152, total: 15637086208).
+[W1231 21:24:36.798488751 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 10289152, total: 15637086208).
+[W1231 21:24:37.566980965 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 12386304, total: 15637086208).
+[W1231 21:24:37.567338026 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 12386304, total: 15637086208).
+Traceback (most recent call last):
+  File "/content/N/consciousness_transformer/scripts/train_clause.py", line 772, in <module>
+    main()
+    ~~~~^^
+  File "/content/N/consciousness_transformer/scripts/train_clause.py", line 721, in main
+    s = read(net, *chosen(w, take), turns=a.turns)
+  File "/content/N/consciousness_transformer/scripts/train_clause.py", line 279, in read
+    s = net.read(s, x[:, k], src[:, k], on[:, k], None if x1 is None else x1[:, k])
+  File "/content/N/consciousness_transformer/src/naomi/clause.py", line 140, in read
+    kept = how[..., :1] * s.kept + torch.einsum("brps,bspk->brpk", how[..., 1:], new)
+                                   ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/functional.py", line 372, in einsum
+    return _VF.einsum(equation, operands)  # type: ignore[attr-defined]
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/_native/registry.py", line 958, in eager_router
+    return _fallback.call_boxed(keyset, *args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 20.00 MiB. GPU 0 has a total capacity of 14.56 GiB of which 11.81 MiB is free. Including non-PyTorch memory, this process has 14.55 GiB memory in use. Of the allocated memory 14.25 GiB is allocated by PyTorch, and 153.91 MiB is reserved by PyTorch but unallocated.
+ALL DONE
+

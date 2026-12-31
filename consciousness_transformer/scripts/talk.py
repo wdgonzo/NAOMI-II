@@ -165,7 +165,8 @@ class Talk:
             D.stored = ((turns >= before) & (turns < before + len(self.stored)))[None]
             D.sentences = torch.zeros(1, len(turns), dtype=torch.bool)
             D.sentences[0, [r[6] for r in rows[1] if r[8] != STORED]] = True
-        said = self.C.said(self.net, D, ids, mix, note=note, know=self.know, find=find)
+        doubts = []
+        said = self.C.said(self.net, D, ids, mix, note=note, know=self.know, find=find, doubts=doubts)
         s = self.C.sayable(D, 0, mix, (self.near.big, self.near.forms, self.near.small))
         whose = sorted({r[5] for p in rows for r in p if r[5] >= 0})
         lemmas = {}
@@ -174,7 +175,7 @@ class Talk:
                 row = self.num.point(x)
                 if word[row] >= 0:
                     lemmas[int(word[row])] = x
-        self.last = {"tag": TAGS[int(note[0][0])], "facts": [(self.senses[a], k, self.senses[b]) for a, k, b in note[1][0].tolist() if a >= 0], "heard": n[1], "thoughts": []}
+        self.last = {"tag": TAGS[int(note[0][0])], "facts": [(self.senses[a], k, self.senses[b]) for a, k, b in note[1][0].tolist() if a >= 0], "heard": n[1], "thoughts": [], "again": sum(int(t[0]) for _m, t, g in doubts if g[0]), "content": all(float(m[0]) > 0 for m, _t, g in doubts if g[0])}
         if find:                                                # the sentences that it went to, as they were said
             turns = torch.nonzero(D.sentences[0])[:, 0]
             self.last["went"] = [trees[int(k) - before].sentence for k in turns[note[2][0][0][:len(turns)]].tolist()]
@@ -322,7 +323,7 @@ def main():
             print("\n".join(shown(x.root, 5) for x in last))
         elif line == "/why":
             if t.last:
-                print(f"         it judged: {t.last['tag']}\n         facts it went to: {' > '.join([t.last['facts'][0][0]] + [x[2] for x in t.last['facts']]) if t.last['facts'] else 'none'}", *(f"\n         it went to: {x}" for x in t.last.get("went", ())), *(f"\n         it thought: {x}" for x in t.last["thoughts"]), sep="")
+                print(f"         it judged: {t.last['tag']}\n         facts it went to: {' > '.join([t.last['facts'][0][0]] + [x[2] for x in t.last['facts']]) if t.last['facts'] else 'none'}", *(f"\n         it went to: {x}" for x in t.last.get("went", ())), *(f"\n         it thought: {x}" for x in t.last["thoughts"]), f"\n         said it again: {t.last['again']} times" if t.last["again"] else "", "" if t.last["content"] else "\n         it doubts what it said", sep="")
         for line in line.split(" / ") if line and not line.startswith("/") else ():             # several lines at once
             before = len(t.trees)
             try:

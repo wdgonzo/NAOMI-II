@@ -6966,3 +6966,18 @@ The chat uses 31c. `--net runs/clause_2026-12-31b` for the other.
 | `library`, new words / new wording | - | .70 / .40 |
 | typed talks, of 50 | 39 | 43 |
 | the village in storage, of 20 | 2 | 8 |
+
+## Goal 1: it makes its words itself, and doubts what it says (2026-12-31, before the run)
+
+**The run `clause_2026-12-31d` failed.** It ran out of the T4's memory about five minutes after renting (0.23 units); no net came out of it. The one-minute trial had already used 13.2 of 14.5 GB, and the longest talks, which cost up to twice as much, had not been drawn in it. The figures in its log are the trial's and say nothing about training. Now the longest talks of every course come first, and what is too much at once is taken in pieces (`--room`).
+
+**Owner's decision:** it goes on making points in USVS of its own; a fixed list of words to say was built and thrown away before it was ever trained.
+
+**Why what it made was mush.** It practised making a word only where it could not take one, and that was about 25 different words. Everywhere else nothing told it where such a point may lie: the median size (squared) of those points was 5 to 50 and the largest 15,000, where the farthest real word lies at 1.71 (2.9 squared). So the nearest word was arbitrary.
+- What it makes lies no farther out than the farthest word (`reach`, measured from the words, not chosen). Without any training this takes most junk words out of "He chips to wants to build uphill ... antisubmarine", but makes no answer right: 40 of 54 typed talks and 2 of 20 village questions, as before.
+- With `--doubts` it practises making every word there is a point for, also where it could have taken it.
+- `sense`: it holds a sentence or thought that it is about to say against the question, what it kept and how far its own words lie from any word, and judges it. If it makes no sense, it reads its attempt as doubted, may change its verdict, and says it again for as long as that gets better. It learns this from its own mistakes. `/why` shows when it said something again and when it doubts.
+
+New practice: "People go to X for Y" (wants Y; nothing said of what he does with it), favourite colours, own and others'. The owner's four sentences are a check only (`later` in `typed_en.json`), never practised.
+
+**Marks, set before the run** (nothing given; those of 31d stay): new words .86, new wording .62; crowded .88 / .60; why .82; plainly new wording .50; chains .50; library .70 / .40; typed 43 of 50, and 3 of the 4 later ones; village 8 of 20. For the doubt: content with it when right .90, not content when wrong .50, and saying it again must make more right than wrong.
