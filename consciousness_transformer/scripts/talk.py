@@ -28,7 +28,7 @@ except ImportError:                                             # only the teach
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-NET, ENCODES, SAYS = ROOT / "runs" / "clause_2026-12-30d", ROOT / "runs" / "trees_2026-12-25" / "best.pt", ROOT / "runs" / "decoder_2026-12-25" / "best.pt"
+NET, ENCODES, SAYS = ROOT / "runs" / "clause_2026-12-31", ROOT / "runs" / "trees_2026-12-25" / "best.pt", ROOT / "runs" / "decoder_2026-12-25" / "best.pt"
 PLACES = "naomi_words.npz", "mind_space.npz"            # where the meanings lie: too big for GitHub, and not ours to publish. Either of them does
 TAGS = "it is so", "it is not so", "it cannot be known", "that was not a yes-or-no question"
 
