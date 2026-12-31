@@ -149,7 +149,7 @@ class Worlds:
 
         ``phrasing``: "new" for the ways of saying things that training never shows, wherever there is one."""
         d = data(lang)
-        self.d, self.lang, self.phrasing = d, lang, phrasing
+        self.d, self.lang, self.phrasing, self.new_words = d, lang, phrasing, part == "new"
 
         def cut(x):
             if isinstance(x, dict):
@@ -513,21 +513,61 @@ class Worlds:
         order = r.sample(range(3), 3)
         return [([[s("isa", A=A, k=c), s("every", k=k, j=j), s("whois", j=j, k=g)][i] for i in order], q("is", A=A, j=g), after([("{A.s} is {j}.", dict(A=A, j=j))], a("yes is", A=A, j=g)) if c is k else a("?")) for c in (k, l)]
 
+    def library(self):
+        """A page of facts about a few people who have two names each, as it lies in storage: one is asked about, or two that go together. Drawn only if asked for (``only``)"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        last = self.d["surnames"][3::4] if self.new_words else [x for i, x in enumerate(self.d["surnames"]) if i % 4 != 3]
+        people = []
+        for _ in range(r.randint(3, 5)):
+            p = self.who("", 0.0)
+            people.append(P(f"{p.word} {self.one(last)}", p.cat, p.sex))
+        pages = [self.facts(p) for p in people]
+        kinds = list(pages[0])
+        told = [(i, k) for i in range(len(people)) for k in r.sample(kinds, r.randint(2, 4))]
+        r.shuffle(told)
+        said = {x: pages[x[0]][x[1]][0] for x in told}
+        A, turn = people[0], r.randrange(6)
+        mine = [k for i, k in told if i == 0]
+        if turn < 2:                            # two things about the same one
+            return [(list(said.values()), pages[0][k][1], pages[0][k][2], [said[0, k]]) for k in mine[:2]]
+        if turn == 2:                           # the same of two people
+            k = mine[0]
+            i = r.randrange(1, len(people))
+            said.setdefault((i, k), pages[i][k][0])
+            return [(list(said.values()), pages[j][k][1], pages[j][k][2], [said[j, k]]) for j in (0, i)]
+        if turn == 3:                           # it is there, or all but it
+            k = mine[0]
+            rest = [v for x, v in said.items() if x != (0, k)]
+            return [(list(said.values()), pages[0][k][1], pages[0][k][2], [said[0, k]]), (rest, pages[0][k][1], a("?"), [])]
+        c, d = (N(self.one(self.w["people"]), "people") for _ in range(2))      # what holds of all bakers holds of him, if he is one
+        j = self.state()
+        rule = s("every", k=c, j=j)
+        out = []
+        for is_ in (c, d):
+            here = {x: v for x, v in said.items() if x != (0, "isa") and x != (0, "is")}
+            what = s("isa", A=A, k=is_)
+            line = [*here.values()]
+            line.insert(len(line) // 2, rule), line.insert(len(line) // 3, what)
+            out.append((line, q("is", A=A, j=j), a("yes is", A=A, j=j) if is_ is c else a("?"), [rule, what]))
+        return out
+
+    def facts(self, w) -> dict:
+        """what can be said of somebody: kind -> (how it is told, what is asked, the reply)"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        p, x, j, k = self.place(), self.thing(0.2), self.state(), N(self.one(self.w["people"]), "people")
+        y = N(self.one([t for t in self.w["things"] + self.w["animals"] if t not in self.d["never_many"]]), "thing")
+        v, u, d = self.one(self.w["verb"], lambda t: t[0])
+        z = self.thing(0)
+        return {"in": (s(r.choice(("in", "go")), A=w, p=p), q("where", A=w), a("in", A=w, p=p)), "has": (s("hasa", A=w, x=x), q("whathas", A=w), a("hasa", A=w, x=x)),
+                "isa": (s("isa", A=w, k=k), q("whatishe", A=w), a("isa", A=w, k=k)), "likes": (s("likes", A=w, x=y), q("whatlikes", A=w), a("likes", A=w, x=y)),
+                "is": (s("is", A=w, j=j), q("is", A=w, j=j), a("yes is", A=w, j=j)), "act": (s("act", A=w, x=z, v=v, u=u, w=d), q("whatdid", A=w, v=v, u=u, w=d), a("sdid", A=w, x=z, v=v, u=u, w=d))}
+
     def crowded(self):
         """Many things about the same few people, and one of them is asked about. So that somebody is spoken of in a sentence does not say that it is the one. Drawn only if asked for (``only``)"""
         s, q, a, r = self.s, self.q, self.a, self.r
         A, B = self.who(), self.who()
 
-        def facts(w, like=None):
-            """what can be said of somebody: (kind, how it is told, what is asked, the reply)"""
-            p, x, j, k = self.place(), self.thing(0.2), self.state(), N(self.one(self.w["people"]), "people")
-            y = N(self.one([t for t in self.w["things"] + self.w["animals"] if t not in self.d["never_many"]]), "thing")
-            v, u, d = self.one(self.w["verb"], lambda t: t[0])
-            z = self.thing(0)
-            return {"in": (s(r.choice(("in", "go")), A=w, p=p), q("where", A=w), a("in", A=w, p=p)), "has": (s("hasa", A=w, x=x), q("whathas", A=w), a("hasa", A=w, x=x)),
-                    "isa": (s("isa", A=w, k=k), q("whatishe", A=w), a("isa", A=w, k=k)), "likes": (s("likes", A=w, x=y), q("whatlikes", A=w), a("likes", A=w, x=y)),
-                    "is": (s("is", A=w, j=j), q("is", A=w, j=j), a("yes is", A=w, j=j)), "act": (s("act", A=w, x=z, v=v, u=u, w=d), q("whatdid", A=w, v=v, u=u, w=d), a("sdid", A=w, x=z, v=v, u=u, w=d))}
-        his, hers = facts(A), facts(B)
+        his, hers = self.facts(A), self.facts(B)
         about = r.sample(list(his), r.randint(2, 4))
         other = r.sample(list(hers), r.randint(0, 2))
         told = [his[k][0] for k in about] + [hers[k][0] for k in other]

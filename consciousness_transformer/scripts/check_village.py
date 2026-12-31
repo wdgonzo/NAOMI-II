@@ -11,5 +11,5 @@ for q,r in Q:
     t.new(); t.hear(q); a=time.time()
     try: y=t.reply()
     except Exception as e: y=f"({type(e).__name__} {e})"
-    ok=w(y)[:len(w(r))]==w(r); n+=ok; print("right" if ok else "WRONG",q,"->",y,t.last and t.last["thoughts"],round(time.time()-a,1),"s")
+    ok=w(y)[:len(w(r))]==w(r); n+=ok; print("right" if ok else "WRONG",q,"->",y,t.last and t.last["thoughts"], t.last.get("went"),round(time.time()-a,1),"s")
 print(n,"of",len(Q))

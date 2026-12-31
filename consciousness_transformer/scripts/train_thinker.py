@@ -75,7 +75,7 @@ class Numbers:
         from naomi.types import KIND_NAME
         ax = self.usvs._axis_index
         if n.kind == KIND_NAME:
-            return self.row(("name", n.lemma), lambda: {ax[d]: v for d, v in self.names.get(n.lemma, {}).items()})
+            return self.row(("name", n.lemma), lambda: {ax[d]: v for d, v in (self.names.get(n.lemma) or next((self.names[x] for x in n.lemma.split() if x in self.names), {})).items()})        # of "marie curie" what is known of "marie"
         best = n.senses[int(np.argmax(usual(n.lemma, tuple(n.senses))))] if n.senses else None
 
         def make():

@@ -106,7 +106,7 @@ class Talk:
         from replies import read
         got = read(text)
         for t in got:
-            t.root = names_joined(t.root, {n.lemma for x in self.trees for n, _d, _p in walk(x.root) if n.kind == KIND_NAME})
+            t.root = names_joined(t.root, {n.lemma for x in [*self.stored, *self.trees] for n, _d, _p in walk(x.root) if n.kind == KIND_NAME})
             self.trees.append(t)
         return got
 
@@ -175,6 +175,9 @@ class Talk:
                 if word[row] >= 0:
                     lemmas[int(word[row])] = x
         self.last = {"tag": TAGS[int(note[0][0])], "facts": [(self.senses[a], k, self.senses[b]) for a, k, b in note[1][0].tolist() if a >= 0], "heard": n[1], "thoughts": []}
+        if find:                                                # the sentences that it went to, as they were said
+            turns = torch.nonzero(D.sentences[0])[:, 0]
+            self.last["went"] = [trees[int(k) - before].sentence for k in turns[note[2][0][0]].tolist()]
         out, called = [], {w for x in nodes if x.kind == KIND_NAME and x.pos == "PROPN" for w in x.token.split()}
         for y, going in said:
             if going[0]:
@@ -319,7 +322,7 @@ def main():
             print("\n".join(shown(x.root, 5) for x in last))
         elif line == "/why":
             if t.last:
-                print(f"         it judged: {t.last['tag']}\n         facts it went to: {' > '.join([t.last['facts'][0][0]] + [x[2] for x in t.last['facts']]) if t.last['facts'] else 'none'}", *(f"\n         it thought: {x}" for x in t.last["thoughts"]), sep="")
+                print(f"         it judged: {t.last['tag']}\n         facts it went to: {' > '.join([t.last['facts'][0][0]] + [x[2] for x in t.last['facts']]) if t.last['facts'] else 'none'}", *(f"\n         it went to: {x}" for x in t.last.get("went", ())), *(f"\n         it thought: {x}" for x in t.last["thoughts"]), sep="")
         for line in line.split(" / ") if line and not line.startswith("/") else ():             # several lines at once
             before = len(t.trees)
             try:
