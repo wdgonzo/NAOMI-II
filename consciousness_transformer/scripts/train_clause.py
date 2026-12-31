@@ -422,8 +422,8 @@ def said(net, D, ids, mix, turns=2, limit=6, hide=False, note=None, know=None, f
 
 
 @torch.no_grad()
-def score(net, D, talks, most=0, size=128, turns=2, hide=False, know=None, find=False, others=0.0):
-    """-> ({share right, both of a pair, how many slots were right ...}, right [n])"""
+def score(net, D, talks, most=0, size=128, turns=2, hide=False, know=None, find=False, others=0.0, chosen_on=0):
+    """``chosen_on``: by so many of the first talks it was chosen which net is best; how it does on the others is told too. -> ({share right, both of a pair, how many slots were right ...}, right [n])"""
     net.eval()
     talks, near, rights, count = talks[:most] if most else talks, D.c.space.near, [], defaultdict(list)
     all_ = near.big.float(), near.forms.float(), near.small.float()
@@ -465,6 +465,7 @@ def score(net, D, talks, most=0, size=128, turns=2, hide=False, know=None, find=
             if len(b):
                 w = called(y[b, r, 0], near, words, here[b]) == called(a[b, r, 0], near, words, here[b])
                 count["things"].append(w)
+                count["clear words"].append(near(y[b, r, 0])[1] < 0.3)          # whatever word it is: does what it says lie on one, or somewhere between?
                 fits[b, r] &= w
                 near_ = ((y[b, r, 1] - a[b, r, 1]) ** 2).sum(1) < NEAR
                 for i in torch.nonzero(~near_ & fits.all(1)[b] & ok[here[b]])[:, 0].tolist():         # read out only where all depends on it: it takes time
@@ -483,7 +484,7 @@ def score(net, D, talks, most=0, size=128, turns=2, hide=False, know=None, find=
     both, by = r[::2] & r[1::2], defaultdict(list)
     for x, i in zip(both, range(0, len(r), 2)):
         by[talks[i][0]].append(x)
-    return {"right": round(float(r.mean()), 3), "both": round(float(both.mean()), 3), **{k: round(float(torch.cat(v).float().mean()), 3) for k, v in count.items() if sum(map(len, v))},
+    return {"right": round(float(r.mean()), 3), "both": round(float(both.mean()), 3), **({"both, of those it was not chosen by": round(float(both[chosen_on // 2:].mean()), 3)} if 0 < chosen_on < len(r) else {}), **{k: round(float(torch.cat(v).float().mean()), 3) for k, v in count.items() if sum(map(len, v))},
             **({"by kind": {k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}} if len(by) > 1 else {})}, r
 
 
@@ -619,7 +620,7 @@ def main():
 
     def exam(most, all_=False):
         """How it does with nothing given but what was said; the first of these says when to stop. ``all_``: and with help"""
-        out, ask = {}, (lambda D, talks, **k: score(net, D, talks, most, turns=a.turns, **k)[0])
+        out, ask = {}, (lambda D, talks, **k: score(net, D, talks, most, turns=a.turns, chosen_on=a.exam, **k)[0])
         tests = [(k, D, talks, know if c is not courses[-1] else None) for c in courses for k, (D, talks) in c.tests.items()]
         if know:
             out |= {k + ", finding all itself": ask(D, talks, know=facts, find=True) for k, D, talks, facts in tests}
@@ -680,7 +681,7 @@ def main():
                 break
     net = load(out / "best.pt", dev)
     most = a.exam if a.minutes <= 1 else 0                      # a trial shows that it runs: all the talks would take longer than the trial
-    end = {"without help": exam(most, True)}
+    end = {"with nothing given (finding all itself), and with what is needed given": exam(most, True)}
     end["the question alone"] = {k: score(net, D, talks, most, turns=a.turns, hide=True)[0] for c in courses[:1] for k, (D, talks) in c.tests.items()}
     c = courses[0]                                              # talks it practised: does it know them, and only them?
     end["on talks it practised"] = score(net, c.train, c.practised, most, turns=a.turns)[0]

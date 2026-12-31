@@ -1,0 +1,407 @@
+{
+"_doc": "Talks as they are typed, a third of them the owner's own (2026-12-30/31), and the replies that are right (one that begins so is right too where it says that it does not know). Never practised, no design is chosen by single ones of them; scripts/check_typed_talks.py",
+"talks": [
+{
+"said": "Peter gave the lamp to Anna.",
+"asked": "Who has the lamp?",
+"right": [
+"Anna has the lamp.",
+"She has the lamp."
+]
+},
+{
+"said": "Bob lives on a hill.",
+"asked": "Where does Bob live?",
+"right": [
+"He lives on a hill.",
+"He lives on the hill.",
+"Bob lives on a hill.",
+"On a hill."
+]
+},
+{
+"said": "Bob likes dogs.",
+"asked": "Does Bob like cats?",
+"right": [
+"I do not know.",
+"You only said that he likes dogs."
+]
+},
+{
+"said": "Bob likes dogs.",
+"asked": "Does Bob like dogs?",
+"right": [
+"Yes, he likes dogs.",
+"Yes, Bob likes dogs."
+]
+},
+{
+"said": "Bob likes dogs.",
+"asked": "What does Bob like?",
+"right": [
+"He likes dogs.",
+"Bob likes dogs."
+]
+},
+{
+"said": "",
+"asked": "Is blue a color?",
+"right": [
+"Yes, blue is a color."
+]
+},
+{
+"said": "",
+"asked": "Is gold a metal?",
+"right": [
+"Yes, gold is a metal."
+]
+},
+{
+"said": "",
+"asked": "Is a dog an animal?",
+"right": [
+"Yes, a dog is an animal."
+]
+},
+{
+"said": "",
+"asked": "Is a dog a plant?",
+"right": [
+"No, a dog is an animal."
+]
+},
+{
+"said": "",
+"asked": "What is a hammer?",
+"right": [
+"A hammer is a tool.",
+"A hammer is a hand tool."
+]
+},
+{
+"said": "Bob ran down the road to the gas station.",
+"asked": "Where is he?",
+"right": [
+"He is in the gas station.",
+"He is at the gas station."
+]
+},
+{
+"said": "Bob ran down the road to the gas station. The gas station sells chips. That is the only reason people go there.",
+"asked": "Why is Bob at the gas station?",
+"right": [
+"He wants to buy chips.",
+"Bob wants to buy chips.",
+"He wants chips."
+]
+},
+{
+"said": "Bob has green hair. Green hair is long.",
+"asked": "Is Bob's hair long?",
+"right": [
+"Yes, Bob's hair is long.",
+"Yes, his hair is long."
+]
+},
+{
+"said": "Bob has green hair.",
+"asked": "What color is Bob's hair?",
+"right": [
+"Bob's hair is green.",
+"His hair is green.",
+"It is green."
+]
+},
+{
+"said": "Bob is fat. Fat is bad.",
+"asked": "Is Bob fat?",
+"right": [
+"Yes, he is fat.",
+"Yes, Bob is fat."
+]
+},
+{
+"said": "The sky is pretty. The sky is big.",
+"asked": "Is the sky big?",
+"right": [
+"Yes, the sky is big.",
+"Yes, it is big."
+]
+},
+{
+"said": "The sky is blue. The sky is big.",
+"asked": "What is the sky like?",
+"right": [
+"The sky is blue and big.",
+"It is blue and big."
+]
+},
+{
+"said": "James is not patient.",
+"asked": "Is James patient?",
+"right": [
+"No, he is not patient.",
+"No, James is not patient."
+]
+},
+{
+"said": "Anna is in the kitchen. Anna has a book. Anna is tired.",
+"asked": "What does Anna have?",
+"right": [
+"She has a book.",
+"Anna has a book."
+]
+},
+{
+"said": "Anna is in the kitchen. Anna has a book. Anna is tired.",
+"asked": "Where is Anna?",
+"right": [
+"She is in the kitchen.",
+"Anna is in the kitchen."
+]
+},
+{
+"said": "Anna is in the kitchen. Anna has a book. Anna is tired.",
+"asked": "Is Anna tired?",
+"right": [
+"Yes, she is tired.",
+"Yes, Anna is tired."
+]
+},
+{
+"said": "Anna is in the kitchen. Anna has a book.",
+"asked": "Is Anna tired?",
+"right": [
+"I do not know.",
+"You did not tell me."
+]
+},
+{
+"said": "Sarah gave Tom a book.",
+"asked": "Who has the book?",
+"right": [
+"Tom has the book.",
+"He has the book."
+]
+},
+{
+"said": "Anna's car is red.",
+"asked": "What color is Anna's car?",
+"right": [
+"Anna's car is red.",
+"Her car is red.",
+"It is red."
+]
+},
+{
+"said": "Anna has a red car. Tom has a blue car.",
+"asked": "What color is Tom's car?",
+"right": [
+"Tom's car is blue.",
+"His car is blue.",
+"It is blue."
+]
+},
+{
+"said": "Anna has a lamp and a rope.",
+"asked": "What does Anna have?",
+"right": [
+"She has a lamp and a rope.",
+"Anna has a lamp and a rope."
+]
+},
+{
+"said": "Tom and Anna are in the garden.",
+"asked": "Who is in the garden?",
+"right": [
+"Tom and Anna are in the garden."
+]
+},
+{
+"said": "Tom and Anna are in the garden.",
+"asked": "Is Anna in the garden?",
+"right": [
+"Yes, she is in the garden.",
+"Yes, Anna is in the garden."
+]
+},
+{
+"said": "Marie Curie was a scientist.",
+"asked": "Who was Marie Curie?",
+"right": [
+"She was a scientist.",
+"Marie Curie was a scientist.",
+"She is a scientist."
+]
+},
+{
+"said": "Marie Curie went to the school.",
+"asked": "Where is Curie?",
+"right": [
+"She is in the school.",
+"She is at the school.",
+"Marie Curie is in the school."
+]
+},
+{
+"said": "All birds can fly. A robin is a bird.",
+"asked": "Can a robin fly?",
+"right": [
+"Yes, a robin can fly."
+]
+},
+{
+"said": "Every farmer is happy. Tom is a farmer.",
+"asked": "Is Tom happy?",
+"right": [
+"Yes, he is happy.",
+"Yes, Tom is happy."
+]
+},
+{
+"said": "Every farmer is happy. Tom is a baker.",
+"asked": "Is Tom happy?",
+"right": [
+"I do not know.",
+"You did not tell me."
+]
+},
+{
+"said": "Tom is the father of Anna. Anna is the mother of Kate.",
+"asked": "Who is Tom to Kate?",
+"right": [
+"Tom is the grandfather of Kate.",
+"He is the grandfather of Kate."
+]
+},
+{
+"said": "The cup was full. Tom emptied the cup.",
+"asked": "Is the cup full?",
+"right": [
+"No, the cup is empty.",
+"No, it is empty."
+]
+},
+{
+"said": "Tom went to the shop. Then he went to the park.",
+"asked": "Where is Tom?",
+"right": [
+"He is in the park.",
+"Tom is in the park."
+]
+},
+{
+"said": "Tom went to the shop. Anna went to the park.",
+"asked": "Where is Tom?",
+"right": [
+"He is in the shop.",
+"He is at the shop.",
+"Tom is in the shop."
+]
+},
+{
+"said": "Tom went to the shop because he was hungry.",
+"asked": "Why did Tom go to the shop?",
+"right": [
+"He was hungry.",
+"Tom was hungry.",
+"Because he was hungry."
+]
+},
+{
+"said": "Tom broke the window.",
+"asked": "Did Anna break the window?",
+"right": [
+"I do not know.",
+"You only said that Tom broke the window.",
+"No, Tom broke the window."
+]
+},
+{
+"said": "Tom broke the window.",
+"asked": "Who broke the window?",
+"right": [
+"Tom broke the window.",
+"He broke the window."
+]
+},
+{
+"said": "Tom ate an apple.",
+"asked": "Did Tom eat a fruit?",
+"right": [
+"Yes, he ate an apple.",
+"Yes, Tom ate an apple."
+]
+},
+{
+"said": "There are three cats in the house.",
+"asked": "How many cats are there?",
+"right": [
+"There are three cats."
+]
+},
+{
+"said": "My name is William.",
+"asked": "What is my name?",
+"right": [
+"Your name is William."
+]
+},
+{
+"said": "I like coffee.",
+"asked": "What do I like?",
+"right": [
+"You like coffee."
+]
+},
+{
+"said": "Tom is taller than Anna. Anna is taller than Kate.",
+"asked": "Is Tom taller than Kate?",
+"right": [
+"Yes, he is taller than Kate.",
+"Yes, Tom is taller than Kate."
+]
+},
+{
+"said": "Anna put the key in the box. Tom took the box to the garden.",
+"asked": "Where is the key?",
+"right": [
+"The key is in the garden.",
+"It is in the garden.",
+"The key is in the box."
+]
+},
+{
+"said": "The meeting is on Monday.",
+"asked": "When is the meeting?",
+"right": [
+"The meeting is on Monday.",
+"It is on Monday."
+]
+},
+{
+"said": "Anna is sad. Tom is happy.",
+"asked": "Who is sad?",
+"right": [
+"Anna is sad."
+]
+},
+{
+"said": "Anna does not have a dog.",
+"asked": "Does Anna have a dog?",
+"right": [
+"No, she does not have a dog.",
+"No, Anna does not have a dog."
+]
+},
+{
+"said": "Tom sold the car to Anna.",
+"asked": "Who has the car?",
+"right": [
+"Anna has the car.",
+"She has the car."
+]
+}
+]
+}

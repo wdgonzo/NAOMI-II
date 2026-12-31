@@ -477,6 +477,36 @@ class Worlds:
         all_ = [s("sells", p=p, x=x), s("thatwhy"), s(how, A=A, p=p), s("in", A=B, p=o)]
         return [(all_, q("whyin", A=c, p=g), a("wants", A=c, u=buy, x=x) if c is A else a("?"), all_[:3] if c is A else all_[3:]) for c, g in ((A, p), (B, o))]
 
+    def crowded(self):
+        """Many things about the same few people, and one of them is asked about. So that somebody is spoken of in a sentence does not say that it is the one. Drawn only if asked for (``only``)"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B = self.who(), self.who()
+
+        def facts(w, like=None):
+            """what can be said of somebody: (kind, how it is told, what is asked, the reply)"""
+            p, x, j, k = self.place(), self.thing(0.2), self.state(), N(self.one(self.w["people"]), "people")
+            y = N(self.one([t for t in self.w["things"] + self.w["animals"] if t not in self.d["never_many"]]), "thing")
+            v, u, d = self.one(self.w["verb"], lambda t: t[0])
+            z = self.thing(0)
+            return {"in": (s(r.choice(("in", "go")), A=w, p=p), q("where", A=w), a("in", A=w, p=p)), "has": (s("hasa", A=w, x=x), q("whathas", A=w), a("hasa", A=w, x=x)),
+                    "isa": (s("isa", A=w, k=k), q("whatishe", A=w), a("isa", A=w, k=k)), "likes": (s("likes", A=w, x=y), q("whatlikes", A=w), a("likes", A=w, x=y)),
+                    "is": (s("is", A=w, j=j), q("is", A=w, j=j), a("yes is", A=w, j=j)), "act": (s("act", A=w, x=z, v=v, u=u, w=d), q("whatdid", A=w, v=v, u=u, w=d), a("sdid", A=w, x=z, v=v, u=u, w=d))}
+        his, hers = facts(A), facts(B)
+        about = r.sample(list(his), r.randint(2, 4))
+        other = r.sample(list(hers), r.randint(0, 2))
+        told = [his[k][0] for k in about] + [hers[k][0] for k in other]
+        r.shuffle(told)
+        turn = r.randrange(4)
+        if turn < 2:                            # two questions about the same talk
+            return [(told, his[k][1], his[k][2], [his[k][0]]) for k in about[:2]]
+        if turn == 2 and other:                 # the same of two people
+            k = other[0]
+            told = [*told, *([his[k][0]] if k not in about else [])]
+            return [(told, x[k][1], x[k][2], [x[k][0]]) for x in (his, hers)]
+        k = about[0]                            # it was said, or all else was
+        rest = [x for x in told if x is not his[k][0]]
+        return [(told, his[k][1], his[k][2], [his[k][0]]), (rest, his[k][1], a("?"), [])]
+
     def owned(self):
         """Whose thing is how: "the king's lamp"; what is so of all green lamps; and all that was said of one thing. Drawn only if asked for (``only``)"""
         s, q, a, r = self.s, self.q, self.a, self.r
@@ -497,9 +527,11 @@ class Worlds:
             return [(self.mixed([s("allare", x=like(c), j=i), s("hasa", A=A, x=like(w))]), q("ofisj", A=A, x=x, j=i), a("yes ofisj", A=A, x=x, j=i) if w is c else a("?")) for w in (c, e)]
         if turn == 6:
             return [([s("xis", x=x, j=c), s("xis", x=x, j=w)], q("whatabout", x=x), a("xisboth", x=x, i=c, j=w)) for w in (i, j)]
-        g, h = self.state(), self.state()       # both are so, and only one was asked about
+        g, h, l = self.state(), self.state(), self.state()          # both are so, and only one was asked about; or nobody said
         one, two = s("is", A=A, j=g), s("whois", j=g, k=h)
-        return [([one, two], q("is", A=A, j=w), a("yes is", A=A, j=w), [one] if w is g else [one, two]) for w in (g, h)]
+        ask = r.choice((g, h))
+        return [([one, two], q("is", A=A, j=ask), a("yes is", A=A, j=ask), [one] if ask is g else [one, two]), ([one_, two_], q("is", A=A, j=ask), a("?") if ask is h else a("yes is", A=A, j=g), [one_, two_] if ask is h else [one_])] if ask is h and (one_ := s("is", A=A, j=l)) and (two_ := two) else \
+            [([one, two], q("is", A=A, j=g), a("yes is", A=A, j=g), [one]), ([s("isnot", A=A, j=g), two], q("is", A=A, j=g), a("no isnot", A=A, j=g), None)]
 
     def mixed(self, xs):
         """Either may be told first; the same way in both of a pair."""
@@ -634,7 +666,7 @@ class Worlds:
         apart = [i for i, (x, y) in enumerate(zip(first, second)) if text_of(x) != text_of(y)] if len(first) == len(second) else []
         out = []
         for said, _asked, _reply, *these in two:
-            if these:
+            if these and these[0] is not None:
                 out.append([1 if any(x is y for y in these[0]) else -1 for x in said])
             else:
                 out.append([int(kind in self.TAKES_ALL or len(said) == 1 or apart == [i]) for i in range(len(said))])
