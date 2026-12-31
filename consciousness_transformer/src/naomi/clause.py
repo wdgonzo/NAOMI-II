@@ -73,11 +73,12 @@ def alike(a, b) -> torch.Tensor:
 
 
 class ClauseNet(nn.Module):
-    def __init__(self, dims: int, wide: int = 384, narrow: int = 32, places: int = 16, sources: int = 8, basic: int = 0, words: int = 0):
-        """``basic``: how many of the dimensions are those of forms and small words; ``words``: how many forms and small words there are"""
+    def __init__(self, dims: int, wide: int = 384, narrow: int = 32, places: int = 16, sources: int = 8, basic: int = 0, words: int = 0, chooses: bool = False):
+        """``chooses``: what it keeps in a place is one thing, as it was read, and never a blend of several. ``basic``: how many of the dimensions are those of forms and small words; ``words``: how many forms and small words there are"""
         super().__init__()
-        self.config = dict(dims=dims, wide=wide, narrow=narrow, places=places, sources=sources, basic=basic, words=words)
-        self.places, self.wide, self.basic = places, wide, basic
+        self.config = dict(dims=dims, wide=wide, narrow=narrow, places=places, sources=sources, basic=basic, words=words, chooses=chooses)
+        self.places, self.wide, self.basic, self.chooses = places, wide, basic, chooses
+        self.sure = 1.0 if chooses else 0.0                     # how often it has to choose while it practises; when it is asked, always or never
         self.seen = nn.ModuleList(nn.Linear(dims, narrow, bias=False) for _ in range(PARTS))        # what of a meaning matters to where things go
         self.source = nn.Embedding(sources, 32)
         S, R = SLOTS, places
@@ -131,6 +132,8 @@ class ClauseNet(nn.Module):
             judged = judged + much.sigmoid() * (new - judged)
             judged = judged if on is None else torch.where(on[:, None], judged, s.judged)
         how = self.keep(torch.cat([mind, x], 1)).view(len(x), self.places, PARTS, SLOTS + 2).softmax(-1)
+        if self.chooses and (not self.training or self.sure >= 1 or self.sure > 0 and float(torch.rand(())) < self.sure):
+            how = F.one_hot(how.argmax(-1), how.shape[-1]).to(how.dtype) + (how - how.detach())       # it goes on with the one; what it learns it learns by how likely each was
         new = torch.cat([clause, one[:, None]], 1)
         kept = how[..., :1] * s.kept + torch.einsum("brps,bspk->brpk", how[..., 1:], new)
         if on is not None:

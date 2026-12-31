@@ -78,11 +78,11 @@ def text_of(s: S, lang: str = "en") -> str:
                 return d["pronouns"][v.sex][how == "o"]
             return v.word if v.cat in d["pronouns"] else f"{d['spelling']['the']} {v.word}"
         if isinstance(v, N):
-            w = " ".join(x for x in (v.like, many(v.word, lang) if how == "s" else v.word) if x)
+            w = " ".join(x for x in (v.like, many(v.word, lang) if how in ("s", "S") else v.word) if x)
             if how in ("a", "A"):
                 a = d["spelling"]["a"][w[0] in d["spelling"]["an"]]
                 return f"{a.capitalize() if how == 'A' else a} {w}"
-            return w
+            return w[0].upper() + w[1:] if how == "S" else w
         return v
     t = re.sub(r"\{(\w)(?:\.(\w))?\}", put, s.frame)
     return re.sub(r"(^|[.!?] )(\w)", lambda m: m[1] + m[2].upper(), t)
@@ -477,6 +477,30 @@ class Worlds:
         all_ = [s("sells", p=p, x=x), s("thatwhy"), s(how, A=A, p=p), s("in", A=B, p=o)]
         return [(all_, q("whyin", A=c, p=g), a("wants", A=c, u=buy, x=x) if c is A else a("?"), all_[:3] if c is A else all_[3:]) for c, g in ((A, p), (B, o))]
 
+    def owned(self):
+        """Whose thing is how: "the king's lamp"; what is so of all green lamps; and all that was said of one thing. Drawn only if asked for (``only``)"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B = self.who(), self.who()
+        x = N(self.one([w for w in self.w["things"] + self.w["animals"] if w not in self.d["never_many"]]), "thing")
+        (c, e), (i, j) = (N(w, "adj") for w in r.sample(self.w["color"], 2)), self.opposite()
+        turn, like = r.randrange(9), (lambda w: N(x.word, "thing", w.word))
+        if turn == 0:
+            return [([s("hasa", A=A, x=like(w))], q("colorof", A=A, x=x), a("ofisj", A=A, x=x, j=w)) for w in (c, e)]
+        if turn == 1:
+            return [([s("hasa", A=A, x=like(w))], q("ofisj", A=A, x=x, j=c), a("yes ofisj" if w is c else "no ofisj", A=A, x=x, j=w)) for w in (c, e)]
+        if turn == 2:
+            one, two = s("ofisj", A=A, x=x, j=c), s("ofisj", A=B, x=x, j=e)
+            return [([one, two], q("colorof", A=who, x=x), a("ofisj", A=who, x=x, j=w), [which]) for who, w, which in ((A, c, one), (B, e, two))]
+        if turn == 3:
+            return [([s("ofisj", A=A, x=x, j=w)], q("ofisj", A=A, x=x, j=i), a("yes ofisj" if w is i else "no ofisj", A=A, x=x, j=w)) for w in (i, j)]
+        if turn < 6:                            # what holds of green ones holds of his, if that is green
+            return [(self.mixed([s("allare", x=like(c), j=i), s("hasa", A=A, x=like(w))]), q("ofisj", A=A, x=x, j=i), a("yes ofisj", A=A, x=x, j=i) if w is c else a("?")) for w in (c, e)]
+        if turn == 6:
+            return [([s("xis", x=x, j=c), s("xis", x=x, j=w)], q("whatabout", x=x), a("xisboth", x=x, i=c, j=w)) for w in (i, j)]
+        g, h = self.state(), self.state()       # both are so, and only one was asked about
+        one, two = s("is", A=A, j=g), s("whois", j=g, k=h)
+        return [([one, two], q("is", A=A, j=w), a("yes is", A=A, j=w), [one] if w is g else [one, two]) for w in (g, h)]
+
     def mixed(self, xs):
         """Either may be told first; the same way in both of a pair."""
         return xs[::-1] if self.chosen.setdefault("turned", self.r.random() < 0.4) else xs
@@ -602,7 +626,7 @@ class Worlds:
         raise RuntimeError("nothing changes")
 
     # ---- what it takes to know the reply
-    TAKES_ALL = "elsewhere", "pronouns", "time", "change", "two_facts", "nobody_said", "talk", "reasons"      # in these kinds all that is told bears on what is asked
+    TAKES_ALL = "elsewhere", "pronouns", "time", "change", "two_facts", "nobody_said", "talk", "reasons", "owned"      # in these kinds all that is told bears on what is asked
 
     def needs(self, two, kind) -> list:
         """The words of a reply do not tell what it rests on: "he is not lonely" is said of a driver because no driver is, and that he is one is in the other sentence. Here it is known. Where the two of a pair differ in one sentence alone, it is that one"""

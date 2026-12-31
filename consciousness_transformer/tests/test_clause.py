@@ -151,3 +151,19 @@ def test_a_net_that_orders_without_end_comes_to_one():
     torch.nn.init.constant_(n.there.bias, 50.0)
     s = n.start(torch.randn(2, SLOTS, PARTS, D))
     assert torch.isfinite(n.picked(n.say(s), s.tag)).all()
+
+
+def test_what_is_kept_by_choice_is_one_thing_as_it_was_read():
+    torch.manual_seed(0)
+    n = ClauseNet(D, wide=48, narrow=8, places=5, basic=6, words=7, chooses=True).eval()
+    torch.nn.init.normal_(n.keep.bias, std=3.0)
+    x = torch.randn(2, SLOTS, PARTS, D)
+    s = n.read(n.start(torch.randn(2, SLOTS, PARTS, D)), x, torch.zeros(2, dtype=torch.long))
+    every = torch.cat([torch.zeros(2, 1, PARTS, D), x, n.whole(x)[:, None]], 1)
+    for r in range(5):
+        for p in range(PARTS):
+            far = ((every[:, :, p] - s.kept[:, r, None, p]) ** 2).sum(-1)
+            assert (far.min(1).values < 1e-6).all()
+    n.train()
+    n.read(n.start(x), x, torch.zeros(2, dtype=torch.long)).kept.square().sum().backward()
+    assert n.keep.weight.grad.abs().sum() > 0           # and it can still be learned

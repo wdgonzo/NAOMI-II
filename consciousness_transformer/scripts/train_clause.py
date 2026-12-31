@@ -546,11 +546,11 @@ def grown(state: dict, old: dict, now: dict) -> dict:
     return out
 
 
-def begun(near, says, space, path="", wide=384, kinds=0):
+def begun(near, says, space, path="", wide=384, kinds=0, chooses=False):
     """A new net that knows where the forms, the small words, yes and no lie; or the one at ``path``, whatever it has not learned yet as new"""
     d = torch.load(path, map_location="cpu", weights_only=True) if path else {"config": {"dims": space.at.shape[1], "wide": wide}, "state": {}}
     words = torch.cat([near.forms, near.small]).float()
-    net = ClauseNet(**{**d["config"], "basic": space.basic, "words": len(words)})
+    net = ClauseNet(**{**d["config"], "basic": space.basic, "words": len(words), "chooses": chooses})
     if kinds:
         net.follow = Follow(space.at.shape[1], space.basic, kinds, net.wide)
         net.seek = Seek(net.wide, net.config["narrow"], net.places)
@@ -579,6 +579,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack"), ap.add_argument("--out", default="runs/clause"), ap.add_argument("--minutes", type=float, default=20), ap.add_argument("--updates", type=int, default=0), ap.add_argument("--few", type=int, default=0), ap.add_argument("--also", nargs="*", default=[], help="more packs of talks to practise on"), ap.add_argument("--examined", nargs="*", default=[], help="and packs whose exams count too"), ap.add_argument("--prepare", default="", help="only writes all of it, ready to train on, to FILE; that is a pack too"), ap.add_argument("--facts", default="", help="links to follow (scripts/build_facts.py); only with --prepare"), ap.add_argument("--begin", default="", help="a net to go on from")
     ap.add_argument("--wide", type=int, default=384), ap.add_argument("--batch", type=int, default=192), ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--turns", type=int, default=2, help="how many times it reads all")
+    ap.add_argument("--chooses", action="store_true", help="what it keeps is one thing and never a blend; it is asked of it more and more over the first third")
     ap.add_argument("--clutter", type=float, default=0.5, help="how many talks have sentences of other talks in them")
     ap.add_argument("--share", type=float, default=0.35, help="puzzles among the talks"), ap.add_argument("--more", type=float, default=0.0, help="how often a statement comes too that is not needed"), ap.add_argument("--blur", type=float, default=0.2, help="how far off its own first sentence may be when it says the second")
     ap.add_argument("--every", type=float, default=3), ap.add_argument("--exam", type=int, default=280), ap.add_argument("--patience", type=int, default=4), ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
@@ -608,7 +609,7 @@ def main():
             D.says = courses[0].c.space.near.big[says].float()
     talks_of = torch.tensor([float(len(T.order)) for T in courses[:-1]])
     near, big = courses[0].c.space.near, courses[0].c.space.near.big
-    net = begun(near, says, courses[0].c.space, a.begin, a.wide, know.kinds if know else 0).to(dev)
+    net = begun(near, says, courses[0].c.space, a.begin, a.wide, know.kinds if know else 0, a.chooses).to(dev)
     print(f"clause net: {sum(p.numel() for p in net.parameters())} weights; {[len(c.order) for c in courses]} talks and puzzles; ready after {time.time() - t0:.0f}s", flush=True)
     opt = torch.optim.AdamW(net.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.02)
     live = [p.detach() for p in net.parameters()]
@@ -628,6 +629,7 @@ def main():
         return out
     while done < 1:
         done = max((time.time() - t0) / 60 / a.minutes, n / a.updates if a.updates else 0)
+        net.sure = min(1.0, 3 * done)
         T = courses[-1] if float(torch.rand((), generator=chance)) < a.share else courses[int(torch.multinomial(talks_of, 1, generator=chance))]
         ids, mix, D = T.some(a.batch), torch.randperm(CODES, device=dev), T.train
         tag, way = tags(D, D.folded(2, ids, mix)[0][:, 0, :SLOTS], D.says), D.way[ids] if know and hasattr(D, "way") else None
