@@ -316,6 +316,8 @@ scoped yet.
 **Status: LIVE (`NaomiDecoder` + `NaomiOrderer`, `consciousness_transformer/src/naomi/decoder.py`, `src/naomi/orderer.py`).**
 Replaces the earlier `function_vocab` copy/memory-frame decoders with a deterministic USVS-aware word realizer (`en_lexicon.json.gz`, morphology & closed-class operator mapping without English word lists in code) paired with a learned syntax orderer (`runs/naomi_orderer/usvs3_best.pt`). Decodes both extracted subtrees and synthesized USVS node vectors (`roundtrip_tree_cosine` / `roundtrip_meaning = 0.6303` on 250 test rows; ~0.02 ROUGE-L realization gap vs raw extractive subtree `0.2618` vs `0.2837`).
 
+**2026-12-30: a chat from English to English** (`talk.sh` / `talk.bat`, `scripts/talk.py`) with the clause net: 41 of 70 new talks right word for word. `talk.bat` not yet run on Windows.
+
 **Historical record (`2026-10-16` hold & earlier archive):** The original `function_vocab` realizer memorized `2,047` content words (`train 0.79` vs `dev 0.16`); `dev/design/DECODER_MEMORY_DESIGN.md` remains archived/superseded on `archive/`.
 
 **Next.** Keep surface realization decoupled from reasoning; improve USVS tree realization fidelity as compositional thought-tree outputs (`THOUGHT_LOOP_DESIGN.md`) come online.

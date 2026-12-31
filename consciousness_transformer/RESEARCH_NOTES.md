@@ -6846,3 +6846,11 @@ The mend: it was barred from every word of the question, so in "Is an aunt a rel
 - *New wording:* another thing or a blend 23, what hangs 8, yes and no 5, small words 5 (alone to blame, of 109 wrong in 300).
 - *Family:* "James is the parent of Kate, the mother of Gloria is Kate": it says uncle, not grandfather. *Rules:* "children are always patient, Zoe is a ...".
 - The eyes are not joined: the needed statements are given.
+
+## 2026-12-30 - Speak: a chat that anyone can start (`talk.sh`, `talk.bat`)
+
+English in, English out, with the clause net of 12-30d, its crawl over the word facts, the reader and the decoder (`scripts/talk.py`). Tried from a clean copy with an environment of its own on Linux; `talk.bat` is written but **has not been run on Windows**.
+
+70 talks of the exam "new words", typed in as text: **41 right word for word** (before two mends of the decoding 40; the net alone, tree to tree, has .56 on one version). So reading and saying lose little here. The mends: "n't" for the small word NOT, so that the decoder says "do not know"; the plain present is given to a verb that has none, or it said "she live". No training, and nothing was looked at but these talks and a handful of typed ones.
+
+**Wrong, seen by hand:** "James is not patient. Is James patient?" -> "Yes, he is patient" (with "did not break" it is right); a parted "who is broken" gives nonsense; "above" comes out as "over"; "the" is sometimes left out before an adjective (the net's own). A question about what a word means fails after unrelated statements in the same talk: it has never practised with clutter, which is the next thing built.

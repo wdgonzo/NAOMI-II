@@ -4,46 +4,27 @@ NAOMI is a small system that holds short conversations. It answers from what it 
 
 ## Talk to it
 
-You need Python 3.10 or newer, about 2 GB of disk, and no graphics card.
+You need Python 3.10 or newer, about 1.5 GB of disk, no graphics card, and the word table `naomi_words.npz` in this folder (it is not in the repository: it holds share-alike sources).
 
 ```bash
 git clone --depth 1 -b Claude_Redemption https://github.com/wdgonzo/NAOMI-II.git
-cd NAOMI-II/consciousness_transformer
-python3 -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install torch --index-url https://download.pytorch.org/whl/cpu
-pip install -e .
-python -c "import nltk; [nltk.download(x) for x in ('wordnet', 'omw-1.4', 'omw-2.0')]"
-python scripts/chat.py
+cd NAOMI-II
+./talk.sh            # Windows: double-click talk.bat
 ```
 
-It takes some seconds to load. Then tell it things, one line at a time. **An empty line gives it the turn.** `new` starts another conversation, `bye` ends.
+The first start sets everything up in `.talk/` (some minutes). After that it loads in about half a minute.
 
 ```
-you    > Peter ate the cake.
-you    > Did Mary eat the cake?
-you    >
-NAOMI  > i do not know. you only said that peter ate the cake
+you    > Peter gave the lamp to Anna.
+you    > Who has the lamp?
+NAOMI  > Anna has the lamp.
 ```
 
-`python scripts/chat.py --why` also shows how many thoughts it took and which of your words the reply rests on.
+A line that ends in `?` gets a reply; any other line is only remembered. `/why` what it judged and which facts it went to, `/heard` how it understood the last line, `/tree` the reply before it became words, `/new` another conversation, `/bye`.
 
-**What to expect.** This is research, not a product. Short plain English sentences work best.
+**What to expect.** This is research, not a product. Short plain sentences work best. On 70 conversations with words it never practised, typed in as text, 41 replies were right word for word (2026-12-30). It does badly at: more than a few sentences at once (it has not practised with things that do not matter, so use `/new` before asking what a word means), "is not" followed by a yes-or-no question, names of more than one word, "why" and "how", and anything about the world beyond what words mean.
 
-Tried on 38 new examples on 2026-12-26, right in substance (the wording is often off):
-
-| Kind | Right | For instance |
-|---|---|---|
-| who has what | 5 of 6 | "Ben gave the key to Rita. Who has the key now?" -> rita has the key |
-| rules | 6 of 6 | "All pilots are tired. Ben is a pilot. Is Ben tired?" -> yes he is tired |
-| where | 5 of 6 | "Ben went to the school. Then he went to the park. Where is Ben?" -> he is in the park |
-| not known | 5 of 6 | "Sam has a dog. Does Sam have a cat?" -> i do not know. you only said that he has a dog |
-| kinds, of what was told | 4 of 6 | "Max sold a truck. Did Max sell a vehicle?" -> yes he sold a truck |
-| kinds, from what it has stored | 4 of 8 | "Is a rose a flower?" -> no a flower is a flower |
-
-It does badly so far at open questions ("Why is the sky blue?"), at long or unusual sentences, and when the subject changes within a conversation (type `new`).
-
-On a fixed test of 100 pairs of short conversations, where both of a pair have to be right, it gets 42 (2026-12-26).
+The older mind (`scripts/chat.py`, the thinker of 2026-12-26) still runs, and needs no word table.
 
 ## How it works
 
