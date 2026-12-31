@@ -61,6 +61,26 @@ def where(clauses, up, rel) -> dict:
     return {y: out[y] for y, _i in clauses if y in out}
 
 
+def heard(t, turn, up, rel, who, row, source, needed, meant, into, paths: dict, rows) -> tuple:
+    """What was said in the talk ``t`` (arrays, one entry for each node), cut into clauses: adds to ``rows`` [0], the question, and [1], all else. ``needed``: by nodes; ``meant``: by rows, whether there is a meaning at all; ``into``: see ``cut``.
+    -> ({somebody: the row where they were first spoken of}, [how many clauses the question has, and all else])"""
+    here, first, told = np.nonzero(turn >= 0)[0], {}, defaultdict(list)
+    for x in here:
+        if who[x] >= 0:
+            first.setdefault(int(who[x]), int(row[x]))
+        if source[x] != ASKED:
+            told[int(turn[x])].append(x)
+    size = (lambda x: who[x] < 0 and not meant[row[x]])
+    groups = [(0, cut([x for x in here if source[x] == ASKED], up, rel, size, into), 0, 0)] + [(1, cut(told[k], up, rel, size, into), k, 1 if needed[told[k][0]] else 2) for k in sorted(told)]
+    n = [0, 0, 0]
+    for part, cs, when, need in groups:                         # what is not needed is kept too: the eyes may bring it
+        for _head, items in cs:
+            for x, slot, path in items:
+                rows[part].append((t, n[part], slot, paths.setdefault(path, len(paths)), int(row[x]) if who[x] < 0 else first[int(who[x])], int(who[x]), when, need, int(source[x])))
+            n[part] += 1
+    return first, n
+
+
 class Clauses:
     """All talks of a course as clauses. ``lessons``: ``train_rethink.Lessons``"""
 
@@ -81,24 +101,7 @@ class Clauses:
         into = np.concatenate(into)
         for t in np.nonzero(self.fine)[0]:
             down = set(np.nonzero(into[t])[0].tolist())
-            here = np.nonzero((turn[t] >= 0))[0]
-            first = {}
-            for x in here:
-                if who[t, x] >= 0:
-                    first.setdefault(int(who[t, x]), int(row[t, x]))
-            asked = [x for x in here if source[t, x] == ASKED]
-            told = defaultdict(list)
-            for x in here:
-                if source[t, x] != ASKED:
-                    told[int(turn[t, x])].append(x)
-            size = (lambda x: who[t, x] < 0 and not meant[row[t, x]])
-            groups = [(0, cut(asked, up[t], rel[t], size, down), 0, 0)] + [(1, cut(told[k], up[t], rel[t], size, down), k, 1 if lit[t, told[k][0]] else 2) for k in sorted(told)]
-            n = [0, 0, 0]
-            for part, cs, when, needed in groups:                 # what is not needed is kept too: the eyes may bring it
-                for head, items in cs:
-                    for x, slot, path in items:
-                        rows[part].append((t, n[part], slot, self.paths.setdefault(path, len(self.paths)), int(row[t, x]) if who[t, x] < 0 else first[int(who[t, x])], int(who[t, x]), when, needed, int(source[t, x])))
-                    n[part] += 1
+            first, n = heard(t, turn[t], up[t], rel[t], who[t], row[t], source[t], lit[t], meant, down, self.paths, rows)
             g = goals["say"][t]
             mine = [y for y in range(len(g)) if g[y] >= 0]
             if any(g[y] == repair.HOLE for y in mine) or any(g[y] >= NOBODY and int(g[y] - NOBODY) not in first for y in mine):

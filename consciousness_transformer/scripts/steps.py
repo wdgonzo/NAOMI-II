@@ -353,12 +353,12 @@ def make(pairs: int, tests: int, seed: int = 0) -> Dict[str, list]:
     return out
 
 
-def told_plainly(num: Numbers, path: str) -> dict:
+def told_plainly(num: Numbers, path) -> dict:
     """Every point of the puzzles as the numbers of the readable space (scripts of USVS 5): the basic dimensions of the small words, then the qualities and broad kinds.
     -> {"dims": names, "place" [P, D], "near" [P, D], "within" [P, P]}"""
     from naomi.memory import usual
-    z = np.load(path)
-    basic, at, u = [i for i, a in enumerate(num.usvs.axes) if ":" not in a], {str(s): i for i, s in enumerate(z["meanings"])}, num.usvs
+    z = np.load(path) if isinstance(path, str) else path        # or the same, read already; ``at``: which row each meaning is
+    basic, at, u = [i for i, a in enumerate(num.usvs.axes) if ":" not in a], z["at"] if "at" in z else {str(s): i for i, s in enumerate(z["meanings"])}, num.usvs
     of, K, P = {a: n for n, a in enumerate(basic)}, len(basic), len(num.points)
     zp, zn, q = z["place"], z["near"], int(z["qualities"])
     D = K + zp.shape[1]
