@@ -6812,3 +6812,37 @@ The owner: build first, then train. Four things for one run, each with a score o
 Taken together a step keeps about 8 GB at 384 (measured at 64). A net that has learned nothing ordered clauses in clauses without end: 64 for a sentence is the most, which no right reply comes near.
 
 **Set before the run.** Marks as before (.70 / .55 / .90 / .80). Beside that, for each part: opposites that nobody said, finding the fact itself, **.50** (now 0); the right place found in **.80** of the questions that need a fact; the form alone to blame in under a third of what it was (36 of 420).
+
+## 2026-12-30 — Rethink until ready: the first mark is reached: talks with new words .81
+
+T4 (no L4), 75 minutes, 5,663 updates of 320, going on from the net with the tag; 2.4 units. The statements that a reply needs are still given to it. Both of a pair, all talks:
+
+| | before | now | mark |
+|---|---|---|---|
+| talks, new words | .559 | **.809** | .70: **reached** |
+| talks, new wording | .350 | **.543** | .55: just missed |
+| puzzles, 1 to 3 steps | .781 | .791 | .90 |
+| puzzles, 4 to 6 steps | .728 | .728 | .80 |
+| talks it practised | .564 | .801 | - |
+
+From the question alone 0. The new parts began from nothing: 0 after one minute, .47 after 8, .66 after 16, .75 after 48, .77 at the end (280 talks).
+By kind, new words: nobody said .09 -> .89, talk .40 -> .91, told .42 -> .89, meaning .48 -> .80, two facts .25 -> .57, time .46 -> .61; change .83 -> .70.
+**The form of the verb** alone to blame: 36 of 420 before, 1 of 300 now. **A clause inside the clause:** 26 of 420 before, none of 300 now.
+
+**It finds its facts itself** (nothing out of storage is given; it follows the links):
+
+| | as it was trained and examined | after a mend, the same net | set before |
+|---|---|---|---|
+| opposites that nobody said, both of a pair | .713 | .713 | .50: reached |
+| talks, new words, both | .756 | **.808** | - |
+| talks, new wording, both | .506 | .536 | - |
+| the right place found, new words / new wording | .669 / .674 | **1.0 / .978** | .80: reached after the mend |
+| stays where nothing is needed | .999 / 1.0 | .999 / 1.0 | - |
+
+The mend: it was barred from every word of the question, so in "Is an aunt a relative?" the last step was closed to it. Now only where it has stood is closed. That was seen by looking at its ways in this exam, and nothing was trained for it. (A first try opened too much: it went back to where it had set out from, and opposites fell to .07.) The links and the exam come from the same wordnet: this says nothing of knowledge at large.
+
+**What is left:**
+- *Puzzles are held down by two things that are not the net's learning.* "Who has it" is right in all that can be said (8 % have the reply "nobody knows" with a blank, which no reply can be). "Who is it" with more than one step (0 off for one step): the right reply has two things in one slot, one beside the other, and what stands beside cannot be ordered as a smaller clause yet; it has to be made in one piece.
+- *New wording:* another thing or a blend 23, what hangs 8, yes and no 5, small words 5 (alone to blame, of 109 wrong in 300).
+- *Family:* "James is the parent of Kate, the mother of Gloria is Kate": it says uncle, not grandfather. *Rules:* "children are always patient, Zoe is a ...".
+- The eyes are not joined: the needed statements are given.

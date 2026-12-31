@@ -78,7 +78,8 @@ class Follow(nn.Module):
         last = torch.where(j > 0, way[b, (j - 1).clamp(min=0), 2], -1)
         frm, kind, to, some = links.some(now, n)
         goal = way[b, j.clamp(max=J - 1)].clamp(min=0)
-        been = (to[..., None] == now[:, None]).any(-1)
+        left = torch.where(torch.arange(J, device=way.device)[None] < j[:, None], way[b, :, 0], -1)         # and where it set out from
+        been = (to[..., None] == torch.cat([got, left], 1)[:, None]).any(-1)       # what is asked about is no such place in itself: to get there is often the point
         some = some & ~been & ~((frm == goal[:, :1]) & (kind == goal[:, 1:2]) & (to == goal[:, 2:]) & ~ends[:, None])
         frm, to = torch.cat([goal[:, :1], frm], 1), torch.cat([goal[:, 2:], to], 1)
         kind, some = torch.cat([torch.where(ends[:, None], 0, way[b, j.clamp(max=J - 1), 1:2]), kind], 1), torch.cat([~ends[:, None], some], 1)
@@ -93,9 +94,10 @@ class Follow(nn.Module):
         """By itself -> [N, steps, 3] the links that it took, -1 after it stopped. ``most``: only so that it comes to an end"""
         N, out = len(mind), []
         last, going, now = torch.full((N,), -1, dtype=torch.long, device=mind.device), torch.ones(N, dtype=torch.bool, device=mind.device), stand
+        got = stand[:, :0]
         for _ in range(most):
             b, frm, kind, to = links.every(torch.where(going[:, None], now, -1))
-            k = ~(to[:, None] == now[b]).any(1)
+            k = ~(to[:, None] == got[b]).any(1)
             b, frm, kind, to = b[k], frm[k], kind[k], to[k]
             best, step = self.of_stop(mind, asked, stand, torch.arange(N, device=mind.device), last, points).float(), torch.full((N, 3), -1, dtype=torch.long, device=mind.device)
             for i in torch.arange(len(b), device=mind.device).split(at_once):
@@ -108,7 +110,7 @@ class Follow(nn.Module):
                 break
             step[~going] = -1
             out.append(step)
-            last, now = torch.where(going, step[:, 2], last), torch.cat([now, step[:, 2:]], 1)
+            last, now, got = torch.where(going, step[:, 2], last), torch.cat([now, step[:, 2:]], 1), torch.cat([got, step[:, :1], step[:, 2:]], 1)
         return torch.stack(out, 1) if out else torch.full((N, 0, 3), -1, dtype=torch.long, device=mind.device)
 
 

@@ -1,0 +1,3 @@
+## opposites nobody said finding itself {'right': 0.84, 'both': 0.713, 'fact found': 0.925, 'stays where nothing is needed': 0.0, 'tag': 0.983} None
+## new words finding itself {'right': 0.866, 'both': 0.808, 'fact found': 1.0, 'stays where nothing is needed': 0.999, 'tag': 0.968} 0.89
+## new wording finding itself {'right': 0.643, 'both': 0.536, 'fact found': 0.978, 'stays where nothing is needed': 1.0, 'tag': 0.899} 0.86

@@ -58,3 +58,20 @@ def test_what_it_took_is_a_statement_like_any_other():
     assert x.shape == (2, 2, SLOTS, PARTS, Q + K) and torch.equal(x[0, 0], x[0, 1]) and (x[1, 1] == 0).all()       # the way back says the same
     assert torch.equal(x[0, 0, S, 0, K:], points[1]) and torch.equal(x[0, 0, O, 0, K:], points[21])
     assert torch.equal(x[1, 0, S, 0, K:], points[39]) and torch.allclose((x[1, 0, S, 1] @ turn[P].T)[K:], points[2], atol=1e-5)
+
+
+def test_it_may_go_to_what_is_asked_about():
+    """"Is a hawk a bird?": both are in the question, and the way ends at one of them"""
+    f, points = Facts([(0, UP, 1)], V), world()[1]
+    net = Follow(Q + K, K, 2, wide=8)
+    torch.nn.init.constant_(net.stop[-1].bias, -99.0)
+    got = net.go(torch.zeros(1, 8), torch.zeros(1, SLOTS, Q), torch.tensor([[0, 1]]), Links(f, "cpu"), points, most=1)
+    assert got[0, 0].tolist() in ([0, UP, 1], [1, -UP, 0])
+
+
+def test_it_does_not_go_back_to_where_it_stood():
+    f, points = Facts([(0, OTHER, 1), (1, OTHER, 0)], V), world()[1]
+    net = Follow(Q + K, K, 2, wide=8)
+    torch.nn.init.constant_(net.stop[-1].bias, -99.0)
+    got = net.go(torch.zeros(1, 8), torch.zeros(1, SLOTS, Q), torch.tensor([[0]]), Links(f, "cpu"), points)
+    assert got[0].tolist() == [[0, OTHER, 1]]

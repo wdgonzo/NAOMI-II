@@ -334,3 +334,4 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 - `runs/clause_2026-12-30b/clause_best.pt`: the clause net with phrases read first (data cut by `clauses.cut` as of 56b43de).
 - `runs/facts/wordnet.npz`: 113,463 links between meanings (`naomi.facts.Facts(z["links"], len(z["senses"]))`), made by `scripts/build_facts.py`.
 - `runs/clause_2026-12-30c/clause_best.pt`: the clause net with the tag, after an hour more. The best so far.
+- `runs/clause_2026-12-30d/clause_best.pt`: the clause net that picks, orders smaller clauses and follows links. The best so far (talks .81 / .54). It needs a file made by `train_clause.py --prepare --facts`.
