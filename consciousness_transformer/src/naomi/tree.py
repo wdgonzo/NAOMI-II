@@ -241,3 +241,26 @@ def attach_graph(tokens: Sequence[str], pos: Sequence[str], edges: Sequence[Tupl
     for n, _d, _p in walk(root):
         n.children.sort(key=lambda c: (c.token_index is None, c.token_index))
     return root, diags
+
+
+def names_joined(root, known=()):
+    """A name that hangs on a name is part of it: "Marie Curie" is one somebody, whose name has two words. ``known``: the names spoken of so far; one that is a part of just one of these ("Curie") is that somebody"""
+    from .types import KIND_NAME
+    known = [k.split() for k in known]
+
+    def go(n):
+        for c in list(n.children):
+            go(c)
+        if n.kind != KIND_NAME:
+            return
+        parts = [c for c in n.children if c.kind == KIND_NAME and c.rel == "DESCRIPTION" and not c.children]
+        if parts:
+            whole = sorted([n, *parts], key=lambda x: (x.token_index is None, x.token_index or 0))
+            n.token, n.lemma = (" ".join(getattr(x, k) for x in whole) for k in ("token", "lemma"))
+            n.children = [c for c in n.children if not any(c is p for p in parts)]
+        mine = n.lemma.split()
+        longer = {" ".join(k) for k in known if len(k) > len(mine) and set(mine) <= set(k)}
+        if len(longer) == 1:
+            n.token = n.lemma = longer.pop()
+    go(root)
+    return root

@@ -107,6 +107,7 @@ null
 "repaired"
 ]
 ],
+"never_many": ["antenna", "bacon", "banana", "bellows", "binoculars", "bison", "borrito", "burrito", "bread", "broccoli", "buffalo", "butter", "caramel", "celery", "cheetah", "custard", "deer", "elk", "garlic", "goose", "hyena", "iguana", "honey", "ironing", "jellyfish", "mascara", "moose", "ox", "pajamas", "pliers", "pony", "reindeer", "salmon", "scarf", "scissors", "sheep", "shampoo", "soap", "spaghetti", "spinach", "starfish", "thermos", "thread", "toothpaste", "tweezers", "vise", "yarn", "yogurt", "zucchini"],
 "where": [
 "in",
 "on",
@@ -1848,6 +1849,14 @@ null
 ]
 },
 "said": {
+"likes": ["{A} likes {x.s}.", "{A} loves {x.s}.", "{A} really likes {x.s}.", "{A} is fond of {x.s}.", "{A} likes {x.s} a lot.", "{A} has always liked {x.s}.", "I know that {A} likes {x.s}."],
+"notlikes": ["{A} does not like {x.s}.", "{A} doesn't like {x.s}.", "{A} does not like {x.s} at all.", "{A} hates {x.s}.", "{A} never liked {x.s}."],
+"liveson": ["{A} lives {r} a {p}.", "{A} is living {r} a {p}.", "{A} has always lived {r} a {p}.", "{A} lives {r} a {p} now."],
+"nothave": ["{A} does not have {x.a}.", "{A} doesn't have {x.a}.", "{A} has not got {x.a}.", "{A} does not own {x.a}.", "It is not true that {A} has {x.a}.", "{A} never had {x.a}.", "I know that {A} does not have {x.a}.", "{A} does not have {x.a} at all."],
+"notin": ["{A} is not in the {p}.", "{A} isn't in the {p}.", "{A} is not at the {p}.", "You will not find {A} in the {p}.", "It is not true that {A} is in the {p}.", "{A} is not inside the {p}.", "I know that {A} is not in the {p}.", "{A} is not in the {p} now."],
+"hastwo": ["{A} has {x.a} and {y.a}.", "{A} owns {x.a} and {y.a}.", "{A} is holding {x.a} and {y.a}.", "{A} is carrying {x.a} and {y.a}.", "{A} has both {x.a} and {y.a}.", "I know that {A} has {x.a} and {y.a}.", "Yes, {A} has {x.a} and {y.a}."],
+"twoin": ["{A} and {B} are in the {p}.", "{A} and {B} are at the {p}.", "{A} and {B} went to the {p}.", "Both {A} and {B} are in the {p}.", "{A} and {B} are sitting in the {p}.", "I saw that {A} and {B} are in the {p}.", "{A} and {B} are inside the {p}."],
+"acttwo": ["{A} {v} the {x} and the {y}.", "{A} {v} the {x} and the {y} yesterday.", "Last night {A} {v} the {x} and the {y}.", "{A} {v} both the {x} and the {y}.", "I saw that {A} {v} the {x} and the {y}.", "This morning {A} {v} the {x} and the {y}."],
 "has": [
 "{A} has the {x}.",
 "{A} is holding the {x}.",
@@ -2615,6 +2624,12 @@ null
 ]
 },
 "asked": {
+"likes": ["Does {A} like {x.s}?", "Is it true that {A} likes {x.s}?", "Do you know if {A} likes {x.s}?", "Is {A} fond of {x.s}?", "{A} likes {x.s}, right?", "Can you tell me if {A} likes {x.s}?"],
+"whatlikes": ["What does {A} like?", "Do you know what {A} likes?", "What is it that {A} likes?", "Tell me what {A} likes.", "Can you tell me what {A} likes?"],
+"wholikes": ["Who likes {x.s}?", "Do you know who likes {x.s}?", "Who is fond of {x.s}?", "Tell me who likes {x.s}.", "Can you tell me who likes {x.s}?"],
+"wherelive": ["Where does {A} live?", "Do you know where {A} lives?", "Tell me where {A} lives.", "Where is the home of {A}?", "Can you tell me where {A} lives?", "In what place does {A} live?"],
+"whoin": ["Who is in the {p}?", "Who is at the {p}?", "Do you know who is in the {p}?", "Can you tell me who is in the {p}?", "Who went to the {p}?", "Tell me who is in the {p}.", "Who can be found in the {p}?", "Who is inside the {p}?"],
+"whatishe": ["What is {A}?", "Who is {A}?", "Do you know what {A} is?", "Can you tell me what {A} is?", "Tell me who {A} is.", "Do you remember who {A} is?"],
 "whohas": [
 "Who has the {x}?",
 "Who is holding the {x}?",
@@ -3151,6 +3166,20 @@ null
 ]
 },
 "reply": {
+"likes": ["{A.s} likes {x.s}."],
+"nlikes": ["{A} likes {x.s}."],
+"yes likes": ["Yes, {A.s} likes {x.s}."],
+"no notlikes": ["No, {A.s} does not like {x.s}."],
+"? likes": ["I don't know. You only said that {A.s} likes {x.s}."],
+"lives": ["{A.s} lives in the {p}."],
+"liveson": ["{A.s} lives {r} a {p}."],
+"no hasnot": ["No, {A.s} does not have {x.a}."],
+"no innot": ["No, {A.s} is not in the {p}."],
+"hastwo": ["{A.s} has {x.a} and {y.a}."],
+"twoin": ["{A} and {B} are in the {p}."],
+"nin": ["{A} is in the {p}."],
+"sdidtwo": ["{A.s} {v} the {x} and the {y}."],
+"isa": ["{A.s} is {k.a}."],
 "has": [
 "{A} has the {x}."
 ],

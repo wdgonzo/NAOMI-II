@@ -24,24 +24,31 @@ def cut(nodes, up, rel, small, into=()) -> list:
     kids, tells, tops = defaultdict(list), defaultdict(list), []
     for x in nodes:
         (tops if up[x] < 0 else tells[up[x]] if x in into else kids[up[x]]).append(x)
+    how = {x: int(rel[x]) for x in nodes}
+    for x in list(kids):                                        # of several in the same relation the next hangs beside the one before
+        by = defaultdict(list)
+        for k in kids[x]:
+            by[how[k]].append(k)
+        kids[x] = []
+        for ks in by.values():
+            ks.sort(key=lambda k: (small(k), k))
+            kids[x].append(ks[0])
+            for a, b in zip(ks, ks[1:]):
+                how[b] = BESIDE
+                kids[a] = [*kids.get(a, []), b]
     out = []
 
     def under(x, path):
-        """what hangs below x, by paths; of several in the same relation the next hangs beside the one before"""
-        by = defaultdict(list)
-        for k in kids[x]:
-            by[int(rel[k])].append(k)
-        for r, ks in by.items():
-            p = path + (r,)
-            for k in sorted(ks, key=lambda k: (small(k), k)):
-                yield k, p
-                yield from ((j, p) for j in tells[k])
-                yield from under(k, p)
-                p = p + (BESIDE,)
+        """what hangs below x, by paths"""
+        for k in kids.get(x, ()):
+            p = path + (how[k],)
+            yield k, p
+            yield from ((j, p) for j in tells[k])
+            yield from under(k, p)
 
     def go(x):
         inside = [go(k) for k in kids[x]]                       # each of them, whatever comes of the others
-        if up[x] < 0 or any(inside) or any(rel[k] in CORE or not small(k) for k in kids[x]):
+        if up[x] < 0 or any(inside) or any(how[k] in CORE or not small(k) for k in kids[x]):
             out.append((x, [(j, 0, ()) for j in [x] + tells[x]] + [(k, p[0], p[1:]) for k, p in under(x, ())]))
             return True
         return False
@@ -50,13 +57,12 @@ def cut(nodes, up, rel, small, into=()) -> list:
     return out
 
 
-def where(clauses, up, rel) -> dict:
-    """head of a clause -> (head of the clause that it stands in, the slot), for each that is all there is in its slot. What stands beside another in a slot is not in it"""
+def where(clauses) -> dict:
+    """head of a clause -> (head of the clause that it stands in, the slot), for each that stands in one"""
     out = {}
     for x, items in clauses:
-        beside = {slot for _y, slot, path in items if path[:1] == (BESIDE,)}
         for y, slot, path in items:
-            if slot and path == () and slot not in beside and up[y] == x:
+            if slot and path == ():
                 out[y] = x, slot
     return {y: out[y] for y, _i in clauses if y in out}
 
@@ -110,7 +116,7 @@ class Clauses:
             every = cut(mine, goals["up"][t], goals["rel"][t], lambda y: no_small(g[y]))
             cs = sorted(c for c in every if goals["up"][t][c[0]] < 0)            # each sentence whole: a clause inside it is in its slot
             every = cs + [c for c in every if goals["up"][t][c[0]] >= 0]         # and all of them, those inside after the sentences
-            number, stands = {c[0]: k for k, c in enumerate(every)}, where(every, goals["up"][t], goals["rel"][t])
+            number, stands = {c[0]: k for k, c in enumerate(every)}, where(every)
             rows[4] += [(t, number[y], number[x], slot) for y, (x, slot) in stands.items()]
             for k, (head, items) in enumerate(every):
                 for y, slot, path in items:
@@ -136,18 +142,19 @@ class Clauses:
         self.once()
 
     KEPT = "rows", "at", "start", "fine", "inner"
+    MORE = "stand", "way", "asks", "among", "far", "safe"       # where links lead (ways.py), and what sentences share (shared.py)
 
     def small(self) -> dict:
         """All that cannot be worked out in a moment, as arrays"""
         n = (lambda x: [n(y) for y in x] if isinstance(x, list) else x.cpu().numpy().astype(np.int32) if x.dtype == torch.long else x.cpu().numpy())
-        return {"paths": list(self.paths), **{k: n(getattr(self, k)) for k in (*self.KEPT, "stand", "way") if hasattr(self, k)}}
+        return {"paths": list(self.paths), **{k: n(getattr(self, k)) for k in (*self.KEPT, *self.MORE) if hasattr(self, k)}}
 
     @classmethod
     def of(cls, d: dict, c, dev) -> "Clauses":
         self = cls.__new__(cls)
         t = (lambda x: [t(y) for y in x] if isinstance(x, list) else torch.from_numpy(x).to(dev, torch.long if x.dtype == np.int32 else None))
         self.c, self.paths = c, {p: i for i, p in enumerate(d["paths"])}
-        for k in (*self.KEPT, "stand", "way"):
+        for k in (*self.KEPT, *self.MORE):
             if k in d:
                 setattr(self, k, t(d[k]))
         self.ready(dev)

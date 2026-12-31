@@ -28,7 +28,9 @@ def test_the_innermost_clause_comes_first_and_is_in_its_slot_too():
 
 def test_the_second_in_a_slot_stands_beside_the_first():
     up, rel = np.array([-1, 0, 0, 0]), np.array([0, O, O, O])
-    items = cut(range(4), up, rel, lambda x: x == 1)[0][1]          # 1 is a small word: it comes last
+    first, items = cut(range(4), up, rel, lambda x: x == 1)          # 1 is a small word: it comes last
+    assert first == (2, [(2, 0, ()), (3, BESIDE, ()), (1, BESIDE, (BESIDE,))])     # what has one beside it is a phrase too, so that it can be said
+    items = items[1]
     assert sorted(items) == [(0, 0, ()), (1, O, (BESIDE, BESIDE)), (2, O, ()), (3, O, (BESIDE,))]
 
 

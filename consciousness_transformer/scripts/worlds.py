@@ -139,8 +139,10 @@ class Read:
 class Worlds:
     """``part``: "train", or "new" for the quarter of the words that training never shows."""
 
-    def __init__(self, part: str = "train", lang: str = "en", phrasing: str = "train", wide: bool = False):
-        """``wide``: with the words of data/talks/wide_<lang>.json and the ways of saying things of ways_<lang>.json as well, which are for practice alone.
+    def __init__(self, part: str = "train", lang: str = "en", phrasing: str = "train", wide: bool = False, only: tuple = ()):
+        """``only``: these kinds of talks and no others.
+
+        ``wide``: with the words of data/talks/wide_<lang>.json and the ways of saying things of ways_<lang>.json as well, which are for practice alone.
 
         ``phrasing``: "new" for the ways of saying things that training never shows, wherever there is one."""
         d = data(lang)
@@ -161,6 +163,7 @@ class Worlds:
             more = json.loads((ROOT / "data" / "talks" / f"wide_{lang}.json").read_text(encoding="utf-8"))
             self.w.update({k: self.w[k] + v for k, v in more.items() if k in self.w})
         self.groups = [getattr(self, g) for g in ("told", "elsewhere", "pronouns", "time", "change", "two_facts", "nobody_said", "meaning", "known", "talk", "story")]
+        self.groups = [getattr(self, g) for g in only] or self.groups
 
     # ---- drawing: nothing twice in one pair
     def start(self, rng):
@@ -407,6 +410,47 @@ class Worlds:
         C = self.who("", 0)
         return [(self.mixed([s(how, A=A, B=B), s("mother", B=B, C=C)]), q("kin", A=A, C=C), a(b, A=A, C=C)) for how, b in (("father", "grandfather"), ("brother", "uncle"))]
 
+    def plainly(self):
+        """What was asked is what was told that it is not; and two things or two people in one place. Not among the kinds that are drawn from unless it is asked for (``only``): the exams stay what they were"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B, C, x, y, z, p, o = self.who(), self.who(), self.who(), self.thing(), self.thing(), self.thing(), self.place(0.2), self.place(0.2)
+        turn = r.randrange(16)
+        if turn < 2:
+            j = self.state()
+            return [([s("isnot", A=A, j=j)], q("is", A=A, j=j), a("no isnot", A=A, j=j)), ([s("is", A=A, j=j)], q("is", A=A, j=j), a("yes is", A=A, j=j))]
+        if turn == 2:
+            return [([s("nothave", A=A, x=x)], q("hasa", A=A, x=x), a("no hasnot", A=A, x=x)), ([s("hasa", A=A, x=x)], q("hasa", A=A, x=x), a("yes hasa", A=A, x=x))]
+        if turn == 3:
+            return [([s("notin", A=A, p=p)], q("in", A=A, p=p), a("no innot", A=A, p=p)), ([s("in", A=A, p=p)], q("in", A=A, p=p), a("yes in", A=A, p=p))]
+        if turn == 4:
+            return [([s("hastwo", A=A, x=x, y=c)], q("whathas", A=A), a("hastwo", A=A, x=x, y=c)) for c in (y, z)]
+        if turn == 5:
+            return [([s("hastwo", A=A, x=x, y=y)], q("hasa", A=A, x=y), a("yes hasa", A=A, x=y)), ([s("hasa", A=A, x=x)], q("hasa", A=A, x=y), a("? hasa", A=A, y=x))]
+        if turn == 6:
+            return [([s("twoin", A=A, B=B, p=p)], q("whoin", p=p), a("twoin", A=A, B=B, p=p)), ([s("in", A=A, p=p), s("in", A=B, p=o)], q("whoin", p=p), a("nin", A=A, p=p))]
+        if turn == 7:
+            return [([s("twoin", A=A, B=B, p=p), s("in", A=C, p=o)], q("in", A=B, p=p), a("yes in", A=B, p=p)), ([s("twoin", A=A, B=C, p=p), s("in", A=B, p=o)], q("in", A=B, p=p), a("no in", A=B, p=o))]
+        if turn == 8:
+            v, u, w = self.one(self.w["verb"], lambda t: t[0])
+            return [([s("acttwo", A=A, x=x, y=c, v=v)], q("whatdid", A=A, v=v, u=u, w=w), a("sdidtwo", A=A, x=x, y=c, v=v)) for c in (y, z)]
+        if turn > 10:
+            x, y = (N(self.one([w for w in self.w["things"] + self.w["animals"] if w not in self.d["never_many"]]), "thing") for _ in range(2))
+        if turn == 11:                          # that he likes dogs says nothing of cats
+            return [([s("likes", A=A, x=c)], q("likes", A=A, x=x), a("yes likes", A=A, x=x) if c is x else a("? likes", A=A, x=y)) for c in (x, y)]
+        if turn == 12:
+            return [([s("likes", A=A, x=c)], q("whatlikes", A=A), a("likes", A=A, x=c)) for c in (x, y)] if r.random() < 0.5 else [([s("likes", A=c, x=x), s("likes", A=d, x=y)], q("wholikes", x=x), a("nlikes", A=c, x=x)) for c, d in ((A, B), (B, A))]
+        if turn == 13:
+            return [([s("notlikes", A=A, x=x)], q("likes", A=A, x=x), a("no notlikes", A=A, x=x)), ([s("likes", A=A, x=x)], q("likes", A=A, x=x), a("yes likes", A=A, x=x))]
+        if turn == 14:
+            return [([s("live", A=A, p=c)], q("wherelive", A=A), a("lives", A=A, p=c)) for c in (p, o)]
+        if turn == 15:
+            on = r.choice([w for w in self.d["where"] if " " not in w])
+            return [([s("liveson", A=A, p=c, r=on)], q("wherelive", A=A), a("liveson", A=A, p=c, r=on)) for c in (p, o)]
+        k, m = (N(self.one(self.w["people"]), "people") for _ in range(2))
+        if turn == 9:
+            return [([s("isa", A=A, k=c)], q("whatishe", A=A), a("isa", A=A, k=c)) for c in (k, m)]
+        return [([s("isa", A=A, k=c)], q("isa", A=A, k=k), a("yes isa" if c is k else "no isa", A=A, k=c)) for c in (k, m)]
+
     def mixed(self, xs):
         """Either may be told first; the same way in both of a pair."""
         return xs[::-1] if self.chosen.setdefault("turned", self.r.random() < 0.4) else xs
@@ -552,9 +596,9 @@ class Worlds:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--show", type=int, default=0), ap.add_argument("--count", type=int, default=0), ap.add_argument("--part", default="train"), ap.add_argument("--phrasing", default="train")
+    ap.add_argument("--show", type=int, default=0), ap.add_argument("--count", type=int, default=0), ap.add_argument("--part", default="train"), ap.add_argument("--phrasing", default="train"), ap.add_argument("--only", nargs="*", default=[])
     a = ap.parse_args()
-    w, rng = Worlds(a.part, phrasing=a.phrasing), random.Random(1)
+    w, rng = Worlds(a.part, phrasing=a.phrasing, only=tuple(a.only)), random.Random(1)
     for g in w.groups if a.show else ():
         print("##", g.__name__)
         for _ in range(a.show):

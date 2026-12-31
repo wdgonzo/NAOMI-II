@@ -51,6 +51,7 @@ class Talk:
         import train_clause as C
         from naomi.decoder import Decoder
         from naomi.words_near import EVEN, Near
+        from shared import Kinds
         from train_thinker import Numbers
         w, z = np.load(Path(net) / "words.npz"), np.load(path or places())
         place, names = z["place"], z["meanings"]
@@ -64,6 +65,7 @@ class Talk:
         self.axes = [a for a in self.num.usvs.axes if ":" not in a]
         links = np.load(ROOT / "runs" / "facts" / "wordnet.npz")["links"]
         self.know = C.Known({"links": links, "senses": self.senses, "is": w["is_"]}, self.near, self.basic, "cpu")
+        self.kinds = Kinds(links)
         self.answers = [int(i) for i in w["says"][:2]]
         self.small = self.words_of(w)
         self.new()
@@ -92,9 +94,13 @@ class Talk:
         self.trees, self.last = [], None
 
     def hear(self, text: str) -> list:
+        from naomi.tree import names_joined, walk
+        from naomi.types import KIND_NAME
         from replies import read
         got = read(text)
-        self.trees += got
+        for t in got:
+            t.root = names_joined(t.root, {n.lemma for x in self.trees for n, _d, _p in walk(x.root) if n.kind == KIND_NAME})
+            self.trees.append(t)
         return got
 
     @torch.no_grad()
@@ -109,6 +115,7 @@ class Talk:
         from naomi.types import KIND_NAME
         from naomi.words import is_open
         from naomi.words_near import points
+        from shared import shares
         from steps import told_plainly
         from ways import word_of
         nodes = [n for t in self.trees for n, _d, _p in walk(t.root)]
@@ -130,7 +137,10 @@ class Talk:
         asked = list(dict.fromkeys(int(word[r[4]]) for r in rows[0] if r[5] < 0 and word[r[4]] >= 0)) or [-1]
         D.stand = torch.tensor([asked])
         note, ids, mix = [], torch.zeros(1, dtype=torch.long), torch.arange(self.C.CODES)
-        said = self.C.said(self.net, D, ids, mix, note=note, know=self.know)
+        find = hasattr(self.net, "seek")                        # does it know which of what it was told to go to?
+        if find:
+            shares(D, word, self.kinds)
+        said = self.C.said(self.net, D, ids, mix, note=note, know=self.know, find=find)
         s = self.C.sayable(D, 0, mix, (self.near.big, self.near.forms, self.near.small))
         whose = sorted({r[5] for p in rows for r in p if r[5] >= 0})
         lemmas = {}
@@ -140,7 +150,7 @@ class Talk:
                 if word[row] >= 0:
                     lemmas[int(word[row])] = x
         self.last = {"tag": TAGS[int(note[0][0])], "facts": [(self.senses[a], k, self.senses[b]) for a, k, b in note[1][0].tolist() if a >= 0], "heard": n[1]}
-        out, called = [], {x.token for x in nodes if x.pos == "PROPN"}
+        out, called = [], {w for x in nodes if x.pos == "PROPN" for w in x.token.split()}
         for y, going in said:
             if going[0]:
                 tree = self.tree_of(y[0, :SLOTS], s, [names[w] for w in whose], lemmas)
@@ -259,15 +269,19 @@ def main():
         elif line == "/why":
             if t.last:
                 print(f"         it judged: {t.last['tag']}\n         facts it went to: {' > '.join([t.last['facts'][0][0]] + [x[2] for x in t.last['facts']]) if t.last['facts'] else 'none'}")
-        elif line:
+        for line in line.split(" / ") if line and not line.startswith("/") else ():             # several lines at once
             before = len(t.trees)
             try:
                 last = t.hear(line)
                 if not last:
                     print("NAOMI  > (I could not read that)")
                 elif line.endswith("?"):
-                    print("NAOMI  >", t.reply())
-                    del t.trees[before:]                        # a question is not something it was told
+                    try:
+                        print("NAOMI  >", t.reply())
+                    finally:
+                        t.trees.pop()                           # the question is not something it was told; what was said before it on the same line is
+                    if len(last) > 1:
+                        lines.append(line)
                 else:
                     lines.append(line)
                     print("         (heard)")

@@ -368,15 +368,16 @@ def of_opposites(pairs: int, tests: int, seed: int = 9) -> tuple:
     return [two(train) for _ in range(pairs)], [two(test) for _ in range(tests)] if len(test) > 1 else [], (train, test)
 
 
-def drawn_from(pairs: int, tests: int, seed: int = 1, wide: bool = False) -> dict:
+def drawn_from(pairs: int, tests: int, seed: int = 1, wide: bool = False, only: tuple = ()) -> dict:
     from worlds import Worlds, text_of
     full = (lambda t: " ".join(map(text_of, (*t.said, t.asked))))
     sets = {}
     for name, part, said, n, k in (("train", "train", "train", pairs, seed), ("new words", "new", "train", tests, seed + 1), ("new wording", "new", "new", tests, seed + 2)):
-        w, rng = Worlds(part, phrasing=said, wide=wide and name == "train"), random.Random(k)
+        w, rng = Worlds(part, phrasing=said, wide=wide and name == "train", only=only), random.Random(k)
         sets[name] = [w.pair(rng) for _ in range(n)]
-    more, sets["opposites nobody said"], _w = of_opposites(pairs // 25, min(tests, 150))
-    sets["train"] = sets["train"] + more
+    if not only:
+        more, sets["opposites nobody said"], _w = of_opposites(pairs // 25, min(tests, 150))
+        sets["train"] = sets["train"] + more
     random.Random(seed).shuffle(sets["train"])
     known = {full(t) for p in sets["train"] for t in p}
     return {k: v if k == "train" else [p for p in v if not any(full(t) in known for t in p)] for k, v in sets.items()}
@@ -424,10 +425,10 @@ def numbered(sets, trees, keep: bool = False) -> tuple:
     return make, out, left
 
 
-def pack(path: str, pairs: int, tests: int, kept: str, plain: str, helpers: int, beside: str = "", wide: bool = False) -> None:
+def pack(path: str, pairs: int, tests: int, kept: str, plain: str, helpers: int, beside: str = "", wide: bool = False, only: tuple = ()) -> None:
     from worlds import text_of
     t0 = time.time()
-    sets = drawn_from(pairs, tests, wide=wide)
+    sets = drawn_from(pairs, tests, wide=wide, only=only)
     make, out, left = numbered(sets, trees_of(sets, kept, helpers))
     num = make.num
     print(f"{ {k: len(v) for k, v in out.items()} } pairs; pairs left out, and talks about somebody nobody spoke of: {left}; {time.time() - t0:.0f}s", flush=True)
@@ -553,10 +554,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--show", type=int, default=0), ap.add_argument("--aloud", action="store_true", help="and what the decoder says for the right draft"), ap.add_argument("--pack", default=""), ap.add_argument("--pairs", type=int, default=30000), ap.add_argument("--tests", type=int, default=700)
     ap.add_argument("--read", default="", help="FILE that keeps the trees of sentences once read"), ap.add_argument("--plain", default="", help="the readable space: every meaning number by number as well"), ap.add_argument("--helpers", type=int, default=2)
-    ap.add_argument("--beside", default="", help="a pack of puzzles (scripts/steps.py) to go with it"), ap.add_argument("--wide", action="store_true", help="practise with more words (data/talks/wide_en.json)")
+    ap.add_argument("--beside", default="", help="a pack of puzzles (scripts/steps.py) to go with it"), ap.add_argument("--only", nargs="*", default=[], help="these kinds of talks and no others (scripts/worlds.py)"), ap.add_argument("--wide", action="store_true", help="practise with more words (data/talks/wide_en.json)")
     a = ap.parse_args()
     if a.pack:
-        return pack(a.pack, a.pairs, a.tests, a.read, a.plain, a.helpers, beside=a.beside, wide=a.wide)
+        return pack(a.pack, a.pairs, a.tests, a.read, a.plain, a.helpers, beside=a.beside, wide=a.wide, only=tuple(a.only))
     from worlds import text_of
     sets = {"train": drawn_from(a.show, 1)["train"]}
     make, out, left = numbered(sets, trees_of(sets, a.read, a.helpers), keep=a.aloud)

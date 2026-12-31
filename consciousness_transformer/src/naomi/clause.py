@@ -19,9 +19,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .folding import BESIDE, turns
+from .folding import ROLES, turns
 
-SLOTS = BESIDE                  # what the clause says, and the relations. What stands beside a thing is in what hangs on that thing
+SLOTS = ROLES                   # what the clause says, the relations, and what stands beside it: "bread, milk and cheese" is "bread" with a smaller clause beside it
 PARTS = 2                       # the thing itself, and what hangs there
 MOST = 64                       # clauses in one sentence: only so that a net that has learned nothing yet comes to an end
 TAGS = SO, NOT_SO, UNKNOWN, OTHER = range(4)            # nothing has been read that settles it: UNKNOWN
@@ -90,7 +90,7 @@ class ClauseNet(nn.Module):
         self.there, self.more = nn.Linear(wide, S), nn.Linear(wide, 1)
         self.own = nn.Linear(wide, S * PARTS * 64)
         self.point = nn.Linear(64, dims)
-        self.link = nn.Linear(wide, S * (R + S + SLOTS + 1))    # its own thing may bear another: which, and how that hangs there
+        self.link = nn.Linear(wide, S * (R + 2 * S))    # its own thing may bear another: which, and how that hangs there
         self.judge = nn.Sequential(nn.Linear(2 * PARTS * (S * S + S * R) + 2 * wide + len(TAGS), 256), nn.GELU(), nn.LayerNorm(256), nn.Linear(256, 2 * len(TAGS)))
         self.told = nn.Embedding(len(TAGS), wide)               # what a tag does to what is said
         self.form, self.answers, self.smaller = nn.Linear(64, words + 1), nn.Linear(wide, S), nn.Linear(wide, S)
@@ -150,10 +150,10 @@ class ClauseNet(nn.Module):
     def parts(self, h, of, sources) -> Reply:
         N, R = len(h), self.places
         code = self.own(h).view(N, SLOTS, PARTS, 64)
-        own, link = self.point(code), self.link(h).view(N, SLOTS, R + 2 * SLOTS + 1)
+        own, link = self.point(code), self.link(h).view(N, SLOTS, R + 2 * SLOTS)
         which, how, any_ = link[..., :R + SLOTS].softmax(-1), link[..., R + SLOTS:-1].softmax(-1), link[..., -1:].sigmoid()
         bears = torch.einsum("nst,ntk->nsk", which, sources[:, :, :R + SLOTS].sum(1)[of])
-        hung = sum(how[..., k, None] * (bears @ self.turn[k + 1]) for k in range(SLOTS))
+        hung = sum(how[..., k, None] * (bears @ self.turn[k + 1]) for k in range(SLOTS - 1))
         own = torch.stack([own[:, :, 0], own[:, :, 1] + any_ * hung], 2)
         return Reply(of, h, self.there(h), self.more(h)[:, 0], self.choose(h).view(N, SLOTS, PARTS, R + SLOTS + 3).log_softmax(-1), sources, own, self.form(code[:, :, 0]), self.answers(h), self.smaller(h))
 
