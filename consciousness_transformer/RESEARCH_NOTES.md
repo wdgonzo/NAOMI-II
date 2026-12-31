@@ -6945,3 +6945,24 @@ Both of a pair right, nothing given:
 **What failed.** *Thoughts:* .117 single, no pair. "I think that the key is in the bag" is three clauses deep, and in there it makes words up. A thought should be a plain sentence with a light mark ("So the key is in the bag"). *Why* and the *village* lost: more kinds share the same time, and full names were never practised (`library`, ready for the next run). "Whether" still slips in ("Yes, Tom is whether taller than Kate"), "the sky is whether big" too: swapping words did not cure it.
 The chat uses 31c. `--net runs/clause_2026-12-31b` for the other.
 **The next run is ready but for its thoughts:** `library` packs are read; `chains` has to be drawn again with the light mark.
+
+## 2026-12-31 - The plainest way of asking was hardly ever practised; marks for run `clause_2026-12-31d`
+
+**"Whether", explained.** "The kettle is fast. Is the kettle fast?" gave "Yes, the kettle is whether fast", and "The kettle looks fast. Is the kettle fast?" was right. Of 80,000 talks drawn for practice **2** had the plain statement with the plain question: with 9 to 35 ways of telling and 9 to 20 of asking, any one pair of them is rare, and the pair that people use most is as rare as any. Now the first way, which is the plainest, is taken in about a third of the draws, in all packs with wide words. (Not in the exams.)
+
+**Thoughts** are plain sentences with a light mark, "Well, the key is in the bag.": the mark stands where "yes" and "no" stand. "I think that ..." lay three clauses deep. "So" and "therefore" are hung on the wrong word by the reader.
+
+**The packs stood still for lack of memory:** every helper that reads sentences took 6 GB of those already read along with it. They are put away while it reads.
+
+**Marks, set before the run** (both of a pair right, nothing given; from 31c):
+
+| | 31c | mark |
+|---|---|---|
+| new words / new wording | .843 / .599 | .86 / .62 |
+| `crowded`, new words / new wording | .870 / .535 | .88 / .60 |
+| why, new words | .725 | .82 |
+| `plainly`, new wording | .335 | .50 |
+| `chains`, new words | 0 | .50 |
+| `library`, new words / new wording | - | .70 / .40 |
+| typed talks, of 50 | 39 | 43 |
+| the village in storage, of 20 | 2 | 8 |

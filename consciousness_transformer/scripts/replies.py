@@ -9,6 +9,7 @@ opposites: "What is the opposite of hot?", where nothing in view says "cold", wi
 from __future__ import annotations
 
 import argparse
+import gc
 import gzip
 import heapq
 import pickle
@@ -386,15 +387,20 @@ def drawn_from(pairs: int, tests: int, seed: int = 1, wide: bool = False, only: 
 def trees_of(sets, kept: str = "", helpers: int = 2) -> dict:
     from worlds import Read, text_of
     todo = sorted({text_of(Read.shape(s)[0]) for ps in sets.values() for p in ps for t in p for s in (*t.said, t.asked, t.reply)})
-    trees = pickle.load(gzip.open(kept, "rb")) if kept and Path(kept).exists() else {}
+    there = (lambda: pickle.load(gzip.open(kept, "rb")) if kept and Path(kept).exists() else {})
+    trees = there()
     more = [s for s in todo if s not in trees]
     print(f"{len(todo)} sentences, {len(more)} of them to read", flush=True)
     if more:
+        trees = None                                            # gigabytes, and every helper would get them too: one that is killed for lack of memory is waited for forever
+        gc.collect()
         with Pool(helpers) as pool:
-            trees.update(zip(more, pool.imap(read, more, chunksize=20)))
+            new = dict(zip(more, pool.imap(read, more, chunksize=20)))
+        trees = {**there(), **new}
         if kept:
-            with gzip.open(kept, "wb", compresslevel=1) as f:
+            with gzip.open(kept + ".new", "wb", compresslevel=1) as f:
                 pickle.dump(trees, f, protocol=5)
+            Path(kept + ".new").replace(kept)
     return {s: trees[s] for s in todo}
 
 

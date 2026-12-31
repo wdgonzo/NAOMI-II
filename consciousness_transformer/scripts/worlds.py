@@ -203,7 +203,8 @@ class Worlds:
         frames = self.d[where][key]
         kept = frames[3::4]
         frames = kept if kept and self.phrasing == "new" else [x for i, x in enumerate(frames) if i % 4 != 3] + self.ways.get(where, {}).get(key, [])
-        k = self.chosen.setdefault((where, key), self.r.randrange(len(frames)))         # said the same way in both of a pair
+        plain = bool(self.ways) and self.r.random() < 0.35      # among so many ways the plainest, which comes first and is how people talk, was hardly ever met
+        k = self.chosen.setdefault((where, key), 0 if plain else self.r.randrange(len(frames)))         # said the same way in both of a pair
         frame, openers = frames[k], self.d["openers"].get(where)
         if openers and key not in self.d["openers"]["not"]:         # "By the way, ...": changes nothing
             openers = openers[3::4] if self.phrasing == "new" else [x for i, x in enumerate(openers) if i % 4 != 3]
@@ -480,7 +481,7 @@ class Worlds:
         return [(all_, q("whyin", A=c, p=g), a("wants", A=c, u=buy, x=x) if c is A else a("?"), all_[:3] if c is A else all_[3:]) for c, g in ((A, p), (B, o))]
 
     def chains(self):
-        """What takes several steps, each written down: a thought is a sentence of its own, "I think that ...", said before the reply and read like any other. Drawn only if asked for (``only``)"""
+        """What takes several steps, each written down: a thought is a sentence of its own, "Well, ...", said before the reply and read like any other. Drawn only if asked for (``only``)"""
         s, q, a, r = self.s, self.q, self.a, self.r
 
         def after(thoughts, last):
@@ -489,7 +490,7 @@ class Worlds:
             free = iter(sorted(set("abcdefghijklmnopqrstuvwxyzBCDEFGHJKLMNOPQRSTUVWXYZ") - set(fill)))
             for frame, what in thoughts:
                 to = {k: next(free) for k in what}
-                out.append("I think that " + re.sub(r"\{(\w)", lambda m: "{" + to[m[1]], frame))
+                out.append("Well, " + re.sub(r"\{(\w)", lambda m: "{" + to[m[1]], frame))
                 fill.update({to[k]: v for k, v in what.items()})
             return S(" ".join([*out, last.frame]), tuple(sorted(fill.items())), last.key)
         turn, A = r.randrange(7), self.who()

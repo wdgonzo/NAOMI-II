@@ -103,7 +103,7 @@ def ready(d, dev) -> list:
 
 
 SAYS = "yes.n.01", "no.a.01", "know.v.01"                      # meanings by which a right reply shows which tag was right
-THINKS = "think.v.01"                                           # and the one by which a sentence is a thought: read, and not spoken
+THINKS = "well.n.01"                                              # and the one by which a sentence is a thought: read, and not spoken
 
 
 def tags(D, aim, words):
@@ -414,7 +414,7 @@ def called(x, near, s, whose):
 
 def thought(net, y):
     """[B] whether the sentence ``y`` [B, SLOTS, 2, K] is a thought"""
-    return y[:, 0, 0, net.basic:].float() @ net.thinks > 0.8 * (net.thinks ** 2).sum().clamp(min=1e-3)
+    return (y[:, :, 0, net.basic:].float() @ net.thinks).amax(1) > 0.8 * (net.thinks ** 2).sum().clamp(min=1e-3)
 
 
 @torch.no_grad()
