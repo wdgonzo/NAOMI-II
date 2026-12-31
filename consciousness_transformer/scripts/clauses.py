@@ -135,6 +135,11 @@ class Clauses:
     def ready(self, dev):
         if hasattr(self, "free"):
             self.nouns = torch.nonzero(self.free)[:, 0]
+            met = torch.zeros_like(self.free)                   # only what is told or asked about can be another: "yes" is a noun as well, and stands in replies alone
+            for r in self.rows[:2]:
+                m = self.word[r[r[:, 5] < 0, 4]]
+                met[m[m >= 0]] = True
+            self.free = self.free & met
         s = self.c.space
         self.turn = turns(s.at.shape[1]).to(dev)
         gen = torch.Generator().manual_seed(7)

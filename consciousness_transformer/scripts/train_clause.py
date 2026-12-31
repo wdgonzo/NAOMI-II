@@ -661,6 +661,8 @@ def main():
     for T in courses:                                           # the meanings by which the right tag is read off a right reply
         for D in (T.train, *(D for D, _t in T.tests.values())):
             D.says = courses[0].c.space.near.big[says[:3]].float()
+            if hasattr(D, "free"):                              # "yes" and "no" are nouns too, and what is right hangs on nothing more than on them
+                D.free &= torch.cdist(courses[0].c.space.near.big[says].float(), courses[0].c.space.near.big.float()).amin(0) > 0.3
     talks_of = torch.tensor([float(len(T.order)) for T in courses[:-1]])
     near, big = courses[0].c.space.near, courses[0].c.space.near.big
     net = begun(near, says, courses[0].c.space, a.begin, a.wide, know.kinds if know else 0, a.chooses).to(dev)
