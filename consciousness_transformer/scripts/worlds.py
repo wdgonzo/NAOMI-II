@@ -97,12 +97,14 @@ class Read:
     @staticmethod
     def shape(s: S, lang: str = "en") -> Tuple[S, Dict[str, tuple]]:
         """(the sentence with stand-ins, {word that stands in: (the word itself, how it stands there)})"""
-        stand, met, fill, swap = data(lang)["stand"], Counter(), {}, {}
+        stand, met, fill, swap, same = data(lang)["stand"], Counter(), {}, {}, {}
         for slot, v in s.fill:
             used = re.findall(r"\{%s(?:\.(\w))?\}" % slot, s.frame)
             if not used:
                 continue
-            if isinstance(v, (P, N)):
+            if isinstance(v, (P, N)) and v in same and "s" not in used:       # the same thing twice has one that stands in for it
+                fill[slot] = same[v]
+            elif isinstance(v, (P, N)):
                 c = stand[v.cat][met[v.cat]]
                 met[v.cat] += 1
                 if isinstance(v, P):
@@ -116,7 +118,7 @@ class Read:
                     fill[slot] = N(c, v.cat, a)
                     if "s" in used:
                         swap[many(c, lang)] = many(v.word, lang)
-                swap[c.lower()] = v.word.lower()
+                swap[c.lower()], same[v] = v.word.lower(), fill[slot]
             else:
                 fill[slot] = v
         return S(s.frame, tuple(sorted(fill.items()))), swap
@@ -477,6 +479,40 @@ class Worlds:
         all_ = [s("sells", p=p, x=x), s("thatwhy"), s(how, A=A, p=p), s("in", A=B, p=o)]
         return [(all_, q("whyin", A=c, p=g), a("wants", A=c, u=buy, x=x) if c is A else a("?"), all_[:3] if c is A else all_[3:]) for c, g in ((A, p), (B, o))]
 
+    def chains(self):
+        """What takes several steps, each written down: a thought is a sentence of its own, "I think that ...", said before the reply and read like any other. Drawn only if asked for (``only``)"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+
+        def after(thoughts, last):
+            """[(frame, what goes in)], the reply -> one reply, each with letters of its own"""
+            fill, out = dict(last.fill), []
+            free = iter(sorted(set("abcdefghijklmnopqrstuvwxyzBCDEFGHJKLMNOPQRSTUVWXYZ") - set(fill)))
+            for frame, what in thoughts:
+                to = {k: next(free) for k in what}
+                out.append("I think that " + re.sub(r"\{(\w)", lambda m: "{" + to[m[1]], frame))
+                fill.update({to[k]: v for k, v in what.items()})
+            return S(" ".join([*out, last.frame]), tuple(sorted(fill.items())), last.key)
+        turn, A = r.randrange(7), self.who()
+        if turn < 3:                            # the key is in the box, the box in the bag, the bag in the garden
+            n, p, o = r.choice((3, 3, 4)), self.place(), self.place()
+            t = [N(self.thing(0).word, "thing") for _ in range(n)]
+            inside, order = [s("xin", x=x, y=y, A=A) for x, y in zip(t, t[1:])], r.sample(range(n), n) if r.random() < 0.5 else list(range(n))
+            ask, thoughts = r.random() < 0.5, [("the {x} is in the {y}.", dict(x=t[0], y=y)) for y in t[2:]]
+            return [([[*inside, s("yin", y=t[-1], p=c)][i] for i in order], q("wherex", x=t[0]) if ask else q("xin", x=t[0], p=p), after(thoughts, a("xinp", x=t[0], p=c) if ask else a("yes xinp" if c is p else "no xinp", x=t[0], p=c))) for c in (p, o)]
+        if turn < 5:                            # taller than one who is taller than one who is taller
+            n, c = r.choice((4, 4, 5)), r.choice(self.w["more"])
+            people = [A, *(self.who() for _ in range(n - 1))]
+            order = r.sample(range(n - 1), n - 1) if r.random() < 0.5 else list(range(n - 1))
+            out = []
+            for line in (people, people[::-1]):
+                told = [s("more", A=x, B=y, c=c) for x, y in zip(line, line[1:])]
+                out.append(([told[i] for i in order], q("more", A=people[0], B=people[-1], c=c), after([("{A} is {c} than {B}.", dict(A=line[0], B=y, c=c)) for y in line[2:-1]], a("yes more" if line is people else "no more", A=line[0], B=line[-1], c=c))))
+            return out
+        k, l = (N(self.one(self.w["people"]), "people") for _ in range(2))      # bakers are happy, whoever is happy is rich
+        j, g = self.state(), self.state()
+        order = r.sample(range(3), 3)
+        return [([[s("isa", A=A, k=c), s("every", k=k, j=j), s("whois", j=j, k=g)][i] for i in order], q("is", A=A, j=g), after([("{A.s} is {j}.", dict(A=A, j=j))], a("yes is", A=A, j=g)) if c is k else a("?")) for c in (k, l)]
+
     def crowded(self):
         """Many things about the same few people, and one of them is asked about. So that somebody is spoken of in a sentence does not say that it is the one. Drawn only if asked for (``only``)"""
         s, q, a, r = self.s, self.q, self.a, self.r
@@ -658,7 +694,7 @@ class Worlds:
         raise RuntimeError("nothing changes")
 
     # ---- what it takes to know the reply
-    TAKES_ALL = "elsewhere", "pronouns", "time", "change", "two_facts", "nobody_said", "talk", "reasons", "owned"      # in these kinds all that is told bears on what is asked
+    TAKES_ALL = "elsewhere", "pronouns", "time", "change", "two_facts", "nobody_said", "talk", "reasons", "owned", "chains"      # in these kinds all that is told bears on what is asked
 
     def needs(self, two, kind) -> list:
         """The words of a reply do not tell what it rests on: "he is not lonely" is said of a driver because no driver is, and that he is one is in the other sentence. Here it is known. Where the two of a pair differ in one sentence alone, it is that one"""

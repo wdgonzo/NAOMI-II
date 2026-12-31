@@ -133,6 +133,8 @@ class Clauses:
         self.ready(dev)
 
     def ready(self, dev):
+        if hasattr(self, "free"):
+            self.nouns = torch.nonzero(self.free)[:, 0]
         s = self.c.space
         self.turn = turns(s.at.shape[1]).to(dev)
         gen = torch.Generator().manual_seed(7)
@@ -142,7 +144,8 @@ class Clauses:
         self.once()
 
     KEPT = "rows", "at", "start", "fine", "inner"
-    MORE = "stand", "way", "asks", "among", "far", "safe"       # where links lead (ways.py), and what sentences share (shared.py)
+    MORE = "stand", "way", "asks", "among", "far", "safe", "word", "free", "plain"      # where links lead (ways.py), what sentences share and which words may be others (shared.py)
+    trade = None                                                # see ``others_for``
 
     def small(self) -> dict:
         """All that cannot be worked out in a moment, as arrays"""
@@ -205,6 +208,27 @@ class Clauses:
         out[0, b, x[:, 1]], out[1, b, x[:, 1]] = x[:, 2], x[:, 3]
         return out[0], out[1]
 
+    def others_for(self, n, much=0.5) -> None:
+        """From now on, until it is called with 0: in ``n`` talks at a time words are others, the same everywhere in a talk. What is right does not hang on them (``free``, ``plain``), and it is not to learn that it does"""
+        dev = self.code.device
+        self.trade = (torch.randint(1, 10 ** 6, (n, 4), device=dev), int(much * 1009)) if n and hasattr(self, "free") else None
+
+    def other(self, b, t, m):
+        """[k] which meaning stands for the meaning ``m`` [k] in the ``b``-th of the talks, which is ``t``; the same one if none does"""
+        (r, much), nouns = self.trade, self.nouns
+        r = r[b]
+        swaps = self.plain[t] & (m >= 0) & self.free[m.clamp(min=0)] & ((m * r[:, 0] + r[:, 1]) % 1009 < much)
+        return torch.where(swaps, nouns[(m * r[:, 2] + r[:, 3]) % 1000003 % len(nouns)], m)
+
+    def difference(self, part, x, b, t):
+        """What is to be added to the rows ``x`` where a word is another -> (which rows, [k, K] from the meaning that was there to the other)"""
+        F, V = len(self.c.space.near.forms), len(self.c.space.near.big)
+        m = torch.where(x[:, 5] >= 0, -1, self.word[x[:, 4]] if part < 2 else torch.where((x[:, 8] >= 0) & (x[:, 8] < V * F), x[:, 8] // F, -1))
+        new = self.other(b, t, m)
+        k = torch.nonzero(new != m)[:, 0]
+        big = self.c.space.near.big
+        return k, torch.nn.functional.pad(big[new[k]].float() - big[m[k]].float(), (self.c.space.basic, 0))
+
     def folded(self, part, ids, mix, whole=False):
         """The clauses of ``ids`` [B] -> ([B, C, ROLES, 2, K] every slot: the thing itself, and what hangs there; [B, C, 3] when it was said, whether it is needed (1; 2 if not, 0 where there is no clause) and where it comes from); ``whole``: and [B, C, 2, K] each clause as one thing"""
         r, P = self.rows[part], len(self.paths)
@@ -215,6 +239,9 @@ class Clauses:
         x = r[k]
         place, some, whose = self.place[part][k], (x[:, 5] >= 0)[:, None], mix[x[:, 5].clamp(min=0) % CODES]
         v = self.bound[place[:, 0]].float() + self.codes[self.code_at[x[:, 3]], whose] * some
+        if self.trade is not None and len(x):
+            changed, by = self.difference(part, x, b, ids[b])
+            v = v.index_add(0, changed, bind(by, self.turn, self.ways[x[changed, 3]]))
         C, K = max(1, int(x[:, 1].max()) + 1) if len(x) else 1, v.shape[1]
         below = x[:, 3] > 0
         out = torch.zeros(len(ids) * C * ROLES * 2, K, device=v.device).index_add_(0, ((b * C + x[:, 1]) * ROLES + x[:, 2]) * 2 + below.long(), v)
@@ -224,5 +251,7 @@ class Clauses:
         if not whole:
             return out, note
         v = self.bound[place[:, 1]].float() + self.codes[self.code_at[self.in_whole[x[:, 2] * P + x[:, 3]]], whose] * some
+        if self.trade is not None and len(x):
+            v = v.index_add(0, changed, bind(by, self.turn, self.ways[self.in_whole[x[changed, 2] * P + x[changed, 3]]]))
         one = torch.zeros(len(ids) * C * 2, K, device=v.device).index_add_(0, (b * C + x[:, 1]) * 2 + (x[:, 2] > 0).long(), v)
         return out, note, one.view(len(ids), C, 2, K)

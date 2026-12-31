@@ -240,7 +240,7 @@ class Lexicon:
         ours = [s for s in n.senses if s.startswith(FN_PREFIX)]
         if of == self.lang and n.lemma and n.implied is None:
             met = self.p.base.get((tag, n.token), ()) if ours else [(n.lemma, 1)]
-            bases = {lemma: k / sum(m for _l, m in met) for lemma, k in met}
+            bases = {lemma: k / sum(m for _l, m in met) for lemma, k in sorted(met, key=lambda x: -x[1])}
         elif ours:
             f = self.by_point(_sense_space().sense_signature(ours[0]), tag)
             if len(f.words):
@@ -478,10 +478,10 @@ class Decoder:
                 if d in FORM_DIMS:
                     said[FORM_DIMS.index(d)] = v
             extra = empty = None
-            if TAGS[tag] in VERBAL and n.form and not ours:
+            if TAGS[tag] in VERBAL and n.form and (not ours or n.pos == VERBAL[0]):               # "have" is a small word, but where it is what is done it is said like any other: "does not have"
                 got = said_by(f.says, tag)
                 best = got[int(((got - said[:len(FORM_DIMS)]) ** 2).sum(1).argmin())]
-                left = {d: v for d, v in n.form.items() if d not in FORM_DIMS or abs(best[FORM_DIMS.index(d)] - v) > SHORT}
+                left = {} if ours else {d: v for d, v in n.form.items() if d not in FORM_DIMS or abs(best[FORM_DIMS.index(d)] - v) > SHORT}
                 extra = _helper(lang, n.form) if left else None
                 kind = next((forces[tuple(c.senses)] for c in silent if tuple(c.senses) in forces), force)
                 beside = [f"({FORCES[kind]})"] + [c.token for c in n.children if c.implied is None and c.kind != KIND_NAME]

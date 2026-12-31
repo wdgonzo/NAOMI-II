@@ -246,3 +246,34 @@ def test_with_every_pick_right_the_right_reply_comes_out(made):
     assert len(out) and torch.allclose(out, every[of, k][p["n"], p["slot"]], atol=0.15)
     s = C.all_loss(net, D, ids, mix, s, tag, 0.2, near.big[:8].float())
     assert all(torch.isfinite(v) for v in s.values()) and {"form", "whence", "own", "smaller", "answers", "there"} <= set(s)
+
+
+def test_a_word_that_is_another_is_the_same_other_all_through_a_talk(made):
+    import train_clause as C
+    from clauses import CODES
+    from shared import words_free
+    from train_clause import word_of
+    a = C.Talks(made[0].pack, "cpu")
+    D, V = a.train, len(a.c.space.near.big)
+    word = word_of(D)
+    words_free(D, word, lambda m: (), ["person.n.01"] + ["x.n.01"] * (V - 1))
+    D.free[:] = True                                            # so few talks: all words are met too often
+    D.ready("cpu")
+    ids, mix = torch.nonzero(D.plain)[:, 0], torch.arange(CODES)
+    before = [D.folded(p, ids, mix, p < 2) for p in range(3)]
+    torch.manual_seed(0)
+    D.others_for(len(ids), 1.0)
+    after = [D.folded(p, ids, mix, p < 2) for p in range(3)]
+    D.others_for(0)
+    K, big, changed = a.c.space.basic, a.c.space.near.big.float(), 0
+    for t in range(len(ids)):
+        to = {}
+        for p in range(3):
+            x, y = before[p][0][t, :, :, 0, K:], after[p][0][t, :, :, 0, K:]
+            for c, r in torch.nonzero((x ** 2).sum(-1) > 0.1).tolist():
+                far, m = ((big - x[c, r]) ** 2).sum(1).min(0)
+                far2, n = ((big - y[c, r]) ** 2).sum(1).min(0)
+                if far < 1e-3:
+                    assert far2 < 1e-3 and to.setdefault(int(m), int(n)) == int(n)
+                    changed += int(m) != int(n)
+    assert changed > 0 and all(torch.equal(x[0], D.folded(p, ids, mix)[0]) for p, x in enumerate(before))

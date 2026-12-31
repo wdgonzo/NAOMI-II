@@ -99,6 +99,7 @@ class ClauseNet(nn.Module):
         self.order = nn.Sequential(nn.Linear(wide + 64, wide), nn.GELU(), nn.LayerNorm(wide), nn.Linear(wide, wide), nn.GELU())
         self.register_buffer("forms", torch.zeros(words, basic))                    # where the forms and small words lie: from the language's words, not learned
         self.register_buffer("tagged", torch.zeros(len(TAGS), dims - basic))        # and what is said for a tag; zeros where nothing is
+        self.register_buffer("thinks", torch.zeros(dims - basic))                   # what a sentence says that is only thought
         self.register_buffer("turn", turns(dims), persistent=False)
         with torch.no_grad():                                   # at first everything is kept as it is, and what is read goes nowhere
             self.keep.weight *= 0.1
@@ -127,10 +128,11 @@ class ClauseNet(nn.Module):
         same = torch.cat([alike(clause, s.asked), alike(clause, s.kept)], 1)
         x = self.take_in(torch.cat([self.view(clause), s.asks, self.view(s.kept), same, self.source(source)], 1))
         mind, judged = self.go_on(x, s.mind), s.judged
-        if judge:
+        if torch.is_tensor(judge) or judge:
             new, much = self.judge(torch.cat([same, x, mind, judged.softmax(-1)], 1)).chunk(2, 1)
             judged = judged + much.sigmoid() * (new - judged)
-            judged = judged if on is None else torch.where(on[:, None], judged, s.judged)
+            on_ = judge if torch.is_tensor(judge) else on       # of some it may bear on it, and of others not
+            judged = judged if on_ is None else torch.where(on_[:, None], judged, s.judged)
         how = self.keep(torch.cat([mind, x], 1)).view(len(x), self.places, PARTS, SLOTS + 2).softmax(-1)
         if self.chooses and (not self.training or self.sure >= 1 or self.sure > 0 and float(torch.rand(())) < self.sure):
             how = F.one_hot(how.argmax(-1), how.shape[-1]).to(how.dtype) + (how - how.detach())       # it goes on with the one; what it learns it learns by how likely each was

@@ -1,0 +1,29 @@
+request 44699483-fb19-464f-b522-d710ae1a78f6 for a L4
+no answer yet: ReadTimeout
+no machine
+[colab] Session 'naomi-clause' not found.
+request 3b8cc54a-c402-4fea-babc-2b778933e853 for a T4
+naomi-clause is gpu-t4-s-ft-usw4a0-3gaidjztyuegm
+RENTED T4
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part00' to '/content/part00'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part01' to '/content/part01'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part02' to '/content/part02'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part03' to '/content/part03'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part04' to '/content/part04'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part05' to '/content/part05'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part06' to '/content/part06'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part07' to '/content/part07'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part08' to '/content/part08'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part09' to '/content/part09'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part10' to '/content/part10'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part11' to '/content/part11'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part12' to '/content/part12'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part13' to '/content/part13'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part14' to '/content/part14'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part15' to '/content/part15'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part16' to '/content/part16'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part17' to '/content/part17'
+[colab] Uploaded '/tmp/tmp.oo0fDVvgCt/part18' to '/content/part18'
+[colab] Uploaded '/home/claude/naomi-ii/consciousness_transformer/colab/thinker_job.py' to '/content/job.py'
+[colab] Uploaded '/tmp/naomi-clause.json' to '/content/runs.json'
+<Popen: returncode: None args: 'nohup python3 -u /content/job.py > /content/...>

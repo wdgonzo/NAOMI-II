@@ -1,0 +1,51 @@
+right | Peter gave the lamp to Anna. | Who has the lamp? -> Anna has the lamp. 
+right | Bob lives on a hill. | Where does Bob live? -> He lives on a hill. 
+right | Bob likes dogs. | Does Bob like cats? -> I do not know. You only said that he likes dog. 
+right | Bob likes dogs. | Does Bob like dogs? -> Yes, he likes dogs. 
+right | Bob likes dogs. | What does Bob like? -> He likes dogs. 
+WRONG |  | Is blue a color? -> Yes, blue is yellow white.    (right: Yes, blue is a color.)
+WRONG |  | Is gold a metal? -> No, a gold is a wealth.    (right: Yes, gold is a metal.)
+right |  | Is a dog an animal? -> Yes, a dog is an animal. 
+right |  | Is a dog a plant? -> No, a dog is an animal. 
+WRONG |  | What is a hammer? -> A hammer is a mechanism.    (right: A hammer is a tool.)
+right | Bob ran down the road to the gas station. | Where is he? -> He is in the gas station. 
+right | Bob ran down the road to the gas station. The gas station sells chips. That is the only reason people go there. | Why is Bob at the gas station? -> He wants to buy chips. 
+right | Bob has green hair. Green hair is long. | Is Bob's hair long? -> Yes, bob's hair is long. 
+WRONG | Bob has green hair. | What color is Bob's hair? -> Bob's hair is pink black.    (right: Bob's hair is green.)
+right | Bob is fat. Fat is bad. | Is Bob fat? -> Yes, he is fat. 
+WRONG | The sky is pretty. The sky is big. | Is the sky big? -> Yes, the sky is whether big.    (right: Yes, the sky is big.)
+WRONG | The sky is blue. The sky is big. | What is the sky like? -> The sky is gray white and a big.    (right: The sky is blue and big.)
+right | James is not patient. | Is James patient? -> No, he is not patient. 
+right | Anna is in the kitchen. Anna has a book. Anna is tired. | What does Anna have? -> She has a book. 
+right | Anna is in the kitchen. Anna has a book. Anna is tired. | Where is Anna? -> She is in the kitchen. 
+right | Anna is in the kitchen. Anna has a book. Anna is tired. | Is Anna tired? -> Yes, she is tired. 
+right | Anna is in the kitchen. Anna has a book. | Is Anna tired? -> I do not know. You did not tell me. 
+WRONG | Sarah gave Tom a book. | Who has the book? -> Sarah has the book.    (right: Tom has the book.)
+right | Anna's car is red. | What color is Anna's car? -> Anna's car is red. 
+WRONG | Anna has a red car. Tom has a blue car. | What color is Tom's car? -> Tom's car is red.    (right: Tom's car is blue.)
+right | Anna has a lamp and a rope. | What does Anna have? -> She has a lamp and a rope. 
+right | Tom and Anna are in the garden. | Who is in the garden? -> Tom and Anna are in the garden. 
+right | Tom and Anna are in the garden. | Is Anna in the garden? -> Yes, she is in the garden. 
+WRONG | Marie Curie was a scientist. | Who was Marie Curie? -> She is.    (right: She was a scientist.)
+right | Marie Curie went to the school. | Where is Curie? -> She is in the school. 
+WRONG | All birds can fly. A robin is a bird. | Can a robin fly? -> Yes, a robin is a bird.    (right: Yes, a robin can fly.)
+right | Every farmer is happy. Tom is a farmer. | Is Tom happy? -> Yes, he is happy. 
+right | Every farmer is happy. Tom is a baker. | Is Tom happy? -> I do not know. You did not tell me. 
+right | Tom is the father of Anna. Anna is the mother of Kate. | Who is Tom to Kate? -> Tom is the grandfather of Kate. 
+right | The cup was full. Tom emptied the cup. | Is the cup full? -> No, the cup is empty. 
+right | Tom went to the shop. Then he went to the park. | Where is Tom? -> He is in the park. 
+right | Tom went to the shop. Anna went to the park. | Where is Tom? -> He is in the shop. 
+right | Tom went to the shop because he was hungry. | Why did Tom go to the shop? -> He was hungry. 
+right | Tom broke the window. | Did Anna break the window? -> I do not know. You only said that Tom broke the window. 
+right | Tom broke the window. | Who broke the window? -> Tom broke the window. 
+right | Tom ate an apple. | Did Tom eat a fruit? -> Yes, he ate an apple. 
+right | There are three cats in the house. | How many cats are there? -> There are three cats. 
+right | My name is William. | What is my name? -> Your name is William. 
+right | I like coffee. | What do I like? -> You like coffee. 
+WRONG | Tom is taller than Anna. Anna is taller than Kate. | Is Tom taller than Kate? -> Yes, Tom is whether taller than Kate.    (right: Yes, he is taller than Kate.)
+right | Anna put the key in the box. Tom took the box to the garden. | Where is the key? -> The key is in the garden. 
+right | The meeting is on Monday. | When is the meeting? -> The meeting is on Monday. 
+WRONG | Anna is sad. Tom is happy. | Who is sad? -> Is nice blind young.    (right: Anna is sad.)
+right | Anna does not have a dog. | Does Anna have a dog? -> No, she does not have a dog. 
+right | Tom sold the car to Anna. | Who has the car? -> Anna has the car. 
+38 of 50

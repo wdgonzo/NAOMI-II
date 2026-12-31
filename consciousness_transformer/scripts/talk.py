@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import io
+import json
 import sys
 import warnings
 from pathlib import Path
@@ -28,7 +29,7 @@ except ImportError:                                             # only the teach
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-NET, ENCODES, SAYS = ROOT / "runs" / "clause_2026-12-31", ROOT / "runs" / "trees_2026-12-25" / "best.pt", ROOT / "runs" / "decoder_2026-12-25" / "best.pt"
+NET, ENCODES, SAYS = ROOT / "runs" / "clause_2026-12-31b", ROOT / "runs" / "trees_2026-12-31" / "best.pt", ROOT / "runs" / "decoder_2026-12-25" / "best.pt"
 PLACES = "naomi_words.npz", "mind_space.npz"            # where the meanings lie: too big for GitHub, and not ours to publish. Either of them does
 TAGS = "it is so", "it is not so", "it cannot be known", "that was not a yes-or-no question"
 
@@ -66,8 +67,12 @@ class Talk:
         links = np.load(ROOT / "runs" / "facts" / "wordnet.npz")["links"]
         self.know = C.Known({"links": links, "senses": self.senses, "is": w["is_"]}, self.near, self.basic, "cpu")
         self.kinds = Kinds(links)
+        from naomi.reader import _sense_space
+        self.done = {sid for (lang, _x), rs in _sense_space()._fn_index.items() if lang == "en" for pos, sid in rs if {"AUX", "VERB"} <= set(pos)}       # small words that are helpers or verbs
         self.answers = [int(i) for i in w["says"][:2]]
         self.small = self.words_of(w)
+        said = Path(net) / "said.json"
+        self.said = json.loads(said.read_text(encoding="utf-8")) if said.exists() else {}
         self.new()
 
     def words_of(self, w) -> list:
@@ -76,7 +81,7 @@ class Talk:
         from naomi.decoder import _function_words
         from naomi.reader import _sense_space
         u, at, out = _sense_space(), {a: i for i, a in enumerate(self.axes)}, []
-        have = [(x, sorted(pos), sig) for x, pos, sig in _function_words("en") if not x.startswith("'")]
+        have = [(x, sorted(pos), sig) for x, pos, sig in _function_words("en") if not (x.startswith("'") and "AUX" in pos)]        # "'s" of "Anna's", and not that of "it's"
         often, beside = GIVEN.of("en").in_text(), {x for x, _pos, _sig in have if "'" in x}      # "n't": what the decoder knows to say a helper with ("do not know")
         points = np.zeros((len(have), len(self.axes)), np.float32)
         for i, (_x, _pos, sig) in enumerate(have):
@@ -149,10 +154,11 @@ class Talk:
                 row = self.num.point(x)
                 if word[row] >= 0:
                     lemmas[int(word[row])] = x
-        self.last = {"tag": TAGS[int(note[0][0])], "facts": [(self.senses[a], k, self.senses[b]) for a, k, b in note[1][0].tolist() if a >= 0], "heard": n[1]}
-        out, called = [], {w for x in nodes if x.pos == "PROPN" for w in x.token.split()}
+        self.last = {"tag": TAGS[int(note[0][0])], "facts": [(self.senses[a], k, self.senses[b]) for a, k, b in note[1][0].tolist() if a >= 0], "heard": n[1], "thoughts": []}
+        out, called = [], {w for x in nodes if x.kind == KIND_NAME and x.pos == "PROPN" for w in x.token.split()}
         for y, going in said:
             if going[0]:
+                thinks = bool(self.C.thought(self.net, y)[0])
                 tree = self.tree_of(y[0, :SLOTS], s, [names[w] for w in whose], lemmas)
                 if tree is not None:
                     text = self.decoder.say(tree, "en")[0].text
@@ -160,13 +166,15 @@ class Talk:
                     if len(words) > 1 and any(n.pos == "INTJ" for n in tree.root.children) and words[0] in ("yes", "no"):
                         words[0] += ","
                     text = " ".join(words)
-                    out.append(text[:1].upper() + text[1:] + ".")
+                    text = text[:1].upper() + text[1:] + "."
+                    self.last["thoughts"].append(text) if thinks else out.append(text)
         return " ".join(out) or "..."
 
     def tree_of(self, y, s, whose, lemmas):
         """One sentence, as the net put it together, as a tree of words"""
         from naomi.folding import BESIDE, unfold
         from naomi.tree import Tree
+        from words_said import key
         items = {}
         for r in range(len(y)):
             if float((y[r, 0] ** 2).sum()) < 1e-6:
@@ -191,8 +199,14 @@ class Talk:
             made[p] = n
             if p and up in made:
                 made[up].children.append(n)
+        for n in made.values():                                 # "tell" and "say" are one meaning: which it is, by what hangs on it, as in the replies that it practised
+            word = n.pos == "VERB" and n.senses and (self.said.get(n.senses[0] + "|" + key(n)) or self.said.get(n.senses[0]))
+            if word:
+                n.token = n.lemma = word
         for n in made.values():                                 # the plain present is no form of its own to the net: who does something does it now
-            if n.pos == "VERB" and not n.form and not n.senses[0].startswith("fn.") and any(c.rel == "SUBJECT" for c in n.children):
+            if n.pos == "AUX" and any(c.rel == "OBJECT" and c.pos == "NOUN" for c in n.children) and n.senses[0] in self.done:
+                n.pos = "VERB"                                  # "has" is what she does here, and no helper
+            if n.pos == "VERB" and not n.form and any(c.rel == "SUBJECT" for c in n.children):
                 n.form = {"NOW": 0.5}
         return Tree("", made[()]) if () in made else None
 
@@ -268,7 +282,7 @@ def main():
             print("\n".join(shown(x.root, 5) for x in last))
         elif line == "/why":
             if t.last:
-                print(f"         it judged: {t.last['tag']}\n         facts it went to: {' > '.join([t.last['facts'][0][0]] + [x[2] for x in t.last['facts']]) if t.last['facts'] else 'none'}")
+                print(f"         it judged: {t.last['tag']}\n         facts it went to: {' > '.join([t.last['facts'][0][0]] + [x[2] for x in t.last['facts']]) if t.last['facts'] else 'none'}", *(f"\n         it thought: {x}" for x in t.last["thoughts"]), sep="")
         for line in line.split(" / ") if line and not line.startswith("/") else ():             # several lines at once
             before = len(t.trees)
             try:

@@ -6,6 +6,7 @@ from collections import defaultdict
 import numpy as np
 import torch
 
+import repair
 from build_facts import KINDS
 from naomi.seek import KIND, SAME
 from naomi.thinker import STORED
@@ -26,6 +27,28 @@ class Kinds:
             self.known[m] = frozenset()                         # nothing is a kind of itself, whatever the links say
             self.known[m] = frozenset(x for b in self.up.get(m, ()) for x in (b, *self(b)))
         return self.known[m]
+
+
+def words_free(D, word, kinds, senses):
+    """Adds to ``D``: ``word`` [points] the meaning of each; ``free`` [meanings] things that nothing hangs on but that it is the same thing again: nouns, nobody ("he" is said of a nephew), and none that the way of asking has ("what color"); ``plain`` [talks] where neither what is stored nor a blend of two words plays a part"""
+    F, V = len(D.c.space.near.forms), len(D.c.space.near.big)
+    person = senses.index("person.n.01")
+    often = np.zeros(V)
+    rows, at, fine = [r.cpu().numpy() for r in D.rows], [a.cpu().numpy() for a in D.at], D.fine.cpu().numpy()
+    for p in (0, 1):
+        m = word[rows[p][:, 4]]
+        k = (m >= 0) & (rows[p][:, 5] < 0)
+        np.add.at(often, np.unique(np.stack([rows[p][k, 0], m[k]]), axis=1)[1], 1)
+    free = np.array([s.split(".")[-2:-1] == ["n"] for s in senses[:V]] + [False] * (V - len(senses[:V])))
+    free &= often < 0.015 * max(1, fine.sum()) if fine.sum() > 5000 else often < 0
+    free &= ~np.array([m == person or person in kinds(m) for m in range(V)])
+    needs = rows[1][(rows[1][:, 7] == 1) & (rows[1][:, 8] == STORED), 0]
+    blends = np.concatenate([rows[p][(rows[p][:, 5] < 0) & (rows[p][:, 8] >= repair.BLEND) & (rows[p][:, 8] < repair.HOLE), 0] for p in (2, 3)])
+    plain = fine.copy()
+    plain[needs], plain[blends] = False, False
+    if hasattr(D, "way"):
+        plain &= (D.way[:, 0, 0] == -1).cpu().numpy()
+    D.word, D.free, D.plain = torch.from_numpy(np.asarray(word, np.int64)), torch.from_numpy(free), torch.from_numpy(plain)
 
 
 def share(a, b) -> int:

@@ -4,22 +4,22 @@
 "she": [
 "Anna",
 "Maria",
-"Emma"
+"Emma", "Sarah", "Julia"
 ],
 "he": [
 "Peter",
 "David",
-"Karl"
+"Karl", "Paul", "Martin"
 ],
 "fem": [
 "queen",
 "witch",
-"nun"
+"nun", "duchess", "actress"
 ],
 "mal": [
 "king",
 "monk",
-"prince"
+"prince", "duke", "knight"
 ],
 "people": [
 "doctor",
@@ -29,7 +29,7 @@
 "thing": [
 "lamp",
 "ring",
-"box"
+"box", "chair", "clock"
 ],
 "place": [
 "garden",
