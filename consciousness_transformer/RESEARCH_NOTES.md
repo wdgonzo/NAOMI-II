@@ -7052,3 +7052,9 @@ The owner: what it takes in should become a web by itself; all facts of blue bra
 **A mistake in names found by it, and mended** (`tree.names_joined`): "Marcus Vale" was "Marcus Marcus Vale" the second time, and in a question "Vale", described by a "marcus", or two subjects beside each other. So he was three people. Now a name that is known and stands word for word in a sentence is that somebody, however it was hung. The net in the chat, unchanged, goes from 2 to 4 of 20 on the village and is at 40 of 54 typed talks as before; what it finds is now mostly right, and what it says of it is not yet.
 
 Open: two cars are one knot "car" and two trees; that they are two different cars is only to be told from what hangs on them. The mind still finds by its old way; to walk the web it has to learn it.
+
+## 2026-12-31 - Remember: who tells something is a person in the web; how beliefs will come about (owner)
+
+Settled, and **not to be built yet**: (1) what somebody tells who is trusted without question (the owner or a developer, marked as such) goes straight into the layer of firm beliefs; (2) all else is moved up or down by the loop that NAOMI runs by itself outside of a conversation; (3) for that the speaker is a person in the web, and what hangs on them helps to tell how far to trust them. Until then everything stays in its conversation.
+
+Built, as all of this needs it: whoever tells something is a knot and no longer a bare number (`Web.somebody`), and from them one comes to all that they told (`Web.from_`).

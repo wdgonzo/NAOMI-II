@@ -4,7 +4,7 @@ Every sentence, read or thought, is kept as its own tree of points of USVS. Wher
 
 All layers are in the one web, and a way may lead from one into another: what is spoken of now, each conversation there was, people and oneself, and what is firmly believed. A tree carries what there is to tell of how much to trust it and how near at hand it is: who told it, how often it was told, when it was last used. What to make of that, and which layer a thing belongs in, is for the mind to learn; nothing is decided here.
 
-A knot is a point and no word: two things are the same when they lie at the same place. Nobody's name is in here either, only the point by which somebody is told apart."""
+A knot is a point and no word: two things are the same when they lie at the same place. Whoever tells something is a knot like any other: what is known of them hangs there, and from there one comes to all that they told. Nobody's name is in here either, only the point by which somebody is told apart."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -26,7 +26,7 @@ class Kept:
     knots: list                         # [n] which knot it is, -1 for what has no meaning of its own
     layer: int
     talk: int                           # in which conversation
-    told: list = field(default_factory=list)        # (who told it, when), each time that it was told
+    told: list = field(default_factory=list)        # (who told it: the knot that is them, -1 if nobody knows; when), each time that it was told
     used: int = -1                      # when it was last gone to
 
 
@@ -49,6 +49,18 @@ class Web:
             return [-1] * len(x)
         far, k = (torch.cdist(x, self.points) ** 2).min(1)
         return torch.where(some & (far < SAME), k, -1).tolist()
+
+    def somebody(self, point) -> int:
+        """The knot that is whoever has this ``point`` [K], a new one if they were never met"""
+        k = self.knots_of(point[None])[0]
+        if k < 0:
+            k = len(self.places)
+            self.points, self.places = torch.cat([self.points, point[None, self.basic:].cpu().float()]), [*self.places, []]
+        return k
+
+    def from_(self, who: int, layers=None) -> list:
+        """The trees that the knot ``who`` told, the last first"""
+        return [t for _w, t in sorted(((max(w for k, w in o.told if k == who), t) for t, o in enumerate(self.trees) if any(k == who for k, _w in o.told) and (layers is None or o.layer in layers)), reverse=True)]
 
     def add(self, at, up, rel, layer: int = NOW, who: int = -1) -> int:
         """Keeps a tree (``Kept``). What is there already, thing for thing, is told once more and not kept twice -> which tree"""

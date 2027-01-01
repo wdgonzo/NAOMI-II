@@ -113,3 +113,15 @@ def test_somebody_who_is_named_again_is_the_same_somebody_however_the_name_was_h
     assert names(below) == names(taken_for_a_word) == names(side_by_side) == ["ada lune"]
     two = n("ROOT", "met", 1, KIND_WORD, "VERB", n("SUBJECT", "ada", 0, KIND_NAME, "PROPN"), n("OBJECT", "bo", 2, KIND_NAME, "PROPN"))
     assert sorted(names(two)) == ["ada lune", "bo"]
+
+
+def test_whoever_tells_something_is_somebody_in_the_web():
+    w = web()
+    tom = w.somebody(X[TOM])
+    assert tom == knot(w, TOM)                                  # he who is spoken of, and he who speaks
+    t = w.add(*tree((IS, -1, 0), (SKY, 0, 2), (COLOR, 0, 5)), who=tom)
+    w.add(*tree((IS, -1, 0), (SKY, 0, 2), (BLUE, 0, 5)), FACTS, who=tom)
+    assert w.from_(tom) == [2, t] and w.from_(tom, (FACTS,)) == [2]
+    assert [p[0] for p in w.meets(tom)] == [0]                  # what is said of him is another thing than what he says
+    new = w.somebody(things(1, seed=5)[0])
+    assert new == len(w.places) - 1 and w.meets(new) == [] and w.somebody(things(1, seed=5)[0]) == new
