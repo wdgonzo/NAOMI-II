@@ -7008,3 +7008,17 @@ One mark is met (crowded, new words), and 31c met that one too. 31c stays in the
 - "I love blue", "Tom emptied the cup": the right word is in its memory (.42 in two places) and its own gets .52. Practice at making every word made it trust its own more.
 
 **Tried and dropped, without training:** a made thing that lies between words settles on the nearest that is remembered, or hangs on that: 37 and 36 of 50 for 38. The nearest is not the right one; which one fits has to be learned.
+
+## 2026-12-31 - Answer from memory: where the words get lost (no training; the owner: it should build new things from its memory, and not guess)
+
+Traced on the exams, up to 60 talks of each, with both nets.
+
+1. **It finds what it needs.** It goes to all needed sentences in .94 to 1.0 of the talks for most kinds; lower are crowds, chains and library with new wording (.82 to .86) and puzzles of 4 to 6 steps (.63). What goes wrong elsewhere goes wrong after that.
+2. **31e speaks better than 31c once the right sentences and verdict are given**: of about 950 words that lay ready to be copied it copied 35 wrongly, 31c 169. That does not show in whole replies, because of 3 and 4.
+3. **The limit of 31e was a wall with no way back (my mistake).** A point past it was cut back in such a way that nothing told it that it was too big. Of the words that it practised making though it could have taken them, 69% sat there; of those that it had to make 39%; its "well" had size 1.71 for .99, and only .19 of what it had to make was exact. So practising every word could hardly teach. Mended, with a test that fails without it: what is set back learns as if it were not.
+4. **What it builds from memory is a blend.** A thing of its own may bear another that it remembers, in some relation. This was never picked: it was sure of which in only .47 (chains), and a guess was added on top. In the chains the first mistake was mostly this and not a word. Picking without having learned it changes nothing (chains .14, as before). **But all of it can be built exactly**: of 404 things that hang in right replies 354 can be copied whole and 50 are one or two remembered things or small words, attached. None needs a guess. That is the same as before for the rest of the net (nothing that is a choice is mixed), and was overlooked here.
+5. **While it speaks it cannot go back to what it read.** It has 16 places with whole things and one summary. Of the 97 words that 31e got wrong with everything given (without the opposites, whose links were not given here) about 40 lay ready and were copied wrongly, 36 were in a sentence or in the question and could not be reached, 21 were new.
+
+Said too early on the way and not so: that yes or no is added to "well" (3 of 52).
+
+**To do, before any run:** it picks what it attaches and to what, and is taught which (4); while it speaks it goes back into the trees of what it read and takes from there, or builds on that (5). A guess from the summary alone is only for what is nowhere.

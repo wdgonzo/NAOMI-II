@@ -165,7 +165,7 @@ class ClauseNet(nn.Module):
         which, how, any_ = link[..., :R + SLOTS].softmax(-1), link[..., R + SLOTS:-1].softmax(-1), link[..., -1:].sigmoid()
         bears = torch.einsum("nst,ntk->nsk", which, sources[:, :, :R + SLOTS].sum(1)[of])
         hung = sum(how[..., k, None] * (bears @ self.turn[k + 1]) for k in range(SLOTS - 1))
-        within = (lambda x: x * (self.reach / x.norm(dim=-1, keepdim=True).clamp(min=1e-6)).clamp(max=1.0))
+        within = (lambda x: x + (x * ((self.reach / x.norm(dim=-1, keepdim=True).clamp(min=1e-6)).clamp(max=1.0) - 1)).detach())        # what lies too far out is set back, and learns as if it were not: otherwise nothing would tell it that it is too big
         own = torch.stack([torch.cat([own[:, :, 0, :self.basic], within(own[:, :, 0, self.basic:])], -1), within(own[:, :, 1]) + any_ * hung], 2)
         return Reply(of, h, self.there(h), self.more(h)[:, 0], self.choose(h).view(N, SLOTS, PARTS, R + SLOTS + 3).log_softmax(-1), sources, own, self.form(code[:, :, 0]), self.answers(h), self.smaller(h))
 

@@ -222,3 +222,25 @@ def test_what_it_makes_lies_no_farther_out_than_the_farthest_word():
     assert after.norm(dim=-1).max() <= n.reach + 1e-4
     near = before.norm(dim=-1) < n.reach
     assert torch.allclose(before[near], after[near]) and near.any() and not near.all()
+
+
+def test_what_was_too_far_out_learns_its_way_back():
+    n = doubter()
+    with torch.no_grad():
+        s = n.start(torch.randn(3, SLOTS, PARTS, D))
+        n.point.weight *= 5.0
+        n.point.bias *= 5.0
+    to = torch.zeros(D - 6)
+    to[0] = 1.0
+
+    def size():                                                 # of what it makes, before it is set back
+        n.reach.fill_(1e6)
+        with torch.no_grad():
+            return float(n.say(s).own[:, :, 0, 6:].norm(dim=-1).mean())
+    before, opt = size(), torch.optim.SGD([n.point.weight, n.point.bias], lr=0.1)
+    for _ in range(60):
+        n.reach.fill_(1.7)
+        opt.zero_grad()
+        ((n.say(s).own[:, :, 0, 6:] - to) ** 2).sum(-1).mean().backward()
+        opt.step()
+    assert before > 3.4 and size() < 0.8 * before, (before, size())
