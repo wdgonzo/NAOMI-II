@@ -26,19 +26,21 @@ class Objects:
     rel: torch.Tensor           # [N] how it hangs there; 0: it is part of what that is ("blue" of a blue car)
     when: torch.Tensor          # [N] when it was said
     source: torch.Tensor        # [N] where from
+    slip: torch.Tensor | None = None    # [N] practice alone: 1 a word in it was taken for the wrong word, 2 it can be asked for other ways to take it and there is no need
 
     def __len__(self):
         return len(self.of)
 
     def and_(self, other: "Objects") -> "Objects":
+        slip = None if self.slip is None and other.slip is None else torch.cat([x.slip if x.slip is not None else torch.zeros_like(x.of) for x in (self, other)])
         return Objects(torch.cat([self.at, other.at.to(self.at.dtype)]), torch.cat([self.of, other.of]), torch.cat([self.up, torch.where(other.up >= 0, other.up + len(self), -1)]),
-                       torch.cat([self.rel, other.rel]), torch.cat([self.when, other.when]), torch.cat([self.source, other.source]))
+                       torch.cat([self.rel, other.rel]), torch.cat([self.when, other.when]), torch.cat([self.source, other.source]), slip)
 
     def only(self, k) -> "Objects":
         """``k`` [N] bool; who stays keeps all above it"""
         new = torch.where(k, k.long().cumsum(0) - 1, -1)
         up = self.up[k]
-        return Objects(self.at[k], self.of[k], torch.where(up >= 0, new[up.clamp(min=0)], -1), self.rel[k], self.when[k], self.source[k])
+        return Objects(self.at[k], self.of[k], torch.where(up >= 0, new[up.clamp(min=0)], -1), self.rel[k], self.when[k], self.source[k], None if self.slip is None else self.slip[k])
 
 
 def of_clauses(x, one, on, when, source) -> Objects:

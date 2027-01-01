@@ -46,31 +46,56 @@ def test_no_word_or_way_of_the_exams_is_practised():
             assert w.way(xs, k) not in xs[3::4] and v.way(xs, k) in (xs[3::4] or xs)
 
 
-def test_the_other_way_to_take_it():
-    from naomi.tree import copy_tree, tree_from_dict, tree_to_dict, walk
-    from train_thinker import another_word, read_both
-    (t, o), = read_both("Every nurse is kind.")
-    assert o is not None and o.second and not t.second and t.other is o and another_word(t, o)
-    assert {n.pos for x in (t, o) for n, _d, _p in walk(x.root) if n.token == "kind"} == {"NOUN", "ADJ"}
-    for c in (copy_tree(t), tree_from_dict(tree_to_dict(t))):
-        assert c.other.second and tree_to_dict(c) == tree_to_dict(t)
-    (_t, o), = read_both("May is my sister.")
-    assert any(n.token == "may" and n.pos == "PROPN" for n, _d, _p in walk(o.root))
+def test_a_word_is_taken_every_other_way():
+    from naomi.tree import walk
+    from train_thinker import otherwise, read
+    (t,) = read("May has a ball.")
+    assert not any(n.pos == "PROPN" for n, _d, _p in walk(t.root))
+    ways = otherwise(("May has a ball.", 0))
+    assert all(w.second for w in ways) and not t.second
+    assert any(n.token == "may" and n.pos == "PROPN" and n.rel == "SUBJECT" for w in ways for n, _d, _p in walk(w.root))
+    (t,) = read("The old man the boats.")
+    assert t.root.pos == "NOUN"                                 # and with one word all the rest hangs otherwise
+    assert any(w.root.token == "man" and w.root.pos == "VERB" and {c.rel for c in w.root.children} == {"SUBJECT", "OBJECT"} for w in otherwise(("The old man the boats.", 2)))
+    assert otherwise(("May has a ball.", 99)) == []
 
 
-def test_both_ways_are_there_and_one_is_right():
+def test_where_a_word_was_taken_wrongly_the_right_way_is_among_the_others():
     from naomi.thinker import SECOND
-    from replies import both_of, numbered, trees_of
-    from worlds import P, S
-    w = Worlds(only=("sensed",))
-    r = random.Random(2)
-    sets = {"new words": [w.pair(r) for _ in range(12)]}
-    both = both_of(sets, helpers=1)
-    _make, out, _left = numbered(sets, trees_of(sets, helpers=1, have=both), both=both)
+    from replies import numbered, trees_of, ways_of
+    w, r = Worlds(only=("sensed",)), random.Random(2)
+    sets = {"new words": [w.pair(r) for _ in range(40)]}
+    trees = trees_of(sets, helpers=1)
+    _make, out, _left = numbered(sets, trees, stars=ways_of(sets, trees, helpers=1))
     got = [g for _p, x in out["new words"] for g in x]
-    assert got and any(SECOND in g["source"] for g in got)
-    for g in got:                                               # of the two ways to take one sentence never both
-        need = {t: (s, n) for t, s, n in zip(g["turn"], g["source"], g["need"])}
-        for t, (s, n) in need.items():
-            if s == SECOND and n == 1 and t - 1 in need and need[t - 1][0] != SECOND:
-                assert need[t - 1][1] == -1 or need.get(t + 1, (1,))[0] == 1
+    assert any(1 in g["slip"] for g in got)
+    for g in got:
+        right = {t for t, s, n in zip(g["turn"], g["source"], g["need"]) if s == SECOND and n == 1}
+        assert len(right) == g["slip"].count(1)                 # one right way for each word that was taken wrongly
+        assert (SECOND in g["source"]) == (1 in g["slip"] or 2 in g["slip"]) or 2 in g["slip"]
+
+
+def test_it_learns_what_to_doubt():
+    import torch
+
+    from naomi.doubt import Doubt
+    from naomi.walk import nothing
+    torch.manual_seed(0)
+    net, o = Doubt(16, look=8, size=32), nothing(4, torch.zeros(1))
+    opt = torch.optim.Adam(net.parameters(), 3e-3)
+    o.of = torch.arange(12).repeat_interleave(5)
+
+    def some():
+        x, mind = torch.randn(60, 8), torch.randn(12, 16)
+        right = torch.zeros(60, dtype=torch.bool)
+        right[torch.arange(0, 60, 10) + torch.randint(5, (6,))] = True          # in every other talk one is odd
+        x[:, 0] = right * 3.0
+        return x, mind, right
+    may = torch.ones(60, dtype=torch.bool)
+    for _ in range(300):
+        x, mind, right = some()
+        opt.zero_grad(), net.loss(*net(o, x, mind, may), o.of, right).mean().backward(), opt.step()
+    x, mind, right = some()
+    at = net.points(*net(o, x, mind, may), o.of)
+    assert (at[1::2] == -1).all() and right[at[::2]].all()
+    assert (net.points(*net(o, x, mind, ~right), o.of)[::2] != torch.nonzero(right)[:, 0]).all()          # never what it may not

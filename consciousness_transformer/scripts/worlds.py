@@ -813,6 +813,9 @@ class Worlds:
 
         def name(sex):
             return P(self.one(self.part(deep["names"][sex])), sex, sex)
+        if r.random() < 0.55:                   # any other talk, with its words as they stand
+            return [(said_, replace(asked, real=True), reply, [x for x, y in zip(said_, was) if any(y is z for z in these[0])] if these and these[0] is not None else None)
+                    for was, asked, reply, *these in r.choice((self.told, self.everyday, self.owned, self.gathered, self.two_facts, self.change))() for said_ in [[replace(x, real=True) for x in was]]]
         sex, turn = r.choice(("she", "he")), r.randrange(8)
         A, B, x, y, p, z = name(sex), name(r.choice(("she", "he"))), self.thing(), self.thing(), self.place(), self.place()
         if turn < 2:
@@ -1039,6 +1042,8 @@ class Worlds:
                 continue
             k = rng.randint(0, len(beside))
             out = tuple(Talk([*beside[:k], *x[0], *beside[k:]], x[1], x[2], g.__name__, (*[-1] * k, *need, *[-1] * (len(beside) - k))) for x, need in zip(two, self.needs(two, g.__name__)))
+            if g.__name__ in ("long", "swapped", "newest") and rng.random() < 0.12:         # some of it with its words as they stand, taken as they may be
+                out = tuple(replace(t, said=[replace(s, real=True) for s in t.said], asked=replace(t.asked, real=True)) for t in out)
             if text_of(out[0].reply) != text_of(out[1].reply):
                 return out
 

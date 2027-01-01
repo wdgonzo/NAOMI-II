@@ -15,13 +15,14 @@ import heapq
 import pickle
 import random
 import time
+import zlib
 from collections import Counter, defaultdict
 from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
 
-from train_thinker import DEGREE, FORCE, FROM, Numbers, read, read_both, together
+from train_thinker import DEGREE, FORCE, FROM, Numbers, otherwise, read, together
 from naomi.builder import DONE, DOWN, JUMP, SAY, TAKE, UP, WORK
 from naomi.maker import ADD, DROP, NAME, TOP, WRITE
 from naomi.mind import REL_ID
@@ -265,6 +266,7 @@ class Replies:
         for n, mix in zip(nodes, t["mix"][len(t["row"]) - len(nodes):]):
             if n.pos in ("NOUN", "ADJ") and n.senses and not single(n) and not n.senses[0].startswith("fn."):
                 self.filled[n.pos].add((mix, self.num.point(n)))                     # what can be exchanged to see whether meaning counts
+        t["slip"] = [0] * (len(t["row"]) - len(nodes)) + [getattr(n, "slip", 0) for n in nodes]
         t["words"] = [""] * (len(t["row"]) - len(nodes)) + [(n.token or n.lemma) if n.implied is None else f"({n.implied})" for n in nodes]
         spoken = (lambda n: [n] if n.implied is None else [x for c in n.children for x in spoken(c)])
         want, line = [], [(n, -1) for r in reply for n in spoken(r.root)]
@@ -384,13 +386,12 @@ def drawn_from(pairs: int, tests: int, seed: int = 1, wide: bool = False, only: 
     return {k: v if k == "train" else [p for p in v if not any(full(t) in known for t in p)] for k, v in sets.items()}
 
 
-def trees_of(sets, kept: str = "", helpers: int = 2, have: dict = None) -> dict:
-    """``have``: what was read already, {text: [(Tree, the other way to take it)]}"""
+def trees_of(sets, kept: str = "", helpers: int = 2) -> dict:
     from worlds import Read, text_of
-    todo = sorted({text_of(Read.shape(s)[0]) for ps in sets.values() for p in ps for t in p for s in (*t.said, t.asked, t.reply)})
+    every = [s for ps in sets.values() for p in ps for t in p for s in (*t.said, t.asked, t.reply)]
+    todo = sorted({text_of(Read.shape(s)[0]) for s in every} | {text_of(s) for s in every if s.real})
     there = (lambda: pickle.load(gzip.open(kept, "rb")) if kept and Path(kept).exists() else {})
     trees = there()
-    trees.update((s, [t for t, _o in have[s]]) for s in todo if have and s in have)
     more = [s for s in todo if s not in trees]
     print(f"{len(todo)} sentences, {len(more)} of them to read", flush=True)
     if more:
@@ -398,7 +399,7 @@ def trees_of(sets, kept: str = "", helpers: int = 2, have: dict = None) -> dict:
         gc.collect()
         with Pool(helpers) as pool:
             new = dict(zip(more, pool.imap(read, more, chunksize=20)))
-        trees = {**there(), **{s: [t for t, _o in x] for s, x in (have or {}).items()}, **new}
+        trees = {**there(), **new}
         if kept:
             with gzip.open(kept + ".new", "wb", compresslevel=1) as f:
                 pickle.dump(trees, f, protocol=5)
@@ -406,24 +407,7 @@ def trees_of(sets, kept: str = "", helpers: int = 2, have: dict = None) -> dict:
     return {s: trees[s] for s in todo}
 
 
-PLAIN = 0.4                     # so many of the talks with a word that is another word as well are practised though the reader took it rightly at once: it does in twelve of thirteen
-
-
-def both_of(sets, kept: str = "", helpers: int = 2) -> dict:
-    """{text: [(Tree, the other way to take it or None)]} of every frame that is told or asked, and of whatever is ``real`` as it stands"""
-    from worlds import Read, text_of
-    todo = {text_of(Read.shape(s)[0]) for ps in sets.values() for p in ps for t in p for s in (*t.said, t.asked)} | {text_of(s) for ps in sets.values() for p in ps for t in p for s in (*t.said, t.asked) if s.real}
-    have = pickle.load(gzip.open(kept, "rb")) if kept and Path(kept).exists() else {}
-    more = sorted(todo - set(have))
-    print(f"{len(todo)} sentences in two ways, {len(more)} of them to read", flush=True)
-    if more:
-        with Pool(helpers) as pool:
-            have.update(zip(more, pool.imap(read_both, more, chunksize=20)))
-        if kept:
-            with gzip.open(kept + ".new", "wb", compresslevel=1) as f:
-                pickle.dump(have, f, protocol=5)
-            Path(kept + ".new").replace(kept)
-    return {s: have[s] for s in todo}
+PLAIN = 0.4                     # so many of the talks with words as they stand are practised though the reader took them rightly at once: it mostly does
 
 
 def outline(trees) -> list:
@@ -432,65 +416,113 @@ def outline(trees) -> list:
     return [(n.token, n.kind, n.rel, n.implied is None, p.token if p else "") for t in trees for n, _d, p in walk(t.root)]
 
 
-def taken(s, reads, both) -> tuple:
-    """The sentence ``s`` as it is heard, and every other way to take it beside the first -> ([(Tree, whether it is right)], whether the first is right); None where the right one is not among them"""
-    from worlds import Read, text_of
-    if not s.real:
-        _shape, swap = Read.shape(s)
-        pairs = both[text_of(_shape)]
-        firsts = reads(s)
-        others = [reads.exchanged([o], swap)[0] if o is not None else None for _t, o in pairs]
-        for o in others:
-            if o is not None:
-                o.second = True
-        return [x for t, o in zip(firsts, others) for x in ((t, True), *([(o, False)] if o is not None else []))], True
-    right = outline(reads(s))
-    pairs = both[text_of(s)]
-    if len(pairs) != 1:
-        return None
-    (t, o), = pairs
-    good = [outline([x]) == right if x is not None else False for x in (t, o)]
-    if not any(good):
-        return None
-    return [(t, good[0]), *([(o, not good[0] and good[1])] if o is not None else [])], good[0]
+def spoken_words(tree) -> dict:
+    """{the number of a word: the node that it is in}; helpers are in what they help"""
+    from naomi.tree import walk
+    return {m.token_index: (n, m) for n, _d, _p in walk(tree.root) for m in (n, *n.folded) if m.token_index is not None and m.implied is None}
 
 
-def numbered(sets, trees, keep: bool = False, both: dict = None) -> tuple:
-    """-> (Replies, {set: [(pair, [numbers of each])]}, how many of each set had to be left out or cannot be answered)"""
+class Ways:
+    """Sentences as they are heard. ``real`` ones are read with their own words, and where the reader takes a word for the wrong word there is every other way to take it beside that; the right one has to be among them. Now and then there are such ways though nothing was wrong"""
+
+    NEEDLESS = 12               # of so many sentences that were taken rightly one comes with other ways to take a word of it
+
+    def __init__(self, reads, trees, stars=None):
+        self.reads, self.trees, self.stars, self.asks = reads, trees, stars, set()        # ``asks``: what has to be known of other ways, as long as ``stars`` is none
+
+    def other(self, text, at):
+        if self.stars is None:
+            self.asks.add((text, at))
+            return []
+        return self.stars[text, at]
+
+    def __call__(self, s, needed) -> list:
+        """-> [(Tree, whether it is needed: 1, -1)], what was said first; None if it was taken wrongly and no way to take it is right. ``needed``: what the talk says of the sentence"""
+        from naomi.tree import copy_tree
+        from worlds import Read, text_of
+        shape, swap = Read.shape(s)
+        right, text = self.reads(s), text_of(s if s.real else shape)
+        first = [copy_tree(t) for t in self.trees[text]] if s.real else right
+        if outline(first) != outline(right):
+            if needed != 1 or len(first) != 1 or len(right) != 1:
+                return [(t, needed) for t in right] if needed == -1 else None           # what is beside the point may be as it should be
+            a, b = spoken_words(first[0]), spoken_words(right[0])
+            for at in sorted(a):
+                if at in b and (a[at][1].pos, a[at][1].kind) != (b[at][1].pos, b[at][1].kind):
+                    ways = [copy_tree(t) for t in self.other(text, at)]
+                    good = [outline([t]) == outline(right) for t in ways]
+                    if any(good):
+                        a[at][0].slip = 1
+                        return [(first[0], 1), *((t, 1 if g and not any(good[:k]) else -1) for k, (t, g) in enumerate(zip(ways, good)))]
+            return None
+        h = zlib.crc32(text.encode())
+        if needed == 1 and len(first) == 1 and h % self.NEEDLESS == 0:
+            words = spoken_words(first[0])
+            at = sorted(words)[h // self.NEEDLESS % len(words)]
+            ways = self.other(text, at)
+            words[at][0].slip = 2
+            return [(first[0], 1), *((t, -1) for t in ([copy_tree(t) for t in ways] if s.real else self.reads.exchanged(ways, swap)))]
+        return [(t, needed) for t in first]
+
+
+def ways_of(sets, trees, kept: str = "", helpers: int = 2) -> dict:
+    """{(text, the number of a word): [Tree]} wherever ``Ways`` asks for it"""
+    from worlds import Read
+    ask = Ways(Read(trees), trees)
+    for ps in sets.values():
+        for p in ps:
+            for t in p:
+                for s, n in zip((*t.said, t.asked), (*(t.needs or [0] * len(t.said)), 1)):
+                    ask(s, n)
+    have = pickle.load(gzip.open(kept, "rb")) if kept and Path(kept).exists() else {}
+    more = sorted(ask.asks - set(have))
+    print(f"{len(ask.asks)} words to take in other ways, {len(more)} of them to read", flush=True)
+    if more:
+        with Pool(helpers) as pool:
+            have.update(zip(more, pool.imap(otherwise, more, chunksize=20)))
+        if kept:
+            with gzip.open(kept + ".new", "wb", compresslevel=1) as f:
+                pickle.dump(have, f, protocol=5)
+            Path(kept + ".new").replace(kept)
+    return have
+
+
+def numbered(sets, trees, keep: bool = False, stars: dict = None) -> tuple:
+    """-> (Replies, {set: [(pair, [numbers of each])]}, how many of each set had to be left out or cannot be answered). ``stars``: what ``ways_of`` says; every sentence is then as it is heard, and may be taken wrongly at first"""
     from worlds import Read, data
     make, reads, words, rng, out = Replies(), Read(trees), data(), random.Random(5), {}
     make.keep, make.num.opposites = keep, False                 # storage does not tell the opposite of a word: where it lies says that
+    hears = Ways(reads, trees, stars) if stars is not None else None
     for name, ps in sets.items():
         out[name] = []
         for p in ps:
             seed, got, slips = rng.random(), [], 0
             for t in p:
-                r, told, need = random.Random(seed), [], []     # told in the same other way in both of a pair
-                lost = False
+                r, told, need, asked = random.Random(seed), [], [], []     # told in the same other way in both of a pair
                 for s, takes in zip(t.said, t.needs or [0] * len(t.said)):
                     before = len(told)
-                    if both is not None:                        # each way to take it is there, and only the right one is to be gone to
-                        ways = taken(s, reads, both)
+                    if hears is not None:
+                        ways = hears(s, takes)
                         if ways is None:
-                            lost = True
                             break
-                        for x, good in ways[0]:
-                            told.append(x), need.append(takes if good else -1)
-                        slips += not ways[1]
+                        told += [x for x, _n in ways]
+                        need += [n for _x, n in ways]
+                        slips += sum(x.second and n == 1 for x, n in ways)
                         continue
                     told += [make.num.told_otherwise(x, r, words["beside"]) if s.key in words["narrower"] and name == "train" else x for x in reads(s)]
                     need += [takes] * (len(told) - before)
-                asked = reads(t.asked)
-                if both is not None:
-                    ways = None if lost else taken(t.asked, reads, both)
-                    if ways is None or len(asked) != 1:
-                        got.append(None)
-                        continue
-                    asked = [x for x, _good in ways[0] if not x.second]
-                    for x, good in ways[0]:
-                        if x.second:                            # the other way to take the question is one more thing to go to
-                            told.append(x), need.append(1 if good else -1)
-                    slips += not ways[1]
+                else:
+                    if hears is None:
+                        asked = reads(t.asked)
+                    else:                                       # other ways to take the question are told as well, last of all
+                        ways = hears(t.asked, 1) or []
+                        asked = [x for x, _n in ways if not x.second]
+                        told += [x for x, _n in ways if x.second]
+                        need += [n for x, n in ways if x.second]
+                        slips += sum(x.second and n == 1 for x, n in ways)
+                if not asked:
+                    got.append(None)
+                    continue
                 got.append(make.talk([*told, *asked], reads(t.reply)))
                 if got[-1]:                                     # by nodes; what is stored comes before all that is told
                     stored = max(got[-1]["turn"]) + 1 - len(asked) - len(told)
@@ -509,12 +541,12 @@ def numbered(sets, trees, keep: bool = False, both: dict = None) -> tuple:
 
 
 def pack(path: str, pairs: int, tests: int, kept: str, plain: str, helpers: int, beside: str = "", wide: bool = False, only: tuple = (), ways: str = "") -> None:
-    """``ways``: every sentence comes with the other way to take it, which are kept in this file"""
+    """``ways``: sentences are as they are heard, and where a word is in doubt come the other ways to take it, which are kept in this file"""
     from worlds import text_of
     t0 = time.time()
     sets = drawn_from(pairs, tests, wide=wide, only=only)
-    both = both_of(sets, ways, helpers) if ways else None
-    make, out, left = numbered(sets, trees_of(sets, kept, helpers, both), both=both)
+    trees = trees_of(sets, kept, helpers)
+    make, out, left = numbered(sets, trees, stars=ways_of(sets, trees, ways, helpers) if ways else None)
     num = make.num
     print(f"{ {k: len(v) for k, v in out.items()} } pairs; pairs left out, and talks about somebody nobody spoke of: {left}; {time.time() - t0:.0f}s", flush=True)
     said = {r for v in out.values() for _p, got in v for t in got for r in t["row"]} | {w - SOMEBODY for v in out.values() for _p, got in v for t in got for w, _r, _u in t["want"] if w >= SOMEBODY}
@@ -533,6 +565,8 @@ def pack(path: str, pairs: int, tests: int, kept: str, plain: str, helpers: int,
         d, most = together([{k: g[k] for k in ("row", "mix", "who", "rel", "up", "turn", "source")} for g in gs], None, 1), max(len(g["deeds"] or ()) for g in gs)
         d["need"] = np.array([g["need"] + [0] * (d["row"].shape[1] - len(g["need"])) for g in gs], dtype=np.int8)
         assert all(len(g["need"]) == len(g["row"]) for g in gs)
+        if ways:
+            d["slip"] = np.array([g["slip"] + [0] * (d["row"].shape[1] - len(g["slip"])) for g in gs], dtype=np.int8)
         return {**d, **{f: np.array([[x[i] for x in g["deeds"] or ()] + [-1] * (most - len(g["deeds"] or ())) for g in gs], dtype=np.int16) for i, f in enumerate(("deed", "to"))}}
     df = np.bincount(num.usvs.sense_axis_idx, minlength=len(num.usvs.axes)).astype(np.float64)
     flat = (lambda name: [g for _p, got in out[name] for g in got])
@@ -642,13 +676,14 @@ def main():
     ap.add_argument("--show", type=int, default=0), ap.add_argument("--aloud", action="store_true", help="and what the decoder says for the right draft"), ap.add_argument("--pack", default=""), ap.add_argument("--pairs", type=int, default=30000), ap.add_argument("--tests", type=int, default=700)
     ap.add_argument("--read", default="", help="FILE that keeps the trees of sentences once read"), ap.add_argument("--plain", default="", help="the readable space: every meaning number by number as well"), ap.add_argument("--helpers", type=int, default=2)
     ap.add_argument("--beside", default="", help="a pack of puzzles (scripts/steps.py) to go with it"), ap.add_argument("--only", nargs="*", default=[], help="these kinds of talks and no others (scripts/worlds.py)"), ap.add_argument("--wide", action="store_true", help="practise with more words (data/talks/wide_en.json)")
-    ap.add_argument("--ways", default="", help="every sentence with the other way to take it, too; FILE that keeps them")
+    ap.add_argument("--ways", default="", help="sentences as they are heard, with other ways to take a word; FILE that keeps those")
     a = ap.parse_args()
     if a.pack:
         return pack(a.pack, a.pairs, a.tests, a.read, a.plain, a.helpers, beside=a.beside, wide=a.wide, only=tuple(a.only), ways=a.ways)
     from worlds import text_of
     sets = {"train": drawn_from(a.show, 1, only=tuple(a.only), wide=a.wide)["train"]}
-    make, out, left = numbered(sets, trees_of(sets, a.read, a.helpers), keep=a.aloud, both=both_of(sets, a.ways, a.helpers) if a.ways else None)
+    trees = trees_of(sets, a.read, a.helpers)
+    make, out, left = numbered(sets, trees, keep=a.aloud, stars=ways_of(sets, trees, a.ways, a.helpers) if a.ways else None)
     if a.aloud:
         from naomi.decoder import Decoder
         from train_thinker import ROOT

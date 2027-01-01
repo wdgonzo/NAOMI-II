@@ -38,37 +38,21 @@ _READER = None
 
 def read(text: str) -> list:
     """[Tree], one a sentence."""
-    return [t for t, _other in read_both(text)]
-
-
-LIKELY = 0.05                   # the other way to take a sentence is worth a look from here on. Of 338 sentences with words that are other words too the first was right in 293, and this one in 32 more (the ledger, 2027-01-01)
-
-
-def another_word(a, b) -> bool:
-    """Whether the tree ``b`` takes a word of ``a`` that means something of its own for another word, and not only hangs it elsewhere"""
-    from naomi.tree import walk
-    from naomi.types import KIND_NAME
-    from naomi.reader import FN_PREFIX
-    x, y = ({m.token_index: m for n, _d, _p in walk(t.root) for m in (n, *n.folded) if m.implied is None} for t in (a, b))
-    own = (lambda n: n.kind == KIND_NAME or any(not s.startswith(FN_PREFIX) for s in n.senses))
-    return any(i in y and n.pos != y[i].pos and n.senses != y[i].senses and own(y[i]) and (own(n) or y[i].kind == KIND_NAME) for i, n in x.items())
-
-
-def read_both(text: str) -> list:
-    """[(Tree, the next likeliest way to take the sentence or None)], one a sentence."""
     global _READER
     if _READER is None:
         from naomi.reader import Reader
         torch.set_num_threads(1)
         _READER = Reader()
     from nsm_ct.corpus_text import _split_raw_sentences
-    got = [_READER.read(x) for x in _split_raw_sentences(text, "en")]
+    out = [_READER.read(x).tree for x in _split_raw_sentences(text, "en")]
     _READER._cache.clear()
-    out = [(r.tree, next((t for t, p in r.others or () if p >= LIKELY and another_word(r.tree, t)), None)) for r in got if r.tree is not None]
-    for t, other in out:
-        if other is not None:
-            t.other, other.second = other, True
-    return out
+    return [t for t in out if t is not None]
+
+
+def otherwise(key) -> list:
+    """(a sentence, the number of a word) -> [Tree] every other way to take that word, the likeliest first"""
+    read("")
+    return _READER.otherwise(*key)
 
 
 class Numbers:
@@ -338,7 +322,7 @@ FROM = 500                      # the numbers of the sayings, beyond those of al
 
 
 def batch(d: dict, ids=slice(None)) -> Batch:
-    return Batch(**{k: v[ids].long() for k, v in d.items() if k != "need"})
+    return Batch(**{k: v[ids].long() for k, v in d.items() if k not in ("need", "slip")})
 
 
 @torch.no_grad()

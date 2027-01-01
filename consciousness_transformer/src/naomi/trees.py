@@ -775,6 +775,22 @@ class TreeEncoder:
             out.append(Reading(tree, float(q)))
         return out
 
+    @torch.no_grad()
+    def otherwise(self, sentence: str, at: int, lang: str = "en", known_names=(), book: Words = GIVEN, but: Optional[Tree] = None) -> List[Tree]:
+        """The sentence with its word number ``at`` as each part of speech that it may be and is not in ``but``, the likeliest first: all else hangs as it then hangs best."""
+        words = words_of(sentence, lang, known_names, book)
+        if not 0 <= at < len(words) or not words[at].is_node:
+            return []
+        x, bt, other = self._batches(words, lang)
+        lp = self._tags(x, bt, other)[at]
+        taken = {m.pos for n, _d, _p in (walk(but.root) if but is not None else ()) for m in (n, *n.folded) if m.token_index == at and m.implied is None}
+        every, out = words[at].options, []
+        for tag in sorted({o.tag for o in every} - taken, key=lambda t: -lp[TAGS.index(t)]):
+            words[at].options = [o for o in every if o.tag == tag]
+            out += [r.tree for r in self.readings(sentence, lang, known_names, k=1, words=words, book=book)]
+        words[at].options = every
+        return out
+
     @staticmethod
     def _read_as(words, pick) -> List[Option]:
         every = [o for w in words for o in w.options]

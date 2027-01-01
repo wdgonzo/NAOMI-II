@@ -7177,7 +7177,7 @@ Nothing fell by more than .01 in the exams. Playing fell by 4 (two are "No, a ca
 
 **Next, prepared:** `/tmp/ready17r.gz` with practice at turning back and the reader's at names that are words; to be built before it: gathering over "and", concluding about things that are described, "who" answered with the name.
 
-## 2027-01-01 - Answer from memory: a second way to take a sentence, sayings, longer sentences, and what is newest (built; nothing trained)
+## 2027-01-01 - Answer from memory: a second way to take a sentence, sayings, longer sentences, and what is newest (built; nothing trained; the second way was replaced the same day, see the next entry)
 
 The owner typed 14 questions to net 01e. Wrong: where somebody should go for what he needs, "down the road", needing taken for having, what blue is, a color that is liked more than another, lifted with a finger. His three points: longer sentences; a word may be another word ("Will"); a saying is to be exchanged for what it means.
 
@@ -7189,4 +7189,15 @@ Net 01e, both of a pair, new words and new wording, as text through the chat, 15
 
 **Marks for the next net**, set before it is trained: the owner's 24: 17. New kinds in the exams, both of a pair (new words / new wording): long .70 / .45, sensed .80 / .65, swapped .75 / .60, newest .80 / .60. Typed talks 46 of 54, playing 58 of 78, everyday kinds 21 of 24. In the exams of before nothing lower by more than .04.
 
-**Prepared** (`/tmp/ready20r.gz`, 538 MB; not in the repo): the courses of before, thinned to 12,000 to 14,000 conversations each, and the four new ones whole, as the last run filled 14.1 GB of the machine; practice at turning back from the wrong meaning; 15 minutes of the reader at names that are words. Tried on the CPU from net 01e for 12 updates. The run: 95 minutes of the mind and 15 of the reader on one machine.
+## 2027-01-01 - Answer from memory: it doubts a word and asks the reader for every other way to take it (built; nothing trained)
+
+The owner's design, in place of the next likeliest tree that stood beside every sentence: NAOMI reads a sentence as it is first taken; if something does not fit, it points at the word that it takes to be the wrong one; the reader takes that word as each other part of speech that it may be (a name among them), and hangs all the rest of the sentence anew each time; NAOMI goes to the one that fits.
+
+**What that reaches.** Of the 338 sentences with words that are other words as well the right reading is the first in 292, somewhere in the reader's own list in 334, and among the ways to take the one word in 337. ("Will has a ball" is not in the list at all: the name is given up before any tree is built.) "The old man the boats" is read rightly with "man" in doubt: one word, and all the rest hangs otherwise. It takes about half a second, and only where there is a doubt; the second tree beside every sentence had been wrong, and in the way, in .64 of plain sentences.
+
+**How it is built.** `TreeEncoder.otherwise` / `Reader.otherwise`: a sentence and the number of a word -> trees, the likeliest first. `naomi/doubt.py`: when it has been to all that it went to, it looks at every object that it read once more, with the question in mind, and points at one or at none. The other ways are more sentences that it may go to (`Seek`, as for any sentence), from a source of their own. No rule says what is doubtful. In the chat it begins anew with the other ways beside the rest, and may doubt again; no word is asked about twice, so it comes to an end. `/why` says what it doubted.
+
+**What teaches it: the reader's own mistakes.** Practice sentences used to be read with stand-in words, so hardly any were misread. Now many are read as they stand ("Tanya is well.", "Who is well?", "I heard that the earl is really sick."). Of 2,612 sentences of 800 such talks 286 were misread; for 220 of them (.77) a word in doubt brings the right reading, as the first of the other ways in 166. Where none does, the talk is left out: those are the reader's to learn. One sentence in twelve that was read rightly comes with other ways too, so that it learns to leave them.
+
+The marks of the entry before stay, for the same kinds of talks. Two more: where a word was taken wrongly it points at the right one in .70 of the talks, and where none was it has no doubt in .95. `sensed` has changed (half of it is now any kind of talk with its words as they stand), and its marks stay as they were: .80 / .65.
+

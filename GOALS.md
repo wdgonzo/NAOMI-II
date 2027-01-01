@@ -236,7 +236,7 @@ favor of the memory-schema work and never revisited.
 
 ## 4. Answer from memory — QA on real prose, abstain instead of confabulate
 
-**2027-01-01, built and not trained yet:** every sentence comes with the next likeliest way to take it ("Will" as a name), and the mind goes to the one that fits; practice at long sentences, at sayings that mean something of their own, and at what is newer. 24 of the owner's talks and the like: 10 right now, 17 is the mark. See the ledger of that day.
+**2027-01-01, built and not trained yet:** the mind may doubt a word of what it read ("Will"), gets every other way to take it from the reader, and goes to the one that fits; practice at long sentences, at sayings that mean something of their own, and at what is newer. 24 of the owner's talks and the like: 10 right now, 17 is the mark. See the ledger of that day.
 
 **What it means.** Read real sentences (not synthetic templates), write what
 they say into memory, and answer comprehension questions from that memory —

@@ -68,7 +68,7 @@ def where(clauses) -> dict:
     return {y: out[y] for y, _i in clauses if y in out}
 
 
-def heard(t, turn, up, rel, who, row, source, needed, meant, into, paths: dict, rows) -> tuple:
+def heard(t, turn, up, rel, who, row, source, needed, meant, into, paths: dict, rows, nodes=None) -> tuple:
     """What was said in the talk ``t`` (arrays, one entry for each node), cut into clauses: adds to ``rows`` [0], the question, and [1], all else. ``needed``: by nodes; ``meant``: by rows, whether there is a meaning at all; ``into``: see ``cut``.
     -> ({somebody: the row where they were first spoken of}, [how many clauses the question has, and all else])"""
     here, first, told = np.nonzero(turn >= 0)[0], {}, defaultdict(list)
@@ -84,6 +84,8 @@ def heard(t, turn, up, rel, who, row, source, needed, meant, into, paths: dict, 
         for _head, items in cs:
             for x, slot, path in items:
                 rows[part].append((t, n[part], slot, paths.setdefault(path, len(paths)), int(row[x]) if who[x] < 0 else first[int(who[x])], int(who[x]), when, need, int(source[x])))
+                if nodes is not None:                           # which node of the talk each row is
+                    nodes[part].append(int(x))
             n[part] += 1
     return first, n
 
@@ -106,9 +108,14 @@ class Clauses:
             real, w = d["turn"][k].long() >= 0, d["who"][k].long()
             into.append(held(d["up"][k].long(), d["rel"][k].long(), real, w, lessons.lies[d["row"][k].long()].to(s.at.dtype), s.basic).cpu().numpy())
         into = np.concatenate(into)
+        slips, slip = [[], []], d["slip"].cpu().numpy() if "slip" in d else None
         for t in np.nonzero(self.fine)[0]:
+            at_ = [[], []]
             down = set(np.nonzero(into[t])[0].tolist())
-            first, n = heard(t, turn[t], up[t], rel[t], who[t], row[t], source[t], lit[t], meant, down, self.paths, rows)
+            first, n = heard(t, turn[t], up[t], rel[t], who[t], row[t], source[t], lit[t], meant, down, self.paths, rows, at_)
+            if slip is not None:
+                for p in (0, 1):
+                    slips[p] += slip[t][at_[p]].tolist()
             g = goals["say"][t]
             mine = [y for y in range(len(g)) if g[y] >= 0]
             if any(g[y] == repair.HOLE for y in mine) or any(g[y] >= NOBODY and int(g[y] - NOBODY) not in first for y in mine):
@@ -127,6 +134,8 @@ class Clauses:
                     rows[3].append((t, k, slot, self.paths.setdefault(path, len(self.paths)), first[w - NOBODY] if w >= NOBODY else -1, w - NOBODY if w >= NOBODY else -1, 0, 1, w if w < NOBODY else -1))
             self.start[t] = n[0], n[1], len(cs)
         self.rows = [torch.tensor(rows[k], dtype=torch.long, device=dev) for k in range(4)]
+        if slip is not None:
+            self.slip = [torch.tensor(x, dtype=torch.long, device=dev) for x in slips]
         self.inner = torch.tensor(rows[4], dtype=torch.long, device=dev).view(-1, 4)        # (talk, clause of the reply, the one that it stands in, the slot)
         self.at = [torch.searchsorted(r[:, 0].contiguous(), torch.arange(len(turn) + 1, device=dev)) for r in self.rows]
         self.start = torch.from_numpy(self.start).to(dev)
@@ -150,7 +159,7 @@ class Clauses:
         self.once()
 
     KEPT = "rows", "at", "start", "fine", "inner"
-    MORE = "stand", "way", "asks", "among", "far", "safe", "word", "free", "plain"      # where links lead (ways.py), what sentences share and which words may be others (shared.py)
+    MORE = "stand", "way", "asks", "among", "far", "safe", "word", "free", "plain", "slip"      # where links lead (ways.py), what sentences share and which words may be others (shared.py)
     told = pairs = drills = None                                       # shared.kinds_asked, shared.drills
     trade = None                                                # see ``others_for``
 
@@ -325,6 +334,11 @@ class Clauses:
         zero = torch.zeros_like(part_of)
         out = Objects(cat(torch.stack([thing, hangs], 1), torch.stack([bare[part_of], torch.zeros_like(bare[part_of])], 1)), cat(b[first], b[part_of]), cat(up, mine[part_of]),
                        cat(torch.where(long_ > 0, last, slot), zero), cat(x[first, 6], x[part_of, 6]), cat(x[first, 8], x[part_of, 8]))
+        if hasattr(self, "slip") and part < 2:
+            most = torch.zeros(G, dtype=torch.long, device=v.device).scatter_reduce(0, mine, self.slip[part][k], "amax")
+            out.slip = cat(most, most[mine[part_of]])
+        if getattr(self, "made", None) is not None:             # which rows each object was made from, for who asks
+            self.made.append((part, k, mine, part_of))
         out.who = cat(x[first, 5], x[part_of, 5])               # who somebody is: only to tell them apart where the talk is over
         return out
 

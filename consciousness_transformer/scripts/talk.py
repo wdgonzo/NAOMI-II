@@ -115,13 +115,11 @@ class Talk:
         """The sentences of a text as trees; whoever has a name that is known is that somebody"""
         from naomi.tree import names_joined, walk
         from naomi.types import KIND_NAME
-        from replies import read_both
+        from replies import read
         known = self.names | {n.lemma for x in self.trees for n, _d, _p in walk(x.root) if n.kind == KIND_NAME}
-        out = [t for t, _other in read_both(text)]
+        out = read(text)
         for t in out:
             t.root = names_joined(t.root, known)
-            if t.other is not None:
-                t.other.root = names_joined(t.other.root, known)
             known |= {n.lemma for n, _d, _p in walk(t.root) if n.kind == KIND_NAME}
         return out
 
@@ -188,11 +186,12 @@ class Talk:
         lies = self.near(space.at)[2]
         one = (lambda k: torch.from_numpy(t[k])[None])
         into = held(one("up"), one("rel"), one("turn") >= 0, one("who"), lies[one("row")], self.basic)[0]
-        rows, paths = [[], []], {(): 0}
-        n = heard(0, *(t[k] for k in ("turn", "up", "rel", "who", "row", "source")), np.ones(len(t["row"]), bool), (space.at[:, self.basic:] != 0).any(1).numpy(), set(torch.nonzero(into)[:, 0].tolist()), paths, rows)[1]
+        rows, paths, which = [[], []], {(): 0}, [[], []]
+        n = heard(0, *(t[k] for k in ("turn", "up", "rel", "who", "row", "source")), np.ones(len(t["row"]), bool), (space.at[:, self.basic:] != 0).any(1).numpy(), set(torch.nonzero(into)[:, 0].tolist()), paths, rows, which)[1]
         table = [np.array(r, np.int32).reshape(-1, 9) for r in (*rows, [], [])]
         c = SimpleNamespace(space=space, lies=lies, words=torch.zeros(1, dtype=torch.long), where=torch.zeros(1, lies.shape[1]))
         D = Clauses.of({"paths": list(paths), "rows": table, "at": [np.array([0, len(r)], np.int32) for r in table], "start": np.array([n], np.int32), "fine": np.array([True]), "inner": np.zeros((0, 4), np.int32)}, c, "cpu")
+        D.nodes = which
         return D, nodes, t, names, rows, n
 
     def own_point(self, name: str) -> torch.Tensor:
@@ -243,23 +242,37 @@ class Talk:
                     self.web.go(order[t])
             edge = [k for t in went for k in (self.web.leads(order[t]) if t < len(order) else self.web.knots_of(now[t - len(order)][0]) if now[t - len(order)] is not None else [])]
 
-    @torch.no_grad()
     def answer(self, stored) -> str:
-        """With these trees out of the web beside what is said now"""
+        """With these trees out of the web beside what is said now. Where it doubts a word of what it read, the reader gives it every other way to take that word, and it begins anew with those beside the rest"""
+        from replies import otherwise
+        from replies import spoken_words
+        each, others, asked_for = [*stored, *self.trees], {}, []
+        while True:
+            out = self.thinks(each, len(stored), others, asked_for)
+            if self.last["doubted"] is None:
+                break
+            i, at = self.last["doubted"]                        # the sentence, and the words that stand in the object
+            asked_for += [(i, k) for k in at]
+            others.setdefault(i, []).extend(t for k in at for t in otherwise((each[i].sentence, k)))
+        self.last["asked for"] = [(each[i].sentence, spoken_words(each[i])[k][1].token) for i, k in asked_for]
+        return out
+
+    @torch.no_grad()
+    def thinks(self, each, many_stored, others, asked_for) -> str:
+        """``others`` {which of ``each``: other ways to take it}, ``asked_for`` [(which, the number of a word)]: these it has asked about"""
         from naomi.clause import SLOTS
         from naomi.thinker import ASKED, STORED
         from naomi.types import KIND_NAME
         from naomi.words import is_open
         from shared import shares
         from ways import word_of
-        each = [*stored, *self.trees]
-        seconds = self.net.config.get("seconds", False)         # does it know that there may be another way to take a sentence?
-        trees, whose_is = [], []                                # and which of ``each`` each of them is a way to take; the question is always last
+        from replies import spoken_words
+        trees, whose_is = [], []                                # which of ``each`` each of them is a way to take; the question is always last
         for i, x in enumerate(each):
-            both = [x, x.other] if seconds and x.other is not None else [x]
-            for y in both if i < len(each) - 1 else both[::-1]:
+            ways = [x, *others.get(i, ())]
+            for y in ways if i < len(each) - 1 else [*ways[1:], x]:
                 trees.append(y), whose_is.append(i)
-        many = sum(i < len(stored) for i in whose_is)
+        many = sum(i < many_stored for i in whose_is)
         D, nodes, t, names, rows, n = self.laid_out(trees)
         space = D.c.space
         word = word_of(D)
@@ -284,6 +297,9 @@ class Talk:
             D.sentences = torch.zeros(1, len(turns), dtype=torch.bool)
             D.sentences[0, [r[6] for r in rows[1] if r[8] != STORED]] = True
         doubts = []
+        wonders = find and hasattr(self.net, "doubt")
+        if wonders:                                             # which object it doubts, if any
+            D.doubted, D.made = [], []
         said = self.C.said(self.net, D, ids, mix, note=note, know=self.know, find=find, doubts=doubts)
         s = self.C.sayable(D, 0, mix, (self.near.big, self.near.forms, self.near.small))
         whose = sorted({r[5] for p in rows for r in p if r[5] >= 0})
@@ -298,7 +314,24 @@ class Talk:
             turns = torch.nonzero(D.sentences[0])[:, 0]
             at = [int(k) - before for k in turns[note[2][0][0][:len(turns)]].tolist()]
             self.last["at"] = list(dict.fromkeys(whose_is[k] if k >= 0 else k for k in at))
-            self.last["went"] = [trees[k].sentence + (" (taken the other way)" if trees[k].second else "") for k in at if k >= 0]
+            self.last["went"] = [trees[k].sentence + (" (taken another way)" if trees[k].second else "") for k in at if k >= 0]
+        self.last["doubted"] = None
+        if wonders:
+            o, z, none = D.doubted[1:]
+            words_in = self.words_in(D, trees, len(t["row"]) - len(nodes))
+            fresh = {}                                          # of each object the words that it has not asked about
+            for k in range(len(o)):
+                n, at = words_in[k]
+                if n >= 0 and not trees[n].second:
+                    at = [a for a in at if (whose_is[n], a) not in asked_for]
+                    if at:
+                        fresh[k] = whose_is[n], at
+            z = z.clone()
+            z[[k for k in range(len(o)) if k not in fresh]] = -1e4
+            k = int(self.net.doubt.points(z, none, o.of)[0]) if len(o) else -1
+            if k in fresh:
+                self.last["doubted"] = fresh[k]
+                return ""
         out, called = [], {w for x in nodes if x.kind == KIND_NAME and x.pos == "PROPN" for w in x.token.split()}
         for y, going in said:
             if going[0]:
@@ -313,6 +346,20 @@ class Talk:
                     text = text[:1].upper() + text[1:] + "."
                     self.last["thoughts"].append(text) if thinks else out.append(text)
         return " ".join(out) or "..."
+
+    def words_in(self, D, trees, before) -> list:
+        """For each object that it looked at when it doubted: (which of ``trees`` it is in, -1 for none, [the numbers of the words that stand in it]). ``before``: so many nodes are of what is stored of the words themselves"""
+        from naomi.tree import walk
+        where = [(i, n) for i, x in enumerate(trees) for n, _d, _p in walk(x.root)]
+        out = []
+        for part, rows, mine, part_of in D.made[:2]:            # the question, and all else
+            things = [[] for _ in range(int(mine.max()) + 1 if len(mine) else 0)]
+            for r, m in zip(rows.tolist(), mine.tolist()):
+                things[m].append(D.nodes[part][r] - before)
+            for g in [*things, *([D.nodes[part][rows[r]] - before] for r in part_of.tolist())]:
+                g = [where[x] for x in g if x >= 0]
+                out.append((g[0][0] if g else -1, sorted({m.token_index for _i, n in g for m in (n, *n.folded) if m.token_index is not None and m.implied is None})))
+        return out
 
     def meanings(self, asked, nodes, word):
         """The words asked about stand for all that they can mean: gold is a metal, whatever else it is. -> (where the crawl starts, for each meaning the one it is read with)"""
@@ -454,7 +501,7 @@ def main():
             print("\n".join(shown(x.root, 5) for x in last))
         elif line == "/why":
             if t.last:
-                print(f"         it judged: {t.last['tag']}\n         facts it went to: {' > '.join([t.last['facts'][0][0]] + [x[2] for x in t.last['facts']]) if t.last['facts'] else 'none'}", *(f"\n         it went to: {x}" for x in t.last.get("went", ())), *(f"\n         it thought: {x}" for x in t.last["thoughts"]), f"\n         said it again: {t.last['again']} times" if t.last["again"] else "", "" if t.last["content"] else "\n         it doubts what it said", sep="")
+                print(f"         it judged: {t.last['tag']}\n         facts it went to: {' > '.join([t.last['facts'][0][0]] + [x[2] for x in t.last['facts']]) if t.last['facts'] else 'none'}", *(f"\n         it went to: {x}" for x in t.last.get("went", ())), *(f"\n         it doubted the word '{w}' in: {x}" for x, w in t.last.get("asked for", ())), *(f"\n         it thought: {x}" for x in t.last["thoughts"]), f"\n         said it again: {t.last['again']} times" if t.last["again"] else "", "" if t.last["content"] else "\n         it doubts what it said", sep="")
         for line in line.split(" / ") if line and not line.startswith("/") else ():             # several lines at once
             before = len(t.trees)
             try:

@@ -9,7 +9,7 @@ PKG = Path(__file__).resolve().parents[1] / "src" / "naomi"
 # Nothing is excused. Do not add files here.
 SKIP_FILES: set[str] = set()
 ALLOWED = {
-    "second", "other",                          # fields of a saved tree: the other way to take the sentence (Tree.other)
+    "second",                                   # a field of a saved tree: another way to take the sentence (Tree.second)
     # naomi.decoder: names of its tensors, of the counted files' fields and of the ways to say a thing otherwise (non-linguistic identifiers)
     "together", "written_together", "endings", "odds", "of", "says", "prior", "off_by", "said", "named", "links", "words", "languages", "tags", "relations",
     # internal structure tags / dict keys / dataclass field names

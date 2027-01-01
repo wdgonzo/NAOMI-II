@@ -87,10 +87,10 @@ def alike(a, b) -> torch.Tensor:
 
 
 class ClauseNet(nn.Module):
-    def __init__(self, dims: int, wide: int = 384, narrow: int = 32, places: int = 16, sources: int = 8, basic: int = 0, words: int = 0, chooses: bool = False, doubts: bool = False, walks: bool = False, seconds: bool = False):
-        """``seconds``: it has practised with every other way to take a sentence beside the first. ``walks``: it goes back into what it read while it speaks. ``doubts``: it judges what it is about to say. ``chooses``: what it keeps in a place is one thing, as it was read, and never a blend of several. ``basic``: how many of the dimensions are those of forms and small words; ``words``: how many forms and small words there are"""
+    def __init__(self, dims: int, wide: int = 384, narrow: int = 32, places: int = 16, sources: int = 8, basic: int = 0, words: int = 0, chooses: bool = False, doubts: bool = False, walks: bool = False):
+        """``walks``: it goes back into what it read while it speaks. ``doubts``: it judges what it is about to say. ``chooses``: what it keeps in a place is one thing, as it was read, and never a blend of several. ``basic``: how many of the dimensions are those of forms and small words; ``words``: how many forms and small words there are"""
         super().__init__()
-        self.config = dict(dims=dims, wide=wide, narrow=narrow, places=places, sources=sources, basic=basic, words=words, chooses=chooses, doubts=doubts, walks=walks, seconds=seconds)
+        self.config = dict(dims=dims, wide=wide, narrow=narrow, places=places, sources=sources, basic=basic, words=words, chooses=chooses, doubts=doubts, walks=walks)
         self.places, self.wide, self.basic, self.chooses, self.doubts, self.walks = places, wide, basic, chooses, doubts, walks
         self.sure = 1.0 if chooses else 0.0                     # how often it has to choose while it practises; when it is asked, always or never
         self.seen = nn.ModuleList(nn.Linear(dims, narrow, bias=False) for _ in range(PARTS))        # what of a meaning matters to where things go

@@ -1,6 +1,6 @@
 """What the owner typed on 2027-01-01 and what went wrong then, and the same things with other words: every one of them once, through the chat.
 
-    python scripts/check_owner_talks.py [NET] [second]        ``second``: the net is given the other way to take each sentence though it never practised with it
+    python scripts/check_owner_talks.py [NET]
 
 None of these talks is in any practice. What counts as right is any of the replies that are given for it, by its words alone"""
 import sys
@@ -37,10 +37,7 @@ TALKS = [                       # (what is told, what is asked, what will do: ea
 
 
 def main():
-    net = next((x for x in sys.argv[1:] if x != "second"), NET)
-    t, good = Talk(net), 0
-    if "second" in sys.argv:
-        t.net.config["seconds"] = True
+    t, good = Talk(sys.argv[1] if len(sys.argv) > 1 else NET), 0
     for told, asked, want in TALKS:
         t.new()
         try:
@@ -52,7 +49,7 @@ def main():
         said = words(got)
         ok = all((w[1:] not in said) if w[0] == "-" else w in said for w in want)
         good += ok
-        print("right" if ok else "WRONG", "|", told, "|", asked, "->", got)
+        print("right" if ok else "WRONG", "|", told, "|", asked, "->", got, *(f"[doubted '{w}']" for _s, w in (t.last or {}).get("asked for", ())))
     print(f"{good} of {len(TALKS)}")
 
 

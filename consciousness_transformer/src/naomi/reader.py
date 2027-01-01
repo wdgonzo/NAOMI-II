@@ -334,6 +334,16 @@ class Reader:
         rr = self.read_parser(sentence, sentence_index) if self.use_parser else None
         return rr if rr is not None else ReadResult(sentence=sentence, source=SOURCE_NONE)
 
+    def otherwise(self, sentence: str, at: int) -> List[Tree]:
+        """Every other way to take the word number ``at`` of the sentence, the likeliest first, each with the best tree that goes with it."""
+        first = self.read(sentence)
+        if first.tree is None:
+            return []
+        out = self._get_encoder().otherwise(sentence, at, self.lang, self._names, book=self.words, but=first.tree)
+        for t in out:
+            t.second = True
+        return out
+
     def read_question(self, question: str) -> ReadResult:
         """Alias of :meth:`read`: questions get no special treatment here."""
         return self.read(question)

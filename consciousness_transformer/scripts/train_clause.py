@@ -27,7 +27,8 @@ from naomi.follow import Follow, Links, told
 from naomi.seek import Seek, loss as seek_loss
 from naomi.maker import Meanings
 from naomi.objects import apart, named
-from naomi.thinker import SAID, STORED
+from naomi.doubt import Doubt
+from naomi.thinker import ASKED, SAID, SECOND, STORED, TOLD
 from naomi.walk import of_clauses, sums, total
 from naomi.words_near import Near
 from train_maker import SHARP
@@ -191,6 +192,7 @@ def sentences(D, ids, mix, others=0.0, drop=None) -> SimpleNamespace:
     out.of, out.x, out.x1, out.src = map(pick, (of, x, x1, src))
     out.at, out.many, out.M, out.drop = to, many, M, drop     # which sentence each of them is: first those said before by others, then those of this talk, then those after
     out.open, out.need, out.asks = open_.gather(1, to), need.gather(1, to), asks.gather(1, to)
+    out.second = torch.zeros(B, n + 1, dtype=torch.bool, device=dev).scatter_(1, torch.where((out.of >= 0) & (out.src == SECOND), out.of, n), True)[:, :-1]          # asked for, if a word is in doubt: until then they are not there
     out.among = among.gather(1, to[..., None].expand(-1, -1, among.shape[2])).gather(2, to[:, None].expand(-1, n, -1)).long()
     return out
 
@@ -251,13 +253,16 @@ def looks(net, s, w, k, been, last):
 def seeking(net, w, k):
     """It has been to some of what is needed, now and then to something else too, and is to go on -> (loss, how often it does what is right)"""
     need, open_, B = w.need[k], w.open[k], len(k)
-    M, r = need.shape[1], torch.rand(need.shape, device=k.device)
-    many = (torch.rand(B, device=k.device) * (need.sum(1) + 1)).long()
+    M, r, second = need.shape[1], torch.rand(need.shape, device=k.device), w.second[k]
+    asked_ = second.any(1) & (torch.rand(B, device=k.device) < 0.5)             # it has been to all that it needed, had a doubt, and was given the other ways
+    first = need & ~second
+    need, open_ = torch.where(asked_[:, None], need, first), open_ & (~second | asked_[:, None])
+    many = torch.where(asked_, first.sum(1) + (torch.rand(B, device=k.device) * ((need & second).sum(1) + 1)).long(), (torch.rand(B, device=k.device) * (need.sum(1) + 1)).long())
     near, been = (w.asks[k] > 0), torch.zeros_like(need)       # it finds first what speaks of the same as the question, and from there on
     rank = torch.full((B, M), -1, dtype=torch.long, device=k.device)
     for j in range(int(many.max())):
         left = need & ~been
-        score_ = torch.where(left, r + 2.0 * (near | ((w.among[k] > 0) & been[:, None]).any(2)), -1.0)
+        score_ = torch.where(left, r + 2.0 * (near | ((w.among[k] > 0) & been[:, None]).any(2)) + 4.0 * ~second, -1.0)
         go = (j < many) & left.any(1)
         to = score_.argmax(1)
         rank[go, to[go]], been[go, to[go]] = j, True
@@ -267,20 +272,68 @@ def seeking(net, w, k):
     rank[go, to[go]], been[go, to[go]] = many[go], True
     last = torch.where(been.any(1), rank.argmax(1), -1)
     s = on_with(net, net.start(w.asked[k], w.asked1[k]), w.q[k], w.qsrc[k], w.qon[k], w.q1[k])
-    z = looks(net, on_with(net, s, *in_turn(w, k, rank)), w, k, been, last)
+    seen = SimpleNamespace(**{**vars(w), "open": w.open.index_put((k,), open_)})
+    z = looks(net, on_with(net, s, *in_turn(w, k, rank)), seen, k, been, last)
     left = need & ~been
     near = left & (near | ((w.among[k] > 0) & been[:, None]).any(2))
     right_ = torch.cat([torch.where(near.any(1, keepdim=True), near, left), ~left.any(1, keepdim=True)], 1)
     return seek_loss(z, right_), right_.gather(1, z.argmax(1, keepdim=True)).float().mean()
 
 
+def wonders(net, D, ids, mix, w, take):
+    """It has been to the sentences ``take`` [B, M] and looks at all that it read once more -> (the objects, what speaks for doubting each, and for doubting none)"""
+    s = read(net, *chosen(w, take), turns=1)
+    o = trees(D, ids, mix, w, take)
+    nodes = net.walk.look(o, s.asked[:, :, 0])[0]
+    return (o, *net.doubt(o, nodes, s.mind, (o.source == TOLD) | (o.source == ASKED)))
+
+
+def wondering(net, D, ids, mix, w) -> tuple:
+    """It learns where to doubt: when it has read what it needed as it was first taken, and again when it has the right way to take it, or other ways that it had no need of -> (loss, how often it does what is right, and how often where a word was taken wrongly)"""
+    after = w.second.any(1) & (torch.rand(len(ids), device=ids.device) < 0.4)
+    need = w.need & (~w.second | after[:, None])
+    o, z, none = wonders(net, D, ids, mix, w, need | w.open & ~w.second & (torch.rand(w.open.shape, device=ids.device) < 0.15))
+    slip = torch.zeros_like(o.of) if o.slip is None else o.slip
+    right_ = (slip == 1) & ~after[o.of]
+    at = net.doubt.points(z.detach(), none.detach(), o.of)
+    some = torch.zeros(len(ids), dtype=torch.bool, device=ids.device).index_put((o.of[right_],), torch.ones((), dtype=torch.bool, device=ids.device))
+    hit = torch.where(some, (at >= 0) & right_[at.clamp(min=0)], at < 0) if len(o) else ~some
+    return net.doubt.loss(z, none, o.of, right_), hit, some
+
+
 @torch.no_grad()
-def sought(net, w):
-    """By itself -> [B, M] where it went"""
+def sought(net, w, D=None, ids=None, mix=None, asks=None):
+    """By itself -> [B, M] where it went. With ``D`` and a net that doubts words: when it is done it may doubt one, and gets the other ways to take it. ``asks`` a list: it gets [B] which object that is, and the objects"""
+    w_open = w.open
+    if asks is None:                                            # nobody asked for them yet
+        w.open = w_open & ~w.second
+    been, k = goes(net, w, torch.zeros_like(w.open)), torch.arange(len(w.open), device=w.of.device)
+    if D is not None and hasattr(net, "doubt"):
+        o, z, none = wonders(net, D, ids, mix, w, been)
+        at = net.doubt.points(z, none, o.of)
+        if asks is not None:
+            asks += [at, o, z, none]
+        elif o.slip is not None and w.second.any():             # in an exam the ways to take the word that matters were all read beforehand
+            slipped = torch.zeros(len(at), dtype=torch.bool, device=at.device).index_put((o.of[o.slip == 1],), torch.ones((), dtype=torch.bool, device=at.device))
+            w.doubt = slipped, torch.where(slipped, (at >= 0) & (o.slip[at.clamp(min=0)] == 1), at < 0)
+            gets = (at >= 0) & (o.slip[at.clamp(min=0)] > 0)
+            mine = w.at.div(w.M, rounding_mode="floor") == w.many
+            w.open = w_open & (~w.second | gets[:, None] & mine)
+            been = goes(net, w, been, gets & (w.open & w.second).any(1))
+    w.open = w_open
+    return been
+
+
+@torch.no_grad()
+def goes(net, w, been, who=None):
+    """From ``been`` [B, M] on; ``who`` [B]: these alone"""
     B, M = w.open.shape
-    been, last, k = torch.zeros_like(w.open), torch.full((B,), -1, dtype=torch.long, device=w.of.device), torch.arange(B, device=w.of.device)
+    been, last, k = been.clone(), torch.full((B,), -1, dtype=torch.long, device=w.of.device), torch.arange(B, device=w.of.device)
     s = on_with(net, net.start(w.asked, w.asked1), w.q, w.qsrc, w.qon, w.q1)
-    going = w.open.any(1)
+    if been.any():                                              # what it read before, as it was said
+        s = on_with(net, s, *in_turn(w, k, torch.where(been, torch.arange(M, device=w.of.device)[None], -1)))
+        last = torch.where(been.any(1), torch.where(been, torch.arange(M, device=w.of.device)[None], -1).amax(1), -1)
+    going = w.open.any(1) if who is None else who
     for _ in range(M):
         if not going.any():
             break
@@ -541,7 +594,7 @@ def said(net, D, ids, mix, turns=2, limit=6, hide=False, note=None, know=None, f
         w = sentences(D, ids, mix, others, drop)
         if hasattr(D, "stored") and bool(D.sentences.any()):                                # [talks, sentences] which of them lie in storage; nothing else was put between them
             w.far = D.stored[ids][:, torch.nonzero(D.sentences[ids[0]])[:, 0]]
-        been = sought(net, w)
+        been = sought(net, w, D, ids, mix, getattr(D, "doubted", None))
     s, out, going = read(net, *(chosen(w, been) if find else reading(D, ids, mix, hide=hide, drop=drop)), turns=turns), [], torch.ones(len(ids), dtype=torch.bool, device=ids.device)
     if net.walks:
         if not find:
@@ -562,6 +615,7 @@ def said(net, D, ids, mix, turns=2, limit=6, hide=False, note=None, know=None, f
         note.append(s.tag)
         note.append(None if know is None else way)
         note.append((been, w.need) if find else None)
+        note.append(getattr(w, "doubt", None) if find else None)
     for _ in range(limit):
         y, more, s, much, times = net.spoken(s, D.c.space.near, going)
         out.append((y, going))
@@ -594,6 +648,9 @@ def score(net, D, talks, most=0, size=128, turns=2, hide=False, know=None, find=
             been, need = note[2]
             count["all that is needed"].append((been | ~need).all(1)[D.fine[ids]])
             count["nothing else"].append((~been | need).all(1)[D.fine[ids]])
+        if note[3] is not None:                                 # of what it read, did it doubt the word that was taken wrongly, and none where none was?
+            slipped, hit = note[3]
+            count["doubts the right word"].append(hit[slipped & D.fine[ids]]), count["has no doubt where it need not"].append(hit[~slipped & D.fine[ids]])
         if note[1] is not None:                                       # did it go where it should, and nowhere if not?
             want, way = D.way[ids], note[1]
             end = (lambda w: torch.where((w[:, :, 0] >= 0).any(1), w[:, :, 2].gather(1, ((w[:, :, 0] >= 0).sum(1) - 1).clamp(min=0)[:, None])[:, 0], -1) if w.shape[1] else torch.full((len(w),), -1, device=w.device))
@@ -738,14 +795,16 @@ def stands(D, ids, k, here=None):
     return torch.cat([s, torch.where(on[k, None], D.drills[which[k], 2:2 + MEANINGS], -1)], 1)          # and what else the word can mean
 
 
-def begun(near, says, space, path="", wide=384, kinds=0, chooses=False, doubts=False, walks=False, seconds=False):
+def begun(near, says, space, path="", wide=384, kinds=0, chooses=False, doubts=False, walks=False, wonders=False):
     """A new net that knows where the forms, the small words, yes and no lie; or the one at ``path``, whatever it has not learned yet as new"""
     d = torch.load(path, map_location="cpu", weights_only=True) if path else {"config": {"dims": space.at.shape[1], "wide": wide}, "state": {}}
     words = torch.cat([near.forms, near.small]).float()
-    net = ClauseNet(**{**d["config"], "basic": space.basic, "words": len(words), "chooses": chooses, "doubts": doubts, "walks": walks, "seconds": seconds})
+    net = ClauseNet(**{**d["config"], "basic": space.basic, "words": len(words), "chooses": chooses, "doubts": doubts, "walks": walks})
     if kinds:
         net.follow = Follow(space.at.shape[1], space.basic, kinds, net.wide)
         net.seek = Seek(net.wide, net.config["narrow"], net.places)
+        if wonders:
+            net.doubt = Doubt(net.wide)
     if d["state"]:
         d["state"] = grown(d["state"], net.config, net.state_dict())
         if walks and not d["config"].get("walks"):              # one more place to take things from; at first it goes there as little as anywhere
@@ -769,6 +828,8 @@ def load(path, dev="cpu"):
         net.follow = Follow(**d["follow"])
     if "seek" in d:
         net.seek = Seek(**d["seek"])
+    if "doubt" in d:
+        net.doubt = Doubt(**d["doubt"])
     lacks = net.load_state_dict({k: v.float() for k, v in grown(d["state"], net.config, net.state_dict()).items()}, strict=False)
     assert not lacks.unexpected_keys and set(lacks.missing_keys) <= {"thinks", "reach"}, lacks          # those before could not think
     net = net.to(dev)
@@ -783,7 +844,7 @@ def main():
     ap.add_argument("--chooses", action="store_true", help="what it keeps is one thing and never a blend; it is asked of it more and more over the first third")
     ap.add_argument("--doubts", action="store_true", help="it learns to judge what it is about to say and to say it again, and to make every word itself")
     ap.add_argument("--walks", action="store_true", help="while it speaks it goes back into the trees of what it read, and builds on them")
-    ap.add_argument("--seconds", action="store_true", help="some of what it practises comes with the other way to take each sentence: when it is talked to, it gets those too (Tree.other)")
+    ap.add_argument("--wonders", action="store_true", help="it learns to doubt a word of what it read, and to ask for the other ways to take it")
     ap.add_argument("--room", type=float, default=0, help="how much is worked through at once, in clauses of all talks of a batch: what is more is taken in pieces")
     ap.add_argument("--clutter", type=float, default=0.5, help="how many talks have sentences of other talks in them")
     ap.add_argument("--share", type=float, default=0.35, help="puzzles among the talks"), ap.add_argument("--more", type=float, default=0.0, help="how often a statement comes too that is not needed"), ap.add_argument("--blur", type=float, default=0.2, help="how far off its own first sentence may be when it says the second")
@@ -827,7 +888,7 @@ def main():
         D.much = D.start[:, 0].float() + torch.stack([torch.bincount(r[:, 0].long(), minlength=len(D.start)).float() for r in D.rows[1:3]]).sum(0) / 3
     talks_of = torch.tensor([float(len(T.order)) for T in courses[:-1]])
     near, big = courses[0].c.space.near, courses[0].c.space.near.big
-    net = begun(near, says, courses[0].c.space, a.begin, a.wide, know.kinds if know else 0, a.chooses, a.doubts, a.walks, a.seconds).to(dev)
+    net = begun(near, says, courses[0].c.space, a.begin, a.wide, know.kinds if know else 0, a.chooses, a.doubts, a.walks, a.wonders).to(dev)
     print(f"clause net: {sum(p.numel() for p in net.parameters())} weights; {[len(c.order) for c in courses]} talks and puzzles; ready after {time.time() - t0:.0f}s", flush=True)
     if a.others and know:
         table = drills(Facts(facts["links"], len(facts["senses"])), list(facts["senses"])).to(dev)
@@ -839,7 +900,7 @@ def main():
             D.asking = torch.nonzero((D.pairs >= 0).any(1) | (D.told >= 0))[:, 0]
             D.way = F.pad(D.way, (0, 0, 0, LONG - D.way.shape[1]), value=-1)
         print("asked whether one is a kind of the other:", [int((T.train.pairs >= 0).any(1).sum()) for T in courses[:-1]], "and of what was told:", [int((T.train.told >= 0).sum()) for T in courses[:-1]], flush=True)
-    young = [p for k, p in net.named_parameters() if a.begin and a.walks and k.startswith(("walk.", "build.", "start_from"))]
+    young = [p for k, p in net.named_parameters() if a.begin and a.walks and k.startswith(("walk.", "build.", "start_from", "doubt."))]
     was = {id(p) for p in young}
     groups = [(g, much) for g, much in (([p for p in net.parameters() if id(p) not in was], a.slow if young else 1.0), (young, 1.0)) if g]         # what it can do already changes more slowly than what is new to it
     opt = torch.optim.AdamW([{"params": g, "much": much} for g, much in groups], lr=a.lr, betas=(0.9, 0.98), weight_decay=0.02)
@@ -882,6 +943,12 @@ def main():
             if len(k):
                 led["seek"], hit = seeking(net, w, k)
                 tot["(right sentence)"], met["(right sentence)"] = tot["(right sentence)"] + hit, met["(right sentence)"] + 1
+            if hasattr(net, "doubt"):
+                l, hit, some = wondering(net, D, ids, mix, w)
+                led["doubt"] = l.mean() + (l[some].mean() if some.any() else 0.0)               # few sentences are taken wrongly
+                for name, x in (("(doubts rightly)", hit[some]), ("(has no doubt)", hit[~some])):
+                    if len(x):
+                        tot[name], met[name] = tot[name] + x.float().mean(), met[name] + 1
             # what it reads is what is needed, and at times something that it should not have gone to
             take = w.need | w.open & (torch.rand(w.open.shape, device=dev) < 0.3) & (torch.rand(len(ids), 1, device=dev) < 0.25)
             s = read(net, *chosen(w, take), turns=a.turns)
@@ -934,7 +1001,7 @@ def main():
             net.doubts = a.doubts
             first = float(np.mean([x["both"] for x in got.values()])) if a.watch else next(iter(got.values()))["both"]
             worse = 0 if first > best + 0.002 else worse + (first > 0)
-            now = {"config": net.config, **({"follow": net.follow.config, "seek": net.seek.config} if know else {}), "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "score": got}
+            now = {"config": net.config, **({"follow": net.follow.config, "seek": net.seek.config} if know else {}), **({"doubt": net.doubt.config} if hasattr(net, "doubt") else {}), "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "score": got}
             torch.save(now, out / "last.pt")                    # one exam of a few talks says which is best: where that is a matter of luck, the last can be looked at too
             if first >= best:
                 best = first
