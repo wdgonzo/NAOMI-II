@@ -10,6 +10,8 @@ Beside that it judges: with every clause it reads it holds that against the ques
 
 Before it says a sentence, or thinks it, it holds that against the question, what it kept and how far the words that it made lie from any word there is, and judges whether it makes sense (``sense``). If not, it reads its own attempt as something doubted and says it again, for as long as that makes more sense than what it had.
 
+While it speaks it goes back into the trees of what it read (naomi.walk): it takes an object from there, or starts from it when it makes one of its own, and what is to hang on a thing and was nowhere as a whole it puts together.
+
     s = net.start(question)                 # the clause of the question that all others are in
     s = net.read(s, clause, source)         # again and again
     reply = net.say(s)"""
@@ -22,6 +24,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from .folding import ROLES, turns
+from .walk import Build, Objects, Walk
 
 SLOTS = ROLES                   # what the clause says, the relations, and what stands beside it: "bread, milk and cheese" is "bread" with a smaller clause beside it
 PARTS = 2                       # the thing itself, and what hangs there
@@ -38,6 +41,7 @@ class State:
     one: torch.Tensor           # [B, PARTS, K] the question as one thing
     asks: torch.Tensor          # [B, ...] how the question looks to it
     judged: torch.Tensor        # [B, TAGS] how much speaks for each tag so far
+    trees: Objects | None = None        # all objects of what it read
 
     @property
     def tag(self) -> torch.Tensor:
@@ -54,10 +58,17 @@ class Reply:
     more: torch.Tensor          # [N] whether another sentence follows
     whence: torch.Tensor        # [N, SLOTS, PARTS, sources] log of how likely each is taken; the last two: nothing, and its own
     sources: torch.Tensor       # [B, PARTS, sources - 1, K] what those are, by talk; its own is not in here
-    own: torch.Tensor           # [N, SLOTS, PARTS, K]
+    own: torch.Tensor           # [N, SLOTS, PARTS, K]; of a net that walks only what it makes them from
     form: torch.Tensor          # [N, SLOTS, forms and small words + 1]; the last: as it is where the meaning is taken from
     answers: torch.Tensor       # [N, SLOTS] whether the word of the tag goes with it
     smaller: torch.Tensor       # [N, SLOTS] whether it is to be a smaller clause
+    trees: Objects | None = None
+    look: tuple | None = None   # what the objects look like (Walk.look)
+
+    def blend(self, n, slot, *more) -> torch.Tensor:
+        """``mixed`` of some slots alone; ``more``: what was fetched and made for them [n, PARTS, K], in the order of ``whence``"""
+        p = self.whence[n, slot].exp()
+        return torch.einsum("npt,nptk->npk", p[..., :-len(more)], self.sources[self.of[n]]) + sum(p[..., i - len(more), None] * x for i, x in enumerate(more))
 
     def mixed(self) -> torch.Tensor:
         """[N, SLOTS, PARTS, K] all sources by how likely they are: only to learn from"""
@@ -76,11 +87,11 @@ def alike(a, b) -> torch.Tensor:
 
 
 class ClauseNet(nn.Module):
-    def __init__(self, dims: int, wide: int = 384, narrow: int = 32, places: int = 16, sources: int = 8, basic: int = 0, words: int = 0, chooses: bool = False, doubts: bool = False):
-        """``doubts``: it judges what it is about to say. ``chooses``: what it keeps in a place is one thing, as it was read, and never a blend of several. ``basic``: how many of the dimensions are those of forms and small words; ``words``: how many forms and small words there are"""
+    def __init__(self, dims: int, wide: int = 384, narrow: int = 32, places: int = 16, sources: int = 8, basic: int = 0, words: int = 0, chooses: bool = False, doubts: bool = False, walks: bool = False):
+        """``walks``: it goes back into what it read while it speaks. ``doubts``: it judges what it is about to say. ``chooses``: what it keeps in a place is one thing, as it was read, and never a blend of several. ``basic``: how many of the dimensions are those of forms and small words; ``words``: how many forms and small words there are"""
         super().__init__()
-        self.config = dict(dims=dims, wide=wide, narrow=narrow, places=places, sources=sources, basic=basic, words=words, chooses=chooses, doubts=doubts)
-        self.places, self.wide, self.basic, self.chooses, self.doubts = places, wide, basic, chooses, doubts
+        self.config = dict(dims=dims, wide=wide, narrow=narrow, places=places, sources=sources, basic=basic, words=words, chooses=chooses, doubts=doubts, walks=walks)
+        self.places, self.wide, self.basic, self.chooses, self.doubts, self.walks = places, wide, basic, chooses, doubts, walks
         self.sure = 1.0 if chooses else 0.0                     # how often it has to choose while it practises; when it is asked, always or never
         self.seen = nn.ModuleList(nn.Linear(dims, narrow, bias=False) for _ in range(PARTS))        # what of a meaning matters to where things go
         self.source = nn.Embedding(sources, 32)
@@ -90,7 +101,7 @@ class ClauseNet(nn.Module):
         self.go_on = nn.GRUCell(wide, wide)
         self.keep = nn.Linear(2 * wide, R * PARTS * (S + 2))    # as it was, one of the slots, or the clause as a whole
         self.think = nn.Sequential(nn.Linear(wide + (S + R) * PARTS * (narrow + 1) + 2 * PARTS * S * R, wide), nn.GELU(), nn.LayerNorm(wide), nn.Linear(wide, wide), nn.GELU())
-        self.choose = nn.Linear(wide, S * PARTS * (R + S + 3))  # a place, a slot of the question, the question as a whole, nothing, its own
+        self.choose = nn.Linear(wide, S * PARTS * (R + S + 3 + walks))  # a place, a slot of the question, the question as a whole, nothing, (an object of what it read,) its own
         self.there, self.more = nn.Linear(wide, S), nn.Linear(wide, 1)
         self.own = nn.Linear(wide, S * PARTS * 64)
         self.point = nn.Linear(64, dims)
@@ -99,6 +110,10 @@ class ClauseNet(nn.Module):
         self.told = nn.Embedding(len(TAGS), wide)               # what a tag does to what is said
         self.form, self.answers, self.smaller = nn.Linear(64, words + 1), nn.Linear(wide, S), nn.Linear(wide, S)
         self.slot = nn.Embedding(S, 64)
+        if walks:
+            self.walk, self.build = Walk(dims, wide, S), Build(wide, R + S, words)
+            self.start_from = nn.Linear(dims, 64, bias=False)   # what it makes itself it makes from something
+            nn.init.zeros_(self.start_from.weight)
         if doubts:
             self.sound = nn.Sequential(nn.Linear((2 * S + R) * PARTS * (narrow + 1) + 2 * PARTS * (S * S + S * R) + wide + len(TAGS) + S, 256), nn.GELU(), nn.LayerNorm(256), nn.Linear(256, 1))
         self.order = nn.Sequential(nn.Linear(wide + 64, wide), nn.GELU(), nn.LayerNorm(wide), nn.Linear(wide, wide), nn.GELU())
@@ -152,22 +167,54 @@ class ClauseNet(nn.Module):
         """The next sentence. ``tag`` [B]: to be said with this one, not with its own"""
         h = self.think(torch.cat([s.mind, self.view(s.kept), s.asks, alike(s.asked, s.kept)], 1)) + self.told(s.tag if tag is None else tag)
         things = torch.cat([s.kept, s.asked, s.one[:, None]], 1)
-        return self.parts(h, torch.arange(len(h), device=h.device), torch.cat([things, torch.zeros_like(things[:, :1])], 1).transpose(1, 2))
+        look = self.walk.look(s.trees, s.asked[:, :, 0]) if self.walks else None
+        return self.parts(h, torch.arange(len(h), device=h.device), torch.cat([things, torch.zeros_like(things[:, :1])], 1).transpose(1, 2), s.trees, look)
 
     def within(self, r: Reply, n, slot) -> Reply:
         """A smaller clause for each ``slot`` [M] of the clauses ``n`` [M] of ``r``"""
-        return self.parts(self.order(torch.cat([r.mind[n], self.slot(slot)], 1)), r.of[n], r.sources)
+        return self.parts(self.order(torch.cat([r.mind[n], self.slot(slot)], 1)), r.of[n], r.sources, r.trees, r.look)
 
-    def parts(self, h, of, sources) -> Reply:
+    def parts(self, h, of, sources, trees=None, look=None) -> Reply:
         N, R = len(h), self.places
         code = self.own(h).view(N, SLOTS, PARTS, 64)
+        if self.walks:
+            return Reply(of, h, self.there(h), self.more(h)[:, 0], self.choose(h).view(N, SLOTS, PARTS, R + SLOTS + 4).log_softmax(-1), sources, code, self.form(code[:, :, 0]), self.answers(h), self.smaller(h), trees, look)
         own, link = self.point(code), self.link(h).view(N, SLOTS, R + 2 * SLOTS)
         which, how, any_ = link[..., :R + SLOTS].softmax(-1), link[..., R + SLOTS:-1].softmax(-1), link[..., -1:].sigmoid()
         bears = torch.einsum("nst,ntk->nsk", which, sources[:, :, :R + SLOTS].sum(1)[of])
         hung = sum(how[..., k, None] * (bears @ self.turn[k + 1]) for k in range(SLOTS - 1))
-        within = (lambda x: x + (x * ((self.reach / x.norm(dim=-1, keepdim=True).clamp(min=1e-6)).clamp(max=1.0) - 1)).detach())        # what lies too far out is set back, and learns as if it were not: otherwise nothing would tell it that it is too big
+        within = self.within_reach
         own = torch.stack([torch.cat([own[:, :, 0, :self.basic], within(own[:, :, 0, self.basic:])], -1), within(own[:, :, 1]) + any_ * hung], 2)
         return Reply(of, h, self.there(h), self.more(h)[:, 0], self.choose(h).view(N, SLOTS, PARTS, R + SLOTS + 3).log_softmax(-1), sources, own, self.form(code[:, :, 0]), self.answers(h), self.smaller(h))
+
+    def things(self, r: Reply, n) -> torch.Tensor:
+        """[n, T, K] what there is to attach: what it kept and what was asked about, each with all that hangs on it, and the small words"""
+        seen = r.sources[r.of[n]][:, :, :self.places + SLOTS].sum(1)
+        return torch.cat([seen, F.pad(self.forms, (0, seen.shape[-1] - self.basic))[None].expand(len(n), -1, -1).to(seen.dtype)], 1)
+
+    def fetch(self, r: Reply, n, slot, learn=False) -> tuple:
+        """For some slots -> ([n, PARTS, K] what it fetches out of what it read, [n, K] the thing that it makes, starting from that one, and when it is to ``learn``: (which of them [m], twice as many: for the thing, then for what hangs there; which object [m]; log of how likely [m]))"""
+        o, h, of, K = r.trees, r.mind[n].repeat(2, 1), r.of[n].repeat(2), r.sources.shape[-1]
+        place = torch.cat([slot * PARTS, slot * PARTS + 1])
+        if learn:
+            q, k, lp = way = self.walk(o, r.look, h, of, place)
+            part = (q >= len(n)).long()
+            soft = torch.zeros(len(of), K, device=h.device).index_add(0, q, lp.exp()[:, None] * o.at[k, part].float())
+            top = torch.full((len(of),), -torch.inf, device=h.device).scatter_reduce(0, q, lp.detach(), "amax")
+            i = torch.nonzero(lp.detach() == top[q])[:, 0]
+            hard = torch.zeros_like(soft).index_put((q[i],), o.at[k[i], part[i]].float())
+            got = hard + soft - soft.detach()                   # it goes on with the one; what it learns it learns by how likely each was
+        else:
+            way, end = None, self.walk.go(o, r.look, h, of, place)
+            part = torch.arange(PARTS, device=h.device).repeat_interleave(len(n))
+            got = o.at[end.clamp(min=0), part].float() * (end >= 0)[:, None] if len(o) else torch.zeros(len(of), K, device=h.device)
+        got = got.view(PARTS, len(n), K).transpose(0, 1)
+        own = self.point(r.own[n, slot, 0] + self.start_from(got[:, 0]))
+        return got, torch.cat([own[:, :self.basic], self.within_reach(own[:, self.basic:])], 1), way
+
+    def within_reach(self, x):
+        """What lies too far out is set back, and learns as if it were not: otherwise nothing would tell it that it is too big"""
+        return x + (x * ((self.reach / x.norm(dim=-1, keepdim=True).clamp(min=1e-6)).clamp(max=1.0) - 1)).detach()
 
     def put_together(self, sources, own, whence, form, answers, tag) -> torch.Tensor:
         """[n, PARTS, K] from what was picked for n slots. ``sources`` [n, PARTS, T, K], ``own`` [n, PARTS, K], ``whence`` [n, PARTS], ``form`` [n], ``answers`` [n] bool, ``tag`` [n]"""
@@ -192,17 +239,25 @@ class ClauseNet(nn.Module):
         N, left = len(r.of), left or MOST * len(r.of)
         there = r.there > 0
         n, slot = torch.nonzero(there, as_tuple=True)
-        out, off = torch.zeros(N, SLOTS, PARTS, r.own.shape[-1], device=r.own.device), torch.zeros(N, SLOTS, device=r.own.device)
+        out, off = torch.zeros(N, SLOTS, PARTS, r.sources.shape[-1], device=r.own.device), torch.zeros(N, SLOTS, device=r.own.device)
         if len(n):
             whence, own = r.whence[n, slot].argmax(-1), r.whence.shape[-1] - 1
             if itself:
                 whence[:, 0] = torch.where(torch.rand(len(n), device=whence.device) < itself, own, whence[:, 0])
-            made = whence[:, 0] == own
+            made, sources, mine = whence[:, 0] == own, r.sources[r.of[n]], None
+            if self.walks:
+                got, thing, _way = self.fetch(r, n, slot)
+                hangs, k = torch.zeros_like(thing), torch.nonzero(whence[:, 1] == own)[:, 0]
+                if len(k):
+                    hangs[k] = self.build.make(r.mind[n[k]], slot[k], self.things(r, n[k]), self.turn).to(hangs.dtype)
+                sources, mine = torch.cat([sources, got[:, :, None].to(sources.dtype)], 2), torch.stack([thing, hangs], 1).to(sources.dtype)
+            else:
+                mine = r.own[n, slot]
             if near is not None and made.any():
                 x = out.new_zeros(int(made.sum()), out.shape[-1])
-                x[:, self.basic:] = r.own[n[made], slot[made], 0, self.basic:].to(x.dtype)
+                x[:, self.basic:] = mine[made, 0, self.basic:].to(x.dtype)
                 off[n[made], slot[made]] = near(x)[1].to(off.dtype)
-            out[n, slot] = self.put_together(r.sources[r.of[n]], r.own[n, slot], whence, r.form[n, slot].argmax(-1), r.answers[n, slot] > 0, tag[r.of[n]]).to(out.dtype)
+            out[n, slot] = self.put_together(sources, mine, whence, r.form[n, slot].argmax(-1), r.answers[n, slot] > 0, tag[r.of[n]]).to(out.dtype)
         n, slot = torch.nonzero(there & (r.smaller > 0), as_tuple=True)
         if 0 < len(n) < left:
             y, far = self.attempt(self.within(r, n, slot), tag, near, itself, left - len(n))

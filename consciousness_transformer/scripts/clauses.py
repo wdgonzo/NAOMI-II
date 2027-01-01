@@ -9,7 +9,8 @@ import numpy as np
 import torch
 
 import repair
-from naomi.folding import BESIDE, ROLES, bind, turns
+from naomi.folding import BESIDE, ROLES, bind, loose, turns
+from naomi.walk import Objects, nothing
 from naomi.maker import NOBODY
 from naomi.mind import REL_ID
 from naomi.objects import held
@@ -246,6 +247,63 @@ class Clauses:
         k = torch.nonzero(new != m)[:, 0]
         big = self.c.space.near.big
         return k, torch.nn.functional.pad(big[new[k]].float() - big[m[k]].float(), (self.c.space.basic, 0))
+
+    def objects(self, part, ids, mix, keep):
+        """Every object in the trees of the talks ``ids``, as they were said (naomi.walk.Objects): each thing with what describes it, and what hangs on it; and where something describes it, that and the bare thing each by itself. ``keep``: (rows [n, 9], [n] which of the talks) -> [n] which to take, whole sentences only"""
+        r, P = self.rows[part], len(self.paths)
+        lo, hi = self.at[part][ids], self.at[part][ids + 1]
+        n = hi - lo
+        b = torch.repeat_interleave(torch.arange(len(ids), device=r.device), n)
+        k = torch.arange(int(n.sum()), device=r.device) - torch.repeat_interleave(n.cumsum(0) - n, n) + lo[b]
+        on = keep(r[k], b)
+        b, k = b[on], k[on]
+        x = r[k]
+        if not len(x):
+            return nothing(self.turn.shape[-1], self.turn)
+        place, some, whose = self.place[part][k], (x[:, 5] >= 0)[:, None], mix[x[:, 5].clamp(min=0) % CODES]
+        in_whole = self.in_whole[x[:, 2] * P + x[:, 3]]
+        v, w = (self.bound[place[:, i]].float() + self.codes[self.code_at[ways], whose] * some for i, ways in ((0, x[:, 3]), (1, in_whole)))
+        if self.trade is not None:
+            changed, by = self.difference(part, x, b, ids[b])
+            v, w = (y.index_add(0, changed, bind(by, self.turn, self.ways[ways[changed]])) for y, ways in ((v, x[:, 3]), (w, in_whole)))
+        if not hasattr(self, "above"):                          # [paths, depth] the path that is so many steps long and leads to it, -1 from itself on
+            names, deep = list(self.paths), self.ways.shape[1]
+            self.above = torch.tensor([[self.paths.get(p[:d], -1) if d < len(p) else -1 for d in range(deep)] for p in names], device=r.device)
+        C = int(x[:, 1].max()) + 1
+        where = (lambda slot, path: ((b * C + x[:, 1]) * ROLES + slot) * P + path)
+        keys, mine, many = where(x[:, 2], x[:, 3]).unique(return_inverse=True, return_counts=True)
+        find = (lambda q: torch.searchsorted(keys, q).clamp(max=len(keys) - 1))
+        G, K = len(keys), v.shape[1]
+        first = torch.full((G,), len(x), device=r.device).scatter_reduce(0, mine, torch.arange(len(x), device=r.device), "amin")
+        path, slot = x[first, 3], x[first, 2]
+        bare = loose(v, self.turn, self.ways[x[:, 3]])
+        thing = torch.zeros(G, K, device=v.device).index_add_(0, mine, bare)
+        hangs = torch.zeros(G, K, device=v.device)
+        for d in range(self.above.shape[1]):
+            up = self.above[x[:, 3], d]
+            i = torch.nonzero((up >= 0) & (x[:, 2] > 0))[:, 0]
+            if len(i):
+                q = where(x[:, 2], up)[i]
+                g = find(q)
+                hangs.index_add_(0, g[keys[g] == q], v[i[keys[g] == q]])
+        hangs = loose(hangs, self.turn, self.ways[path])
+        i = torch.nonzero(x[:, 2] > 0)[:, 0]
+        q = where(torch.zeros_like(x[:, 2]), torch.zeros_like(x[:, 2]))[i]
+        g = find(q)
+        ok = keys[g] == q
+        hangs.index_add_(0, g[ok], w[i[ok]])                    # on what the clause says hangs all else
+        step = self.ways[path]                                  # the last step of the way there
+        long_ = (step > 0).sum(1)
+        last = step.gather(1, (long_ - 1).clamp(min=0)[:, None])[:, 0]
+        over = torch.where(long_ > 0, self.above[path].gather(1, (long_ - 1).clamp(min=0)[:, None])[:, 0], 0)
+        q = ((b[first] * C + x[first, 1]) * ROLES + torch.where(long_ > 0, slot, 0)) * P + over
+        up = find(q)
+        up = torch.where((keys[up] == q) & ((long_ > 0) | (slot > 0)), up, -1)
+        part_of = torch.nonzero(many[mine] > 1)[:, 0]
+        cat = (lambda a, c: torch.cat([a, c]))
+        zero = torch.zeros_like(part_of)
+        return Objects(cat(torch.stack([thing, hangs], 1), torch.stack([bare[part_of], torch.zeros_like(bare[part_of])], 1)), cat(b[first], b[part_of]), cat(up, mine[part_of]),
+                       cat(torch.where(long_ > 0, last, slot), zero), cat(x[first, 6], x[part_of, 6]), cat(x[first, 8], x[part_of, 8]))
 
     def folded(self, part, ids, mix, whole=False):
         """The clauses of ``ids`` [B] -> ([B, C, ROLES, 2, K] every slot: the thing itself, and what hangs there; [B, C, 3] when it was said, whether it is needed (1; 2 if not, 0 where there is no clause) and where it comes from); ``whole``: and [B, C, 2, K] each clause as one thing"""

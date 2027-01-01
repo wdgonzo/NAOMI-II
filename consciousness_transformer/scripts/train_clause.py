@@ -28,6 +28,7 @@ from naomi.seek import Seek, loss as seek_loss
 from naomi.maker import Meanings
 from naomi.objects import apart, named
 from naomi.thinker import SAID, STORED
+from naomi.walk import of_clauses, total
 from naomi.words_near import Near
 from train_maker import SHARP
 from train_rethink import Lessons
@@ -187,8 +188,27 @@ def sentences(D, ids, mix, others=0.0, drop=None) -> SimpleNamespace:
     c = torch.where(of >= 0, of, n).argsort(dim=1, stable=True)[:, :max(1, int((of >= 0).sum(1).max()))]
     pick = (lambda y: y.gather(1, c.view(*c.shape, *[1] * (y.dim() - 2)).expand(*c.shape, *y.shape[2:])))
     out.of, out.x, out.x1, out.src = map(pick, (of, x, x1, src))
+    out.at, out.many, out.M, out.drop = to, many, M, drop     # which sentence each of them is: first those said before by others, then those of this talk, then those after
     out.open, out.need, out.asks = open_.gather(1, to), need.gather(1, to), asks.gather(1, to)
     out.among = among.gather(1, to[..., None].expand(-1, -1, among.shape[2])).gather(2, to[:, None].expand(-1, n, -1)).long()
+    return out
+
+
+def trees(D, ids, mix, w, take):
+    """All objects of the question, of what is stored of it and of the sentences ``take`` [B, M] (``sentences``), as they were said"""
+    M, many, dev = w.M, w.many, ids.device
+    here = torch.zeros(len(ids), (2 * many + 1) * M, dtype=torch.bool, device=dev).scatter_(1, w.at, take & w.open)
+    out = D.objects(0, ids, mix, lambda x, b: torch.ones_like(b, dtype=torch.bool))
+    out.when = torch.full_like(out.when, -1)
+    free = torch.ones_like(ids, dtype=torch.bool) if w.drop is None else ~w.drop
+    o = D.objects(1, ids, mix, lambda x, b: torch.where(x[:, 8] == STORED, (x[:, 7] == 1) & free[b], here[b, many * M + x[:, 6]]))
+    o.when = torch.where(o.source == STORED, 0, many * M + o.when)
+    out = out.and_(o)
+    for k in range(many):
+        at = torch.stack([here[:, k * M:(k + 1) * M], here[:, (many + 1 + k) * M:(many + 2 + k) * M]], 2)
+        o = D.objects(1, D.far[ids, k], mix.roll(CODES // (many + 1) * (k + 1)), lambda x, b: at[b, x[:, 6]].any(1))
+        o.when = torch.where(at[o.of, o.when, 0], k * M, (many + 1 + k) * M) + o.when
+        out = out.and_(o)
     return out
 
 
@@ -287,6 +307,8 @@ def reads_facts(net, s, way, know):
     x = told(way, know.says, know.points, net.turn, net.basic)
     for j in range(way.shape[1]):
         s = net.read(s, x[:, j], torch.full((len(way),), STORED, device=way.device), way[:, j, 0] >= 0)
+        if net.walks:
+            s = replace(s, trees=s.trees.and_(of_clauses(x[:, j], net.whole(x[:, j]), way[:, j, 0] >= 0, 0, STORED)))
     return s
 
 
@@ -338,18 +360,42 @@ def loss_of(net, out, aim, inner, tag, banks, last=None, near=None) -> dict:
     k = ~p["smaller"]                                           # what the smaller clause says is practised there
     n, slot, to, fits = n[k], slot[k], to[k], p["fits"][k]
     loss["form"], loss["answers"] = F.cross_entropy(out.form[n, slot], p["form"][k]), F.binary_cross_entropy_with_logits(out.answers[n, slot], p["answers"][k].float())
-    some = fits.any(-1)                                         # what lies in one of the sources is taken, else made
-    goal = torch.cat([fits, ~some[..., None]], -1)
+    if net.walks:
+        o = out.trees
+        got, thing, (q, obj, lp) = net.fetch(out, n, slot, learn=True)
+        part, j = (q >= len(n)).long(), q % max(1, len(n))
+        there = torch.zeros(len(n), PARTS, dtype=torch.bool, device=to.device)
+        good = torch.zeros_like(q, dtype=torch.bool)
+        for i in torch.arange(len(q), device=q.device).split(20000):        # which of the objects are what is right
+            d = o.at[obj[i], part[i]].float() - to[j[i], part[i]]
+            known = (p["form"][k][j[i]] < len(net.forms)) & (part[i] == 0)
+            good[i] = ((d[:, K:] ** 2).sum(1) < 1e-2) & (known | ((d[:, :K] ** 2).sum(1) < 1e-2))
+        there[j[good], part[good]] = True
+        if good.any():
+            best = total(lp[good], q[good], 2 * len(n))
+            loss["walk"] = -(best.view(PARTS, len(n)).T * there).sum() / max(1, len(n))
+        some = fits.any(-1) | there
+        goal = torch.cat([fits, there[..., None], ~some[..., None]], -1)
+        own = torch.stack([thing, torch.zeros_like(thing)], 1).float()
+        mixed = out.blend(n, slot, got, own).float()
+        k2 = torch.nonzero(~some[:, 1])[:, 0]
+        if len(k2):                                             # it was nowhere as a whole: how it is put together
+            things = net.things(out, n[k2]).float()
+            steps = net.build.steps(to[k2, 1], things, net.turn.float())
+            if steps:
+                loss["build"] = net.build.loss(out.mind[n[k2]], slot[k2], steps, things).sum() / len(n)
+    else:
+        some = fits.any(-1)                                     # what lies in one of the sources is taken, else made
+        goal = torch.cat([fits, ~some[..., None]], -1)
+        mixed, own = out.mixed()[n, slot].float(), out.own[n, slot].float()
     loss["whence"] = -out.whence[n, slot].masked_fill(~goal, -1e4).logsumexp(-1).sum(1).mean()
-    mixed, own = out.mixed()[n, slot].float(), out.own[n, slot].float()
-    made = lambda x, w: apart_from(x[w, 0, K:], to[w, 0, K:], banks[0]).sum() + apart_from(x[w, 1], to[w, 1], banks[1]).sum()
-    every = torch.ones_like(some[:, 0])
-    loss["mixed"] = made(mixed, every) / len(n)                 # how what is worth keeping gets kept
-    if near is not None:                                        # and every word there is, it can make too, even where it need not
+    made = lambda x, w, v: apart_from(x[w, 0, K:], to[w, 0, K:], banks[0]).sum() + apart_from(x[v, 1], to[v, 1], banks[1]).sum()
+    loss["mixed"] = made(mixed, torch.ones_like(some[:, 0]), some[:, 1] if net.walks else torch.ones_like(some[:, 1])) / len(n)                 # how what is worth keeping gets kept
+    if near is not None and not net.walks:                      # every word there is, it can make too. Not one that walks: that would put the words into its weights, and they belong in what it reads
         k = torch.nonzero(some[:, 0])[:, 0]
         k = k[near(torch.cat([torch.zeros_like(to[k, 0, :K]), to[k, 0, K:]], 1))[1] < 0.05]
         loss["own, any word"] = 0.5 * apart_from(own[k, 0, K:], to[k, 0, K:], banks[0]).sum() / len(n)
-    loss["own"] = (apart_from(own[~some[:, 0], 0, K:], to[~some[:, 0], 0, K:], banks[0]).sum() + apart_from(own[~some[:, 1], 1], to[~some[:, 1], 1], banks[1]).sum()) / len(n)
+    loss["own"] = (apart_from(own[~some[:, 0], 0, K:], to[~some[:, 0], 0, K:], banks[0]).sum() + (0.0 if net.walks else apart_from(own[~some[:, 1], 1], to[~some[:, 1], 1], banks[1]).sum())) / len(n)
     return loss
 
 
@@ -428,8 +474,14 @@ def all_loss(net, D, ids, mix, s, tag, blur, some) -> dict:
             y = y + e / e.norm(dim=-1, keepdim=True) * blur * torch.rand(B, 1, 1, 1, device=ids.device) * (y ** 2).sum(-1, keepdim=True).sqrt()
             on = sentences > k + 1
             s = net.read(s, y, torch.full_like(ids, SAID), on, judge=thinks & on)
+            s = tells(net, s, y, on)
     # it is judged when all that it thinks has been thought
     return {"tag": F.cross_entropy(s.judged, tag), **{k: v / count[k] for k, v in parts.items()}}
+
+
+def tells(net, s, y, on):
+    """What it said or thought is one more sentence to go back to"""
+    return s if not net.walks else replace(s, trees=s.trees.and_(of_clauses(y, net.whole(y), on, int(s.trees.when.max()) + 1 if len(s.trees) else 0, SAID)))
 
 
 def sayable(D, t, mix, words):
@@ -471,6 +523,11 @@ def said(net, D, ids, mix, turns=2, limit=6, hide=False, note=None, know=None, f
             w.far = D.stored[ids][:, torch.nonzero(D.sentences[ids[0]])[:, 0]]
         been = sought(net, w)
     s, out, going = read(net, *(chosen(w, been) if find else reading(D, ids, mix, hide=hide, drop=drop)), turns=turns), [], torch.ones(len(ids), dtype=torch.bool, device=ids.device)
+    if net.walks:
+        if not find:
+            w = sentences(D, ids, mix, 0.0, drop)
+            been = w.need
+        s = replace(s, trees=trees(D, ids, mix, w, been & (not hide)))
     if know is not None:
         way = net.follow.go(s.mind, s.asked[:, :, 0, net.basic:].float(), D.stand[ids], know.links, know.points)
         meant = getattr(D, "meant", None)                       # another meaning of a word that is asked about -> the one that it is read with: what is told of the one is told of the word
@@ -490,6 +547,7 @@ def said(net, D, ids, mix, turns=2, limit=6, hide=False, note=None, know=None, f
         if not going.any():
             break
         s = net.read(s, y, torch.full_like(ids, SAID), going, judge=thought(net, y) & going)
+        s = tells(net, s, y, going)
     if note is not None:
         note[0] = s.tag
     return out
@@ -628,6 +686,13 @@ def grown(state: dict, old: dict, now: dict) -> dict:
     return out
 
 
+def fetches(x, net):
+    """The weights that say where a thing is taken from, with one more such place before its own"""
+    T = net.places + SLOTS + 3
+    x = x.view(SLOTS, PARTS, T, -1)
+    return torch.cat([x[:, :, :-1], torch.zeros_like(x[:, :, :1]) if x.shape[-1] > 1 else x[:, :, :-1].mean(2, keepdim=True), x[:, :, -1:]], 2).flatten(0, 2).squeeze(-1)
+
+
 def stands(D, ids, k):
     """[len(k), P] the meanings of the questions of the talks ``ids[k]``, as they are asked this time"""
     s = D.stand[ids[k]]
@@ -640,16 +705,19 @@ def stands(D, ids, k):
     return torch.cat([s, torch.where(on[k, None], D.drills[which[k], 2:2 + MEANINGS], -1)], 1)          # and what else the word can mean
 
 
-def begun(near, says, space, path="", wide=384, kinds=0, chooses=False, doubts=False):
+def begun(near, says, space, path="", wide=384, kinds=0, chooses=False, doubts=False, walks=False):
     """A new net that knows where the forms, the small words, yes and no lie; or the one at ``path``, whatever it has not learned yet as new"""
     d = torch.load(path, map_location="cpu", weights_only=True) if path else {"config": {"dims": space.at.shape[1], "wide": wide}, "state": {}}
     words = torch.cat([near.forms, near.small]).float()
-    net = ClauseNet(**{**d["config"], "basic": space.basic, "words": len(words), "chooses": chooses, "doubts": doubts})
+    net = ClauseNet(**{**d["config"], "basic": space.basic, "words": len(words), "chooses": chooses, "doubts": doubts, "walks": walks})
     if kinds:
         net.follow = Follow(space.at.shape[1], space.basic, kinds, net.wide)
         net.seek = Seek(net.wide, net.config["narrow"], net.places)
     if d["state"]:
         d["state"] = grown(d["state"], net.config, net.state_dict())
+        if walks and not d["config"].get("walks"):              # one more place to take things from; at first it goes there as little as anywhere
+            d["state"] |= {k: fetches(d["state"][k].float(), net) for k in ("choose.weight", "choose.bias")}
+            d["state"] = {k: v for k, v in d["state"].items() if not k.startswith("link.")}
     lacks = net.load_state_dict({k: v.float() for k, v in d["state"].items()}, strict=False)
     assert not lacks.unexpected_keys, lacks
     net.forms.copy_(words)
@@ -681,6 +749,7 @@ def main():
     ap.add_argument("--others", type=float, default=0.0, help="how many of the words that nothing hangs on are others each time, any noun there is")
     ap.add_argument("--chooses", action="store_true", help="what it keeps is one thing and never a blend; it is asked of it more and more over the first third")
     ap.add_argument("--doubts", action="store_true", help="it learns to judge what it is about to say and to say it again, and to make every word itself")
+    ap.add_argument("--walks", action="store_true", help="while it speaks it goes back into the trees of what it read, and builds on them")
     ap.add_argument("--room", type=float, default=0, help="how much is worked through at once, in clauses of all talks of a batch: what is more is taken in pieces")
     ap.add_argument("--clutter", type=float, default=0.5, help="how many talks have sentences of other talks in them")
     ap.add_argument("--share", type=float, default=0.35, help="puzzles among the talks"), ap.add_argument("--more", type=float, default=0.0, help="how often a statement comes too that is not needed"), ap.add_argument("--blur", type=float, default=0.2, help="how far off its own first sentence may be when it says the second")
@@ -724,7 +793,7 @@ def main():
         D.much = D.start[:, 0].float() + torch.stack([torch.bincount(r[:, 0].long(), minlength=len(D.start)).float() for r in D.rows[1:3]]).sum(0) / 3
     talks_of = torch.tensor([float(len(T.order)) for T in courses[:-1]])
     near, big = courses[0].c.space.near, courses[0].c.space.near.big
-    net = begun(near, says, courses[0].c.space, a.begin, a.wide, know.kinds if know else 0, a.chooses, a.doubts).to(dev)
+    net = begun(near, says, courses[0].c.space, a.begin, a.wide, know.kinds if know else 0, a.chooses, a.doubts, a.walks).to(dev)
     print(f"clause net: {sum(p.numel() for p in net.parameters())} weights; {[len(c.order) for c in courses]} talks and puzzles; ready after {time.time() - t0:.0f}s", flush=True)
     if a.others and know:
         table = drills(Facts(facts["links"], len(facts["senses"])), list(facts["senses"])).to(dev)
@@ -773,6 +842,8 @@ def main():
             # what it reads is what is needed, and at times something that it should not have gone to
             take = w.need | w.open & (torch.rand(w.open.shape, device=dev) < 0.3) & (torch.rand(len(ids), 1, device=dev) < 0.25)
             s = read(net, *chosen(w, take), turns=a.turns)
+            if net.walks:
+                s = replace(s, trees=trees(D, ids, mix, w, take))
         else:
             s = read(net, *reading(D, ids, mix, a.more, drop=find), turns=a.turns)
         if find is not None:

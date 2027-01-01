@@ -7022,3 +7022,19 @@ Traced on the exams, up to 60 talks of each, with both nets.
 Said too early on the way and not so: that yes or no is added to "well" (3 of 52).
 
 **To do, before any run:** it picks what it attaches and to what, and is taught which (4); while it speaks it goes back into the trees of what it read and takes from there, or builds on that (5). A guess from the summary alone is only for what is nowhere.
+
+## 2026-12-31 - Answer from memory: while it speaks it walks through what it read and builds on it (built, not trained)
+
+**What was settled with the owner.** There are two skills. *Carry down*: an object is brought from where it was read to where it is needed; whether that was a moment ago in the story or lies in storage makes no difference, and putting several together is carrying down several. *Generate*: what nobody said is worked out from the clues. What is remembered is what was read and stored as trees of USVS; the weights hold how to do things, never what is so. So the practice of run 31e at making every word out of its summary is gone for a net that walks: it could only be learned by putting the words into the weights.
+
+**Built** (`src/naomi/walk.py`, `--walks`):
+- `Objects`: every object in the trees that it read: the thing and what hangs on it as points, and where it stands. Of "a blue car" the car, the blue and the blue car are three of them (till now blue was only added into the point of the car). Each equals its thing and what its own parts bear (off by 0.0 on all courses). What it said or thought is one more sentence. No word and no number of a word is in there; the tests use points drawn at random.
+- `Walk`: to the top of a sentence, then down, step by step, until it stops. It is taught how likely each end is, over all ways that lead to what is right.
+- `Build`: what hangs on a thing and was nowhere as a whole is put together from any number of things, each picked and never blended; the teacher works out the steps.
+- What it makes itself starts from an object that it walked to.
+
+**With perfect choices nothing is out of reach** (40 talks of each exam): of 401 things that hang somewhere 359 lie ready, 10 are walked to, 32 are put together, and none cannot be. Of 975 things with a meaning 696 lie ready, 69 are walked to, 210 are new.
+
+**What it never practises is to generate.** 192 of those 210 are four words of conversation ("state", "know", "desire", "well"); the rest are 18: some are the same word in another sense (red as a colour and red as a quality), and only three were worked out from what was said: broken, grandfather, uncle. So nothing measured until now says whether it can think of something by itself, and it cannot have learned it from this practice.
+
+Not trained; no claim that it does any better. A dry run of 9 updates goes through to the chat.

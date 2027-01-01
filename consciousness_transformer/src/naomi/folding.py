@@ -34,6 +34,17 @@ def bind(x: torch.Tensor, turn: torch.Tensor, paths: torch.Tensor) -> torch.Tens
     return out
 
 
+def loose(x: torch.Tensor, turn: torch.Tensor, paths: torch.Tensor) -> torch.Tensor:
+    """``bind`` undone"""
+    out = x.clone()
+    for d in range(paths.shape[1]):
+        for r in paths[:, d].unique().tolist():
+            if r:
+                k = paths[:, d] == r
+                out[k] = out[k] @ turn[r].T
+    return out
+
+
 @dataclass
 class Sayable:
     """What the decoder knows words for: meanings, the forms they come in, small words, and who is spoken of"""
