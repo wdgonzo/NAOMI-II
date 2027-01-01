@@ -1,0 +1,16 @@
+33 sentences 9 s
+right Who is Marcus Vale? -> He is a baker. [] ['Marcus Vale is a baker.', 'Marcus Vale is taller than Elena Voss.'] 5.0 s
+right Where does Marcus Vale live? -> He lives in the old mill. [] ['Marcus Vale lives in the old mill.'] 4.7 s
+WRONG What does Elena Voss have? -> He has a red bicycle. [] ['Elena Voss has a red bicycle.'] 2.2 s
+right What color is Elena Voss's bicycle? -> Elena Voss's bicycle is red. [] ['Elena Voss has a red bicycle.', 'Marcus Vale is taller than Elena Voss.'] 4.8 s
+WRONG Does Tobias Renn like dogs? -> No, not he like dogs. [] ['Tobias Renn does not like dogs.'] 2.5 s
+WRONG What does Elena Voss like? -> He likes cats. [] ['Elena Voss likes cats.'] 2.2 s
+WRONG Who broke the bridge? -> Storm broke the bridge. [] ['The bridge is broken.', 'A storm broke the bridge.', 'Oskar Hahn broke the window.'] 6.0 s
+right Who broke the window? -> Oskar Hahn broke the window. [] ['Oskar Hahn broke the window.', 'Oskar Hahn bought a lamp.'] 8.3 s
+WRONG Is the bridge broken? -> No, the bridge is open whole. [] ['The bridge is broken.', 'A storm broke the bridge.'] 6.0 s
+WRONG Where is the library? -> He is in the castle. [] ['The library is in the castle.'] 3.2 s
+WRONG Who painted the school? -> Ada painted the school. [] ['The school is in the village.', 'Ada Brook painted the school.'] 6.0 s
+WRONG Is Tobias Renn tired? -> Yes, she is tired. [] ['Tobias Renn is a farmer.', 'Every farmer is tired.'] 2.2 s
+WRONG Is Tobias Renn quiet? -> Yes, she is quiet. ['She is tired well.'] ['Tobias Renn is a farmer.', 'Every farmer is tired.', 'Everybody who is tired is quiet.'] 5.0 s
+WRONG Is Hugo Lind taller than Elena Voss? -> No, he is whether taller than Elena Voss. [] ['Hugo Lind is taller than Marcus Vale.'] 6.7 s
+WRONG Where is the lamp? -> She is in the kitchen. [] ['The lamp is in the kitchen.'] 1.9 s

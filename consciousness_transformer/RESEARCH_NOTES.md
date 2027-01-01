@@ -7082,3 +7082,34 @@ Run `clause_2027-01-01`, first attempt (T4, 0.27 units): no net. Training went, 
 
 Run `clause_2027-01-01b` (T4, 29 min, 0.7 units): fell apart. What it said inside of sentences got worse from minute 12 on (`there within` .4 to 4.7) and at minute 29 it ended in a clause within a clause without end. Yet concluding left nothing for the first time: .13 / .08 of pairs at minute 12, .22 / .15 at minute 24; gathered .63 / .63.
 Why: points that lie too far out are pulled back since yesterday, but with no bound on how hard, and through the new parts this tore at what it could do before: the strongest pull of one part of the loss was 98 at the start and 7,800 at minute 24. Now a point pulls only so hard, the blend tells only what is worth keeping, what it could do before learns at .3 of the pace of what is new, and clauses in clauses end at 64.
+
+## 2027-01-01 - Answer from memory: run `clause_2027-01-01c` (T4, 105 min, 2.5 units): it walks, adds up and concludes
+
+Both of a pair right, nothing given, 200 talks of each exam at the end (the column 31c / 31e: the first 100, earlier):
+
+| | 31c / 31e | now | mark |
+|---|---|---|---|
+| new words / new wording | .86 .58 / .78 .54 | **.89 / .75** | .86 / .62 met |
+| gathered | .46 .52 / .46 .38 | **.82 / .78** | .80 / .60 met |
+| concluded | 0 0 / 0 0 | **.68 / .58** | .60 / .35 met |
+| crowded | .90 .44 / .88 .42 | .95 / .45 | .88 / .60 half |
+| why, new words | .54 / .64 | .78 | .82 missed |
+| plainly, new wording | .46 / .32 | .31 | .50 missed |
+| chains | 0 / 0 | .19 / .06 | .50 missed |
+| library | .30 .08 / .34 .20 | .35 / .12 | .70 / .40 missed |
+| typed talks, of 50 / the 4 later | 39 1 / 38 1 | 38 / 2 | 43 / 3 missed |
+| the village, of 20, mean of four or five draws | 4.8 (10 but for he and she) | 5.75 (10.75) | 8 missed |
+
+New wording had stood at .54 to .60 for five runs; going back into what was read is what moved it. In the chat "Is Tobias Renn quiet?" is thought out in three steps and the one between is said to itself: "She is tired" - "Yes, she is quiet".
+
+**Playing** (`scripts/play.py`, `data/talks/play_en.json`: 26 talks as somebody types them, three times each, never practised): 30 of 78 with 31c, **47** now; gather 6 to 12 of 12, conclude 6 to 12 of 15, colours 3 to 7 of 12. This net is the chat's from now on.
+
+**What it still does wrong, and why:**
+- "A cat is a vehicle", "a horse is a chessman": it takes the first meaning that leads anywhere. A cat is seven links from an animal, a horse eight, and it had practised four at most, with three other meanings at most.
+- "Rex is a dog. Is Rex an animal?" - no: it could only go on along what is known from words of the question, never from what it had read. That was the design, and wrong: the web is one.
+- Two who have the same kind of thing (his is blue, hers is red) and "who is angry?": hardly ever practised.
+- The doubt says nothing of use any more: content with nearly all, and it doubts 0 to .5 of what is wrong.
+
+**Built for the next run:** it may go on from everything that a sentence which it read tells of (`Clauses.told_of`); drills of up to ten links, half of them about words with several meanings, up to six; in 8,000 talks "Rex is a dog, is he a dog?" becomes "is he an animal?" with any words; `everyday`, a new kind with its exam. From this net, `--lr 7e-4 --slow 0.5`.
+
+**Marks for `clause_2027-01-01d`:** everyday .80 / .55; gathered .82 / .78, concluded .72 / .60, new words .89 / .75 (no worse); playing 58 of 78, of these facts 9 of 12; typed talks 43 of 50; the village 7 of 20 as the mean of four.

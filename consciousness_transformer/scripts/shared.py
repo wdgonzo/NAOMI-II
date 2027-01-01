@@ -52,11 +52,14 @@ def words_free(D, word, kinds, senses):
     D.word, D.free, D.plain = torch.from_numpy(np.asarray(word, np.int64)), torch.from_numpy(free), torch.from_numpy(plain)
 
 
-MEANINGS = 3                    # so many other meanings of a word come with it in a drill
+MEANINGS = 6                    # so many other meanings of a word come with it in a drill
+
+
+LONG = 10                       # links that a drill may take: a cat is seven away from an animal
 
 
 def drills(facts, senses, n=80000, seed=0):
-    """"Is iron a metal?" about any noun there is and anything that it is a kind of, one to four links up: [n, 2 + MEANINGS + 4 * 3] the word in its first meaning, what it is, other meanings of the word (-1: none), and the way there, which may set out from any of these"""
+    """"Is iron a metal?" about any noun there is and anything that it is a kind of, one link up or as many as ``LONG``: [n, 2 + MEANINGS + LONG * 3] the word in its first meaning, what it is, other meanings of the word (-1: none), and the way there, which may set out from any of these"""
     rng, words, out = np.random.default_rng(seed), defaultdict(list), []
     for i, s in enumerate(senses):
         name = s.rsplit(".", 2)
@@ -64,22 +67,40 @@ def drills(facts, senses, n=80000, seed=0):
             words[name[0]].append((int(name[2]), i))
     words = [[i for _k, i in sorted(v)] for v in words.values()]
     ups = (lambda m: [t for k, t in facts.of(m) if k == UP])
+    several = [w for w in words if len(w) > 1]
     while len(out) < n:
-        w = words[rng.integers(len(words))]
+        these = several if rng.random() < 0.5 else words        # which of its meanings leads there is the hard part
+        w = these[rng.integers(len(these))]
         x = goal = w[rng.integers(len(w))]
-        for _ in range(rng.integers(1, 5)):
+        for _ in range(rng.integers(1, LONG + 1)):
             up = ups(goal)
             goal = up[rng.integers(len(up))] if up else goal
-        if goal in w:
+        if goal in w or not ups(goal) and rng.random() < 0.9:    # that all things are things is soon learned
             continue
-        way = facts.way([x], goal, 4, {UP})[0]
+        way = facts.way([x], goal, LONG, {UP})[0]
         more = ([m for m in w[1:] if m != x][:MEANINGS - (x != w[0])] + ([x] if x != w[0] else []) + [-1] * MEANINGS)[:MEANINGS]
-        out.append([w[0], goal, *more, *[v for j in range(4) for v in (way[j] if j < len(way) else (-1, -1, -1))]])
+        out.append([w[0], goal, *more, *[v for j in range(LONG) for v in (way[j] if j < len(way) else (-1, -1, -1))]])
     return torch.tensor(out)
+
+
+def tells(D, tag):
+    """Adds to ``D``: ``told`` [talks] the one thing that a talk tells of in one sentence and asks about in the same words, where it is so; -1 where there is none. "Rex is a dog. Is Rex a dog?": there it can be asked as well whether he is an animal, for what is so of a dog is so of an animal too, where something is said of one"""
+    rows, at, word = [r.cpu().numpy() for r in D.rows[:2]], [a.cpu().numpy() for a in D.at[:2]], D.word.cpu().numpy()
+    tag, free, out = tag.cpu().numpy(), D.free.cpu().numpy(), np.full(len(tag), -1)
+    for t in np.nonzero((tag == SO) & D.fine.cpu().numpy() & D.plain.cpu().numpy())[0]:
+        q, r = (rows[p][at[p][t]:at[p][t + 1]] for p in (0, 1))
+        r = r[(r[:, 7] == 1) & (r[:, 8] != STORED)]
+        if not len(r) or len(set(r[:, 6].tolist())) > 1:
+            continue
+        a, b = ({int(word[x[4]]) for x in y if x[5] < 0 and word[x[4]] >= 0 and free[word[x[4]]]} for y in (q, r))
+        if len(a) == 1 and a == b:
+            out[t] = a.pop()
+    D.told = torch.from_numpy(out).to(D.start.device)
 
 
 def kinds_asked(D, tag):
     """Adds to ``D``: ``pairs`` [talks, 3], where nothing was told and it is asked whether one is a kind of the other: what is asked about and what it is, where that is so; where it is not so, the third is what it was wrongly asked to be. Else -1"""
+    tells(D, tag)
     way, stand, tag, start = (x.cpu().numpy() for x in (D.way, D.stand, tag, D.start))
     told = np.zeros(len(way), bool)
     r = D.rows[1].cpu().numpy()

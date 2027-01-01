@@ -14,7 +14,7 @@ from naomi.walk import Objects, nothing
 from naomi.maker import NOBODY
 from naomi.mind import REL_ID
 from naomi.objects import held
-from naomi.thinker import ASKED
+from naomi.thinker import ASKED, STORED
 
 CORE = tuple(REL_ID[x] for x in ("SUBJECT", "OBJECT", "INDIRECT_OBJECT"))
 CODES = 64                      # so many somebodies in a talk have a point of their own to be told apart by; which gets which is drawn anew
@@ -151,7 +151,7 @@ class Clauses:
 
     KEPT = "rows", "at", "start", "fine", "inner"
     MORE = "stand", "way", "asks", "among", "far", "safe", "word", "free", "plain"      # where links lead (ways.py), what sentences share and which words may be others (shared.py)
-    pairs = drills = None                                       # shared.kinds_asked, shared.drills
+    told = pairs = drills = None                                       # shared.kinds_asked, shared.drills
     trade = None                                                # see ``others_for``
 
     def small(self) -> dict:
@@ -220,7 +220,7 @@ class Clauses:
         dev = self.code.device
         self.trade = (torch.randint(1, 10 ** 6, (n, 4), device=dev), int(much * 1009)) if n and hasattr(self, "free") else None
 
-    def other(self, b, t, m):
+    def other(self, b, t, m, part=0):
         """[k] which meaning stands for the meaning ``m`` [k] in the ``b``-th of the talks, which is ``t``; the same one if none does"""
         (r, much), nouns = self.trade, self.nouns
         r = r[b]
@@ -230,6 +230,8 @@ class Clauses:
         if self.pairs is not None:                              # whether one is a kind of the other
             (x, k, wrong), d, on = self.pairs[t].unbind(1), self.drills[r[:, 2] % len(self.drills)], (r[:, 1] % 1009 < much) & (m >= 0)
             out = torch.where(on & (m == x), d[:, 0], torch.where(on & (m == k), d[:, 1], torch.where(on & (m == wrong), new, out)))
+            if self.told is not None:                           # what he is said to be, and what it is asked whether he is
+                out = torch.where((r[:, 1] % 1009 < much) & (m >= 0) & (m == self.told[t]), d[:, 0 if part == 1 else 1], out)
         return out
 
     def drilled(self, ids):
@@ -237,16 +239,35 @@ class Clauses:
         if self.trade is None or self.pairs is None:
             return torch.zeros_like(ids, dtype=torch.bool), torch.zeros_like(ids)
         r, much = self.trade
-        return (self.pairs[ids, 0] >= 0) & (r[:, 1] % 1009 < much), r[:, 2] % len(self.drills)
+        return ((self.pairs[ids, 0] >= 0) | (self.told[ids] >= 0)) & (r[:, 1] % 1009 < much), r[:, 2] % len(self.drills)
 
     def difference(self, part, x, b, t):
         """What is to be added to the rows ``x`` where a word is another -> (which rows, [k, K] from the meaning that was there to the other)"""
         F, V = len(self.c.space.near.forms), len(self.c.space.near.big)
         m = torch.where(x[:, 5] >= 0, -1, self.word[x[:, 4]] if part < 2 else torch.where((x[:, 8] >= 0) & (x[:, 8] < V * F), x[:, 8] // F, -1))
-        new = self.other(b, t, m)
+        new = self.other(b, t, m, part)
         k = torch.nonzero(new != m)[:, 0]
         big = self.c.space.near.big
         return k, torch.nn.functional.pad(big[new[k]].float() - big[m[k]].float(), (self.c.space.basic, 0))
+
+    def told_of(self, ids, here):
+        """[B, W] the meanings of all that the sentences ``here`` [B, M] of the talks tell of, -1 for none: from there, too, it may go on along what is known"""
+        if not hasattr(self, "word"):
+            from ways import word_of
+            self.word = torch.from_numpy(word_of(self)).to(self.start.device)
+        r = self.rows[1]
+        lo, hi = self.at[1][ids], self.at[1][ids + 1]
+        n = hi - lo
+        b = torch.repeat_interleave(torch.arange(len(ids), device=r.device), n)
+        x = r[torch.arange(int(n.sum()), device=r.device) - torch.repeat_interleave(n.cumsum(0) - n, n) + lo[b]]
+        m = self.word[x[:, 4]]
+        on = (x[:, 5] < 0) & (x[:, 8] != STORED) & (m >= 0) & (x[:, 6] < here.shape[1]) & here[b, x[:, 6].clamp(max=here.shape[1] - 1)]
+        if not on.any():
+            return torch.full((len(ids), 1), -1, dtype=torch.long, device=r.device)
+        y = torch.stack([b[on], m[on]], 1).unique(dim=0)        # each once
+        many = torch.bincount(y[:, 0], minlength=len(ids))
+        place = torch.arange(len(y), device=r.device) - torch.repeat_interleave(many.cumsum(0) - many, many)
+        return torch.full((len(ids), int(many.max())), -1, dtype=torch.long, device=r.device).index_put((y[:, 0], place), y[:, 1])
 
     def objects(self, part, ids, mix, keep):
         """Every object in the trees of the talks ``ids``, as they were said (naomi.walk.Objects): each thing with what describes it, and what hangs on it; and where something describes it, that and the bare thing each by itself. ``keep``: (rows [n, 9], [n] which of the talks) -> [n] which to take, whole sentences only"""

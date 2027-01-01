@@ -90,7 +90,7 @@ class Follow(nn.Module):
         return F.cross_entropy(z, right), (z.argmax(1) == right).float().mean()
 
     @torch.no_grad()
-    def go(self, mind, asked, stand, links: Links, points, most: int = 8, at_once: int = 20000):
+    def go(self, mind, asked, stand, links: Links, points, most: int = 24, at_once: int = 20000):
         """By itself -> [N, steps, 3] the links that it took, -1 after it stopped. ``most``: only so that it comes to an end"""
         N, out = len(mind), []
         last, going, now = torch.full((N,), -1, dtype=torch.long, device=mind.device), torch.ones(N, dtype=torch.bool, device=mind.device), stand

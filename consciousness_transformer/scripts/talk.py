@@ -32,7 +32,7 @@ except ImportError:                                             # only the teach
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-NET, ENCODES, SAYS = ROOT / "runs" / "clause_2026-12-31c", ROOT / "runs" / "trees_2026-12-31" / "best.pt", ROOT / "runs" / "decoder_2026-12-25" / "best.pt"
+NET, ENCODES, SAYS = ROOT / "runs" / "clause_2027-01-01c", ROOT / "runs" / "trees_2026-12-31" / "best.pt", ROOT / "runs" / "decoder_2026-12-25" / "best.pt"
 PLACES = "naomi_words.npz", "mind_space.npz"            # where the meanings lie: too big for GitHub, and not ours to publish. Either of them does
 TAGS = "it is so", "it is not so", "it cannot be known", "that was not a yes-or-no question"
 
@@ -256,6 +256,15 @@ class Talk:
         word = word_of(D)
         asked = list(dict.fromkeys(int(word[r[4]]) for r in rows[0] if r[5] < 0 and word[r[4]] >= 0)) or [-1]
         D.stand, D.meant = self.meanings(asked, nodes, word)
+        D.word = torch.from_numpy(word)
+
+        def also(told):                                         # a word of what it read stands for all that it can mean, too
+            if not bool((told >= 0).any()):
+                return told
+            more, meant = self.meanings([m for m in told[0].tolist() if m >= 0], nodes, word)
+            D.meant = torch.where(meant != torch.arange(len(meant)), meant, D.meant)
+            return more
+        D.also = also
         note, ids, mix = [], torch.zeros(1, dtype=torch.long), self.mix
         find = hasattr(self.net, "seek")                        # does it know which of what it was told to go to?
         if find:

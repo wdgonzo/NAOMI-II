@@ -485,6 +485,45 @@ class Worlds:
         all_ = [s("sells", p=p, x=x), s("thatwhy"), s(how, A=A, p=p), s("in", A=B, p=o)]
         return [(all_, q("whyin", A=c, p=g), a("wants", A=c, u=buy, x=x) if c is A else a("?"), all_[:3] if c is A else all_[3:]) for c, g in ((A, p), (B, o))]
 
+    def everyday(self):
+        """Small things that people say and ask all the time, where one may be taken for the other: two who have the same kind of thing, two who are each like something, what something is called. Drawn only if asked for (``only``)"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B, C, p = self.who(), self.who(), self.who(), self.place()
+        x, y = (N(self.one([w for w in self.w["things"] + self.w["animals"] if w not in self.d["never_many"]]), "thing") for _ in range(2))
+        again = lambda f, z: S(f.frame, tuple(sorted({**dict(f.fill), **z}.items())), f.key)         # said in the same way of somebody else
+        turn, like = r.randrange(12), (lambda w: N(x.word, "thing", w.word))
+        if turn < 3:                            # his is blue and hers is red
+            c, e = (N(w, "adj") for w in (r.sample(self.w["color"], 2) if turn == 2 or r.random() < 0.6 else [z.word for z in self.opposite()]))          # what is green may be round as well
+            one = s("hasa", A=A, x=like(c))
+            two = again(one, dict(A=B, x=like(e))) if r.random() < 0.6 else s("ofisj", A=B, x=x, j=e)
+            if turn == 2:
+                return [([one, two], q("ofisj", A=who, x=x, j=c), a("yes ofisj" if who is A else "no ofisj", A=who, x=x, j=w), [which]) for who, w, which in ((A, c, one), (B, e, two))]
+            return [([one, two], q("colorof", A=who, x=x), a("ofisj", A=who, x=x, j=w), [which]) for who, w, which in ((A, c, one), (B, e, two))] if c.word in self.w["color"] and e.word in self.w["color"] else \
+                [([one, two], q("ofisj", A=B, x=x, j=w), a("yes ofisj" if w is e else "no ofisj", A=B, x=x, j=e), [two]) for w in (c, e)]
+        if turn < 5:                            # who of them?
+            i, j = self.state(), self.state()
+            one = s("isj", A=A, j=i)
+            two = again(one, dict(A=B, j=j))
+            return [([one, two], q("whoisj", j=w), a("nisj", A=who, j=w), [which]) for who, w, which in ((A, i, one), (B, j, two))]
+        if turn == 5:                           # of two things that were said of it one is asked about
+            (g, h), c = self.opposite(), N(self.one(self.w["adj"]), "adj")
+            one = s("xis", x=x, j=c)
+            return [(self.mixed([one, two]), q("xis", x=x, j=g), a("yes xis" if e is g else "no xis", x=x, j=e), [two]) for e in (g, h) for two in [S(self.d["said"]["xis"][0], tuple(sorted(dict(x=x, j=e).items())), "xis")]]
+        if turn == 6:
+            c, e = (N(w, "adj") for w in r.sample(self.w["color"], 2))
+            beside = [s("fav", A=A, j=N(self.one(self.w["color"]), "adj"))] if r.random() < 0.3 else []
+            return [([l, *beside], q("myfav"), a("myfav", j=w), [l]) for w in (c, e) for l in [s("lovej", j=w)]]
+        if turn < 9:                            # for milk, which is not many
+            m, n = (N(self.one(self.d["never_many"]), "thing") for _ in range(2))
+            there, ask = s(r.choice(("in", "go")), A=A, p=p), q("whyin", A=A, p=p) if r.random() < 0.7 else q("whythere", A=A)
+            return [(self.mixed([f, there]), ask, a("wantsm", A=A, x=w), [f, there]) for w in (m, n) for f in [s("goesform", p=p, x=w)]]
+        if turn < 11:
+            x = N(self.one(self.w["animals"]), "thing")
+            has = [s("hasa", A=C, x=x)] if r.random() < 0.6 else []
+            return [([*has, f], q("nameof", x=x), a("called", x=x, B=n), [f]) for n in (self.who("", 0), self.who("", 0)) for f in [s("called", x=x, B=n)]]
+        one = s("give", A=A, B=B, x=x)
+        return [([f], q("whohas", x=x), a("has", A=g, x=x), [f]) for f, g in ((one, B), (again(one, dict(A=B, B=A)), A))]
+
     def gathered(self):
         """What a thing is like was said here and there: the thing with all of it on it was never said, and is put together. Drawn only if asked for (``only``)"""
         s, q, a, r = self.s, self.q, self.a, self.r

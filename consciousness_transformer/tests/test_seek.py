@@ -79,11 +79,11 @@ def test_three_things_in_one_slot_are_ordered_one_beside_the_other():
 
 def test_a_drill_goes_up_the_links_from_one_of_the_meanings_of_a_word():
     from naomi.facts import Facts
-    from shared import MEANINGS, UP, drills
+    from shared import LONG, MEANINGS, UP, drills
     senses = ["gold.n.01", "gold.n.03", "wealth.n.01", "metal.n.01", "stuff.n.01"]
     f = Facts([(0, UP, 2), (1, UP, 3), (3, UP, 4)], 5)
-    d = drills(f, senses, 200)
-    way = d[:, 2 + MEANINGS:].view(-1, 4, 3)
+    d = drills(f, senses, 400)
+    way = d[:, 2 + MEANINGS:].reshape(-1, LONG, 3)
     seen = set()
     for x, w in zip(d.tolist(), way.tolist()):
         steps = [s for s in w if s[0] >= 0]

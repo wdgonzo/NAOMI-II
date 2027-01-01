@@ -340,3 +340,5 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 - `runs/trees_2026-12-31/best.pt`: the reader in use, `trees_2026-12-25` with drills on questions that begin with is or are. Trained on UD treebanks, some for non-commercial use only; none of it is in the file.
 
 - `clause_2026-12-31e/`: the net that doubts what it says; no better than 31c and not in the chat. `clause_last.pt` is the net after all 95 minutes, `clause_best.pt` the one of minute 12. `reader_best.pt` is the half of the reader that knows words (join_encoder.py). Try it: `scripts/check_typed_talks.py DIR` with `clause_last.pt` named `clause_best.pt`.
+
+- `clause_2027-01-01c/`: **the net in the chat** since 2027-01-01 (`clause_best.pt`, minute 100 or so; `clause_last.pt` the end). Walks through what it read, adds up, concludes. `typed.txt`, `play.txt`, `village.txt`: what it says.

@@ -149,3 +149,19 @@ def test_one_thing_that_was_told_here_and_there_is_added_up():
         opt.zero_grad(), loss.backward(), opt.step()
     with torch.no_grad():
         assert torch.allclose(w.gather(o, w.look(o, asked), h, of, place), to, atol=1e-5)
+
+
+def test_from_what_it_read_it_may_go_on_along_what_is_known():
+    """Rex is a dog: from the dog it can go on, and only if it read that"""
+    from types import SimpleNamespace
+
+    from clauses import Clauses
+    D = Clauses.__new__(Clauses)
+    D.word = torch.tensor([-1, 7, 8, 9])
+    row = lambda t, turn, point, who=-1: [t, 0, 0, 0, point, who, turn, 1, 0]
+    D.rows = [None, torch.tensor([row(0, 0, 1), row(0, 0, 2), row(0, 1, 3), row(0, 1, 3), row(0, 1, 2, 5), row(1, 0, 0)])]
+    D.at = [None, torch.tensor([0, 5, 6])]
+    told = D.told_of(torch.tensor([0, 1]), torch.tensor([[True, False], [True, True]]))
+    assert sorted(told[0].tolist()) == [7, 8] and (told[1] == -1).all()
+    told = D.told_of(torch.tensor([0]), torch.tensor([[False, True]]))
+    assert [m for m in told[0].tolist() if m >= 0] == [9]       # each once, and nobody among them

@@ -32,7 +32,7 @@ from naomi.walk import of_clauses, sums, total
 from naomi.words_near import Near
 from train_maker import SHARP
 from train_rethink import Lessons
-from shared import MEANINGS, Kinds, drills, kinds_asked, shares, words_free
+from shared import LONG, MEANINGS, Kinds, drills, kinds_asked, shares, words_free
 from ways import statements, ways, word_of
 
 NEAR = 0.02                     # so near to what is right, nothing else can be read out of it
@@ -307,6 +307,8 @@ def reads_facts(net, s, way, know):
         return s
     x = told(way, know.says, know.points, net.turn, net.basic)
     for j in range(way.shape[1]):
+        if not bool((way[:, j, 0] >= 0).any()):
+            break
         s = net.read(s, x[:, j], torch.full((len(way),), STORED, device=way.device), way[:, j, 0] >= 0)
         if net.walks:
             s = replace(s, trees=s.trees.and_(of_clauses(x[:, j], net.whole(x[:, j]), way[:, j, 0] >= 0, 0, STORED)))
@@ -547,7 +549,11 @@ def said(net, D, ids, mix, turns=2, limit=6, hide=False, note=None, know=None, f
             been = w.need
         s = replace(s, trees=trees(D, ids, mix, w, been & (not hide)))
     if know is not None:
-        way = net.follow.go(s.mind, s.asked[:, :, 0, net.basic:].float(), D.stand[ids], know.links, know.points)
+        stand = D.stand[ids]
+        if find:
+            told = D.told_of(ids, here_of(w, been))
+            stand = torch.cat([stand, told if getattr(D, "also", None) is None else D.also(told)], 1)
+        way = net.follow.go(s.mind, s.asked[:, :, 0, net.basic:].float(), stand, know.links, know.points)
         meant = getattr(D, "meant", None)                       # another meaning of a word that is asked about -> the one that it is read with: what is told of the one is told of the word
         if meant is not None and way.numel():
             way = torch.stack([meant[way[..., 0].clamp(min=0)].where(way[..., 0] >= 0, way[..., 0]), way[..., 1], meant[way[..., 2].clamp(min=0)].where(way[..., 2] >= 0, way[..., 2])], -1)
@@ -711,13 +717,22 @@ def fetches(x, net):
     return torch.cat([x[:, :, :-1], torch.zeros_like(x[:, :, :1]) if x.shape[-1] > 1 else x[:, :, :-1].mean(2, keepdim=True), x[:, :, -1:]], 2).flatten(0, 2).squeeze(-1)
 
 
-def stands(D, ids, k):
+def here_of(w, take):
+    """[B, M] which sentences of its own talk ``take`` (``sentences``) are"""
+    here = torch.zeros(len(take), (2 * w.many + 1) * w.M, dtype=torch.bool, device=take.device).scatter_(1, w.at, take & w.open)
+    return here[:, w.many * w.M:(w.many + 1) * w.M]
+
+
+def stands(D, ids, k, here=None):
     """[len(k), P] the meanings of the questions of the talks ``ids[k]``, as they are asked this time"""
-    s = D.stand[ids[k]]
+    s, told = D.stand[ids[k]], None if here is None else D.told_of(ids[k], here[k])
     if D.trade is None:
-        return s
+        return s if told is None else torch.cat([s, told], 1)
     b = k[:, None].expand_as(s).flatten()
     s, (on, which) = D.other(b, ids[b], s.flatten()).view(s.shape), D.drilled(ids)
+    if told is not None:                                        # and all that is told of in what it read
+        b = k[:, None].expand_as(told).flatten()
+        s = torch.cat([s, D.other(b, ids[b], told.flatten(), 1).view(told.shape)], 1)
     if D.pairs is None:
         return s
     return torch.cat([s, torch.where(on[k, None], D.drills[which[k], 2:2 + MEANINGS], -1)], 1)          # and what else the word can mean
@@ -820,8 +835,9 @@ def main():
             tag = torch.cat([tags(D, D.folded(2, i, torch.arange(CODES, device=dev))[0][:, :, :SLOTS], D.says) for i in torch.arange(len(D.fine), device=dev).split(512)])
             kinds_asked(D, tag)
             D.drills = table
-            D.asking = torch.nonzero((D.pairs >= 0).any(1))[:, 0]
-        print("asked whether one is a kind of the other:", [int((T.train.pairs >= 0).any(1).sum()) for T in courses[:-1]], flush=True)
+            D.asking = torch.nonzero((D.pairs >= 0).any(1) | (D.told >= 0))[:, 0]
+            D.way = F.pad(D.way, (0, 0, 0, LONG - D.way.shape[1]), value=-1)
+        print("asked whether one is a kind of the other:", [int((T.train.pairs >= 0).any(1).sum()) for T in courses[:-1]], "and of what was told:", [int((T.train.told >= 0).sum()) for T in courses[:-1]], flush=True)
     young = [p for k, p in net.named_parameters() if a.begin and a.walks and k.startswith(("walk.", "build.", "start_from"))]
     was = {id(p) for p in young}
     groups = [(g, much) for g, much in (([p for p in net.parameters() if id(p) not in was], a.slow if young else 1.0), (young, 1.0)) if g]         # what it can do already changes more slowly than what is new to it
@@ -847,11 +863,11 @@ def main():
         D.others_for(len(ids) if a.others else 0, a.others)
         tag, way = tags(D, D.folded(2, ids, mix)[0][:, :, :SLOTS], D.says), D.way[ids] if know and hasattr(D, "way") else None
         find = None if way is None else (way[:, 0, 0] >= 0) & (torch.rand(len(ids), device=dev) < 0.6)           # these get what they need along the links
-        led, given = {}, way
+        led, given, w = {}, way, None
         if find is not None:
             on, which = D.drilled(ids)
             if on.any():
-                way = torch.where(on[:, None, None], D.drills[which, 2 + MEANINGS:].view(-1, 4, 3)[:, :way.shape[1]], way)
+                way = torch.where(on[:, None, None], D.drills[which, 2 + MEANINGS:].view(-1, LONG, 3), way)
                 given, find = way.clone(), find | on
                 given[on, 0, 0] = D.drills[which[on], 0]        # whichever of its meanings it was found by, it is told of the word
         if know:
@@ -870,7 +886,7 @@ def main():
         if find is not None:
             k = torch.nonzero(find | (way[:, 0, 0] == -1))[:, 0]
         if find is not None and len(k):
-            led["follow"], hit = net.follow.loss(s.mind[k], s.asked[k, :, 0, net.basic:].float(), stands(D, ids, k), way[k], know.links, know.points)
+            led["follow"], hit = net.follow.loss(s.mind[k], s.asked[k, :, 0, net.basic:].float(), stands(D, ids, k, None if w is None else here_of(w, take)), way[k], know.links, know.points)
             tot["(right link)"], met["(right link)"] = tot["(right link)"] + hit, met["(right link)"] + 1
         if find is not None:
             s = reads_facts(net, s, torch.where(find[:, None, None], given, -1), know)
