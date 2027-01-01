@@ -83,10 +83,34 @@ def test_a_drill_goes_up_the_links_from_one_of_the_meanings_of_a_word():
     senses = ["gold.n.01", "gold.n.03", "wealth.n.01", "metal.n.01", "stuff.n.01"]
     f = Facts([(0, UP, 2), (1, UP, 3), (3, UP, 4)], 5)
     d = drills(f, senses, 400)
-    way = d[:, 2 + MEANINGS:].reshape(-1, LONG, 3)
+    way = d[:, 2 + MEANINGS:2 + MEANINGS + 3 * LONG].reshape(-1, LONG, 3)
     seen = set()
     for x, w in zip(d.tolist(), way.tolist()):
         steps = [s for s in w if s[0] >= 0]
         assert steps[-1][2] == x[1] and all(a[2] == b[0] for a, b in zip(steps, steps[1:])) and steps[0][0] in (x[0], *x[2:2 + MEANINGS])
         seen.add((senses[x[0]], senses[x[1]]))
     assert ("gold.n.01", "stuff.n.01") in seen and ("gold.n.01", "wealth.n.01") in seen       # asked as "gold", whichever gold it is
+
+
+def test_when_it_went_astray_it_learns_to_turn_back():
+    """A cat is a machine in one of its meanings: it went there, and from there it is to go back to the word and up by the other"""
+    from naomi.facts import Facts
+    from naomi.follow import Follow, Links
+    from shared import ASTRAY, LONG, MEANINGS, UP, drills
+    senses = ["cat.n.01", "cat.n.02", "feline.n.01", "machine.n.01", "animal.n.01", "thing.n.01"]
+    f = Facts([(0, UP, 2), (2, UP, 4), (1, UP, 3), (3, UP, 5), (4, UP, 5)], 6)
+    d = drills(f, senses, 300)
+    lo = 2 + MEANINGS + 3 * LONG
+    off = d[:, lo:].reshape(-1, ASTRAY, 3)
+    gone = [(x, [s for s in w if s[0] >= 0]) for x, w in zip(d.tolist(), off.tolist()) if w[0][0] >= 0]
+    assert gone and all(steps[0][0] in (0, 1) and x[1] not in [s[2] for s in steps] for x, steps in gone)
+    torch.manual_seed(0)
+    points, n = torch.randn(6, 20), Follow(26, 6, 3, 16)
+    way, astray = torch.tensor([[[0, UP, 2], [2, UP, 4], [-1, -1, -1]]]), torch.tensor([[[1, UP, 3], [3, UP, 5]]])
+    mind, asked, stand, links = torch.randn(1, 16), torch.zeros(1, 15, 20), torch.tensor([[0, 1, 4]]), Links(f, "cpu")
+    asked[0, 3] = points[4]
+    opt = torch.optim.Adam(n.parameters(), 5e-3)
+    for _ in range(60):
+        loss, hit = n.loss(mind, asked, stand, way, links, points, n=16, astray=astray)
+        opt.zero_grad(), loss.backward(), opt.step()
+    assert hit == 1.0

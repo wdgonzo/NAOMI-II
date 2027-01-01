@@ -1,44 +1,366 @@
 {
 "_doc": "Questions that the treebanks hardly have (125 of 24,000 sentences begin with is, are, was or were), marked as Universal Dependencies would, for scripts/drill_reader.py. A word: form/part of speech/number of its head (0: the root)/relation. In braces a list of worlds_en.json or of 'lists' here, .s many of it; \"a?\" is a or an.",
-"lists": {"colors": ["blue", "red", "green", "yellow", "purple", "orange", "pink", "brown", "white", "black", "grey", "gold", "silver"], "looks": ["pretty", "big", "long", "fat", "nice", "ugly", "good", "bad", "clean", "cold", "warm", "round", "light", "dark", "clear", "fast", "slow", "hard", "soft", "low", "late", "early", "close", "full", "right", "wrong", "deep", "high", "loud", "quiet"], "stuff": ["gold", "water", "milk", "wood", "iron", "silver", "glass", "sand", "paper", "bread", "tennis", "football", "music", "rice", "sugar", "snow", "rain", "coffee"], "kindsof": ["metal", "liquid", "food", "sport", "drink", "material", "game", "art", "word", "thing", "gift", "problem"], "world": ["sky", "sun", "moon", "sea", "weather", "road", "water", "house", "tree", "hair", "city", "river", "story", "food"]},
+"lists": {
+"colors": [
+"blue",
+"red",
+"green",
+"yellow",
+"purple",
+"orange",
+"pink",
+"brown",
+"white",
+"black",
+"grey",
+"gold",
+"silver"
+],
+"looks": [
+"pretty",
+"big",
+"long",
+"fat",
+"nice",
+"ugly",
+"good",
+"bad",
+"clean",
+"cold",
+"warm",
+"round",
+"light",
+"dark",
+"clear",
+"fast",
+"slow",
+"hard",
+"soft",
+"low",
+"late",
+"early",
+"close",
+"full",
+"right",
+"wrong",
+"deep",
+"high",
+"loud",
+"quiet"
+],
+"stuff": [
+"gold",
+"water",
+"milk",
+"wood",
+"iron",
+"silver",
+"glass",
+"sand",
+"paper",
+"bread",
+"tennis",
+"football",
+"music",
+"rice",
+"sugar",
+"snow",
+"rain",
+"coffee"
+],
+"kindsof": [
+"metal",
+"liquid",
+"food",
+"sport",
+"drink",
+"material",
+"game",
+"art",
+"word",
+"thing",
+"gift",
+"problem"
+],
+"world": [
+"sky",
+"sun",
+"moon",
+"sea",
+"weather",
+"road",
+"water",
+"house",
+"tree",
+"hair",
+"city",
+"river",
+"story",
+"food"
+],
+"wordnames": [
+"Will",
+"Mark",
+"Rose",
+"Grace",
+"Bill",
+"Frank",
+"Faith",
+"Hope",
+"Joy",
+"Dawn",
+"May",
+"June",
+"Art",
+"Pat",
+"Jack",
+"Chase",
+"Hunter",
+"Sky",
+"Lily",
+"Daisy",
+"Ivy",
+"Ruby",
+"Pearl",
+"Amber",
+"Rob",
+"Sue",
+"Drew",
+"Grant",
+"Chance",
+"Miles"
+],
+"likeboth": [
+"kind",
+"patient",
+"mean",
+"light",
+"cold",
+"calm",
+"sick",
+"poor",
+"rich",
+"blind",
+"quiet",
+"content",
+"sweet",
+"fine",
+"plain",
+"square",
+"solid",
+"novel",
+"dear",
+"firm"
+]
+},
 "drills": [
-[6, "Is/AUX/4/cop {colors}/NOUN/4/nsubj a/DET/4/det color/NOUN/0/root ?/PUNCT/4/punct"],
-[2, "Is/AUX/5/cop {colors}/NOUN/5/nsubj a/DET/5/det {looks}/ADJ/5/amod color/NOUN/0/root ?/PUNCT/5/punct"],
-[3, "What/PRON/0/root is/AUX/1/cop {colors}/NOUN/1/nsubj ?/PUNCT/1/punct"],
-[2, "I/PRON/2/nsubj love/VERB/0/root {colors}/NOUN/2/obj ./PUNCT/2/punct"],
-[2, "I/PRON/2/nsubj like/VERB/0/root {colors}/NOUN/2/obj ./PUNCT/2/punct"],
-[1, "{he}/PROPN/2/nsubj likes/VERB/0/root {colors}/NOUN/2/obj ./PUNCT/2/punct"],
-[2, "What/PRON/0/root is/AUX/1/cop my/PRON/5/nmod:poss favorite/ADJ/5/amod color/NOUN/1/nsubj ?/PUNCT/1/punct"],
-[2, "What/PRON/0/root is/AUX/1/cop {stuff}/NOUN/1/nsubj ?/PUNCT/1/punct"],
-[2, "{colors}/NOUN/4/nsubj is/AUX/4/cop a/DET/4/det color/NOUN/0/root ./PUNCT/4/punct"],
-[4, "Is/AUX/4/cop {stuff}/NOUN/4/nsubj a/DET/4/det {kindsof}/NOUN/0/root ?/PUNCT/4/punct"],
-[3, "Is/AUX/5/cop a?/DET/3/det {things}/NOUN/5/nsubj a?/DET/5/det {kindsof}/NOUN/0/root ?/PUNCT/5/punct"],
-[8, "Is/AUX/4/cop the/DET/3/det {things}/NOUN/4/nsubj {looks}/ADJ/0/root ?/PUNCT/4/punct"],
-[8, "Is/AUX/4/cop the/DET/3/det {world}/NOUN/4/nsubj {looks}/ADJ/0/root ?/PUNCT/4/punct"],
-[6, "Is/AUX/4/cop the/DET/3/det {things}/NOUN/4/nsubj {colors}/ADJ/0/root ?/PUNCT/4/punct"],
-[3, "Is/AUX/5/cop the/DET/3/det {animals}/NOUN/5/nsubj really/ADV/5/advmod {looks}/ADJ/0/root ?/PUNCT/5/punct"],
-[4, "Is/AUX/5/cop the/DET/4/det {colors}/ADJ/4/amod {things}/NOUN/5/nsubj {looks}/ADJ/0/root ?/PUNCT/5/punct"],
-[8, "Is/AUX/5/cop {she}/PROPN/4/nmod:poss 's/PART/2/case {things}/NOUN/5/nsubj {colors}/ADJ/0/root ?/PUNCT/5/punct"],
-[8, "Is/AUX/5/cop {he}/PROPN/4/nmod:poss 's/PART/2/case {world}/NOUN/5/nsubj {looks}/ADJ/0/root ?/PUNCT/5/punct"],
-[6, "Is/AUX/6/cop the/DET/3/det {mal}/NOUN/5/nmod:poss 's/PART/3/case {things}/NOUN/6/nsubj {colors}/ADJ/0/root ?/PUNCT/6/punct"],
-[3, "Is/AUX/6/cop the/DET/3/det {fem}/NOUN/5/nmod:poss 's/PART/3/case {things}/NOUN/6/nsubj {looks}/ADJ/0/root ?/PUNCT/6/punct"],
-[4, "Is/AUX/6/cop the/DET/3/det {things}/NOUN/6/nsubj of/ADP/5/case {she}/PROPN/3/nmod {colors}/ADJ/0/root ?/PUNCT/6/punct"],
-[6, "What/DET/2/det color/NOUN/0/root is/AUX/2/cop {he}/PROPN/6/nmod:poss 's/PART/4/case {things}/NOUN/2/nsubj ?/PUNCT/2/punct"],
-[4, "What/DET/2/det color/NOUN/0/root is/AUX/2/cop the/DET/5/det {things}/NOUN/2/nsubj ?/PUNCT/2/punct"],
-[4, "What/PRON/0/root is/AUX/1/cop {she}/PROPN/5/nmod:poss 's/PART/3/case {things}/NOUN/1/nsubj like/ADP/1/case ?/PUNCT/1/punct"],
-[4, "What/PRON/0/root is/AUX/1/cop the/DET/4/det {world}/NOUN/1/nsubj like/ADP/1/case ?/PUNCT/1/punct"],
-[3, "Is/AUX/5/cop the/DET/3/det {world}/NOUN/5/nsubj far/ADV/5/advmod away/ADV/0/root ?/PUNCT/5/punct"],
-[2, "The/DET/2/det {world}/NOUN/5/nsubj is/AUX/5/cop far/ADV/5/advmod away/ADV/0/root ./PUNCT/5/punct"],
-[4, "The/DET/2/det {world}/NOUN/4/nsubj is/AUX/4/cop {looks}/ADJ/0/root ./PUNCT/4/punct"],
-[2, "The/DET/2/det {things}/NOUN/5/nsubj is/AUX/5/cop pretty/ADV/5/advmod {state}/ADJ/0/root ./PUNCT/5/punct"],
-[4, "Are/AUX/3/cop {animals.s}/NOUN/3/nsubj {looks}/ADJ/0/root ?/PUNCT/3/punct"],
-[3, "Are/AUX/4/cop {colors}/ADJ/3/amod {things.s}/NOUN/4/nsubj {looks}/ADJ/0/root ?/PUNCT/4/punct"],
-[3, "Are/AUX/3/cop {animals.s}/NOUN/3/nsubj {people.s}/NOUN/0/root ?/PUNCT/3/punct"],
-[4, "Is/AUX/3/cop {he}/PROPN/3/nsubj {state}/ADJ/0/root ?/PUNCT/3/punct"],
-[3, "Is/AUX/4/cop {she}/PROPN/4/nsubj a?/DET/4/det {people}/NOUN/0/root ?/PUNCT/4/punct"],
-[3, "Is/AUX/6/cop the/DET/3/det {things}/NOUN/6/nsubj in/ADP/6/case the/DET/6/det {places}/NOUN/0/root ?/PUNCT/6/punct"],
-[3, "Is/AUX/5/cop {he}/PROPN/5/nsubj in/ADP/5/case the/DET/5/det {places}/NOUN/0/root ?/PUNCT/5/punct"],
-[3, "Is/AUX/7/cop {he}/PROPN/4/nmod:poss 's/PART/2/case {things}/NOUN/7/nsubj in/ADP/7/case the/DET/7/det {places}/NOUN/0/root ?/PUNCT/7/punct"],
-[3, "Is/AUX/3/cop it/PRON/3/nsubj {looks}/ADJ/0/root ?/PUNCT/3/punct"],
-[3, "Was/AUX/4/cop the/DET/3/det {things}/NOUN/4/nsubj {looks}/ADJ/0/root ?/PUNCT/4/punct"]
-]}
+[
+6,
+"Is/AUX/4/cop {colors}/NOUN/4/nsubj a/DET/4/det color/NOUN/0/root ?/PUNCT/4/punct"
+],
+[
+2,
+"Is/AUX/5/cop {colors}/NOUN/5/nsubj a/DET/5/det {looks}/ADJ/5/amod color/NOUN/0/root ?/PUNCT/5/punct"
+],
+[
+3,
+"What/PRON/0/root is/AUX/1/cop {colors}/NOUN/1/nsubj ?/PUNCT/1/punct"
+],
+[
+2,
+"I/PRON/2/nsubj love/VERB/0/root {colors}/NOUN/2/obj ./PUNCT/2/punct"
+],
+[
+2,
+"I/PRON/2/nsubj like/VERB/0/root {colors}/NOUN/2/obj ./PUNCT/2/punct"
+],
+[
+1,
+"{he}/PROPN/2/nsubj likes/VERB/0/root {colors}/NOUN/2/obj ./PUNCT/2/punct"
+],
+[
+2,
+"What/PRON/0/root is/AUX/1/cop my/PRON/5/nmod:poss favorite/ADJ/5/amod color/NOUN/1/nsubj ?/PUNCT/1/punct"
+],
+[
+2,
+"What/PRON/0/root is/AUX/1/cop {stuff}/NOUN/1/nsubj ?/PUNCT/1/punct"
+],
+[
+2,
+"{colors}/NOUN/4/nsubj is/AUX/4/cop a/DET/4/det color/NOUN/0/root ./PUNCT/4/punct"
+],
+[
+4,
+"Is/AUX/4/cop {stuff}/NOUN/4/nsubj a/DET/4/det {kindsof}/NOUN/0/root ?/PUNCT/4/punct"
+],
+[
+3,
+"Is/AUX/5/cop a?/DET/3/det {things}/NOUN/5/nsubj a?/DET/5/det {kindsof}/NOUN/0/root ?/PUNCT/5/punct"
+],
+[
+8,
+"Is/AUX/4/cop the/DET/3/det {things}/NOUN/4/nsubj {looks}/ADJ/0/root ?/PUNCT/4/punct"
+],
+[
+8,
+"Is/AUX/4/cop the/DET/3/det {world}/NOUN/4/nsubj {looks}/ADJ/0/root ?/PUNCT/4/punct"
+],
+[
+6,
+"Is/AUX/4/cop the/DET/3/det {things}/NOUN/4/nsubj {colors}/ADJ/0/root ?/PUNCT/4/punct"
+],
+[
+3,
+"Is/AUX/5/cop the/DET/3/det {animals}/NOUN/5/nsubj really/ADV/5/advmod {looks}/ADJ/0/root ?/PUNCT/5/punct"
+],
+[
+4,
+"Is/AUX/5/cop the/DET/4/det {colors}/ADJ/4/amod {things}/NOUN/5/nsubj {looks}/ADJ/0/root ?/PUNCT/5/punct"
+],
+[
+8,
+"Is/AUX/5/cop {she}/PROPN/4/nmod:poss 's/PART/2/case {things}/NOUN/5/nsubj {colors}/ADJ/0/root ?/PUNCT/5/punct"
+],
+[
+8,
+"Is/AUX/5/cop {he}/PROPN/4/nmod:poss 's/PART/2/case {world}/NOUN/5/nsubj {looks}/ADJ/0/root ?/PUNCT/5/punct"
+],
+[
+6,
+"Is/AUX/6/cop the/DET/3/det {mal}/NOUN/5/nmod:poss 's/PART/3/case {things}/NOUN/6/nsubj {colors}/ADJ/0/root ?/PUNCT/6/punct"
+],
+[
+3,
+"Is/AUX/6/cop the/DET/3/det {fem}/NOUN/5/nmod:poss 's/PART/3/case {things}/NOUN/6/nsubj {looks}/ADJ/0/root ?/PUNCT/6/punct"
+],
+[
+4,
+"Is/AUX/6/cop the/DET/3/det {things}/NOUN/6/nsubj of/ADP/5/case {she}/PROPN/3/nmod {colors}/ADJ/0/root ?/PUNCT/6/punct"
+],
+[
+6,
+"What/DET/2/det color/NOUN/0/root is/AUX/2/cop {he}/PROPN/6/nmod:poss 's/PART/4/case {things}/NOUN/2/nsubj ?/PUNCT/2/punct"
+],
+[
+4,
+"What/DET/2/det color/NOUN/0/root is/AUX/2/cop the/DET/5/det {things}/NOUN/2/nsubj ?/PUNCT/2/punct"
+],
+[
+4,
+"What/PRON/0/root is/AUX/1/cop {she}/PROPN/5/nmod:poss 's/PART/3/case {things}/NOUN/1/nsubj like/ADP/1/case ?/PUNCT/1/punct"
+],
+[
+4,
+"What/PRON/0/root is/AUX/1/cop the/DET/4/det {world}/NOUN/1/nsubj like/ADP/1/case ?/PUNCT/1/punct"
+],
+[
+3,
+"Is/AUX/5/cop the/DET/3/det {world}/NOUN/5/nsubj far/ADV/5/advmod away/ADV/0/root ?/PUNCT/5/punct"
+],
+[
+2,
+"The/DET/2/det {world}/NOUN/5/nsubj is/AUX/5/cop far/ADV/5/advmod away/ADV/0/root ./PUNCT/5/punct"
+],
+[
+4,
+"The/DET/2/det {world}/NOUN/4/nsubj is/AUX/4/cop {looks}/ADJ/0/root ./PUNCT/4/punct"
+],
+[
+2,
+"The/DET/2/det {things}/NOUN/5/nsubj is/AUX/5/cop pretty/ADV/5/advmod {state}/ADJ/0/root ./PUNCT/5/punct"
+],
+[
+4,
+"Are/AUX/3/cop {animals.s}/NOUN/3/nsubj {looks}/ADJ/0/root ?/PUNCT/3/punct"
+],
+[
+3,
+"Are/AUX/4/cop {colors}/ADJ/3/amod {things.s}/NOUN/4/nsubj {looks}/ADJ/0/root ?/PUNCT/4/punct"
+],
+[
+3,
+"Are/AUX/3/cop {animals.s}/NOUN/3/nsubj {people.s}/NOUN/0/root ?/PUNCT/3/punct"
+],
+[
+4,
+"Is/AUX/3/cop {he}/PROPN/3/nsubj {state}/ADJ/0/root ?/PUNCT/3/punct"
+],
+[
+3,
+"Is/AUX/4/cop {she}/PROPN/4/nsubj a?/DET/4/det {people}/NOUN/0/root ?/PUNCT/4/punct"
+],
+[
+3,
+"Is/AUX/6/cop the/DET/3/det {things}/NOUN/6/nsubj in/ADP/6/case the/DET/6/det {places}/NOUN/0/root ?/PUNCT/6/punct"
+],
+[
+3,
+"Is/AUX/5/cop {he}/PROPN/5/nsubj in/ADP/5/case the/DET/5/det {places}/NOUN/0/root ?/PUNCT/5/punct"
+],
+[
+3,
+"Is/AUX/7/cop {he}/PROPN/4/nmod:poss 's/PART/2/case {things}/NOUN/7/nsubj in/ADP/7/case the/DET/7/det {places}/NOUN/0/root ?/PUNCT/7/punct"
+],
+[
+3,
+"Is/AUX/3/cop it/PRON/3/nsubj {looks}/ADJ/0/root ?/PUNCT/3/punct"
+],
+[
+3,
+"Was/AUX/4/cop the/DET/3/det {things}/NOUN/4/nsubj {looks}/ADJ/0/root ?/PUNCT/4/punct"
+],
+[
+5,
+"My/PRON/2/nmod:poss name/NOUN/4/nsubj is/AUX/4/cop {wordnames}/PROPN/0/root ./PUNCT/4/punct"
+],
+[
+3,
+"I/PRON/3/nsubj am/AUX/3/cop {wordnames}/PROPN/0/root ./PUNCT/3/punct"
+],
+[
+3,
+"{wordnames}/PROPN/3/nsubj is/AUX/3/cop {state}/ADJ/0/root ./PUNCT/3/punct"
+],
+[
+3,
+"{wordnames}/PROPN/2/nsubj has/VERB/0/root a?/DET/4/det {things}/NOUN/2/obj ./PUNCT/2/punct"
+],
+[
+2,
+"Is/AUX/3/cop {wordnames}/PROPN/3/nsubj {state}/ADJ/0/root ?/PUNCT/3/punct"
+],
+[
+2,
+"Where/ADV/0/root is/AUX/1/cop {wordnames}/PROPN/1/nsubj ?/PUNCT/1/punct"
+],
+[
+2,
+"{wordnames}/PROPN/2/nsubj went/VERB/0/root to/ADP/5/case the/DET/5/det {places}/NOUN/2/obl ./PUNCT/2/punct"
+],
+[
+3,
+"{he}/PROPN/3/nsubj is/AUX/3/cop {likeboth}/ADJ/0/root ./PUNCT/3/punct"
+],
+[
+3,
+"{she}/PROPN/3/nsubj is/AUX/3/cop {likeboth}/ADJ/0/root ./PUNCT/3/punct"
+],
+[
+3,
+"Every/DET/2/det {people}/NOUN/4/nsubj is/AUX/4/cop {likeboth}/ADJ/0/root ./PUNCT/4/punct"
+],
+[
+3,
+"Is/AUX/3/cop {she}/PROPN/3/nsubj {likeboth}/ADJ/0/root ?/PUNCT/3/punct"
+],
+[
+2,
+"The/DET/2/det {people}/NOUN/4/nsubj is/AUX/4/cop {likeboth}/ADJ/0/root ./PUNCT/4/punct"
+],
+[
+2,
+"They/PRON/2/nsubj call/VERB/0/root the/DET/4/det {animals}/NOUN/2/obj {he}/PROPN/2/xcomp ./PUNCT/2/punct"
+]
+]
+}

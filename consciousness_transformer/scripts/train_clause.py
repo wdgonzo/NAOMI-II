@@ -32,7 +32,7 @@ from naomi.walk import of_clauses, sums, total
 from naomi.words_near import Near
 from train_maker import SHARP
 from train_rethink import Lessons
-from shared import LONG, MEANINGS, Kinds, drills, kinds_asked, shares, words_free
+from shared import ASTRAY, LONG, MEANINGS, Kinds, drills, kinds_asked, shares, words_free
 from ways import statements, ways, word_of
 
 NEAR = 0.02                     # so near to what is right, nothing else can be read out of it
@@ -308,7 +308,7 @@ def reads_facts(net, s, way, know):
     x = told(way, know.says, know.points, net.turn, net.basic)
     for j in range(way.shape[1]):
         if not bool((way[:, j, 0] >= 0).any()):
-            break
+            continue
         s = net.read(s, x[:, j], torch.full((len(way),), STORED, device=way.device), way[:, j, 0] >= 0)
         if net.walks:
             s = replace(s, trees=s.trees.and_(of_clauses(x[:, j], net.whole(x[:, j]), way[:, j, 0] >= 0, 0, STORED)))
@@ -863,13 +863,18 @@ def main():
         D.others_for(len(ids) if a.others else 0, a.others)
         tag, way = tags(D, D.folded(2, ids, mix)[0][:, :, :SLOTS], D.says), D.way[ids] if know and hasattr(D, "way") else None
         find = None if way is None else (way[:, 0, 0] >= 0) & (torch.rand(len(ids), device=dev) < 0.6)           # these get what they need along the links
-        led, given, w = {}, way, None
+        led, given, w, off = {}, way, None, None
         if find is not None:
             on, which = D.drilled(ids)
             if on.any():
-                way = torch.where(on[:, None, None], D.drills[which, 2 + MEANINGS:].view(-1, LONG, 3), way)
+                way = torch.where(on[:, None, None], D.drills[which, 2 + MEANINGS:2 + MEANINGS + 3 * LONG].view(-1, LONG, 3), way)
                 given, find = way.clone(), find | on
                 given[on, 0, 0] = D.drills[which[on], 0]        # whichever of its meanings it was found by, it is told of the word
+                off = D.drills[which, 2 + MEANINGS + 3 * LONG:].view(-1, ASTRAY, 3)
+                off = torch.where((on & (torch.rand(len(ids), device=dev) < 0.4))[:, None, None], off, -1)
+                seen = torch.where(off >= 0, off, -1)           # and where it went before it turned back is read as well
+                seen[:, 0, 0] = torch.where(off[:, 0, 0] >= 0, D.drills[which, 0], -1)
+                given = torch.cat([seen, given], 1)
         if know:
             w = sentences(D, ids, mix, torch.rand(len(ids), device=dev) * (torch.rand(len(ids), device=dev) < a.clutter), find)
             k = torch.nonzero(w.open.any(1) & (torch.rand(len(ids), device=dev) < 0.6))[:, 0]
@@ -886,7 +891,7 @@ def main():
         if find is not None:
             k = torch.nonzero(find | (way[:, 0, 0] == -1))[:, 0]
         if find is not None and len(k):
-            led["follow"], hit = net.follow.loss(s.mind[k], s.asked[k, :, 0, net.basic:].float(), stands(D, ids, k, None if w is None else here_of(w, take)), way[k], know.links, know.points)
+            led["follow"], hit = net.follow.loss(s.mind[k], s.asked[k, :, 0, net.basic:].float(), stands(D, ids, k, None if w is None else here_of(w, take)), way[k], know.links, know.points, astray=None if off is None else off[k])
             tot["(right link)"], met["(right link)"] = tot["(right link)"] + hit, met["(right link)"] + 1
         if find is not None:
             s = reads_facts(net, s, torch.where(find[:, None, None], given, -1), know)

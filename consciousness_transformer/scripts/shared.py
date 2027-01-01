@@ -55,11 +55,12 @@ def words_free(D, word, kinds, senses):
 MEANINGS = 6                    # so many other meanings of a word come with it in a drill
 
 
+ASTRAY = 4                      # so far at most it has gone astray when it is to turn back
 LONG = 10                       # links that a drill may take: a cat is seven away from an animal
 
 
 def drills(facts, senses, n=80000, seed=0):
-    """"Is iron a metal?" about any noun there is and anything that it is a kind of, one link up or as many as ``LONG``: [n, 2 + MEANINGS + LONG * 3] the word in its first meaning, what it is, other meanings of the word (-1: none), and the way there, which may set out from any of these"""
+    """"Is iron a metal?" about any noun there is and anything that it is a kind of, one link up or as many as ``LONG``: [n, 2 + MEANINGS + LONG * 3] the word in its first meaning, what it is, other meanings of the word (-1: none), and the way there, which may set out from any of these; and ASTRAY * 3: a way from another of its meanings that does not lead there (-1: none)"""
     rng, words, out = np.random.default_rng(seed), defaultdict(list), []
     for i, s in enumerate(senses):
         name = s.rsplit(".", 2)
@@ -78,8 +79,18 @@ def drills(facts, senses, n=80000, seed=0):
         if goal in w or not ups(goal) and rng.random() < 0.9:    # that all things are things is soon learned
             continue
         way = facts.way([x], goal, LONG, {UP})[0]
+        off, other = [], [m for m in w if m != x and m in w[:MEANINGS + 1]]
+        m = other[rng.integers(len(other))] if other else None
+        for _ in range(rng.integers(1, ASTRAY + 1) if other else 0):
+            up = ups(m)
+            if not up:
+                break
+            off.append((m, UP, up[rng.integers(len(up))]))
+            m = off[-1][2]
+        if any(t == goal for _f, _k, t in off):                 # that is a way there too
+            off = []
         more = ([m for m in w[1:] if m != x][:MEANINGS - (x != w[0])] + ([x] if x != w[0] else []) + [-1] * MEANINGS)[:MEANINGS]
-        out.append([w[0], goal, *more, *[v for j in range(LONG) for v in (way[j] if j < len(way) else (-1, -1, -1))]])
+        out.append([w[0], goal, *more, *[v for j in range(LONG) for v in (way[j] if j < len(way) else (-1, -1, -1))], *[v for j in range(ASTRAY) for v in (off[j] if j < len(off) else (-1, -1, -1))]])
     return torch.tensor(out)
 
 

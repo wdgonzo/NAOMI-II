@@ -67,18 +67,24 @@ class Follow(nn.Module):
     def of_stop(self, mind, asked, stand, b, last, points):
         return self.stop(torch.cat([self.mind(mind)[b], self.seen(points[last.clamp(min=0)].float() * (last >= 0)[:, None]), self.goes_with(last, b, asked, stand, points), (last >= 0).float()[:, None]], 1))[:, 0]
 
-    def loss(self, mind, asked, stand, way, links: Links, points, n: int = 64):
-        """``way`` [N, J, 3] the way to go (from, kind, to), -1 after its end -> (loss, how often the right one was the first)"""
+    def loss(self, mind, asked, stand, way, links: Links, points, n: int = 64, astray=None):
+        """``way`` [N, J, 3] the way to go (from, kind, to), -1 after its end; ``astray`` [N, A, 3] where it has been before, and it led nowhere: from there it is to turn back -> (loss, how often the right one was the first)"""
         N, J = way.shape[:2]
         long_ = (way[:, :, 0] >= 0).sum(1)
         b, j = torch.nonzero(torch.arange(J + 1, device=way.device)[None] <= long_[:, None], as_tuple=True)
         ends = j == long_[b]
         got = torch.where(torch.arange(J, device=way.device)[None] < j[:, None], way[b, :, 2], -1)          # where it has got to by then
+        if astray is not None:
+            A = (astray[:, :, 0] >= 0).sum(1)
+            end = torch.where(A > 0, astray[:, :, 2].gather(1, (A - 1).clamp(min=0)[:, None])[:, 0], -1)
+            got = torch.cat([got, astray[b, :, 2]], 1)
         now = torch.cat([stand[b], got], 1)
-        last = torch.where(j > 0, way[b, (j - 1).clamp(min=0), 2], -1)
+        last = torch.where(j > 0, way[b, (j - 1).clamp(min=0), 2], -1 if astray is None else end[b])
         frm, kind, to, some = links.some(now, n)
         goal = way[b, j.clamp(max=J - 1)].clamp(min=0)
         left = torch.where(torch.arange(J, device=way.device)[None] < j[:, None], way[b, :, 0], -1)         # and where it set out from
+        if astray is not None:
+            left = torch.cat([left, astray[b, :, 0]], 1)
         been = (to[..., None] == torch.cat([got, left], 1)[:, None]).any(-1)       # what is asked about is no such place in itself: to get there is often the point
         some = some & ~been & ~((frm == goal[:, :1]) & (kind == goal[:, 1:2]) & (to == goal[:, 2:]) & ~ends[:, None])
         frm, to = torch.cat([goal[:, :1], frm], 1), torch.cat([goal[:, 2:], to], 1)
