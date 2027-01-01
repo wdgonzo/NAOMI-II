@@ -7038,3 +7038,17 @@ Said too early on the way and not so: that yes or no is added to "well" (3 of 52
 **What it never practises is to generate.** 192 of those 210 are four words of conversation ("state", "know", "desire", "well"); the rest are 18: some are the same word in another sense (red as a colour and red as a quality), and only three were worked out from what was said: broken, grandfather, uncle. So nothing measured until now says whether it can think of something by itself, and it cannot have learned it from this practice.
 
 Not trained; no claim that it does any better. A dry run of 9 updates goes through to the chat.
+
+## 2026-12-31 - Remember: one web, in which trees stay apart and meet in the things that they have in common (built, not yet what the mind walks)
+
+The owner: what it takes in should become a web by itself; all facts of blue branch off blue, whatever part it plays in them; layers in the one web (now, each conversation there was, people and oneself, firm beliefs), and ways that lead across them.
+
+**Until now** the chat kept a flat list of sentences, held each against the question, and left the finding to the net. `memory.py` has layers, but is a list as well.
+
+**Built** (`src/naomi/web.py`): every sentence is its own tree of points. What lies at the same place in USVS in two trees is one *knot*, which knows every place where it stands and in which part. No word and no number of a word is in it. A tree carries its layer, its conversation, who told it and how often, and when it was last gone to; told again, it is kept once and known to be told twice. What to make of that, and what belongs in which layer, is for the mind to learn: nothing is decided there, and no number for trust was made up.
+
+**What it makes possible** (`scripts/check_web.py`; nothing learned): all 18 questions about the village that the text answers reach what they need, each part in one step from the question or from what was found before. The knots on the way have 2.3 sentences on average among the 33 of the village, and 8.7 among 6,512 (`/tmp` pack of run 31e, 3,000 other talks; 14.6 ms to take in each).
+
+**A mistake in names found by it, and mended** (`tree.names_joined`): "Marcus Vale" was "Marcus Marcus Vale" the second time, and in a question "Vale", described by a "marcus", or two subjects beside each other. So he was three people. Now a name that is known and stands word for word in a sentence is that somebody, however it was hung. The net in the chat, unchanged, goes from 2 to 4 of 20 on the village and is at 40 of 54 typed talks as before; what it finds is now mostly right, and what it says of it is not yet.
+
+Open: two cars are one knot "car" and two trees; that they are two different cars is only to be told from what hangs on them. The mind still finds by its old way; to walk the web it has to learn it.

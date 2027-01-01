@@ -244,23 +244,39 @@ def attach_graph(tokens: Sequence[str], pos: Sequence[str], edges: Sequence[Tupl
 
 
 def names_joined(root, known=()):
-    """A name that hangs on a name is part of it: "Marie Curie" is one somebody, whose name has two words. ``known``: the names spoken of so far; one that is a part of just one of these ("Curie") is that somebody"""
+    """A name that hangs on a name is part of it: "Marie Curie" is one somebody, whose name has two words. ``known``: the names spoken of so far; one that is a part of just one of these ("Curie") is that somebody, and where one of them stands word for word in the sentence it is one, however the words of it were hung"""
     from .types import KIND_NAME
     known = [k.split() for k in known]
 
-    def go(n):
+    def spelled(name):
+        """the nodes that are ``name``, one after the other, with what each hangs on; of one place in the sentence at a time"""
+        at = {n.token_index: (n, d, up) for n, d, up in walk(root) if n.token_index is not None}
+        for i in sorted(at):
+            here = [at.get(i + k) for k in range(len(name))]
+            if all(here) and [x[0].lemma.lower() for x in here] == name:
+                yield here
+    for name in sorted((k for k in known if len(k) > 1), key=len, reverse=True):
+        for here in list(spelled(name)):
+            top = min(here, key=lambda x: (x[1], x[0].kind != KIND_NAME, x[0].token_index))[0]
+            for n, _d, up in here:
+                if n is not top:
+                    up.children = [c for c in up.children if c is not n]
+                    top.children += [c for c in n.children if not any(c is x[0] for x in here)]
+            top.token = top.lemma = " ".join(name)
+            top.kind, top.pos, top.senses, top.also = KIND_NAME, next((x[0].pos for x in here if x[0].kind == KIND_NAME), top.pos), [], []
+
+    def join(n):
         for c in list(n.children):
-            go(c)
-        if n.kind != KIND_NAME:
-            return
-        parts = [c for c in n.children if c.kind == KIND_NAME and c.rel == "DESCRIPTION" and not c.children]
+            join(c)
+        parts = [c for c in n.children if c.kind == KIND_NAME and c.rel == "DESCRIPTION" and not c.children] if n.kind == KIND_NAME else []
         if parts:
             whole = sorted([n, *parts], key=lambda x: (x.token_index is None, x.token_index or 0))
             n.token, n.lemma = (" ".join(getattr(x, k) for x in whole) for k in ("token", "lemma"))
             n.children = [c for c in n.children if not any(c is p for p in parts)]
+    join(root)
+    for n, _d, _p in list(walk(root)):                          # only now: a part of a name that is there whole is nobody by itself
         mine = n.lemma.split()
-        longer = {" ".join(k) for k in known if len(k) > len(mine) and set(mine) <= set(k)}
+        longer = {" ".join(k) for k in known if len(k) > len(mine) and set(mine) <= set(k)} if n.kind == KIND_NAME else ()
         if len(longer) == 1:
             n.token = n.lemma = longer.pop()
-    go(root)
     return root

@@ -302,8 +302,10 @@ class Clauses:
         part_of = torch.nonzero(many[mine] > 1)[:, 0]
         cat = (lambda a, c: torch.cat([a, c]))
         zero = torch.zeros_like(part_of)
-        return Objects(cat(torch.stack([thing, hangs], 1), torch.stack([bare[part_of], torch.zeros_like(bare[part_of])], 1)), cat(b[first], b[part_of]), cat(up, mine[part_of]),
+        out = Objects(cat(torch.stack([thing, hangs], 1), torch.stack([bare[part_of], torch.zeros_like(bare[part_of])], 1)), cat(b[first], b[part_of]), cat(up, mine[part_of]),
                        cat(torch.where(long_ > 0, last, slot), zero), cat(x[first, 6], x[part_of, 6]), cat(x[first, 8], x[part_of, 8]))
+        out.who = cat(x[first, 5], x[part_of, 5])               # who somebody is: only to tell them apart where the talk is over
+        return out
 
     def folded(self, part, ids, mix, whole=False):
         """The clauses of ``ids`` [B] -> ([B, C, ROLES, 2, K] every slot: the thing itself, and what hangs there; [B, C, 3] when it was said, whether it is needed (1; 2 if not, 0 where there is no clause) and where it comes from); ``whole``: and [B, C, 2, K] each clause as one thing"""

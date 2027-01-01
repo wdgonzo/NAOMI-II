@@ -15,6 +15,7 @@ import contextlib
 import io
 import json
 import sys
+import zlib
 import warnings
 from pathlib import Path
 from types import SimpleNamespace
@@ -123,21 +124,14 @@ class Talk:
         return len(self.stored) - n
 
     @torch.no_grad()
-    def reply(self) -> str:
-        """To what was said last"""
+    def laid_out(self, trees):
+        """Trees, as clauses of one talk -> (Clauses, the nodes of the trees, their arrays, {who: a node that is them}, their rows, how many clauses)"""
         from clauses import Clauses, heard
-        from naomi.clause import SLOTS
         from naomi.maker import Meanings
         from naomi.objects import held
-        from naomi.thinker import ASKED, STORED
         from naomi.tree import walk
-        from naomi.types import KIND_NAME
-        from naomi.words import is_open
         from naomi.words_near import points
-        from shared import shares
         from steps import told_plainly
-        from ways import word_of
-        trees = [*self.stored, *self.trees]
         nodes = [n for t in trees for n, _d, _p in walk(t.root)]
         t = self.num.talk(trees)
         t = {k: np.array(t[k]) for k in ("row", "who", "rel", "up", "turn", "source")}
@@ -153,6 +147,45 @@ class Talk:
         table = [np.array(r, np.int32).reshape(-1, 9) for r in (*rows, [], [])]
         c = SimpleNamespace(space=space, lies=lies, words=torch.zeros(1, dtype=torch.long), where=torch.zeros(1, lies.shape[1]))
         D = Clauses.of({"paths": list(paths), "rows": table, "at": [np.array([0, len(r)], np.int32) for r in table], "start": np.array([n], np.int32), "fine": np.array([True]), "inner": np.zeros((0, 4), np.int32)}, c, "cpu")
+        return D, nodes, t, names, rows, n
+
+    def own_point(self, name: str) -> torch.Tensor:
+        """The point by which whoever has this name is told apart, now and in every later conversation"""
+        x = torch.randn(self.near.big.shape[1], generator=torch.Generator().manual_seed(zlib.crc32(name.encode())))
+        return torch.cat([torch.zeros(self.basic), x / x.norm()])
+
+    def woven(self, trees) -> list:
+        """[(things, up, rel)] for each tree, as the web keeps it (naomi.web): points, and how one hangs on the other. Who is spoken of has a point of their own, and not one of this conversation alone"""
+        D, _nodes, t, names, _rows, _n = self.laid_out(trees)
+        before = max(t["turn"]) + 1 - len(trees)                # what comes to mind of the words themselves comes first, and is no part of it
+        ids, mix, out = torch.zeros(1, dtype=torch.long), torch.arange(self.C.CODES), []
+        for part in (0, 1):
+            o = D.objects(part, ids, mix, lambda x, b: torch.ones_like(b, dtype=torch.bool))
+            if not len(o):
+                continue
+            at, top = o.at[:, 0].clone(), torch.arange(len(o))
+            for i in torch.nonzero(o.who >= 0)[:, 0].tolist():
+                who = int(o.who[i])
+                at[i] += self.own_point(names[who].lemma) - D.code[who % self.C.CODES] if who in names else 0.0
+            while bool((o.up[top] >= 0).any()):
+                top = torch.where(o.up[top] >= 0, o.up[top], top)
+            for w in o.when[(o.when >= before) | (part == 0)].unique().tolist():                  # the last clause of a sentence is the one that all others are in
+                i = torch.nonzero(top == top[o.when == w].max())[:, 0]
+                new = torch.full((len(o) + 1,), -1, dtype=torch.long).index_put((i,), torch.arange(len(i)))
+                out.append((w if part else torch.inf, (at[i], new[o.up[i]], o.rel[i])))         # what is asked was said last
+        return [x for _w, x in sorted(out, key=lambda p: p[0])]
+
+    def reply(self) -> str:
+        """To what was said last"""
+        from naomi.clause import SLOTS
+        from naomi.thinker import ASKED, STORED
+        from naomi.types import KIND_NAME
+        from naomi.words import is_open
+        from shared import shares
+        from ways import word_of
+        trees = [*self.stored, *self.trees]
+        D, nodes, t, names, rows, n = self.laid_out(trees)
+        space = D.c.space
         word = word_of(D)
         asked = list(dict.fromkeys(int(word[r[4]]) for r in rows[0] if r[5] < 0 and word[r[4]] >= 0)) or [-1]
         D.stand, D.meant = self.meanings(asked, nodes, word)
