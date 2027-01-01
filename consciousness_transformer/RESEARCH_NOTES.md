@@ -7113,3 +7113,31 @@ New wording had stood at .54 to .60 for five runs; going back into what was read
 **Built for the next run:** it may go on from everything that a sentence which it read tells of (`Clauses.told_of`); drills of up to ten links, half of them about words with several meanings, up to six; in 8,000 talks "Rex is a dog, is he a dog?" becomes "is he an animal?" with any words; `everyday`, a new kind with its exam. From this net, `--lr 7e-4 --slow 0.5`.
 
 **Marks for `clause_2027-01-01d`:** everyday .80 / .55; gathered .82 / .78, concluded .72 / .60, new words .89 / .75 (no worse); playing 58 of 78, of these facts 9 of 12; typed talks 43 of 50; the village 7 of 20 as the mean of four.
+
+## 2027-01-01 - Answer from memory: run `clause_2027-01-01d` (T4, 105 min, 2.5 units): on from what it read into what is known, and everyday talk
+
+Both of a pair right, nothing given, 200 talks of each (new words / new wording), before and after:
+
+| | 01c | 01d | mark |
+|---|---|---|---|
+| everyday | - | **.79** / .47 | .80 / .55 just missed |
+| gathered | .82 / .78 | **.95 / .98** | .82 / .78 met |
+| concluded | .68 / .58 | **.75 / .65** | .72 / .60 met |
+| why | .78 / .41 | **.89 / .56** | |
+| new words, new wording | .89 / .75 | .87 / .73 | no worse: just missed |
+| plainly | .88 / .31 | .90 / .31 | |
+| owned | .76 / .40 | .79 / .43 | |
+| crowded | .95 / .45 | .95 / .43 | |
+| chains | .19 / .06 | .24 / .11 | |
+| library | .35 / .12 | .36 / .25 | |
+| puzzles of 1 to 3 / 4 to 6 steps | .87 / .56 | .84 / .52 | |
+| playing, of 78 (facts, of 12) | 47 (3) | **62** (5) | 58 met (9 missed) |
+| typed talks, of 50 (with the later 4, of 54) | 38 (40) | **42 (45)** | 43 just missed |
+
+Playing: colours 12 of 12, gather 12, conclude 15 of 15, why 9 of 9. It is the chat's net from now on. "Rex is a dog. Is Rex an animal?" - yes, two times of three.
+
+Still wrong: a cat is a vehicle (drills of ten links did not mend it: which meaning leads there is not seen from where it stands); "My name is Will" and "every nurse is kind" are read wrong (will and kind as other words: the reader's); "all birds can fly".
+
+**What holds it back is wording.** `scripts/ask_worlds.py` puts practice talks with words and wording that it never met to the chat as text: what goes wrong in `plainly` is nearly always a way of saying that it never practised ("is fond of", "became a writer", "belongs to", "..., right?"). So 1,050 more ways were written by hand, twice as many as there were: statements in other words, and questions wrapped in what people wrap them in ("I wonder if", "I forgot what"). None is one that the exams hold back: the guard (`tests/test_wide.py`) caught two that were, taken from another kind of talk, before anything was trained with them; they are out and that practice was made anew.
+
+**Marks for `clause_2027-01-01e`** (from this net, the same settings, the wider wording): plainly new wording .50, owned .55, everyday .60, library .40, new wording .78, concluded .68; nothing else lower by more than .04; playing 64 of 78; typed talks 44 of 50.

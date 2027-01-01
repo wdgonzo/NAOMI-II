@@ -341,4 +341,5 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 
 - `clause_2026-12-31e/`: the net that doubts what it says; no better than 31c and not in the chat. `clause_last.pt` is the net after all 95 minutes, `clause_best.pt` the one of minute 12. `reader_best.pt` is the half of the reader that knows words (join_encoder.py). Try it: `scripts/check_typed_talks.py DIR` with `clause_last.pt` named `clause_best.pt`.
 
-- `clause_2027-01-01c/`: **the net in the chat** since 2027-01-01 (`clause_best.pt`, minute 100 or so; `clause_last.pt` the end). Walks through what it read, adds up, concludes. `typed.txt`, `play.txt`, `village.txt`: what it says.
+- `clause_2027-01-01c/`: the first net that walks (`clause_best.pt`, minute 100 or so; `clause_last.pt` the end). Walks through what it read, adds up, concludes. `typed.txt`, `play.txt`, `village.txt`: what it says.
+- `clause_2027-01-01d/`: **the net in the chat** since 2027-01-01: as 01c, and on from what it read into what is known; everyday talk.

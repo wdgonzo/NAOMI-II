@@ -1,0 +1,33 @@
+3/3 | Tom has a blue car. | What color is Tom's car? -> Tom's car is blue.
+3/3 | Anna has a green bike. Bob has a red bike. | What color is Bob's bike? -> Bob's bike is red.
+3/3 | I love green. | What is my favorite color? -> Your favorite color is green.
+3/3 | The house is white. Sam painted the house yellow. | What color is the house? -> The house is yellow.
+## colors: 12 of 12
+3/3 | There is a ball. The ball is blue. Anna has the ball. | Which ball does Anna have? -> Anna has the blue ball.
+3/3 | The dog is big. Kate has the dog. The dog is brown. | Which dog does Kate have? -> Kate has the big brown dog.
+3/3 | The soup is hot. The soup is red. | What is the soup like? -> The soup is hot and red.
+3/3 | The phone is old. The phone is heavy. The lamp is new. | What is the phone like? -> The phone is old and heavy.
+## gather: 12 of 12
+3/3 | Children can only lift light things. Tom is a child. Tom lifted the ball. | What is the ball like? -> The ball is light.
+3/3 | Bob only buys cheap things. Bob bought the watch. | Is the watch cheap? -> Yes, the watch is cheap.
+3/3 | Cats can only open doors that are broken. Milo is a cat. Milo opened the door. | Is the door broken? -> Yes, the door is broken.
+3/3 | Anna never eats anything that is not sweet. Anna ate the apple. | What is the apple like? -> The apple is sweet.
+3/3 | Anna never eats anything that is not sweet. Bob ate the apple. | Is the apple sweet? -> I do not know. You did not tell me.
+## conclude: 15 of 15
+3/3 | People go to the store for milk. Anna went to the store. | Why is Anna at the store? -> She wants milk.
+3/3 | Bob went to the park to play chess. | Why is Bob at the park? -> He wants to play chess.
+3/3 | Sam is at the bank. | Why is Sam at the bank? -> I do not know. You did not tell me.
+## why: 9 of 9
+0/3 |  | Is a cat an animal? -> No, a cat is a vehicle.   [right: Yes, a cat is an animal.]
+0/3 |  | Is red a color? -> Yes, red is color.   (doubts it)   [right: Yes, red is a color.]
+3/3 |  | Is a car an animal? -> No, a car is a vehicle.
+2/3 | Rex is a dog. | Is Rex an animal? -> Yes, he is a dog.   [right: Yes, Rex is an animal.]
+## facts: 5 of 12
+3/3 | Anna gave the book to Tom. | Who has the book? -> Tom has the book.
+0/3 | Kate is a nurse. Every nurse is kind. | Is Kate kind? -> She is a nurse.   [right: Yes, she is kind.]
+3/3 | Tom is happy. Anna is angry. | Who is angry? -> Anna is angry.
+3/3 | Tom went to the kitchen. Then he went to the garden. | Where is Tom? -> He is in the garden.
+0/3 | My name is Will. | What is my name? -> Your name is name.   [right: Your name is Will.]
+0/3 | Anna has a dog. The dog is called Rex. | What is the name of the dog? -> Called the dog Rex.   [right: The dog is called Rex.]
+## people: 9 of 18
+62 of 78

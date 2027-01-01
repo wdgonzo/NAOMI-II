@@ -268,6 +268,8 @@ Tree-first `MindLoopNet` (`consciousness_transformer/src/naomi/mind.py`) over sy
 - **Proposed next core architecture (`dev/design/THOUGHT_LOOP_DESIGN.md`, awaiting review):** address the root limitation behind `v6–v8`'s 11 pointer/graft/1-node-synth heads by evolving an explicit intermediate USVS working-thought `Tree` step by step over pointer-bound entities + anchored USVS vector synthesis (`v_new = a @ mem_raw + delta`), proved first on controlled multi-step causal & counterfactual tasks before scaling to FairytaleQA `valid.json`.
 - **Open evaluation discipline:** Keep `test.json` untouched during diagnostics; retain text metrics alongside USVS `score_pair`/`tree_usvs_cosine` plus structural checks (negation, entity binding, counterfactual invariance, abstention) since USVS geometry alone does not guarantee factual/binding correctness.
 
+**2027-01-01, trained (`clause_2027-01-01d`), in the chat:** adding up .95 / .98, concluding .75 / .65, why .89 / .56; 62 of 78 talks as somebody types them, 42 of 50 typed talks. What holds it back is wording that it never met (plain talk .31, owned .43).
+
 **2027-01-01, trained (`clause_2027-01-01c`):** it goes back into what it read while it speaks. Both of a pair: new words .89, new wording .75 (.58 before), adding up over a story .82 / .78 (.46 / .52), **concluding what nobody said .68 / .58 (0 before)**. 47 of 78 talks as somebody types them (30 before). Still weak: several steps written down, library, wording never met of the plainest kind.
 
 **2027-01-01:** the chat lives on the web and remembers from one day to the next; two new exams, adding up over a story (.46 / .52 of pairs today) and concluding what nobody said (0 / 0 today).
