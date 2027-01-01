@@ -32,7 +32,7 @@ def copy_node(n: Node) -> Node:
 
 
 def copy_tree(t: Tree) -> Tree:
-    return Tree(t.sentence, copy_node(t.root), t.source, [dict(d) for d in t.diagnostics], list(t.open))
+    return Tree(t.sentence, copy_node(t.root), t.source, [dict(d) for d in t.diagnostics], list(t.open), t.second, t.other and copy_tree(t.other))
 
 
 def token_nodes(tree: Tree) -> List[Node]:
@@ -82,12 +82,12 @@ def node_from_dict(d: dict) -> Node:
 
 def tree_to_dict(t: Tree) -> dict:
     return {"sentence": t.sentence, "source": t.source, "diagnostics": [dict(x) for x in t.diagnostics],
-            "root": node_to_dict(t.root), "open": [list(x) for x in t.open]}
+            "root": node_to_dict(t.root), "open": [list(x) for x in t.open], **({"second": True} if t.second else {}), **({"other": tree_to_dict(t.other)} if t.other else {})}
 
 
 def tree_from_dict(d: dict) -> Tree:
     return Tree(sentence=d["sentence"], root=node_from_dict(d["root"]), source=d["source"],
-                diagnostics=[dict(x) for x in d["diagnostics"]], open=[tuple(x) for x in d.get("open", ())])
+                diagnostics=[dict(x) for x in d["diagnostics"]], open=[tuple(x) for x in d.get("open", ())], second=d.get("second", False), other=tree_from_dict(d["other"]) if d.get("other") else None)
 
 
 def tree_to_json(t: Tree) -> str:

@@ -115,11 +115,13 @@ class Talk:
         """The sentences of a text as trees; whoever has a name that is known is that somebody"""
         from naomi.tree import names_joined, walk
         from naomi.types import KIND_NAME
-        from replies import read
+        from replies import read_both
         known = self.names | {n.lemma for x in self.trees for n, _d, _p in walk(x.root) if n.kind == KIND_NAME}
-        out = read(text)
+        out = [t for t, _other in read_both(text)]
         for t in out:
             t.root = names_joined(t.root, known)
+            if t.other is not None:
+                t.other.root = names_joined(t.other.root, known)
             known |= {n.lemma for n, _d, _p in walk(t.root) if n.kind == KIND_NAME}
         return out
 
@@ -250,7 +252,14 @@ class Talk:
         from naomi.words import is_open
         from shared import shares
         from ways import word_of
-        trees = [*stored, *self.trees]
+        each = [*stored, *self.trees]
+        seconds = self.net.config.get("seconds", False)         # does it know that there may be another way to take a sentence?
+        trees, whose_is = [], []                                # and which of ``each`` each of them is a way to take; the question is always last
+        for i, x in enumerate(each):
+            both = [x, x.other] if seconds and x.other is not None else [x]
+            for y in both if i < len(each) - 1 else both[::-1]:
+                trees.append(y), whose_is.append(i)
+        many = sum(i < len(stored) for i in whose_is)
         D, nodes, t, names, rows, n = self.laid_out(trees)
         space = D.c.space
         word = word_of(D)
@@ -271,7 +280,7 @@ class Talk:
             shares(D, word, self.kinds)
             before = max(t["turn"]) + 1 - len(trees)            # what comes to mind of the words themselves comes first
             turns = torch.arange(D.asks.shape[1])
-            D.stored = ((turns >= before) & (turns < before + len(stored)))[None]
+            D.stored = ((turns >= before) & (turns < before + many))[None]
             D.sentences = torch.zeros(1, len(turns), dtype=torch.bool)
             D.sentences[0, [r[6] for r in rows[1] if r[8] != STORED]] = True
         doubts = []
@@ -287,8 +296,9 @@ class Talk:
         self.last = {"tag": TAGS[int(note[0][0])], "facts": [(self.senses[a], k, self.senses[b]) for a, k, b in note[1][0].tolist() if a >= 0], "heard": n[1], "at": [], "thoughts": [], "again": sum(int(t[0]) for _m, t, g in doubts if g[0]), "content": all(float(m[0]) > 0 for m, _t, g in doubts if g[0])}
         if find:                                                # the sentences that it went to, as they were said
             turns = torch.nonzero(D.sentences[0])[:, 0]
-            self.last["at"] = [int(k) - before for k in turns[note[2][0][0][:len(turns)]].tolist()]
-            self.last["went"] = [trees[k].sentence for k in self.last["at"] if k >= 0]
+            at = [int(k) - before for k in turns[note[2][0][0][:len(turns)]].tolist()]
+            self.last["at"] = list(dict.fromkeys(whose_is[k] if k >= 0 else k for k in at))
+            self.last["went"] = [trees[k].sentence + (" (taken the other way)" if trees[k].second else "") for k in at if k >= 0]
         out, called = [], {w for x in nodes if x.kind == KIND_NAME and x.pos == "PROPN" for w in x.token.split()}
         for y, going in said:
             if going[0]:
@@ -426,11 +436,12 @@ def main():
         if line.startswith("/read"):
             f = Path(line[5:].strip().strip('"')).expanduser()
             print(f"         {t.store(f.read_text(encoding='utf-8'))} sentences read; {len(t.web)} in the web" if f.is_file() else "         /read and the name of a text file")
-        elif line == "/new":
+        elif line.split(" ")[0] == "/new":
             t.new()
             t.save(a.memory)
             lines, last = [], []
             print("(a new conversation; what you told it before is kept)")
+            line = line[len("/new"):].strip()                   # what is said right behind it is the first of it
         elif line == "/forget":
             t.web, t.trees = None, []
             t.new()

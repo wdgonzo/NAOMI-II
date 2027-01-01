@@ -27,7 +27,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 warnings.filterwarnings("ignore")
 
 from naomi.mind import REL_ID, RELATIONS  # noqa: E402
-from naomi.thinker import AHEAD, ASKED, END, MEANT, NAMED, STORED, TOLD, Batch, Space, Thinker  # noqa: E402
+from naomi.thinker import AHEAD, ASKED, END, MEANT, NAMED, SECOND, STORED, TOLD, Batch, Space, Thinker  # noqa: E402
 from naomi.trees import TAG_ID, TAGS  # noqa: E402
 
 FOLDS = "DESCRIPTION"                           # what only says what a thing is like goes into one point with it
@@ -38,15 +38,37 @@ _READER = None
 
 def read(text: str) -> list:
     """[Tree], one a sentence."""
+    return [t for t, _other in read_both(text)]
+
+
+LIKELY = 0.05                   # the other way to take a sentence is worth a look from here on. Of 338 sentences with words that are other words too the first was right in 293, and this one in 32 more (the ledger, 2027-01-01)
+
+
+def another_word(a, b) -> bool:
+    """Whether the tree ``b`` takes a word of ``a`` that means something of its own for another word, and not only hangs it elsewhere"""
+    from naomi.tree import walk
+    from naomi.types import KIND_NAME
+    from naomi.reader import FN_PREFIX
+    x, y = ({m.token_index: m for n, _d, _p in walk(t.root) for m in (n, *n.folded) if m.implied is None} for t in (a, b))
+    own = (lambda n: n.kind == KIND_NAME or any(not s.startswith(FN_PREFIX) for s in n.senses))
+    return any(i in y and n.pos != y[i].pos and n.senses != y[i].senses and own(y[i]) and (own(n) or y[i].kind == KIND_NAME) for i, n in x.items())
+
+
+def read_both(text: str) -> list:
+    """[(Tree, the next likeliest way to take the sentence or None)], one a sentence."""
     global _READER
     if _READER is None:
         from naomi.reader import Reader
         torch.set_num_threads(1)
         _READER = Reader()
     from nsm_ct.corpus_text import _split_raw_sentences
-    out = [_READER.read(x).tree for x in _split_raw_sentences(text, "en")]
+    got = [_READER.read(x) for x in _split_raw_sentences(text, "en")]
     _READER._cache.clear()
-    return [t for t in out if t is not None]
+    out = [(r.tree, next((t for t, p in r.others or () if p >= LIKELY and another_word(r.tree, t)), None)) for r in got if r.tree is not None]
+    for t, other in out:
+        if other is not None:
+            t.other, other.second = other, True
+    return out
 
 
 class Numbers:
@@ -180,7 +202,7 @@ class Numbers:
                 out["row"].append(self.point(n)), out["mix"].append(self.mixed(n))
                 out["who"].append(who.setdefault(n.lemma, len(who)) if single(n) else -1)
                 out["rel"].append(REL_ID.get(n.rel, 0)), out["up"].append(at[id(p)] if p is not None else -1)
-                out["turn"].append(t), out["source"].append(ASKED if tree is trees[-1] else TOLD)
+                out["turn"].append(t), out["source"].append(ASKED if tree is trees[-1] else SECOND if tree.second else TOLD)
         if reply is not None:
             spoken_from = (lambda n: [n] if n.implied is None else [x for c in n.children for x in spoken_from(c)])        # "(I feel) hello": only what is said
             line, at = [(n, -1) for t in reply for n in spoken_from(t.root)], 0

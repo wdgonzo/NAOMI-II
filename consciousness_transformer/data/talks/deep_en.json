@@ -1,0 +1,469 @@
+{
+ "_doc": "Practice in four more kinds (scripts/worlds.py: long, sensed, swapped, newest): what is told of somebody, to be put together into one long sentence (told, joined; #0 #1 #2 what is told), names and words that are other words as well, sayings with a meaning of their own, and what is newer. Every fourth way of saying something is kept back for the exams, and so is every fourth word.",
+ "told": {
+  "has": [
+   "has {x.a}",
+   "owns {x.a}",
+   "has got {x.a}",
+   "possesses {x.a}",
+   "keeps {x.a}",
+   "carries {x.a}"
+  ],
+  "live": [
+   "lives in the {p}",
+   "has always lived in the {p}",
+   "has a home in the {p}",
+   "stays in the {p}",
+   "still lives in the {p}"
+  ],
+  "go": [
+   "went to the {q}",
+   "walked to the {q}",
+   "ran to the {q}",
+   "hurried to the {q}",
+   "drove to the {q} this morning",
+   "returned to the {q}"
+  ],
+  "act": [
+   "{v} the {z}",
+   "{v} the {z} yesterday",
+   "{v} the {z} last night",
+   "{v} the {z} this morning"
+  ],
+  "is": [
+   "is {j}",
+   "is very {j}",
+   "feels {j}",
+   "is really {j}",
+   "is always {j}",
+   "looks {j}"
+  ],
+  "likes": [
+   "likes {w.s}",
+   "loves {w.s}",
+   "really likes {w.s}",
+   "is fond of {w.s}",
+   "likes {w.s} a lot"
+  ]
+ },
+ "asks": {
+  "has": [
+   "whathas",
+   "hasa"
+  ],
+  "live": [
+   "wherelive"
+  ],
+  "go": [
+   "wherego"
+  ],
+  "act": [
+   "whatact"
+  ],
+  "is": [
+   "isj"
+  ],
+  "likes": [
+   "whatlikes"
+  ]
+ },
+ "joined": {
+  "2": [
+   "{A}, who #1, #0.",
+   "{A} #0 and #1.",
+   "{A} #0, and {A.s} #1.",
+   "{A}, who #0, #1.",
+   "{A} #0, but {A.s} also #1.",
+   "{A} #0 because {A.s} #1.",
+   "Everybody knows that {A} #0 and that {A.s} #1.",
+   "Although {A} #1, {A.s} #0.",
+   "I heard that {A}, who #1, #0.",
+   "{A} #1, so {A.s} #0."
+  ],
+  "3": [
+   "{A}, who #1, #0 and #2.",
+   "{A} #0, #1 and #2.",
+   "{A}, who #1 and #2, #0.",
+   "{A} #0 and #1, but {A.s} also #2.",
+   "{A}, who #2, #0 because {A.s} #1.",
+   "Everybody knows that {A}, who #1, #0 and that {A.s} #2.",
+   "Although {A} #2, {A.s} #0 and #1.",
+   "{A} #1 and #0, because {A.s} #2."
+  ],
+  "other": [
+   "{A} #0, and {B} #1.",
+   "{A} #0, while {B} #1.",
+   "{A} #0, but {B} #1.",
+   "{B} #1 and {A} #0.",
+   "While {B} #1, {A} #0.",
+   "I heard that {A} #0 and that {B} #1."
+  ]
+ },
+ "said": {
+  "isand": [
+   "The {x} is {i} and {j}.",
+   "The {x} is {i} and very {j}.",
+   "The {x} is both {i} and {j}.",
+   "The {x} looks {i} and {j}.",
+   "The {x} is {i} and also {j}.",
+   "The {x} that I saw is {i} and really {j}."
+  ],
+  "hasthat": [
+   "{A} has {x.a} that is {i} and {j}.",
+   "{A} has {x.a} that is {i} and very {j}.",
+   "{A} owns {x.a}, which is {i} and {j}.",
+   "{A} has got {x.a} that is both {i} and {j}.",
+   "{A} has {x.a}, and it is {i} and {j}."
+  ],
+  "onlywith": [
+   "Only {j} things can be {w} with {f.a}.",
+   "You can only {u} {j} things with {f.a}.",
+   "Nothing can be {w} with {f.a} if it is not {j}.",
+   "Everything that is {w} with {f.a} is {j}.",
+   "If something was {w} with {f.a}, it is {j}.",
+   "People only {u} {j} things with {f.a}."
+  ],
+  "actwith": [
+   "{A} {v} the {x} with {f.a}.",
+   "Yesterday {A} {v} the {x} with {f.a}.",
+   "{A} {v} the {x} with {f.a} last night.",
+   "With {f.a} {A} {v} the {x}.",
+   "I saw that {A} {v} the {x} with {f.a}."
+  ],
+  "means": [
+   "To {u} the {x} means to {e}.",
+   "If you {u} the {x}, you {e}.",
+   "When people {u} the {x}, they {e}.",
+   "To {u} the {x} is to {e}.",
+   "Somebody {v} the {x}: that means that they {d}.",
+   "Whoever {v} the {x} {d}.",
+   "People say that someone {v} the {x} when they {d}."
+  ],
+  "beingat": [
+   "Whoever is {r} the {x} is {j}.",
+   "If someone is {r} the {x}, they are {j}.",
+   "To be {r} the {x} means to be {j}.",
+   "People who are {r} the {x} are {j}.",
+   "Someone who is {r} the {x} is {j}."
+  ],
+  "isat": [
+   "{A} is {r} the {x}.",
+   "{A} is {r} the {x} today.",
+   "I think that {A} is {r} the {x}.",
+   "{A} has been {r} the {x} since yesterday."
+  ],
+  "nowfav": [
+   "My favorite color is {j} now.",
+   "Now my favorite color is {j}.",
+   "My favorite color is {j}.",
+   "These days my favorite color is {j}.",
+   "I love {j} now.",
+   "Now I like {j} best.",
+   "I changed my mind, my favorite color is {j}."
+  ],
+  "morethan": [
+   "I like {j} more than {l}.",
+   "I like {j} better than {l}.",
+   "I love {j} more than {l}.",
+   "I prefer {j} to {l}.",
+   "I would take {j} over {l}.",
+   "To me {j} is better than {l}."
+  ],
+  "amorethan": [
+   "{A} likes {j} more than {l}.",
+   "{A} likes {j} better than {l}.",
+   "{A} loves {j} more than {l}.",
+   "{A} prefers {j} to {l}."
+  ],
+  "anowfav": [
+   "{A}'s favorite color is {j} now.",
+   "Now {A}'s favorite color is {j}.",
+   "These days {A}'s favorite color is {j}.",
+   "Lately {A}'s favorite color is {j}."
+  ],
+  "needs": [
+   "{A} needs {x.a}.",
+   "{A} really needs {x.a}.",
+   "{A} is in need of {x.a}.",
+   "{A} could use {x.a}.",
+   "{A} must get {x.a}.",
+   "{A} is looking for {x.a}."
+  ],
+  "needsm": [
+   "{A} needs {m}.",
+   "{A} really needs {m}.",
+   "{A} has run out of {m}.",
+   "{A} is out of {m}.",
+   "{A} has no more {m}.",
+   "{A} must get some {m}."
+  ],
+  "ofneeds": [
+   "{A}'s {x} needs {m}.",
+   "The {x} of {A} needs {m}.",
+   "{A}'s {x} really needs {m}.",
+   "{A}'s {x} has run out of {m}."
+  ],
+  "placehas": [
+   "The {p} has {m}.",
+   "You can get {m} at the {p}.",
+   "There is {m} in the {p}.",
+   "They sell {m} at the {p}.",
+   "The {p} sells {m}.",
+   "People get their {m} from the {p}."
+  ],
+  "along": [
+   "The {x} is {r} the {y}.",
+   "You will find the {x} {r} the {y}.",
+   "The {x} is just {r} the {y}.",
+   "The {x} can be found {r} the {y}."
+  ]
+ },
+ "asked": {
+  "whatact": [
+   "What did {A} {u}?",
+   "Do you know what {A} {v}?",
+   "Tell me what {A} {v}.",
+   "What was it that {A} {v}?",
+   "What has {A} {w}?"
+  ],
+  "isj": [
+   "Is {A} {j}?",
+   "Do you know if {A} is {j}?",
+   "Is it true that {A} is {j}?",
+   "Would you say that {A} is {j}?",
+   "{A} is {j}, right?"
+  ],
+  "whatdo": [
+   "What did {A} do?",
+   "Do you know what {A} did?",
+   "Tell me what {A} did.",
+   "What was it that {A} did?",
+   "Can you tell me what {A} did?"
+  ],
+  "dide": [
+   "Did {A} {e}?",
+   "Do you know if {A} {d}?",
+   "Is it true that {A} {d}?",
+   "Has it happened that {A} {d}?",
+   "{A} {d}, right?"
+  ],
+  "whatneed": [
+   "What does {A} need?",
+   "Do you know what {A} needs?",
+   "Tell me what {A} needs.",
+   "What is {A} in need of?",
+   "Can you tell me what {A} needs?"
+  ],
+  "ofneed": [
+   "What does {A}'s {x} need?",
+   "Do you know what {A}'s {x} needs?",
+   "Tell me what {A}'s {x} needs.",
+   "What does the {x} of {A} need?"
+  ],
+  "should": [
+   "Where should {A} go?",
+   "Where does {A} have to go?",
+   "Where can {A} get {m}?",
+   "Which place should {A} go to?",
+   "Do you know where {A} should go?"
+  ],
+  "iscolor": [
+   "Is {c} {k.a}?",
+   "Is it true that {c} is {k.a}?",
+   "Do you know if {c} is {k.a}?",
+   "Would you call {c} {k.a}?"
+  ],
+  "whatcol": [
+   "What is {c}?",
+   "Do you know what {c} is?",
+   "Tell me what {c} is.",
+   "Can you tell me what {c} is?"
+  ]
+ },
+ "reply": {
+  "nfav": [
+   "{A}'s favorite color is {j}."
+  ],
+  "actd": [
+   "{A.s} {d}."
+  ],
+  "yes actd": [
+   "Yes, {A.s} {d}."
+  ],
+  "needsx": [
+   "{A.s} needs {x.a}."
+  ],
+  "no needs": [
+   "No, {A.s} needs {x.a}."
+  ],
+  "needsm": [
+   "{A.s} needs {m}."
+  ],
+  "no needsm": [
+   "No, {A.s} needs {m}."
+  ],
+  "ofneeds": [
+   "{A}'s {x} needs {m}."
+  ],
+  "should": [
+   "{A.s} should go to the {p}."
+  ],
+  "col": [
+   "{c} is {k.a}."
+  ],
+  "yes col": [
+   "Yes, {c} is {k.a}."
+  ],
+  "no col": [
+   "No, {c} is {k.a}."
+  ]
+ },
+ "names": {
+  "she": [
+   "Rose",
+   "Grace",
+   "Hope",
+   "Joy",
+   "Faith",
+   "May",
+   "Dawn",
+   "Ivy",
+   "Lily",
+   "Violet",
+   "Olive",
+   "Ruby",
+   "Pearl",
+   "Summer",
+   "April",
+   "June",
+   "Autumn",
+   "Crystal",
+   "Amber",
+   "Melody",
+   "Sandy",
+   "Sue",
+   "Heather",
+   "Iris",
+   "Charity",
+   "Patience",
+   "Robin",
+   "Penny",
+   "Holly",
+   "Angel"
+  ],
+  "he": [
+   "Will",
+   "Mark",
+   "Bill",
+   "Frank",
+   "Jack",
+   "Art",
+   "Rich",
+   "Drew",
+   "Chase",
+   "Grant",
+   "Pat",
+   "Rob",
+   "Hunter",
+   "Mason",
+   "Cooper",
+   "Baker",
+   "Dean",
+   "Miles",
+   "Nick",
+   "Gene",
+   "Ray",
+   "Skip",
+   "Buddy",
+   "Rusty",
+   "Chip",
+   "Rod",
+   "Cliff",
+   "Dale",
+   "Wade",
+   "Lance",
+   "Sterling",
+   "Guy"
+  ]
+ },
+ "also": [
+  "kind",
+  "gross",
+  "mean",
+  "fine",
+  "cool",
+  "sweet",
+  "sick",
+  "secret",
+  "keen",
+  "calm",
+  "cold",
+  "fair",
+  "firm",
+  "foreign",
+  "human",
+  "ideal",
+  "level",
+  "local",
+  "square",
+  "present",
+  "dear",
+  "close",
+  "content",
+  "fit",
+  "just",
+  "sound",
+  "well",
+  "warm",
+  "numb",
+  "blind"
+ ],
+ "tools": [
+  "finger",
+  "stick",
+  "fork",
+  "hammer",
+  "spade",
+  "lever",
+  "needle",
+  "towel",
+  "knife",
+  "crowbar",
+  "hook",
+  "shovel",
+  "net",
+  "pencil",
+  "broom",
+  "stone"
+ ],
+ "stuff": [
+  "milk",
+  "bread",
+  "gas",
+  "water",
+  "sugar",
+  "butter",
+  "paper",
+  "money",
+  "rice",
+  "coffee",
+  "salt",
+  "wood",
+  "oil",
+  "soap",
+  "flour",
+  "tea"
+ ],
+ "along": [
+  "down",
+  "near",
+  "behind",
+  "beside",
+  "under",
+  "across",
+  "above",
+  "past",
+  "around",
+  "by"
+ ]
+}

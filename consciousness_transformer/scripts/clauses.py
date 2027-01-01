@@ -218,7 +218,7 @@ class Clauses:
     def others_for(self, n, much=0.5) -> None:
         """From now on, until it is called with 0: in ``n`` talks at a time words are others, the same everywhere in a talk. What is right does not hang on them (``free``, ``plain``), and it is not to learn that it does"""
         dev = self.code.device
-        self.trade = (torch.randint(1, 10 ** 6, (n, 4), device=dev), int(much * 1009)) if n and hasattr(self, "free") else None
+        self.trade = (torch.randint(1, 10 ** 6, (n, 4), device=dev), int(much * 1009)) if n and hasattr(self, "free") and len(self.nouns) else None
 
     def other(self, b, t, m, part=0):
         """[k] which meaning stands for the meaning ``m`` [k] in the ``b``-th of the talks, which is ``t``; the same one if none does"""

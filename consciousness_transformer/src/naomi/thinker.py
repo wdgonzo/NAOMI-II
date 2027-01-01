@@ -32,6 +32,7 @@ from .mind import RELATIONS
 LINKS = ("head", "dependent", "sibling", "same_statement", "same_somebody", "earlier", "later", "just_before", "just_after", "close", "within", "around", "made_of", "part_of")
 END, NAMED, MEANT = 0, 1, 2                     # what the next node of a reply is: none, somebody, a point
 TOLD, ASKED, STORED, THOUGHT, SAID = range(5)   # where a node comes from
+SECOND = 6                      # the other way to take a sentence that was said (5 is naomi.clause.DOUBTED)
 
 
 AHEAD = 3                       # so many steps on is what "thinking on" was about while it learned

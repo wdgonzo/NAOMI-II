@@ -738,11 +738,11 @@ def stands(D, ids, k, here=None):
     return torch.cat([s, torch.where(on[k, None], D.drills[which[k], 2:2 + MEANINGS], -1)], 1)          # and what else the word can mean
 
 
-def begun(near, says, space, path="", wide=384, kinds=0, chooses=False, doubts=False, walks=False):
+def begun(near, says, space, path="", wide=384, kinds=0, chooses=False, doubts=False, walks=False, seconds=False):
     """A new net that knows where the forms, the small words, yes and no lie; or the one at ``path``, whatever it has not learned yet as new"""
     d = torch.load(path, map_location="cpu", weights_only=True) if path else {"config": {"dims": space.at.shape[1], "wide": wide}, "state": {}}
     words = torch.cat([near.forms, near.small]).float()
-    net = ClauseNet(**{**d["config"], "basic": space.basic, "words": len(words), "chooses": chooses, "doubts": doubts, "walks": walks})
+    net = ClauseNet(**{**d["config"], "basic": space.basic, "words": len(words), "chooses": chooses, "doubts": doubts, "walks": walks, "seconds": seconds})
     if kinds:
         net.follow = Follow(space.at.shape[1], space.basic, kinds, net.wide)
         net.seek = Seek(net.wide, net.config["narrow"], net.places)
@@ -783,6 +783,7 @@ def main():
     ap.add_argument("--chooses", action="store_true", help="what it keeps is one thing and never a blend; it is asked of it more and more over the first third")
     ap.add_argument("--doubts", action="store_true", help="it learns to judge what it is about to say and to say it again, and to make every word itself")
     ap.add_argument("--walks", action="store_true", help="while it speaks it goes back into the trees of what it read, and builds on them")
+    ap.add_argument("--seconds", action="store_true", help="some of what it practises comes with the other way to take each sentence: when it is talked to, it gets those too (Tree.other)")
     ap.add_argument("--room", type=float, default=0, help="how much is worked through at once, in clauses of all talks of a batch: what is more is taken in pieces")
     ap.add_argument("--clutter", type=float, default=0.5, help="how many talks have sentences of other talks in them")
     ap.add_argument("--share", type=float, default=0.35, help="puzzles among the talks"), ap.add_argument("--more", type=float, default=0.0, help="how often a statement comes too that is not needed"), ap.add_argument("--blur", type=float, default=0.2, help="how far off its own first sentence may be when it says the second")
@@ -826,7 +827,7 @@ def main():
         D.much = D.start[:, 0].float() + torch.stack([torch.bincount(r[:, 0].long(), minlength=len(D.start)).float() for r in D.rows[1:3]]).sum(0) / 3
     talks_of = torch.tensor([float(len(T.order)) for T in courses[:-1]])
     near, big = courses[0].c.space.near, courses[0].c.space.near.big
-    net = begun(near, says, courses[0].c.space, a.begin, a.wide, know.kinds if know else 0, a.chooses, a.doubts, a.walks).to(dev)
+    net = begun(near, says, courses[0].c.space, a.begin, a.wide, know.kinds if know else 0, a.chooses, a.doubts, a.walks, a.seconds).to(dev)
     print(f"clause net: {sum(p.numel() for p in net.parameters())} weights; {[len(c.order) for c in courses]} talks and puzzles; ready after {time.time() - t0:.0f}s", flush=True)
     if a.others and know:
         table = drills(Facts(facts["links"], len(facts["senses"])), list(facts["senses"])).to(dev)

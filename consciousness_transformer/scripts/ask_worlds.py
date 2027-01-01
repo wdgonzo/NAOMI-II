@@ -22,7 +22,7 @@ def main():
                 got = t.reply()
             except Exception as e:
                 got = f"({type(e).__name__}: {e})"
-            he = lambda s: ["P" if v in ("he", "she", "it") else v for v in words(s) if v not in ("a", "an")]
+            he = lambda s: ["P" if v in ("he", "she", "it") else v for v in words(s.replace("don't", "do not")) if v not in ("a", "an")]
             ok.append(he(got) == he(text_of(x.reply)))
             if not ok[-1]:
                 print("WRONG |", " ".join(map(text_of, x.said)), "|", text_of(x.asked), "->", got, f"   [{text_of(x.reply)}] {t.last and t.last['tag']}", flush=True)

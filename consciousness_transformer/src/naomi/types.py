@@ -56,6 +56,8 @@ class Tree:
     # where every word may hang, by its number: [(word, head or -1 for the top, relation, share)], the head it has in ``root`` first. A sentence
     # with five open places has more readings than can be listed; word by word they are all here.
     open: List[tuple] = field(default_factory=list)
+    second: bool = False            # the other way to take the sentence, the next likeliest: it stands beside the first, and may turn out to be the right one
+    other: Optional["Tree"] = None  # that one, if there is any worth a look
 
 
 @dataclass
