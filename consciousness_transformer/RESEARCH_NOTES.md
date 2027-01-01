@@ -7058,3 +7058,22 @@ Open: two cars are one knot "car" and two trees; that they are two different car
 Settled, and **not to be built yet**: (1) what somebody tells who is trusted without question (the owner or a developer, marked as such) goes straight into the layer of firm beliefs; (2) all else is moved up or down by the loop that NAOMI runs by itself outside of a conversation; (3) for that the speaker is a person in the web, and what hangs on them helps to tell how far to trust them. Until then everything stays in its conversation.
 
 Built, as all of this needs it: whoever tells something is a knot and no longer a bare number (`Web.somebody`), and from them one comes to all that they told (`Web.from_`).
+
+## 2027-01-01 - Remember, Answer from memory: the chat lives on the web; adding up over a story; concluding what nobody said (built; marks before run `clause_2027-01-01`)
+
+**The chat** (`scripts/talk.py`) keeps no list any more. What is said now is in view; of all else it sees what meets what is asked about, and with every sentence that it goes to what meets that. A conversation that is over stays in the web, also when the program is closed (`memory/`, not in the repository; `/forget`). Same net, the village, five draws of who is told apart by which point: list 4.4 of 20, web 4.8; not counting he for she, which nobody told it, 9.2 and 9.8. Typed talks 40 of 54 as before. What one reply is hangs on that draw to a large part (3 to 6 of 20), so a single run of the village says little.
+
+Not everything may go by the web alone: in the basic talks about 7% of what is needed shares nothing with the question ("where is she?", "what happened first?"). That is why what is said now stays in view.
+
+**Two kinds of practice** (`scripts/worlds.py`), each with its exam:
+- `gathered`: what a thing is like was told here and there. "Which ball does Anna have?" - the small blue ball, which no sentence says.
+- `concluded`: what a thing is like was told nowhere. "Only light things can be lifted by children. Tom is a child. Tom lifted the ball." - the ball is light. Who can do what is drawn anew each time, so it cannot be kept in the weights. In half the cases that do not follow, the right reply is that it does not know.
+
+**Where the nets of today stand** (first 100 talks, both of a pair, new words / new wording): gathered 31c .46 / .52, 31e .46 / .38; **concluded 0 / 0, both nets**. So it has never thought anything out of clues, and no exam had shown it.
+
+**Added to the walk:** one thing that was told here and there is fetched piece by piece and added up, in USVS, until it has all of it (`Walk.gather`). With perfect choices nothing of the new exams is out of reach; all 56 things that had to be added up do so exactly. All that is left as new are words of conversation ("state", "know", "desire", "well") and single cases.
+
+**Does it learn at all?** 16 talks, 75 steps on the CPU, as a test of the machinery: gathered .75 to 1.0 of pairs, concluded 0 to 1.0 within 30 steps. That is learning a handful by heart; it says nothing of new ones.
+
+**Marks, set before the run** (nothing given, new words / new wording): gathered .80 / .60; concluded .60 / .35; new words .86 / .62; crowded .88 / .60; why .82; plainly new wording .50; chains .50; library .70 / .40; typed 43 of 50 and 3 of the 4 later ones; village 8 of 20 as the mean of five draws. Blue must come out blue: of the typed talks about a colour, all.
+From `clause_2026-12-31e/clause_last.pt`, `--walks --doubts --chooses --batch 64 --room 3600`; the last net is written down as well as the best.

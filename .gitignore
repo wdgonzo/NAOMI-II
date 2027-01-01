@@ -1,3 +1,6 @@
 .talk/
 naomi_words.npz
 mind_space.npz
+
+# what the chat remembers on this computer
+consciousness_transformer/memory/

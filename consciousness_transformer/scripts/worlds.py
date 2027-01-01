@@ -485,6 +485,50 @@ class Worlds:
         all_ = [s("sells", p=p, x=x), s("thatwhy"), s(how, A=A, p=p), s("in", A=B, p=o)]
         return [(all_, q("whyin", A=c, p=g), a("wants", A=c, u=buy, x=x) if c is A else a("?"), all_[:3] if c is A else all_[3:]) for c, g in ((A, p), (B, o))]
 
+    def gathered(self):
+        """What a thing is like was said here and there: the thing with all of it on it was never said, and is put together. Drawn only if asked for (``only``)"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, x, y = self.who(), self.thing(0), self.thing(0)
+        i, j, l, m = (N(self.one(self.w["adj"]), "adj") for _ in range(4))
+        turn, out = r.randrange(4), []
+        later = lambda c, z=x: S(self.d["said"]["xis"][0], tuple(sorted(dict(x=z, j=c).items())), "xis")
+        known, first = r.random() < 0.5, r.random() < 0.5
+        beside = [later(m, y)] if r.random() < 0.5 else []       # of another thing something is said too
+        at = r.random()
+        for c in (j, l):
+            one, two, has = s("xis", x=x, j=i), later(c), s("has", A=A, x=x)
+            all_ = [one, two] if turn < 2 else [one, has, two] if turn == 2 and first else [has, one, two] if turn == 2 else [has, two]
+            need = list(all_)
+            all_ = [*([s("isthere", x=x)] if known else []), *all_]
+            k = int(at * (len(all_) + 1))
+            all_[k:k] = beside
+            out.append((all_, q("xlike", x=x) if turn < 2 else q("whichhas", A=A, x=x), a("xisboth", x=x, i=i, j=c) if turn < 2 else a("hasboth", A=A, x=x, i=i, j=c) if turn == 2 else a("hasthat", A=A, x=x, j=c), need))
+        return out
+
+    def concluded(self):
+        """What a thing is like was not said at all, and is worked out from what was done with it and by whom. Who can do what is drawn anew each time: it can only be taken from what was told. Drawn only if asked for (``only``)"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B, C, x = self.who(), self.who(), self.who(), self.thing(0)
+        k, m = (N(self.one(self.w["people"]), "people") for _ in range(2))
+        j, l, c = (N(self.one(self.w["adj"]), "adj") for _ in range(3))
+        v, u, w = self.one(self.w["verb"], lambda t: t[0])
+        f, turn, by_kind = dict(v=v, u=u, w=w), r.randrange(8), r.random() < 0.5
+        rule = lambda g: [s("onlycan", j=g, k=k, **f), s("isa", A=A, k=k)] if by_kind else [s("onlyhe", j=g, A=A, **f)]
+        act = s("act", A=A, x=x, **f)
+        if turn < 3:
+            return [(known, q("xlike", x=x), a("xis", x=x, j=g), known) for g in (j, l) for known in [self.mixed([*rule(g), act])]]
+        if turn == 3:                           # somebody else did it, of whom nothing is known
+            other = S(act.frame, tuple(sorted({**dict(act.fill), "A": B}.items())), act.key)
+            return [(known, q("xis", x=x, j=j), b, known if d is act else [d]) for d, b in ((act, a("yes xis", x=x, j=j)), (other, a("?"))) for known in [self.mixed([*rule(j), d])]]
+        if turn == 4:
+            (g, h) = self.opposite()
+            return [(known, q("xis", x=x, j=g), a("yes xis" if e is g else "no xis", x=x, j=e), known) for e in (g, h) for known in [self.mixed([*rule(e), act])]]
+        if turn == 5:                           # that he did not do it tells nothing
+            return [(known, q("xis", x=x, j=j), b, known if d is act else [d]) for d, b in ((act, a("yes xis", x=x, j=j)), (s("notact", A=A, x=x, **f), a("?"))) for known in [self.mixed([*rule(j), d])]]
+        if turn == 6:                           # what was said of it and what follows, both on the one thing
+            return [(known, q("xlike", x=x), a("xisboth", x=x, i=c, j=g), known) for g in (j, l) for known in [[s("xis", x=x, j=c), *self.mixed([*rule(g), act])]]]
+        return [(known, q("whichhas", A=C, x=x), a("hasthat", A=C, x=x, j=g), known) for g in (j, l) for known in [[s("has", A=C, x=x), *self.mixed([*rule(g), act])]]]
+
     def chains(self):
         """What takes several steps, each written down: a thought is a sentence of its own, "Well, ...", said before the reply and read like any other. Drawn only if asked for (``only``)"""
         s, q, a, r = self.s, self.q, self.a, self.r

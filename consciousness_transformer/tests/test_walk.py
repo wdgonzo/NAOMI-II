@@ -105,6 +105,8 @@ def test_what_it_fetches_while_it_speaks_is_the_object_and_no_word_near_it():
     r.there[:], r.smaller[:], r.answers[:], r.form[:] = 1.0, -1.0, -1.0, 0.0
     r.form[..., -1] = 9.0                                       # in the form in which it was said
     n.walk.go = lambda o, look, h, of, place: torch.where(of == 0, 4, 8)
+    with torch.no_grad():
+        n.walk.more[-1].weight.zero_(), n.walk.more[-1].bias.fill_(-1.0)        # that is all of it
     y = n.picked(r, s.tag)
     assert torch.equal(y[0, 3, 0], o.at[4, 0]) and torch.equal(y[1, 3, 0], o.at[8, 0])
 
@@ -130,3 +132,20 @@ def test_it_learns_through_all_of_it():
     got, own, (q, k, lp) = n.fetch(r, i, slot, learn=True)
     r.blend(i, slot, got, torch.stack([own, torch.zeros_like(own)], 1)).pow(2).sum().backward()
     assert n.walk.worth[-1].weight.grad.abs().sum() > 0 and n.start_from.weight.grad.abs().sum() > 0
+
+
+def test_one_thing_that_was_told_here_and_there_is_added_up():
+    """A ball; it is small; it is blue: in three places. The small blue ball was never said, and it is their sum, number for number"""
+    from naomi.walk import sums
+    w, o = walk(), story()
+    to = (o.at[1, 0] + o.at[4, 0] + o.at[6, 0])[None]
+    sets = sums(to, torch.tensor([0]), o, 0)[0]
+    assert sorted(int(x[0]) for x in sets) == [1, 4, 6]
+    assert sums(point(), torch.tensor([0]), o, 0) == [None]     # what does not add up from what was read is not taught as if it did
+    asked, h, of, place = torch.zeros(2, SLOTS, K), torch.randn(1, WIDE), torch.tensor([0]), torch.tensor([6])
+    opt = torch.optim.Adam(w.parameters(), 1e-2)
+    for _ in range(120):
+        loss = w.gathering(o, w.look(o, asked), h, of, place, [sets]).sum()
+        opt.zero_grad(), loss.backward(), opt.step()
+    with torch.no_grad():
+        assert torch.allclose(w.gather(o, w.look(o, asked), h, of, place), to, atol=1e-5)

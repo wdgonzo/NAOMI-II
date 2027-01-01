@@ -8,6 +8,8 @@ import time
 
 import torch
 
+from naomi.tree import walk
+from naomi.types import KIND_NAME
 from naomi.web import FACTS, TALKS, Web
 from talk import ROOT, Talk
 
@@ -51,22 +53,20 @@ def beside(web, pack, many):
 
 @torch.no_grad()
 def main():
-    from replies import read
     t = Talk()
     web = Web(t.basic + t.near.big.shape[1], t.basic)
     if len(sys.argv) > 1:
         a = time.time()
         beside(web, sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 2000)
         print(f"{len(web)} other sentences beside it, {len(web.places)} knots; {(time.time() - a) / max(1, len(web)) * 1000:.1f} ms each")
-    t.store((ROOT / "data" / "talks" / "village_en.txt").read_text(encoding="utf-8").replace("\n", " "))
-    a, trees = time.time(), t.woven(t.stored)
-    assert len(trees) == len(t.stored), (len(trees), len(t.stored))
-    at = {s.sentence.strip(): web.add(*x, FACTS) for s, x in zip(t.stored, trees)}
+    a, text = time.time(), t.read((ROOT / "data" / "talks" / "village_en.txt").read_text(encoding="utf-8").replace("\n", " "))
+    at = {s.sentence.strip(): web.add(*x, FACTS) for s, x in zip(text, t.woven(text))}
     print(f"the village: {len(at)} sentences; {len(web)} trees and {len(web.places)} knots in all; {time.time() - a:.1f} s")
+    t.names = {n.lemma for x in text for n, _d, _p in walk(x.root) if n.kind == KIND_NAME}
     all_, looked, far = 0, [], []
     for q, needs in NEEDS:
         t.new(), t.hear(q)
-        x = t.woven([*t.stored, *t.trees])[-1]
+        x = t.woven(t.trees)[-1]
         start = [k for k in web.knots_of(x[0]) if k >= 0]
         steps, seen, now = [], set(), set(start)
         for s in needs:                                         # from what is asked about, and from what was found on the way

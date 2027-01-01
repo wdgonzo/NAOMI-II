@@ -28,7 +28,7 @@ from naomi.seek import Seek, loss as seek_loss
 from naomi.maker import Meanings
 from naomi.objects import apart, named
 from naomi.thinker import SAID, STORED
-from naomi.walk import of_clauses, total
+from naomi.walk import of_clauses, sums, total
 from naomi.words_near import Near
 from train_maker import SHARP
 from train_rethink import Lessons
@@ -373,7 +373,22 @@ def loss_of(net, out, aim, inner, tag, banks, last=None, near=None) -> dict:
         there[j[good], part[good]] = True
         if good.any():
             best = total(lp[good], q[good], 2 * len(n))
-            loss["walk"] = -(best.view(PARTS, len(n)).T * there).sum() / max(1, len(n))
+            loss["walk"] = -(best.view(PARTS, len(n)).T * there.float()).sum() / max(1, len(n))
+            i = torch.nonzero(there[:, 0])[:, 0]                # the thing as a whole is there: that one, and no more
+            if len(i):
+                top = torch.full((2 * len(n),), -torch.inf, device=to.device).scatter_reduce(0, q[good], lp.detach()[good].float(), "amax")
+                mine = torch.nonzero(good & (lp.detach().float() == top[q]))[:, 0]
+                end = torch.zeros(2 * len(n), dtype=torch.long, device=to.device).index_put((q[mine],), obj[mine])[i]
+                loss["walk"] = loss["walk"] + F.softplus(net.walk.more(torch.cat([out.mind[n[i]], out.look[0][end]], 1))[:, 0].float()).sum() / len(n)
+        sets, many = [], torch.zeros(len(n), dtype=torch.bool, device=to.device)
+        k0 = torch.nonzero(~there[:, 0] & ~fits[:, 0].any(-1) & ((to[:, 0, K:] ** 2).sum(1) > 0.1))[:, 0]
+        for i, x in zip(k0.tolist(), sums(to[k0, 0], out.of[n[k0]], o, K)):
+            if x is not None and len(x) > 1:
+                sets.append((i, x))
+                many[i] = there[i, 0] = True
+        if sets:
+            i = torch.tensor([i for i, _x in sets], device=to.device)
+            loss["gather"] = net.walk.gathering(o, out.look, out.mind[n[i]], out.of[n[i]], slot[i] * PARTS, [x for _i, x in sets]).sum() / len(n)
         some = fits.any(-1) | there
         goal = torch.cat([fits, there[..., None], ~some[..., None]], -1)
         own = torch.stack([thing, torch.zeros_like(thing)], 1).float()
@@ -390,7 +405,7 @@ def loss_of(net, out, aim, inner, tag, banks, last=None, near=None) -> dict:
         mixed, own = out.mixed()[n, slot].float(), out.own[n, slot].float()
     loss["whence"] = -out.whence[n, slot].masked_fill(~goal, -1e4).logsumexp(-1).sum(1).mean()
     made = lambda x, w, v: apart_from(x[w, 0, K:], to[w, 0, K:], banks[0]).sum() + apart_from(x[v, 1], to[v, 1], banks[1]).sum()
-    loss["mixed"] = made(mixed, torch.ones_like(some[:, 0]), some[:, 1] if net.walks else torch.ones_like(some[:, 1])) / len(n)                 # how what is worth keeping gets kept
+    loss["mixed"] = made(mixed, ~many if net.walks else torch.ones_like(some[:, 0]), some[:, 1] if net.walks else torch.ones_like(some[:, 1])) / len(n)                 # how what is worth keeping gets kept
     if near is not None and not net.walks:                      # every word there is, it can make too. Not one that walks: that would put the words into its weights, and they belong in what it reads
         k = torch.nonzero(some[:, 0])[:, 0]
         k = k[near(torch.cat([torch.zeros_like(to[k, 0, :K]), to[k, 0, K:]], 1))[1] < 0.05]

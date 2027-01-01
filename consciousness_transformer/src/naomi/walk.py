@@ -2,7 +2,7 @@
 
 An object is a thing with all that hangs on it, both as points of USVS (``Objects.at``), and where it stands in its tree. Nothing here knows of words: an object that no word lies near is walked to, taken and built on like any other.
 
-``Walk``: for a place in what it is about to say it goes to the top of one of the sentences that it read, then down from thing to thing, one step at a time, until it stops. At every step it sees what hangs right there and nothing else.
+``Walk``: for a place in what it is about to say it goes to the top of one of the sentences that it read, then down from thing to thing, one step at a time, until it stops. At every step it sees what hangs right there and nothing else. What is one thing and was told here and there, a ball, that it is small, that it is blue, it fetches one after the other and adds up, until it has all of it.
 ``Build``: what is to hang on a thing and was nowhere as a whole is put together: one thing after the other is attached, each in a relation, until it is content. Each of them is picked, never a blend."""
 from __future__ import annotations
 
@@ -80,6 +80,8 @@ class Walk(nn.Module):
         self.wants = nn.Linear(wide, 128)
         self.place = nn.Embedding(slots * PARTS, 128)
         self.worth = nn.Sequential(nn.Linear(3 * 128, 128), nn.GELU(), nn.LayerNorm(128), nn.Linear(128, 2))         # to go there; to stay there
+        self.took = nn.GRUCell(128, wide)                       # what it has of this thing by now
+        self.more = nn.Sequential(nn.Linear(wide + 128, 128), nn.GELU(), nn.Linear(128, 1))                         # whether that is not all of it yet
 
     def look(self, o: Objects, asked) -> tuple:
         """What each object looks like to it; once for all that is said from the same reading. ``asked`` [B, SLOTS, K] the things of the question"""
@@ -149,6 +151,65 @@ class Walk(nn.Module):
             i = torch.nonzero(open_ & on[q] & (go == best[q]))[:, 0]
             done = ~on
             now = now.index_put((q[i],), k[i])
+
+
+    def gather(self, o: Objects, look, h, of, place) -> torch.Tensor:
+        """By itself -> [n, K] the thing, added up from all that it fetched for it"""
+        had = torch.zeros_like(h)
+        out, going = torch.zeros(len(h), o.at.shape[-1], device=h.device), torch.ones_like(of, dtype=torch.bool)
+        been = torch.zeros(len(h), len(o) + 1, dtype=torch.bool, device=h.device)
+        rows = torch.arange(len(h), device=h.device)
+        while going.any():
+            end = self.go(o, look, h + had, of, place)
+            going = going & (end >= 0) & ~been[rows, end]       # nothing counts twice; so it comes to an end
+            k = end.clamp(min=0)
+            if not len(o):
+                break
+            been[rows, k] |= going
+            out = out + going[:, None] * o.at[k, 0].float()
+            going = going & (self.more(torch.cat([h + had, look[0][k]], 1))[:, 0] > 0)
+            had = torch.where(going[:, None], self.took(look[0][k], had), had)
+        return out
+
+    def gathering(self, o: Objects, look, h, of, place, sets) -> torch.Tensor:
+        """[n] how far it is from fetching just that. ``sets``: for each asker [(the objects that will do)], one after the other"""
+        had, out = torch.zeros_like(h), h.new_zeros(len(h), dtype=torch.float)
+        for d in range(max(map(len, sets))):
+            i = torch.tensor([j for j, x in enumerate(sets) if len(x) > d], device=h.device)
+            q, k, lp = self(o, look, (h + had)[i], of[i], place[i])
+            good = torch.zeros(len(i), len(o), dtype=torch.bool, device=h.device)
+            for a, j in enumerate(i.tolist()):
+                good[a, sets[j][d]] = True
+            m = good[q, k]
+            out = out.index_add(0, i, -total(lp[m], q[m], len(i)))
+            best = torch.full((len(i), len(o)), -torch.inf, device=h.device).index_put((q[m], k[m]), lp.detach()[m]).argmax(1)
+            last = torch.tensor([len(sets[j]) == d + 1 for j in i.tolist()], device=h.device)
+            out = out.index_add(0, i, F.binary_cross_entropy_with_logits(self.more(torch.cat([(h + had)[i], look[0][best]], 1))[:, 0].float(), (~last).float(), reduction="none"))
+            had = had.index_copy(0, i, self.took(look[0][best], had[i]).to(had.dtype))
+        return out
+
+
+@torch.no_grad()
+def sums(to, of, o: Objects, basic: int, near: float = 1e-2, wide: int = 16) -> list:
+    """How each thing ``to`` [n, K] of the talk ``of`` [n] adds up from things that were read: [[the objects that will do] for each part of it], None where it does not. By what they mean; ``wide``: so many ways are followed at once"""
+    out = []
+    for x, t in zip(to[:, basic:].float(), of.tolist()):
+        mine = torch.nonzero((o.of == t) & ((o.at[:, 0, basic:].float() ** 2).sum(1) > near))[:, 0]
+        c, which = torch.unique((o.at[mine, 0, basic:].float() * 512).round(), dim=0, return_inverse=True)
+        c, left, ways, far, got = c / 512, x[None], [[]], float((x ** 2).sum()), None
+        while len(c) and got is None:
+            d = ((left[:, None] - c[None]) ** 2).sum(-1)
+            for a, w in enumerate(ways):
+                d[a, w] = torch.inf
+            v, i = d.flatten().topk(min(wide, d.numel()), largest=False)
+            if not float(v[0]) < far:                           # one more brings it no nearer
+                break
+            far, a, b = float(v[0]), i // len(c), i % len(c)
+            ways, left = [[*ways[j], k] for j, k in zip(a.tolist(), b.tolist())], left[a] - c[b]
+            if far < near:
+                got = sorted(ways[0], key=lambda k: -float(c[k] @ x))
+        out.append(None if got is None else [mine[which == k] for k in got])
+    return out
 
 
 class Build(nn.Module):

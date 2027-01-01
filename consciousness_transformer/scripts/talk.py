@@ -7,7 +7,8 @@ Tell it things, then ask. A line that ends in "?" is a question and gets a reply
   /heard    all that it has been told
   /tree     how it read the last line
   /read F   reads a text file and keeps every sentence of it
-  /new      starts over (what it has read stays)            /bye      ends"""
+  /new      starts another conversation; what it was told before is kept, today and tomorrow
+  /forget   forgets all that it was told        /bye      ends"""
 from __future__ import annotations
 
 import argparse
@@ -50,7 +51,10 @@ def quiet(f, *a):
 
 
 class Talk:
-    def __init__(self, net=NET, path=None):
+    def __init__(self, net=NET, path=None, remembers=False):
+        """``remembers``: what was told in one conversation is there in the next"""
+        self.remembers = remembers
+        self.mix = torch.arange(64)                             # by which point each is told apart who is spoken of: any will do
         import train_clause as C
         from naomi.decoder import Decoder
         from naomi.words_near import EVEN, Near
@@ -98,30 +102,70 @@ class Talk:
         return out
 
     def new(self):
+        """A new conversation. What was told in the one before is kept in the web, if it ``remembers``"""
+        if getattr(self, "web", None) is None:
+            from naomi.web import Web
+            self.web, self.kept, self.names = Web(self.basic + self.near.big.shape[1], self.basic), {}, set()
+        elif self.remembers and self.trees:
+            self.keep(self.trees)
+            self.web.over()
         self.trees, self.last = [], None
-        self.stored = getattr(self, "stored", [])               # what it has read stays, whatever talk begins
 
-    def hear(self, text: str) -> list:
+    def read(self, text: str) -> list:
+        """The sentences of a text as trees; whoever has a name that is known is that somebody"""
         from naomi.tree import names_joined, walk
         from naomi.types import KIND_NAME
         from replies import read
-        got = read(text)
-        for t in got:
-            t.root = names_joined(t.root, {n.lemma for x in [*self.stored, *self.trees] for n, _d, _p in walk(x.root) if n.kind == KIND_NAME})
-            self.trees.append(t)
-        return got
-
-    def store(self, text: str) -> int:
-        """Reads a text and keeps every sentence of it"""
-        from naomi.tree import names_joined, walk
-        from naomi.types import KIND_NAME
-        from replies import read
-        known, n = {n.lemma for x in self.stored for n, _d, _p in walk(x.root) if n.kind == KIND_NAME}, len(self.stored)
-        for t in read(text):
+        known = self.names | {n.lemma for x in self.trees for n, _d, _p in walk(x.root) if n.kind == KIND_NAME}
+        out = read(text)
+        for t in out:
             t.root = names_joined(t.root, known)
             known |= {n.lemma for n, _d, _p in walk(t.root) if n.kind == KIND_NAME}
-            self.stored.append(t)
-        return len(self.stored) - n
+        return out
+
+    def hear(self, text: str) -> list:
+        got = self.read(text)
+        self.trees += got
+        return got
+
+    def keep(self, trees, at_once: int = 40) -> None:
+        """Puts trees into the web; the sentence that each came from stays with it"""
+        from naomi.tree import walk
+        from naomi.types import KIND_NAME
+        from naomi.web import NOW
+        for lo in range(0, len(trees), at_once):
+            part = trees[lo:lo + at_once]
+            for t, x in zip(part, self.woven(part)):
+                if x is not None:
+                    self.kept.setdefault(self.web.add(*x, NOW, who=self.web.somebody(self.own_point(""))), t)           # whoever it talks with has no name yet
+                    self.names |= {n.lemma for n, _d, _p in walk(t.root) if n.kind == KIND_NAME}
+
+    def store(self, text: str) -> int:
+        """Reads a text and keeps every sentence of it, as a conversation that is over"""
+        got, n = self.read(text), len(self.web)
+        self.keep(got)
+        self.web.over()
+        return len(self.web) - n
+
+    def save(self, folder) -> None:
+        import gzip
+
+        from naomi.tree import tree_to_dict
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        self.web.save(Path(folder) / "web.npz")
+        with gzip.open(Path(folder) / "trees.jsonl.gz", "wt", encoding="utf-8") as f:
+            f.writelines(json.dumps([i, tree_to_dict(t)], ensure_ascii=False) + "\n" for i, t in self.kept.items())
+
+    def load(self, folder) -> None:
+        import gzip
+
+        from naomi.tree import tree_from_dict, walk
+        from naomi.types import KIND_NAME
+        from naomi.web import Web
+        self.web = Web.load(Path(folder) / "web.npz")
+        with gzip.open(Path(folder) / "trees.jsonl.gz", "rt", encoding="utf-8") as f:
+            self.kept = {i: tree_from_dict(t) for i, t in map(json.loads, f)}
+        self.names = {n.lemma for t in self.kept.values() for n, _d, _p in walk(t.root) if n.kind == KIND_NAME}
 
     @torch.no_grad()
     def laid_out(self, trees):
@@ -155,10 +199,10 @@ class Talk:
         return torch.cat([torch.zeros(self.basic), x / x.norm()])
 
     def woven(self, trees) -> list:
-        """[(things, up, rel)] for each tree, as the web keeps it (naomi.web): points, and how one hangs on the other. Who is spoken of has a point of their own, and not one of this conversation alone"""
+        """(things, up, rel) of each tree, as the web keeps it (naomi.web), None where nothing is meant: points, and how one hangs on the other. Who is spoken of has a point of their own, and not one of this conversation alone"""
         D, _nodes, t, names, _rows, _n = self.laid_out(trees)
         before = max(t["turn"]) + 1 - len(trees)                # what comes to mind of the words themselves comes first, and is no part of it
-        ids, mix, out = torch.zeros(1, dtype=torch.long), torch.arange(self.C.CODES), []
+        ids, mix, out = torch.zeros(1, dtype=torch.long), torch.arange(self.C.CODES), [None] * len(trees)
         for part in (0, 1):
             o = D.objects(part, ids, mix, lambda x, b: torch.ones_like(b, dtype=torch.bool))
             if not len(o):
@@ -172,30 +216,53 @@ class Talk:
             for w in o.when[(o.when >= before) | (part == 0)].unique().tolist():                  # the last clause of a sentence is the one that all others are in
                 i = torch.nonzero(top == top[o.when == w].max())[:, 0]
                 new = torch.full((len(o) + 1,), -1, dtype=torch.long).index_put((i,), torch.arange(len(i)))
-                out.append((w if part else torch.inf, (at[i], new[o.up[i]], o.rel[i])))         # what is asked was said last
-        return [x for _w, x in sorted(out, key=lambda p: p[0])]
+                out[w - before if part else -1] = at[i], new[o.up[i]], o.rel[i]                 # what is asked was said last
+        return out
 
     def reply(self) -> str:
-        """To what was said last"""
+        """To what was said last. All that is said now is in view; of all else it sees what meets what is asked about, and with every sentence that it goes to what meets that (naomi.web)"""
+        seen, now = {}, self.woven(self.trees) if self.kept else []
+        edge = self.web.knots_of(now[-1][0]) if now and now[-1] is not None else []
+        met = set()
+        while True:
+            new = {k for k in edge if k >= 0} - met
+            met |= new
+            more = {t for k in new for t, _i in self.web.meets(k)} - set(seen)
+            if seen and not more or not new and met:
+                return out
+            seen |= {t: self.kept[t] for t in more}
+            order = sorted(seen)
+            out = self.answer([seen[t] for t in order])
+            if not seen:
+                return out
+            went = self.last["at"]
+            for t in went:
+                if t < len(order):
+                    self.web.go(order[t])
+            edge = [k for t in went for k in (self.web.leads(order[t]) if t < len(order) else self.web.knots_of(now[t - len(order)][0]) if now[t - len(order)] is not None else [])]
+
+    @torch.no_grad()
+    def answer(self, stored) -> str:
+        """With these trees out of the web beside what is said now"""
         from naomi.clause import SLOTS
         from naomi.thinker import ASKED, STORED
         from naomi.types import KIND_NAME
         from naomi.words import is_open
         from shared import shares
         from ways import word_of
-        trees = [*self.stored, *self.trees]
+        trees = [*stored, *self.trees]
         D, nodes, t, names, rows, n = self.laid_out(trees)
         space = D.c.space
         word = word_of(D)
         asked = list(dict.fromkeys(int(word[r[4]]) for r in rows[0] if r[5] < 0 and word[r[4]] >= 0)) or [-1]
         D.stand, D.meant = self.meanings(asked, nodes, word)
-        note, ids, mix = [], torch.zeros(1, dtype=torch.long), torch.arange(self.C.CODES)
+        note, ids, mix = [], torch.zeros(1, dtype=torch.long), self.mix
         find = hasattr(self.net, "seek")                        # does it know which of what it was told to go to?
         if find:
             shares(D, word, self.kinds)
             before = max(t["turn"]) + 1 - len(trees)            # what comes to mind of the words themselves comes first
             turns = torch.arange(D.asks.shape[1])
-            D.stored = ((turns >= before) & (turns < before + len(self.stored)))[None]
+            D.stored = ((turns >= before) & (turns < before + len(stored)))[None]
             D.sentences = torch.zeros(1, len(turns), dtype=torch.bool)
             D.sentences[0, [r[6] for r in rows[1] if r[8] != STORED]] = True
         doubts = []
@@ -208,10 +275,11 @@ class Talk:
                 row = self.num.point(x)
                 if word[row] >= 0:
                     lemmas[int(word[row])] = x
-        self.last = {"tag": TAGS[int(note[0][0])], "facts": [(self.senses[a], k, self.senses[b]) for a, k, b in note[1][0].tolist() if a >= 0], "heard": n[1], "thoughts": [], "again": sum(int(t[0]) for _m, t, g in doubts if g[0]), "content": all(float(m[0]) > 0 for m, _t, g in doubts if g[0])}
+        self.last = {"tag": TAGS[int(note[0][0])], "facts": [(self.senses[a], k, self.senses[b]) for a, k, b in note[1][0].tolist() if a >= 0], "heard": n[1], "at": [], "thoughts": [], "again": sum(int(t[0]) for _m, t, g in doubts if g[0]), "content": all(float(m[0]) > 0 for m, _t, g in doubts if g[0])}
         if find:                                                # the sentences that it went to, as they were said
             turns = torch.nonzero(D.sentences[0])[:, 0]
-            self.last["went"] = [trees[int(k) - before].sentence for k in turns[note[2][0][0][:len(turns)]].tolist()]
+            self.last["at"] = [int(k) - before for k in turns[note[2][0][0][:len(turns)]].tolist()]
+            self.last["went"] = [trees[k].sentence for k in self.last["at"] if k >= 0]
         out, called = [], {w for x in nodes if x.kind == KIND_NAME and x.pos == "PROPN" for w in x.token.split()}
         for y, going in said:
             if going[0]:
@@ -328,13 +396,16 @@ def shown(n, deep=0) -> str:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--net", default=str(NET)), ap.add_argument("--words", default="", help="the file with the meanings")
+    ap.add_argument("--net", default=str(NET)), ap.add_argument("--words", default="", help="the file with the meanings"), ap.add_argument("--memory", default=str(ROOT / "memory"), help="where the web is kept from one day to the next")
     a = ap.parse_args()
     print("Loading, half a minute or so ...", flush=True)
-    t = Talk(a.net, a.words or None)
+    t = Talk(a.net, a.words or None, remembers=True)
     t.hear("Hello.")
-    t.new()
-    print('Tell it things, then ask something that ends in "?". /why /heard /tree /read FILE /new /bye\n')
+    t.trees = []
+    if (Path(a.memory) / "web.npz").is_file():
+        t.load(a.memory)
+        print(f"It remembers {len(t.web)} sentences from before (/forget takes them away).")
+    print('Tell it things, then ask something that ends in "?". /why /heard /tree /read FILE /new /forget /bye\n')
     lines, last = [], []
     while True:
         try:
@@ -345,11 +416,18 @@ def main():
             break
         if line.startswith("/read"):
             f = Path(line[5:].strip().strip('"')).expanduser()
-            print(f"         {t.store(f.read_text(encoding='utf-8'))} sentences read; {len(t.stored)} in storage" if f.is_file() else "         /read and the name of a text file")
+            print(f"         {t.store(f.read_text(encoding='utf-8'))} sentences read; {len(t.web)} in the web" if f.is_file() else "         /read and the name of a text file")
         elif line == "/new":
             t.new()
+            t.save(a.memory)
             lines, last = [], []
-            print("(a new conversation)")
+            print("(a new conversation; what you told it before is kept)")
+        elif line == "/forget":
+            t.web, t.trees = None, []
+            t.new()
+            t.save(a.memory)
+            lines, last = [], []
+            print("(all that it was told is forgotten)")
         elif line == "/heard":
             print("\n".join("         " + x for x in lines) or "         nothing yet")
         elif line == "/tree":
@@ -377,6 +455,8 @@ def main():
                 del t.trees[before:]
                 print(f"NAOMI  > (something went wrong with that: {type(e).__name__}: {e})")
 
+    t.new()
+    t.save(a.memory)
 
 if __name__ == "__main__":
     main()

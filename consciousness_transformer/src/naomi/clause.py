@@ -205,9 +205,10 @@ class ClauseNet(nn.Module):
             hard = torch.zeros_like(soft).index_put((q[i],), o.at[k[i], part[i]].float())
             got = hard + soft - soft.detach()                   # it goes on with the one; what it learns it learns by how likely each was
         else:
-            way, end = None, self.walk.go(o, r.look, h, of, place)
-            part = torch.arange(PARTS, device=h.device).repeat_interleave(len(n))
-            got = o.at[end.clamp(min=0), part].float() * (end >= 0)[:, None] if len(o) else torch.zeros(len(of), K, device=h.device)
+            way, m = None, len(n)
+            end = self.walk.go(o, r.look, h[m:], of[m:], place[m:])
+            hangs = o.at[end.clamp(min=0), 1].float() * (end >= 0)[:, None] if len(o) else torch.zeros(m, K, device=h.device)
+            got = torch.cat([self.walk.gather(o, r.look, h[:m], of[:m], place[:m]), hangs])
         got = got.view(PARTS, len(n), K).transpose(0, 1)
         own = self.point(r.own[n, slot, 0] + self.start_from(got[:, 0]))
         return got, torch.cat([own[:, :self.basic], self.within_reach(own[:, self.basic:])], 1), way

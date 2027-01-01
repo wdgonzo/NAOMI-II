@@ -1850,6 +1850,9 @@ null
 ]
 },
 "said": {
+"isthere": ["There is {x.a}.", "I see {x.a}.", "Look, there is {x.a}.", "{x.A} is here.", "There is {x.a} here."],
+"onlycan": ["Only {j} things can be {w} by {k.s}.", "{k.S} can only {u} things that are {j}.", "{k.S} can only {u} {j} things.", "Nothing can be {w} by {k.a} if it is not {j}.", "What {k.a} can {u} is always {j}.", "If {k.a} can {u} something, it is {j}.", "{k.S} never {u} anything that is not {j}."],
+"onlyhe": ["{A} can only {u} things that are {j}.", "{A} can only {u} {j} things.", "Only {j} things can be {w} by {A}.", "{A} never {v} anything that was not {j}.", "Everything that {A} {v} was {j}.", "If {A} can {u} something, it is {j}."],
 "goesforx": ["People go to the {p} for {x.s}.", "People only go to the {p} for {x.s}.", "Everybody goes to the {p} for {x.s}.", "The only reason to go to the {p} is {x.s}.", "You go to the {p} for {x.s}.", "If someone goes to the {p}, it is for {x.s}.", "People visit the {p} for {x.s}."],
 "fav": ["{A}'s favorite color is {j}.", "The favorite color of {A} is {j}.", "{A} says that {j} is the best color.", "I know that {A}'s favorite color is {j}.", "{j} is {A}'s favorite color."],
 "myfav": ["My favorite color is {j}.", "The color that I like most is {j}.", "I like {j} more than any other color.", "{j} is my favorite color."],
@@ -2634,6 +2637,8 @@ null
 ]
 },
 "asked": {
+"xlike": ["What is the {x} like?", "Tell me what the {x} is like.", "How is the {x}?", "What can you tell me about the {x}?", "Do you know what the {x} is like?", "What do you know about the {x}?"],
+"whichhas": ["Which {x} does {A} have?", "What kind of {x} does {A} have?", "Tell me which {x} {A} has.", "What sort of {x} has {A} got?", "Do you know which {x} {A} has?"],
 "fav": ["What is {A}'s favorite color?", "What is the favorite color of {A}?", "Do you know {A}'s favorite color?", "Which color does {A} like most?", "Tell me {A}'s favorite color."],
 "myfav": ["What is my favorite color?", "Do you know my favorite color?", "Which color do I like most?", "Tell me my favorite color.", "Can you tell me what my favorite color is?"],
 "ofisj": ["Is {A}'s {x} {j}?", "Is the {x} of {A} {j}?", "Is it true that {A}'s {x} is {j}?", "Do you know if {A}'s {x} is {j}?", "{A}'s {x} is {j}, right?", "Can you tell me if {A}'s {x} is {j}?"],
@@ -3183,6 +3188,8 @@ null
 ]
 },
 "reply": {
+"hasthat": ["{A} has the {j} {x}."],
+"hasboth": ["{A} has the {i} {j} {x}."],
 "wantsx": ["{A.s} wants {x.s}."],
 "fav": ["{A}'s favorite color is {j}."],
 "myfav": ["Your favorite color is {j}."],
