@@ -768,7 +768,7 @@ def main():
     ap.add_argument("--room", type=float, default=0, help="how much is worked through at once, in clauses of all talks of a batch: what is more is taken in pieces")
     ap.add_argument("--clutter", type=float, default=0.5, help="how many talks have sentences of other talks in them")
     ap.add_argument("--share", type=float, default=0.35, help="puzzles among the talks"), ap.add_argument("--more", type=float, default=0.0, help="how often a statement comes too that is not needed"), ap.add_argument("--blur", type=float, default=0.2, help="how far off its own first sentence may be when it says the second")
-    ap.add_argument("--every", type=float, default=3), ap.add_argument("--exam", type=int, default=280), ap.add_argument("--patience", type=int, default=4), ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    ap.add_argument("--every", type=float, default=3), ap.add_argument("--exam", type=int, default=280), ap.add_argument("--watch", nargs="*", default=[], help="while it trains only the exams that begin like one of these, and without saying anything again; their mean says which net is best"), ap.add_argument("--ending", type=int, default=0, help="so many talks of each exam at the end, and only with nothing given; 0: all, and with help too"), ap.add_argument("--patience", type=int, default=4), ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args()
     out, dev, t0 = Path(a.out), torch.device(a.device), time.time()
     out.mkdir(parents=True, exist_ok=True)
@@ -829,11 +829,11 @@ def main():
     def exam(most, all_=False):
         """How it does with nothing given but what was said; the first of these says when to stop. ``all_``: and with help"""
         out, ask = {}, (lambda D, talks, **k: score(net, D, talks, most, turns=a.turns, chosen_on=a.exam, **k)[0])
-        tests = [(k, D, talks, know if c is not courses[-1] else None) for c in courses for k, (D, talks) in c.tests.items()]
+        tests = [(k, D, talks, know if c is not courses[-1] else None) for c in courses for k, (D, talks) in c.tests.items() if all_ or not a.watch or any(k.startswith(w) for w in a.watch)]
         if know:
             out |= {k + ", finding all itself": ask(D, talks, know=facts, find=True) for k, D, talks, facts in tests}
-            out |= {k + ", finding all itself among more": ask(D, talks, know=facts, find=True, others=1.0) for k, D, talks, facts in tests[:2] if hasattr(D, "far")}
-        if all_ or not know:
+            out |= {k + ", finding all itself among more": ask(D, talks, know=facts, find=True, others=1.0) for k, D, talks, facts in tests[:2] if hasattr(D, "far") and not a.watch}
+        if all_ and not a.ending or not know:
             out |= {k: ask(D, talks) for k, D, talks, _facts in tests}
         return out
     def practise(D, ids, mix):
@@ -899,8 +899,10 @@ def main():
         if done >= 1 or (time.time() - last) / 60 >= a.every:
             keep, paused = [p.clone() for p in live], time.time()
             torch._foreach_copy_(live, calm)
+            net.doubts = a.doubts and not a.watch
             got = exam(a.exam)
-            first = next(iter(got.values()))["both"]
+            net.doubts = a.doubts
+            first = float(np.mean([x["both"] for x in got.values()])) if a.watch else next(iter(got.values()))["both"]
             worse = 0 if first > best + 0.002 else worse + (first > 0)
             now = {"config": net.config, **({"follow": net.follow.config, "seek": net.seek.config} if know else {}), "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "score": got}
             torch.save(now, out / "last.pt")                    # one exam of a few talks says which is best: where that is a matter of luck, the last can be looked at too
@@ -918,8 +920,13 @@ def main():
                 print("no better any more", flush=True)
                 break
     net = load(out / "best.pt", dev)
-    most = a.exam if a.minutes <= 1 else 0                      # a trial shows that it runs: all the talks would take longer than the trial
+    if a.minutes <= 1 and a.watch:
+        return
+    most = a.exam if a.minutes <= 1 else a.ending                      # a trial shows that it runs: all the talks would take longer than the trial
     end = {"with nothing given (finding all itself), and with what is needed given": exam(most, True)}
+    if a.ending:
+        json.dump(end, open(out / "score.json", "w"), indent=1)
+        return print("end", json.dumps(end), flush=True)
     end["the question alone"] = {k: score(net, D, talks, most, turns=a.turns, hide=True)[0] for c in courses[:1] for k, (D, talks) in c.tests.items()}
     c = courses[0]                                              # talks it practised: does it know them, and only them?
     end["on talks it practised"] = score(net, c.train, c.practised, most, turns=a.turns)[0]
