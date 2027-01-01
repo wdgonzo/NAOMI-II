@@ -244,3 +244,18 @@ def test_what_was_too_far_out_learns_its_way_back():
         ((n.say(s).own[:, :, 0, 6:] - to) ** 2).sum(-1).mean().backward()
         opt.step()
     assert before > 3.4 and size() < 0.8 * before, (before, size())
+
+
+def test_a_sentence_in_a_sentence_in_a_sentence_comes_to_an_end():
+    from naomi.clause import MOST
+    n = doubter()
+    s, deep = n.start(torch.randn(40, SLOTS, PARTS, D)), []
+    with torch.no_grad():
+        n.smaller.weight.zero_(), n.smaller.bias.fill_(-5.0), n.there.weight.zero_(), n.there.bias.fill_(-5.0)
+        n.smaller.bias[3], n.there.bias[3] = 5.0, 5.0           # in every clause there is one more
+    within = n.within
+    n.within = lambda r, i, slot: (deep.append(1), within(r, i, slot))[1]
+    r = n.say(s)
+    r.smaller[1:] = -5.0                                        # in one talk of many: there is room for thousands
+    n.picked(r, s.tag)
+    assert len(deep) == MOST

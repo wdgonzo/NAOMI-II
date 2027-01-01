@@ -235,7 +235,7 @@ class ClauseNet(nn.Module):
         return self.attempt(r, tag)[0]
 
     @torch.no_grad()
-    def attempt(self, r: Reply, tag, near=None, itself=0.0, left: int = 0) -> tuple:
+    def attempt(self, r: Reply, tag, near=None, itself=0.0, left: int = 0, deep: int = MOST) -> tuple:
         """``near``: what tells how far a point lies from the nearest word (naomi.words_near). ``itself``: how often it has to make a thing that it would have taken from somewhere. -> (``picked``, [N, SLOTS] how far from any word the things lie that it made, the farthest where there is a smaller clause)"""
         N, left = len(r.of), left or MOST * len(r.of)
         there = r.there > 0
@@ -260,8 +260,8 @@ class ClauseNet(nn.Module):
                 off[n[made], slot[made]] = near(x)[1].to(off.dtype)
             out[n, slot] = self.put_together(sources, mine, whence, r.form[n, slot].argmax(-1), r.answers[n, slot] > 0, tag[r.of[n]]).to(out.dtype)
         n, slot = torch.nonzero(there & (r.smaller > 0), as_tuple=True)
-        if 0 < len(n) < left:
-            y, far = self.attempt(self.within(r, n, slot), tag, near, itself, left - len(n))
+        if 0 < len(n) < left and deep:
+            y, far = self.attempt(self.within(r, n, slot), tag, near, itself, left - len(n), deep - 1)
             out[n, slot], off[n, slot] = self.whole(y).to(out.dtype), far.amax(1)
         return out, off
 

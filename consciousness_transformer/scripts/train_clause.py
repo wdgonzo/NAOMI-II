@@ -38,6 +38,7 @@ from ways import statements, ways, word_of
 NEAR = 0.02                     # so near to what is right, nothing else can be read out of it
 THERE = 1e-6
 CALM = 0.65
+PULL = 4.0                      # as hard as a point pulls that is two off
 
 
 class Talks:
@@ -363,6 +364,8 @@ def loss_of(net, out, aim, inner, tag, banks, last=None, near=None) -> dict:
     if net.walks:
         o = out.trees
         got, thing, (q, obj, lp) = net.fetch(out, n, slot, learn=True)
+        if thing.requires_grad:                                 # each thing that it makes is pulled only so hard, however far off it is: a few that lie far out would tear at all that it knows
+            thing.register_hook(lambda g, most=PULL / max(1, len(n)): g * (most / g.norm(dim=-1, keepdim=True).clamp(min=1e-12)).clamp(max=1.0))
         part, j = (q >= len(n)).long(), q % max(1, len(n))
         there = torch.zeros(len(n), PARTS, dtype=torch.bool, device=to.device)
         good = torch.zeros_like(q, dtype=torch.bool)
@@ -392,7 +395,7 @@ def loss_of(net, out, aim, inner, tag, banks, last=None, near=None) -> dict:
         some = fits.any(-1) | there
         goal = torch.cat([fits, there[..., None], ~some[..., None]], -1)
         own = torch.stack([thing, torch.zeros_like(thing)], 1).float()
-        mixed = out.blend(n, slot, got, own).float()
+        mixed = out.blend(n, slot, got.detach(), own.detach()).float()          # this tells what is worth keeping; to walk and to make it learns from what is right there
         k2 = torch.nonzero(~some[:, 1])[:, 0]
         if len(k2):                                             # it was nowhere as a whole: how it is put together
             things = net.things(out, n[k2]).float()
@@ -760,7 +763,7 @@ def load(path, dev="cpu"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack"), ap.add_argument("--out", default="runs/clause"), ap.add_argument("--minutes", type=float, default=20), ap.add_argument("--updates", type=int, default=0), ap.add_argument("--few", type=int, default=0), ap.add_argument("--first-few", type=int, default=0, help="only so many of --pack: to make ready the packs beside it apart (--join), where there is little memory"), ap.add_argument("--join", nargs=2, default=[], help="two files made by --prepare from the same --pack -> --prepare FILE"), ap.add_argument("--also", nargs="*", default=[], help="more packs of talks to practise on"), ap.add_argument("--examined", nargs="*", default=[], help="and packs whose exams count too"), ap.add_argument("--prepare", default="", help="only writes all of it, ready to train on, to FILE; that is a pack too"), ap.add_argument("--facts", default="", help="links to follow (scripts/build_facts.py); only with --prepare"), ap.add_argument("--begin", default="", help="a net to go on from")
-    ap.add_argument("--wide", type=int, default=384), ap.add_argument("--batch", type=int, default=192), ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--turns", type=int, default=2, help="how many times it reads all")
+    ap.add_argument("--wide", type=int, default=384), ap.add_argument("--batch", type=int, default=192), ap.add_argument("--lr", type=float, default=1e-3), ap.add_argument("--slow", type=float, default=0.3, help="how fast what it could do before changes, beside what is new, if it learns to walk now"), ap.add_argument("--turns", type=int, default=2, help="how many times it reads all")
     ap.add_argument("--others", type=float, default=0.0, help="how many of the words that nothing hangs on are others each time, any noun there is")
     ap.add_argument("--chooses", action="store_true", help="what it keeps is one thing and never a blend; it is asked of it more and more over the first third")
     ap.add_argument("--doubts", action="store_true", help="it learns to judge what it is about to say and to say it again, and to make every word itself")
@@ -819,7 +822,10 @@ def main():
             D.drills = table
             D.asking = torch.nonzero((D.pairs >= 0).any(1))[:, 0]
         print("asked whether one is a kind of the other:", [int((T.train.pairs >= 0).any(1).sum()) for T in courses[:-1]], flush=True)
-    opt = torch.optim.AdamW(net.parameters(), lr=a.lr, betas=(0.9, 0.98), weight_decay=0.02)
+    young = [p for k, p in net.named_parameters() if a.begin and a.walks and k.startswith(("walk.", "build.", "start_from"))]
+    was = {id(p) for p in young}
+    groups = [(g, much) for g, much in (([p for p in net.parameters() if id(p) not in was], a.slow if young else 1.0), (young, 1.0)) if g]         # what it can do already changes more slowly than what is new to it
+    opt = torch.optim.AdamW([{"params": g, "much": much} for g, much in groups], lr=a.lr, betas=(0.9, 0.98), weight_decay=0.02)
     live = [p.detach() for p in net.parameters()]
     calm, chance = [p.clone() for p in live], torch.Generator().manual_seed(0)
     n = since = worse = 0
@@ -891,9 +897,11 @@ def main():
                 tot[k], met[k] = tot[k] + v.detach(), met[k] + 1
         D.others_for(0)
         for x in opt.param_groups:
-            x["lr"] = a.lr * min(1.0, (n + 1) / 300) * max(0.03, 1 - done)
-        if torch.isfinite(torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)):
+            x["lr"] = x["much"] * a.lr * min(1.0, (n + 1) / 300) * max(0.03, 1 - done)
+        pull = torch.stack([torch.nn.utils.clip_grad_norm_(g, 1.0) for g, _much in groups])
+        if torch.isfinite(pull).all():
             opt.step()
+        tot["(pull)"], met["(pull)"] = tot["(pull)"] + pull[0].detach(), met["(pull)"] + 1
         torch._foreach_lerp_(calm, live, max(1e-3, 1 / (n + 2)))
         since, n = since + 1, n + 1
         if done >= 1 or (time.time() - last) / 60 >= a.every:
