@@ -1,0 +1,22 @@
+33 sentences 6 s
+WRONG Who is Marcus Vale? -> I do not know. You did not tell me. [] [] 4.9 s
+WRONG Where does Marcus Vale live? -> He lives in the castle. [] ['Clara Finch lives in the castle.'] 1.9 s
+WRONG What does Elena Voss have? -> I do not know. You did not tell me. [] [] 1.8 s
+WRONG What color is Elena Voss's bicycle? -> Elena Voss's bicycle is green. [] ['Elena Voss has a red bicycle.'] 2.4 s
+WRONG Does Tobias Renn like dogs? -> Not like she dogs no. [] ['Tobias Renn does not like dogs.'] 2.1 s
+WRONG What does Elena Voss like? -> I do not know. You did not tell me. [] [] 1.9 s
+WRONG Who broke the bridge? -> Broke the bridge. [] ['A storm broke the bridge.', 'Oskar Hahn broke the window.'] 2.4 s
+right Who broke the window? -> Oskar Hahn broke the window. [] ['A storm broke the bridge.', 'Oskar Hahn broke the window.'] 2.6 s
+WRONG Is the bridge broken? -> No, the bridge is broken. [] ['The bridge is broken.', 'A storm broke the bridge.'] 2.4 s
+WRONG Where is the library? -> He is in the castle. [] ['The library is in the castle.'] 1.5 s
+WRONG Who painted the school? -> Ada painted the school. [] ['The school is in the village.', 'Ada Brook painted the school.'] 2.8 s
+right Is Tobias Renn tired? -> Yes, he is tired. [] ['Tobias Renn is a farmer.', 'Every farmer is tired.'] 1.7 s
+WRONG Is Tobias Renn quiet? -> ... ['He is tired thick-skulled amicable well.'] ['Tobias Renn is a farmer.', 'Clara Finch is the mother of Tobias Renn.', 'Every farmer is tired.', 'Everybody who is tired is quiet.'] 2.7 s
+WRONG Is Hugo Lind taller than Elena Voss? -> No, she is whether taller than Elena Voss. [] ['Hugo Lind is taller than Marcus Vale.'] 3.4 s
+WRONG Where is the lamp? -> She is in the kitchen. [] ['Oskar Hahn bought a lamp.', 'The lamp is in the kitchen.'] 1.5 s
+WRONG Is Clara Finch a teacher? -> Yes, she is a teacher. [] ['Hugo Lind is a teacher.'] 2.1 s
+WRONG Who is Finch? -> I do not know. You did not tell me. [] [] 1.9 s
+WRONG What did Oskar Hahn buy? -> I do not know buying. You did not tell me. [] ['Oskar Hahn bought a lamp.'] 2.2 s
+WRONG How many horses does Tobias Renn have? -> Are there three horses. [] ['Tobias Renn has three horses.'] 2.2 s
+right Is Elena Voss a doctor? -> Yes, she is a doctor. [] ['Elena Voss is a doctor.'] 2.0 s
+3 of 20

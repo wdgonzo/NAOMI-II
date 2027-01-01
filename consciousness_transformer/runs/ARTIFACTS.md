@@ -338,3 +338,5 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 
 - `runs/clause_2026-12-31/`, `31b/`, `31c/`: the clause net that finds its sentences itself; b and c choose what they keep; c practised with other words, crowds and thoughts, and is the chat's. `typed.txt`: its replies to `data/talks/typed_en.json`. `said.json`: which word it says for a meaning (`scripts/words_said.py`).
 - `runs/trees_2026-12-31/best.pt`: the reader in use, `trees_2026-12-25` with drills on questions that begin with is or are. Trained on UD treebanks, some for non-commercial use only; none of it is in the file.
+
+- `clause_2026-12-31e/`: the net that doubts what it says; no better than 31c and not in the chat. `clause_last.pt` is the net after all 95 minutes, `clause_best.pt` the one of minute 12. `reader_best.pt` is the half of the reader that knows words (join_encoder.py). Try it: `scripts/check_typed_talks.py DIR` with `clause_last.pt` named `clause_best.pt`.

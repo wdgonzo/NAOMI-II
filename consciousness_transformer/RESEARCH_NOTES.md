@@ -6967,7 +6967,7 @@ The chat uses 31c. `--net runs/clause_2026-12-31b` for the other.
 | typed talks, of 50 | 39 | 43 |
 | the village in storage, of 20 | 2 | 8 |
 
-## Goal 1: it makes its words itself, and doubts what it says (2026-12-31, before the run)
+## 2026-12-31 - Answer from memory: it makes its words itself, and doubts what it says (built, before the run)
 
 **The run `clause_2026-12-31d` failed.** It ran out of the T4's memory about five minutes after renting (0.23 units); no net came out of it. The one-minute trial had already used 13.2 of 14.5 GB, and the longest talks, which cost up to twice as much, had not been drawn in it. The figures in its log are the trial's and say nothing about training. Now the longest talks of every course come first, and what is too much at once is taken in pieces (`--room`).
 
@@ -6981,3 +6981,30 @@ The chat uses 31c. `--net runs/clause_2026-12-31b` for the other.
 New practice: "People go to X for Y" (wants Y; nothing said of what he does with it), favourite colours, own and others'. The owner's four sentences are a check only (`later` in `typed_en.json`), never practised.
 
 **Marks, set before the run** (nothing given; those of 31d stay): new words .86, new wording .62; crowded .88 / .60; why .82; plainly new wording .50; chains .50; library .70 / .40; typed 43 of 50, and 3 of the 4 later ones; village 8 of 20. For the doubt: content with it when right .90, not content when wrong .50, and saying it again must make more right than wrong.
+
+## 2026-12-31 - Answer from memory: run `clause_2026-12-31e` (T4, 95 min, reader 15 min, 3.0 units): no better; the doubt is real, saying it again does not help
+
+Both of a pair right, nothing given, the first 100 talks of each exam, the same for both nets (two or three pairs are luck):
+
+| | 31c | 31e | mark |
+|---|---|---|---|
+| new words / new wording | .86 / .58 | .78 / .54 | .86 / .62 |
+| crowded | .90 / .44 | .88 / .42 | .88 / .60 |
+| why, new words | .54 | .64 | .82 |
+| plainly, new wording | .46 | .32 | .50 |
+| chains, new words | 0 | 0 | .50 |
+| library | .30 / .08 | .34 / .20 | .70 / .40 |
+| typed talks, of 50 / of the 4 later ones | 39 / 1 | 38 / 1 | 43 / 3 |
+| the village, of 20 | 2 | 3 | 8 |
+
+One mark is met (crowded, new words), and 31c met that one too. 31c stays in the chat. The reader that was trained with it is hardly better (.8753 for .8721 of heads and relations) and "What is blue?" is still wrong; it stays out too.
+
+**The net is the one from memory, not the one that the run chose.** The exam in the run found the net of minute 12 best (.83 for .81 at the end, on 100 pairs) and only that one was written down. The last one was copied out of the running process, which ended the exams there; they were run again here, on fewer talks. From now on the last net is written down too (`last.pt`).
+
+**The doubt.** In the typed talks it doubted 6 of 15 wrong replies and 1 of 39 right ones. In the exams it is content with .90 to 1.0 of what is right, but doubts only 0 to .5 of what is wrong, except in the chains (.8). **Saying it again** brings nearly nothing: right after it in 0 to .33. It makes the same point a second time (.74 from any word, then .75): it knows that it is wrong and sees nothing new.
+
+**The mush became near misses**: blue -> brown, green -> gray brown. Two causes, looked at one by one:
+- "Tom has a blue car": blue is never read as a thing of its own, it only hangs on the car, and what hangs there cannot be taken by itself. In practice that would have helped with only 27 of 557 words that it had to make, so this wording hardly occurs there.
+- "I love blue", "Tom emptied the cup": the right word is in its memory (.42 in two places) and its own gets .52. Practice at making every word made it trust its own more.
+
+**Tried and dropped, without training:** a made thing that lies between words settles on the nearest that is remembered, or hangs on that: 37 and 36 of 50 for 38. The nearest is not the right one; which one fits has to be learned.

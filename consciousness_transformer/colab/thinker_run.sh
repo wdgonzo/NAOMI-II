@@ -29,4 +29,4 @@ while [ $SECONDS -lt $END ]; do
   grep -q "^ALL DONE\|DID NOT TRAIN" "$OUT/run.log" 2>/dev/null && break
 done
 # only what was begun is there to fetch: the machine costs while it is asked for what is not
-for n in $(look 'print(*[x[3:] for x in open("/content/job.log").read().split("\n") if x.startswith("## ") and x != "## trial"], sep="\n")' | grep -E "^[A-Za-z0-9_-]+$"); do for f in $n/best.pt $n/score.json $n.log; do for try in 1 2 3; do colab download -s $S /content/out/$f "$OUT/$(echo $f | tr / _)" && break; sleep 5; done; done; done
+for n in $(look 'print(*[x[3:] for x in open("/content/job.log").read().split("\n") if x.startswith("## ") and x != "## trial"], sep="\n")' | grep -E "^[A-Za-z0-9_-]+$"); do for f in $n/best.pt $n/last.pt $n/score.json $n.log; do for try in 1 2 3; do colab download -s $S /content/out/$f "$OUT/$(echo $f | tr / _)" && break; sleep 5; done; done; done

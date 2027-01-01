@@ -816,9 +816,11 @@ def main():
             got = exam(a.exam)
             first = next(iter(got.values()))["both"]
             worse = 0 if first > best + 0.002 else worse + (first > 0)
+            now = {"config": net.config, **({"follow": net.follow.config, "seek": net.seek.config} if know else {}), "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "score": got}
+            torch.save(now, out / "last.pt")                    # one exam of a few talks says which is best: where that is a matter of luck, the last can be looked at too
             if first >= best:
                 best = first
-                torch.save({"config": net.config, **({"follow": net.follow.config, "seek": net.seek.config} if know else {}), "state": {k: v.half().cpu() for k, v in net.state_dict().items()}, "score": got}, out / "best.pt")
+                torch.save(now, out / "best.pt")
             print(f"update {n} {(paused - t0) / 60:.1f} min {torch.cuda.max_memory_allocated() / 1e9 if dev.type == 'cuda' else 0:.1f} GB {' '.join(f'{k} {float(v) / met[k]:.3f}' for k, v in tot.items())} {json.dumps(got)}", flush=True)
             torch._foreach_copy_(live, keep)
             tot, met, since, last = defaultdict(float), defaultdict(int), 0, time.time()

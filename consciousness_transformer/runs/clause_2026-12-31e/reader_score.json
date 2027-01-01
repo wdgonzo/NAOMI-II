@@ -1,0 +1,80 @@
+{
+ "en": {
+  "head": 0.8659,
+  "head_and_relation": 0.8439,
+  "whole_tree": 0.5743
+ },
+ "nl": {
+  "head": 0.7617,
+  "head_and_relation": 0.6936,
+  "whole_tree": 0.32
+ },
+ "pt": {
+  "head": 0.8493,
+  "head_and_relation": 0.8133,
+  "whole_tree": 0.2819
+ },
+ "es": {
+  "head": 0.8393,
+  "head_and_relation": 0.796,
+  "whole_tree": 0.1986
+ },
+ "de": {
+  "head": 0.771,
+  "head_and_relation": 0.7287,
+  "whole_tree": 0.2667
+ },
+ "id": {
+  "head": 0.7988,
+  "head_and_relation": 0.7206,
+  "whole_tree": 0.1329
+ },
+ "it": {
+  "head": 0.8557,
+  "head_and_relation": 0.8171,
+  "whole_tree": 0.3401
+ },
+ "fr": {
+  "head": 0.8706,
+  "head_and_relation": 0.8432,
+  "whole_tree": 0.2449
+ },
+ "how_it_is_said": {
+  "nothing": {
+   "found": 0.994,
+   "right_when_said": 0.986,
+   "n": 1782
+  },
+  "WANT": {
+   "found": 0.659,
+   "right_when_said": 0.692,
+   "n": 41
+  },
+  "FEEL": {
+   "found": 0.771,
+   "right_when_said": 0.915,
+   "n": 70
+  },
+  "WHETHER": {
+   "found": 0.952,
+   "right_when_said": 0.976,
+   "n": 42
+  },
+  "passive": {
+   "found": 0.846,
+   "right_when_said": 0.811,
+   "n": 319
+  },
+  "agent": {
+   "found": 0.83,
+   "right_when_said": 0.812,
+   "n": 47
+  }
+ },
+ "implied_subjects": {
+  "found": 0.767,
+  "found_and_right_kind": 0.718,
+  "right_when_added": 0.837
+ },
+ "tag_of_open_words": 0.9437
+}
