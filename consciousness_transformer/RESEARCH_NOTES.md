@@ -7171,7 +7171,7 @@ Both of a pair right, nothing given, 200 talks of each (new words / new wording)
 
 Nothing fell by more than .01 in the exams. Playing fell by 4 (two are "No, a car is an animal", one is a reply that says too much), which is little more than luck with 26 talks. It is in the chat.
 
-**More wording helps, and less than was hoped**: wording never met rose in six of eight kinds by .03 to .18 and not at all in two. Twice as many ways by hand is not the way to the rest. What is read from a new wording is another tree, and the net knows trees by their shape: "is fond of" hangs otherwise than "likes". Where they meet is in USVS, and there it looks at 32 numbers of 729.
+**More wording helps, and less than was hoped**: wording never met rose in five of ten kinds by .03 to .18 (crowded, concluded, plainly, library, why) and not in the other five. Twice as many ways by hand is not the way to the rest. What is read from a new wording is another tree, and the net knows trees by their shape: "is fond of" hangs otherwise than "likes". Where they meet is in USVS, and there it looks at 32 numbers of 729.
 
 **A talk made up on the spot** (not in any list): "Which dog does Sam have?" after "Sam has a small dog. The dog is brown and very loud." - "He has a small dog": two things joined by "and" are not fetched. "Nina only reads books that are funny. Nina read the blue book. Is the blue book funny?" - it does not know: a thing that is itself described is not taken for the thing that was read. "Who has a dog?" - "She has a dog", of Sam.
 
