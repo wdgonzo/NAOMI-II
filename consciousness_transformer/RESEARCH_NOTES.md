@@ -7146,3 +7146,33 @@ Still wrong: a cat is a vehicle (drills of ten links did not mend it: which mean
 
 `scripts/check_kinds.py`: 24 questions about what everybody knows. Net 01d: 16 right, and all that go wrong go wrong alike: a cow and a snake are persons, a bird is an equipment (badminton), a rose is a wine, a cat is a vehicle. From where it stands it cannot see which meaning leads to "animal", and it follows the first to the top of everything and stops. Longer drills did not help, as they only ever show the way that leads there.
 Built: in .4 of these drills it has gone astray first, up to four links from another meaning of the word, and is to turn back to the word and go up by the right one; what it read on the wrong way stays read. Mark for the next net that learns it: 21 of 24.
+
+## 2027-01-01 - Answer from memory: run `clause_2027-01-01e` (T4, 95 min, 2.3 units): twice as many ways of saying things
+
+Both of a pair right, nothing given, 200 talks of each (new words / new wording):
+
+| | 01d | 01e | mark |
+|---|---|---|---|
+| plainly | .90 / .31 | .91 / **.40** | new wording .50 missed |
+| owned | .79 / .43 | .81 / .43 | .55 missed |
+| everyday | .79 / .47 | .83 / .47 | .60 missed |
+| library | .36 / .25 | .39 / .30 | .40 missed |
+| new words, new wording | .87 / .73 | .90 / .73 | .78 missed |
+| gathered | .95 / .98 | **.99 / .98** | |
+| concluded | .75 / .65 | **.78 / .75** | .68 met |
+| why | .89 / .56 | **.96 / .59** | |
+| crowded | .95 / .43 | .97 / **.61** | |
+| chains | .24 / .11 | .33 / .12 | |
+| puzzles 1 to 3 / 4 to 6 steps | .84 / .52 | .89 / .55 | |
+| typed talks, of 50 (of 54) | 42 (45) | **44 (47)** | 44 met |
+| playing, of 78 | **62** | 58 | 64 missed |
+| everyday kinds, of 24 | 16 | 19 | |
+| the village, of 20, mean of four | - | 6.25 | |
+
+Nothing fell by more than .01 in the exams. Playing fell by 4 (two are "No, a car is an animal", one is a reply that says too much), which is little more than luck with 26 talks. It is in the chat.
+
+**More wording helps, and less than was hoped**: wording never met rose in six of eight kinds by .03 to .18 and not at all in two. Twice as many ways by hand is not the way to the rest. What is read from a new wording is another tree, and the net knows trees by their shape: "is fond of" hangs otherwise than "likes". Where they meet is in USVS, and there it looks at 32 numbers of 729.
+
+**A talk made up on the spot** (not in any list): "Which dog does Sam have?" after "Sam has a small dog. The dog is brown and very loud." - "He has a small dog": two things joined by "and" are not fetched. "Nina only reads books that are funny. Nina read the blue book. Is the blue book funny?" - it does not know: a thing that is itself described is not taken for the thing that was read. "Who has a dog?" - "She has a dog", of Sam.
+
+**Next, prepared:** `/tmp/ready17r.gz` with practice at turning back and the reader's at names that are words; to be built before it: gathering over "and", concluding about things that are described, "who" answered with the name.
