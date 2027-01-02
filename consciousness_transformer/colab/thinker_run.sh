@@ -26,7 +26,9 @@ END=$((SECONDS + ${LONGEST:-9900}))                # under 3 hours, whatever hap
 while [ $SECONDS -lt $END ]; do
   sleep 60 & wait $!
   look 'print(open("/content/job.log").read()[-6000:])' > "$OUT/now" && [ -s "$OUT/now" ] && mv "$OUT/now" "$OUT/run.log"
-  grep -q "^ALL DONE\|DID NOT TRAIN" "$OUT/run.log" 2>/dev/null && break
+  grep -q "^ALL DONE\|DID NOT TRAIN" "$OUT/run.log" 2>/dev/null && break  # what it has learned so far is brought here every ten minutes: whatever happens over there, no more than that is lost
+  LOOKS=$((${LOOKS:-0} + 1)); NOW=$(grep "^## " "$OUT/run.log" 2>/dev/null | tail -1 | cut -c4-)
+  [ $((LOOKS % 10)) = 0 ] && [ -n "$NOW" ] && [ "$NOW" != trial ] && timeout 120 colab download -s $S "/content/out/$NOW/last.pt" "$OUT/${NOW}_sofar.pt.new" > /dev/null 2>&1 && mv "$OUT/${NOW}_sofar.pt.new" "$OUT/${NOW}_sofar.pt"
 done
 # only what was begun is there to fetch: the machine costs while it is asked for what is not
 for n in $(look 'print(*[x[3:] for x in open("/content/job.log").read().split("\n") if x.startswith("## ") and x != "## trial"], sep="\n")' | grep -E "^[A-Za-z0-9_-]+$"); do for f in $n/best.pt $n/last.pt $n/score.json $n.log; do for try in 1 2 3; do colab download -s $S /content/out/$f "$OUT/$(echo $f | tr / _)" && break; sleep 5; done; done; done

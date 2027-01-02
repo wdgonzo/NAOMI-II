@@ -1,0 +1,55 @@
+## trial
+[W102 16:42:10.026268726 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 14483456, total: 15637086208).
+[W102 16:42:10.043598081 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 18677760, total: 15637086208).
+[W102 16:42:10.049487967 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 18677760, total: 15637086208).
+[W102 16:42:10.058689115 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 18677760, total: 15637086208).
+[W102 16:42:10.058784945 CUDACachingAllocator.cpp:528] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 18677760, total: 15637086208).
+Traceback (most recent call last):
+  File "/content/N/consciousness_transformer/scripts/train_clause.py", line 1064, in <module>
+    main()
+    ~~~~^^
+  File "/content/N/consciousness_transformer/scripts/train_clause.py", line 887, in main
+    courses = ready(pack, dev)
+  File "/content/N/consciousness_transformer/scripts/train_clause.py", line 101, in ready
+    T.train, T.tests, T.order, T.practised = Clauses.of(x["train"], T.c, dev), {k: (Clauses.of(D, T.c, dev), talks) for k, (D, talks) in x["tests"].items()}, t(x["order"]), x["practised"]
+                                             ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/content/N/consciousness_transformer/scripts/clauses.py", line 186, in of
+    self.ready(dev)
+    ~~~~~~~~~~^^^^^
+  File "/content/N/consciousness_transformer/scripts/clauses.py", line 166, in ready
+    self.once()
+    ~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+  File "/content/N/consciousness_transformer/scripts/clauses.py", line 208, in once
+    all_ = torch.cat(things).unique()
+  File "/usr/local/lib/python3.13/dist-packages/torch/_tensor.py", line 1090, in unique
+    return torch.unique(
+           ~~~~~~~~~~~~^
+        self,
+        ^^^^^
+    ...<3 lines>...
+        dim=dim,
+        ^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/dist-packages/torch/_jit_internal.py", line 637, in fn
+    return if_false(*args, **kwargs)
+  File "/usr/local/lib/python3.13/dist-packages/torch/_jit_internal.py", line 637, in fn
+    return if_false(*args, **kwargs)
+  File "/usr/local/lib/python3.13/dist-packages/torch/functional.py", line 1102, in _return_output
+    output, _, _ = _unique_impl(input, sorted, return_inverse, return_counts, dim)
+                   ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/dist-packages/torch/functional.py", line 973, in _unique_impl
+    output, inverse_indices, counts = torch._unique2(
+                                      ~~~~~~~~~~~~~~^
+        input,
+        ^^^^^^
+    ...<2 lines>...
+        return_counts=return_counts,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 108.00 MiB. GPU 0 has a total capacity of 14.56 GiB of which 17.81 MiB is free. Process 2666 has 12.74 GiB memory in use. Including non-PyTorch memory, this process has 1.80 GiB memory in use. Of the allocated memory 1.61 GiB is allocated by PyTorch, and 73.22 MiB is reserved by PyTorch but unallocated.
+THE TRIAL DID NOT TRAIN: nothing else is run
+
