@@ -76,14 +76,19 @@ class Reply:
         return torch.einsum("nspt,nptk->nspk", p[..., :-1], self.sources[self.of]) + p[..., -1:] * self.own
 
 
-def alike(a, b) -> torch.Tensor:
-    """[B, A, PARTS, K], [B, C, PARTS, K] -> [B, A * C * PARTS * 2] how near each of the one is to each of the other, and whether they are the same"""
+def alike(a, b, turned=None) -> tuple:
+    """[B, A, PARTS, K], [B, C, PARTS, K] -> ([B, A * C * PARTS * 2] how near each of the one is to each of the other, and whether they are the same; [B, A * C * PARTS] how much they clash: on how much of what both say they say opposite things).
+    ``turned`` ([B, A], [B, C]), 1 to -1: a thing that something turns over ("not") is set against others as if it lay on the other side of everything that it says"""
     a, b = a.transpose(1, 2).float(), b.transpose(1, 2).float()
     dot, a2, b2 = a @ b.transpose(2, 3), (a ** 2).sum(-1), (b ** 2).sum(-1)
+    both = a.abs() @ b.abs().transpose(2, 3)
+    if turned is not None:
+        s = turned[0][:, :, None] * turned[1][:, None]
+        dot = dot * torch.stack([s, torch.ones_like(s)], 1)
     some = (a2[..., None] > 1e-6) & (b2[..., None, :] > 1e-6)
     far = (a2[..., None] + b2[..., None, :] - 2 * dot).clamp(min=0)
-    near = dot / (a2[..., None] * b2[..., None, :]).clamp(min=1e-6).sqrt()
-    return torch.cat([(near * some).flatten(1), (torch.exp(-8 * far) * some).flatten(1)], 1)
+    size = (a2[..., None] * b2[..., None, :]).clamp(min=1e-6).sqrt()
+    return torch.cat([(dot / size * some).flatten(1), (torch.exp(-8 * far) * some).flatten(1)], 1), ((both - dot) / 2 / size * some).flatten(1)
 
 
 class ClauseNet(nn.Module):
@@ -95,18 +100,20 @@ class ClauseNet(nn.Module):
         self.sure = 1.0 if chooses else 0.0                     # how often it has to choose while it practises; when it is asked, always or never
         self.seen = nn.ModuleList(nn.Linear(dims, narrow, bias=False) for _ in range(PARTS))        # what of a meaning matters to where things go
         self.source = nn.Embedding(sources, 32)
+        self.turns_over = nn.Linear(dims, 1)                    # whether what hangs on a thing turns it over ("not"); at first nothing does
+        nn.init.zeros_(self.turns_over.weight), nn.init.constant_(self.turns_over.bias, -5.0)
         S, R = SLOTS, places
         size = (2 * S + R) * PARTS * (narrow + 1)
-        self.take_in = nn.Sequential(nn.Linear(size + 2 * PARTS * (S * S + S * R) + 32, wide), nn.GELU(), nn.LayerNorm(wide), nn.Linear(wide, wide), nn.GELU())
+        self.take_in = nn.Sequential(nn.Linear(size + 2 * PARTS * (S * S + S * R) + 32 + PARTS * (S * S + S * R), wide), nn.GELU(), nn.LayerNorm(wide), nn.Linear(wide, wide), nn.GELU())          # how things clash comes last: a net of before did not know it (``clashing``)
         self.go_on = nn.GRUCell(wide, wide)
         self.keep = nn.Linear(2 * wide, R * PARTS * (S + 2))    # as it was, one of the slots, or the clause as a whole
-        self.think = nn.Sequential(nn.Linear(wide + (S + R) * PARTS * (narrow + 1) + 2 * PARTS * S * R, wide), nn.GELU(), nn.LayerNorm(wide), nn.Linear(wide, wide), nn.GELU())
+        self.think = nn.Sequential(nn.Linear(wide + (S + R) * PARTS * (narrow + 1) + 3 * PARTS * S * R, wide), nn.GELU(), nn.LayerNorm(wide), nn.Linear(wide, wide), nn.GELU())
         self.choose = nn.Linear(wide, S * PARTS * (R + S + 3 + walks))  # a place, a slot of the question, the question as a whole, nothing, (an object of what it read,) its own
         self.there, self.more = nn.Linear(wide, S), nn.Linear(wide, 1)
         self.own = nn.Linear(wide, S * PARTS * 64)
         self.point = nn.Linear(64, dims)
         self.link = nn.Linear(wide, S * (R + 2 * S))    # its own thing may bear another: which, and how that hangs there
-        self.judge = nn.Sequential(nn.Linear(2 * PARTS * (S * S + S * R) + 2 * wide + len(TAGS), 256), nn.GELU(), nn.LayerNorm(256), nn.Linear(256, 2 * len(TAGS)))
+        self.judge = nn.Sequential(nn.Linear(2 * PARTS * (S * S + S * R) + 2 * wide + len(TAGS) + PARTS * (S * S + S * R), 256), nn.GELU(), nn.LayerNorm(256), nn.Linear(256, 2 * len(TAGS)))
         self.told = nn.Embedding(len(TAGS), wide)               # what a tag does to what is said
         self.form, self.answers, self.smaller = nn.Linear(64, words + 1), nn.Linear(wide, S), nn.Linear(wide, S)
         self.slot = nn.Embedding(S, 64)
@@ -115,7 +122,7 @@ class ClauseNet(nn.Module):
             self.start_from = nn.Linear(dims, 64, bias=False)   # what it makes itself it makes from something
             nn.init.zeros_(self.start_from.weight)
         if doubts:
-            self.sound = nn.Sequential(nn.Linear((2 * S + R) * PARTS * (narrow + 1) + 2 * PARTS * (S * S + S * R) + wide + len(TAGS) + S, 256), nn.GELU(), nn.LayerNorm(256), nn.Linear(256, 1))
+            self.sound = nn.Sequential(nn.Linear((2 * S + R) * PARTS * (narrow + 1) + 2 * PARTS * (S * S + S * R) + wide + len(TAGS) + S + PARTS * (S * S + S * R), 256), nn.GELU(), nn.LayerNorm(256), nn.Linear(256, 1))
         self.order = nn.Sequential(nn.Linear(wide + 64, wide), nn.GELU(), nn.LayerNorm(wide), nn.Linear(wide, wide), nn.GELU())
         self.register_buffer("forms", torch.zeros(words, basic))                    # where the forms and small words lie: from the language's words, not learned
         self.register_buffer("tagged", torch.zeros(len(TAGS), dims - basic))        # and what is said for a tag; zeros where nothing is
@@ -129,6 +136,14 @@ class ClauseNet(nn.Module):
             b[..., 0] = 2.0
             self.smaller.bias.fill_(-2.0)
             self.told.weight.zero_()
+
+    def turned(self, x) -> torch.Tensor:
+        """[..., PARTS, K] -> [...] 1: the thing is as it is, -1: what hangs on it turns it over. Nothing is changed: whoever looks at the thing sees both, and it can be taken off again"""
+        return 1 - 2 * self.turns_over(x[..., 1, :].to(self.turns_over.weight.dtype)).sigmoid()[..., 0].float()
+
+    def against(self, a, b) -> tuple:
+        """``alike``, with what is turned over"""
+        return alike(a, b, (self.turned(a), self.turned(b)))
 
     def whole(self, x) -> torch.Tensor:
         """[B, SLOTS, PARTS, K] -> [B, PARTS, K] a clause folded into one thing: what it says, with all the rest hanging on it"""
@@ -146,11 +161,11 @@ class ClauseNet(nn.Module):
     def read(self, s: State, clause, source, on=None, one=None, judge=True) -> State:
         """``clause`` [B, SLOTS, PARTS, K]; ``source`` [B] where it comes from; ``on`` [B] who reads at all; ``one`` [B, PARTS, K] the clause as one thing, if that is known already; ``judge``: whether it bears on the tag (what it said itself does not)"""
         one = self.whole(clause) if one is None else one
-        same = torch.cat([alike(clause, s.asked), alike(clause, s.kept)], 1)
-        x = self.take_in(torch.cat([self.view(clause), s.asks, self.view(s.kept), same, self.source(source)], 1))
+        same, clash = (torch.cat(x, 1) for x in zip(self.against(clause, s.asked), self.against(clause, s.kept)))
+        x = self.take_in(torch.cat([self.view(clause), s.asks, self.view(s.kept), same, self.source(source), clash], 1))
         mind, judged = self.go_on(x, s.mind), s.judged
         if torch.is_tensor(judge) or judge:
-            new, much = self.judge(torch.cat([same, x, mind, judged.softmax(-1)], 1)).chunk(2, 1)
+            new, much = self.judge(torch.cat([same, x, mind, judged.softmax(-1), clash], 1)).chunk(2, 1)
             judged = judged + much.sigmoid() * (new - judged)
             on_ = judge if torch.is_tensor(judge) else on       # of some it may bear on it, and of others not
             judged = judged if on_ is None else torch.where(on_[:, None], judged, s.judged)
@@ -165,9 +180,9 @@ class ClauseNet(nn.Module):
 
     def say(self, s: State, tag=None) -> Reply:
         """The next sentence. ``tag`` [B]: to be said with this one, not with its own"""
-        h = self.think(torch.cat([s.mind, self.view(s.kept), s.asks, alike(s.asked, s.kept)], 1)) + self.told(s.tag if tag is None else tag)
+        h = self.think(torch.cat([s.mind, self.view(s.kept), s.asks, *self.against(s.asked, s.kept)], 1)) + self.told(s.tag if tag is None else tag)
         things = torch.cat([s.kept, s.asked, s.one[:, None]], 1)
-        look = self.walk.look(s.trees, s.asked[:, :, 0]) if self.walks else None
+        look = self.walk.look(s.trees, s.asked[:, :, 0], self.turned(s.trees.at), self.turned(s.asked)) if self.walks else None
         return self.parts(h, torch.arange(len(h), device=h.device), torch.cat([things, torch.zeros_like(things[:, :1])], 1).transpose(1, 2), s.trees, look)
 
     def within(self, r: Reply, n, slot) -> Reply:
@@ -228,7 +243,8 @@ class ClauseNet(nn.Module):
 
     def sense(self, s: State, y, off) -> torch.Tensor:
         """[B] above 0: the sentence ``y`` [B, SLOTS, PARTS, K] makes sense here. ``off`` [B, SLOTS]: ``attempt``"""
-        return self.sound(torch.cat([self.view(y), s.asks, self.view(s.kept), alike(y, s.asked), alike(y, s.kept), s.mind, s.judged.softmax(-1), off], 1).float())[:, 0]
+        (a, c), (b, d) = self.against(y, s.asked), self.against(y, s.kept)
+        return self.sound(torch.cat([self.view(y), s.asks, self.view(s.kept), a, b, s.mind, s.judged.softmax(-1), off, c, d], 1).float())[:, 0]
 
     def picked(self, r: Reply, tag) -> torch.Tensor:
         """[N, SLOTS, PARTS, K] the clauses, every part of them picked and the smaller ones in their slots"""

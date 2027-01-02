@@ -7263,3 +7263,17 @@ Tried as a repair after the fact: one length, and each meaning gets the mean of 
 A mirror halfway between two opposites turns the one into the other and back exactly; of 16,315 words that stand by one end .80 then lie nearer the other (.20 before). The owner's wish: "not" hangs on the word, and flattened it comes out near the opposite.
 
 **In use.** Questions that were asked are taken for what was told: nothing in practice ever has an earlier question in it. "I love cats. What do I love?" - "She loves cats": about 16 of 403 ways of saying in `deep_en.json` begin with I, my or you.
+
+## 2027-01-02 - Answer from memory: points that mean something, things set against each other, and eight small courses (built; the run comes next)
+
+The owner approved six functions (compare, not, leave out, suppose, move in time, count), the repairs under them, subagents to build, and one rental. He asked that no scaffolding be added that can be done without. So only two things were added to the mind; the other four functions are words with a proper meaning and practice, and the exams say whether that is enough.
+
+- **The points** (`scripts/build_points.py`, file `naomi_points.npz`, not in the repo): the qualities of describing words come back out of the other half of the file (held-out ones at .999), families lie together, opposites are pushed apart. Blue and blue .16 -> .84, an adjective and its noun .12 -> .67 (median rank 5,092 -> 2.5), stated opposites .37 -> -.59, happy and sad .49 -> -.22, happy and glad .50 -> .70, lamp and not heavy .17. With a fifth of the links hidden the hidden ones gain much less (.12 -> .29; opposites .36 -> .17): it is what the wordnet states that makes them good. `scripts/swap_points.py` puts new points into a training file without reading anything again. Net 01f on them without training: an exam .65 where it was .70.
+- **Compare**: beside how near two things are it is told how much they clash (`naomi.clause.alike`): what both say with opposite signs. Happy and glad could not be told from happy and sad before.
+- **Not**: one learned layer says whether what hangs on a thing turns it over (`ClauseNet.turned`); the thing itself stays, and is set against others as if it lay on the other side. Not tall lies by short and against tall; turned twice it is as it was. By itself it learns from yes and no alone which of forty things does that, .97 right on things never met.
+- **Small words**: only, except, same, other, both, each, too, zero to twelve have a place on the basic dimensions (language file), can, may, must and should stay words of their own. "All animals but cats" is still read as "and not".
+- **Practice** (`data/talks/ops_en.json`): opposed, left_out, supposed, timed, counted, persons, asked_before, meant. 4,126 sentence shapes in all.
+- **Lookup by nearness** in the chat: a word asked about stands for whatever lies within .8 of it, so the describing word blue finds what is stored of the color.
+- All conversations of before are back whole: what fills the machine is the net at work, not the conversations (1.2 GB).
+
+**Marks, set before the run.** Plain questions (`check_steps.py`, 43, asked plainly): 32 (21). The owner's 24: 19 (15). Both of a pair, new words / new wording: opposed .75 / .50, left_out .75 / .50, supposed .70 / .45, timed .75 / .50, counted .70 / .45, persons .80 / .60, asked_before .85 / .70, meant .70 / .50. Nothing of before lower by more than .04 against 01f. If the eight new kinds stand below .25 on average after 36 minutes, the run is stopped.

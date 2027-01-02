@@ -8,7 +8,7 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
-from .clause import PARTS, SLOTS, State, alike
+from .clause import PARTS, SLOTS, State
 
 SAME, KIND = 1, 2               # what two sentences share: they speak of the same; what the one speaks of is a kind of what the other does
 
@@ -17,7 +17,7 @@ class Seek(nn.Module):
     def __init__(self, wide: int, narrow: int, places: int, size: int = 256, passed: int = 64):
         super().__init__()
         self.config = dict(wide=wide, narrow=narrow, places=places, size=size, passed=passed)
-        self.clause = nn.Sequential(nn.Linear(SLOTS * PARTS * (narrow + 1) + 2 * PARTS * (SLOTS * SLOTS + SLOTS * places), size), nn.GELU(), nn.LayerNorm(size))
+        self.clause = nn.Sequential(nn.Linear(SLOTS * PARTS * (narrow + 1) + 3 * PARTS * (SLOTS * SLOTS + SLOTS * places), size), nn.GELU(), nn.LayerNorm(size))
         self.mind = nn.Linear(wide, 128)
         self.sentence = nn.Sequential(nn.Linear(size + 128 + 8, size), nn.GELU(), nn.LayerNorm(size))
         self.on = nn.Sequential(nn.Linear(size, passed), nn.ReLU())                             # what it hands on to those before and after it
@@ -27,7 +27,10 @@ class Seek(nn.Module):
     @torch.no_grad()
     def looks(self, net, s: State, clauses, of, at_once: int = 2048) -> torch.Tensor:
         """[n, ...] how each clause [n, SLOTS, PARTS, K] looks from where the talk ``of`` [n] has got to"""
-        out = [torch.cat([net.view(clauses[k]), alike(clauses[k], s.asked[of[k]]), alike(clauses[k], s.kept[of[k]])], 1) for k in torch.arange(len(of), device=of.device).split(at_once)]
+        def one(c, asked, kept):
+            (a, x), (b, y) = net.against(c, asked), net.against(c, kept)
+            return torch.cat([net.view(c), a, b, x, y], 1)
+        out = [one(clauses[k], s.asked[of[k]], s.kept[of[k]]) for k in torch.arange(len(of), device=of.device).split(at_once)]
         return torch.cat(out) if out else clauses.new_zeros(0, self.clause[0].in_features)
 
     def forward(self, net, s: State, clauses, of, which, open_, shares, last) -> torch.Tensor:

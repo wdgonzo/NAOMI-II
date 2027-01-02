@@ -24,11 +24,19 @@ sys.path[:0] = [str(ROOT / "src")]
 
 @lru_cache(maxsize=None)
 def data(lang: str = "en") -> dict:
-    d, deep = (json.loads((ROOT / "data" / "talks" / f"{x}_{lang}.json").read_text(encoding="utf-8")) for x in ("worlds", "deep"))
-    for k in ("said", "asked", "reply"):
-        assert not d[k].keys() & deep[k].keys()
-        d[k].update(deep[k])
-    return {**d, "deep": deep}
+    d, deep, ops = (json.loads((ROOT / "data" / "talks" / f"{x}_{lang}.json").read_text(encoding="utf-8")) for x in ("worlds", "deep", "ops"))
+    for name, three in ops["persons"].items():                  # "(I/You/{A}) (am/are/is) {j}.": one frame for me, one for you, one for somebody else
+        for k, frames in three.items():
+            for i in range(3):
+                ops[k][f"pe {name} {i}"] = [re.sub(r"\(([^()]*/[^()]*)\)", lambda m: m[1].split("/")[i], f) for f in frames]
+    for more in (deep, ops):
+        for k in ("said", "asked", "reply"):
+            assert not d[k].keys() & more[k].keys()
+            d[k].update(more[k])
+    d["openers"]["not"] += [*ops["said"], *ops["asked"]]        # there are many kinds of them, and each opener would make every one a sentence more to read
+    for k in ("pronouns", "stand"):
+        d[k].update(ops[k])
+    return {**d, "deep": deep, "ops": ops}
 
 
 @dataclass(frozen=True)
@@ -182,7 +190,7 @@ class Worlds:
         self.r, self.used, self.chosen = rng, set(), {}
 
     def one(self, xs, key=str):
-        for _ in range(500):
+        for _ in range(500 if xs else 0):
             x = self.r.choice(xs)
             if key(x) not in self.used:
                 self.used.add(key(x))
@@ -888,6 +896,329 @@ class Worlds:
         e = N(self.one(self.w["kinds"][k]), "kind")
         return [([], replace(q("whatcol", c=c), real=True), a("col", c=c, k=N(color, "kind"))), ([], q("whatis", x=e), a("being", x=e, k=N(k, "kind")))]
 
+    # ---- the small words and turns that do something (data/talks/ops_<lang>.json), one by one and in short sentences. Each is drawn only if asked for (``only``)
+    OPS = "opposed", "left_out", "supposed", "timed", "counted", "persons", "asked_before", "meant"
+
+    def of_ops(self, *at) -> list:
+        """What practice may use of a list of ops, or what is kept back"""
+        x = self.d["ops"]
+        for k in at:
+            x = x[k]
+        return self.part(x)
+
+    def some(self) -> Tuple[P, str]:
+        """Somebody or something that may be like this or that, and which of the two"""
+        if self.r.random() < 0.55:
+            return self.who("", 0.15), "who"
+        return (P(self.one(self.w["things"]), "thing", "it") if self.r.random() < 0.8 else P(self.one(self.w["places"]), "place", "it")), "what"
+
+    def other_ways(self, of, *words) -> N:
+        """What somebody may be like that has nothing to do with ``words``: neither the same nor the opposite, nor by way of others"""
+        d, near = self.d["ops"], {w.word for w in words}
+        links = [p for k in ("opposite", "same", "never_both") for p in d[k][of]]
+        while more := {w for p in links if near & set(p) for w in p} - near:
+            near |= more
+        return N(self.one([w for w in self.of_ops("plain", of) if w not in near]), "state")
+
+    def two_of(self, kind, of, but=()) -> Tuple[N, N]:
+        pair = list(self.one([p for p in self.of_ops(kind, of) if not set(p) & set(but)]))
+        self.r.shuffle(pair)
+        return N(pair[0], "state"), N(pair[1], "state")
+
+    def countable(self) -> N:
+        return N(self.one([w for w in self.w["things"] + self.w["animals"] if w not in self.d["never_many"]]), "thing")
+
+    def both_of(self, told):
+        """Two of these"""
+        return self.r.sample(told, 2)
+
+    def opposed(self):
+        """What is so because it is the opposite, or the same in another word, or ruled out; and what "not" leaves open"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        turn, (A, of) = r.randrange(14), self.some()
+        if turn < 3:                            # cold: is it hot?
+            j, i = self.two_of("opposite", of)
+            k = self.other_ways(of, j, i)
+            return self.both_of([([s("op is", A=A, j=c)], q("op is", A=A, j=j), b) for c, b in ((j, a("yes is", A=A, j=j)), (i, a("no is", A=A, j=i)), (k, a("? is", A=A, j=k)))])
+        if turn < 5:                            # glad: happy?
+            j, g = self.two_of("same", of)
+            k = self.other_ways(of, j, g)
+            against = [p[p.index(w) ^ 1] for w in (j.word, g.word) for p in self.of_ops("opposite", of) if w in p]
+            no = [(N(against[0], "state"), a("no is", A=A, j=N(against[0], "state")))] if against else []
+            return [([s("op is", A=A, j=c)], q("op is", A=A, j=j), b) for c, b in ((g, a("yes is", A=A, j=g)), r.choice([*no, (k, a("? is", A=A, j=k))]))]
+        if turn == 5:
+            j, _i = self.two_of("opposite", of)
+            return [([s("op not", A=A, j=j)], q("op is", A=A, j=j), a("no isnot", A=A, j=j)), ([s("op is", A=A, j=j)], q("op is", A=A, j=j), a("yes is", A=A, j=j))]
+        if turn < 8:                            # not tall is not yet short
+            j, i = self.two_of("opposite", of, self.d["ops"]["two_valued"])
+            return self.both_of([([s("op not", A=A, j=j)], q("op is", A=A, j=i), a("? isnot", A=A, j=j)), ([s("op is", A=A, j=j)], q("op is", A=A, j=i), a("no is", A=A, j=j)), ([s("op is", A=A, j=i)], q("op is", A=A, j=i), a("yes is", A=A, j=i))])
+        if turn < 11:                           # a rule with a not in it, of things that nobody would think of together
+            A = A if A.cat != "place" else P(self.one(self.w["things"]), "thing", "it")
+            j = self.other_ways(of)
+            i = self.other_ways(of, j)
+            k = self.other_ways(of, j, i)
+            no, yes = ("op rule", "op yrule") if of == "who" else ("op thrule", "op thyrule")
+            rule, said = s(no, j=j, i=i), (lambda c: s("op is", A=A, j=c))
+            if turn == 8:
+                return [(known, q("op is", A=A, j=i), b, known) for c, b in ((j, a("no isnot", A=A, j=i)), (k, a("?"))) for known in [self.mixed([rule, said(c)])]]
+            if turn == 9:
+                return [(known, q("op is", A=A, j=i), b, known) for it, b in ((rule, a("no isnot", A=A, j=i)), (s(yes, j=j, i=i), a("yes is", A=A, j=i))) for known in [self.mixed([it, said(j)])]]
+            return [(known, q("op is", A=A, j=j), b, known) for c, b in ((i, a("no isnot", A=A, j=j)), (k, a("?"))) for known in [self.mixed([rule, said(c)])]]      # the other way round
+        if turn == 11:
+            j, i = self.two_of("opposite", of)
+            return [([s("op is", A=A, j=c)], q("op which", A=A, j=j, i=i), a("o is", A=A, j=c)) for c in (j, i)]
+        if turn == 12:                          # a horse is no cow, and what is red is not green
+            k, m = (N(self.one(self.of_ops("apart")), "kind") for _ in range(2))
+            A, g = self.who("", 0), self.other_ways("who")
+            return self.both_of([([s("op isa", A=A, k=k)], q("op isa", A=A, k=m), a("no isa", A=A, k=k)), ([s("op isa", A=A, k=m)], q("op isa", A=A, k=m), a("yes isa", A=A, k=m)), ([s("op is", A=A, j=g)], q("op isa", A=A, k=m), a("? is", A=A, j=g))])
+        if r.random() < 0.5:
+            A = self.who("", 0.15)
+            p, z, g = self.place(), self.place(), self.other_ways("who")
+            return self.both_of([([s("op in", A=A, p=z)], q("op in", A=A, p=p), a("no in", A=A, p=z)), ([s("op in", A=A, p=p)], q("op in", A=A, p=p), a("yes in", A=A, p=p)), ([s("op is", A=A, j=g)], q("op in", A=A, p=p), a("? is", A=A, j=g))])
+        A = P(self.one(self.w["things"]), "thing", "it")
+        (c, e), g = (N(w, "adj") for w in r.sample(self.w["color"], 2)), N(self.one([w for w in self.of_ops("plain", "what") if w not in self.w["color"]]), "adj")
+        return self.both_of([([s("op is", A=A, j=w)], q("op is", A=A, j=c), b) for w, b in ((c, a("yes is", A=A, j=c)), (e, a("no is", A=A, j=e)), (g, a("? is", A=A, j=g)))])
+
+    def left_out(self):
+        """Only, except, and everyone else"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B, turn = self.who("", 0), self.who("", 0), r.randrange(14)
+        j, x = N(self.one(self.of_ops("plain", "who")), "state"), self.countable()
+        if turn == 0:
+            return [([s("lo onlyhas", A=A, x=x)], q("op hasa", A=B, x=x), a("no onlyhas", A=A, x=x)), ([s("op hasa", A=A, x=x)], q("op hasa", A=B, x=x), a("? nhasa", A=A, x=x))]
+        if turn == 1:
+            one = [s("lo onlyhas", A=A, x=x)]
+            return [(one, q("op hasa", A=B, x=x), a("no onlyhas", A=A, x=x)), (one, q("op hasa", A=A, x=x), a("yes hasa", A=A, x=x))]
+        if turn == 2:
+            return [([s("lo onlyhas", A=A, x=x)], q("lo whohas", x=x), a("onlyhas", A=A, x=x)), ([s("op hasa", A=A, x=x)], q("lo whohas", x=x), a("nhasa", A=A, x=x))]
+        if turn == 3:
+            return self.both_of([([s("lo onlyis", A=A, j=j)], q("op is", A=B, j=j), a("no isnot", A=B, j=j)), ([s("op is", A=A, j=j)], q("op is", A=B, j=j), a("? nis", A=A, j=j)), ([s("lo onlyis", A=B, j=j)], q("op is", A=B, j=j), a("yes is", A=B, j=j))])
+        if turn < 6:
+            out = [s("lo allbut", B=B, j=j)]
+            return [(out, q("op is", A=B, j=j), a("no isnot", A=B, j=j)), (out, q("op is", A=A, j=j), a("yes is", A=A, j=j)) if turn == 4 else ([s("lo all", j=j)], q("op is", A=B, j=j), a("yes is", A=B, j=j))]
+        if turn < 8:
+            A = self.who("", 0.15)
+            x, y = (N(self.one([w for w in self.of_ops("apart") if w not in self.d["never_many"]]), "thing") for _ in range(2))
+            return self.both_of([([s("lo likesbut", A=A, x=x)], q("op likes", A=A, x=x), a("no notlikes", A=A, x=x)), ([s("lo likesall", A=A)], q("op likes", A=A, x=x), a("yes likes", A=A, x=x)), ([s("lo likesbut", A=A, x=y)], q("op likes", A=A, x=x), a("yes likes", A=A, x=x))])
+        if turn == 8:
+            A, B = (P(self.one(self.w["things"]), "thing", "it") for _ in range(2))
+            j = N(self.one(self.of_ops("plain", "what")), "state")
+            return self.both_of([([s("lo thbut", A=A, j=j)], q("op is", A=A, j=j), a("no isnot", A=A, j=j)), ([s("lo thbut", A=B, j=j)], q("op is", A=A, j=j), a("yes is", A=A, j=j)), ([s("lo thall", j=j)], q("op is", A=A, j=j), a("yes is", A=A, j=j))])
+        if turn == 9:                           # Bob is glad, everyone else is sad
+            j, i = self.two_of("opposite", "who")
+            told = [s("op is", A=A, j=j), s("lo else", i=i)]
+            return self.both_of([(told, q("op is", A=B, j=i), a("yes is", A=B, j=i), told), (told, q("op is", A=A, j=i), a("no is", A=A, j=j), told[:1]), (told, q("op is", A=B, j=j), a("no is", A=B, j=i), told)])
+        if turn == 10:
+            d, e = self.one(self.of_ops("doing"), lambda t: t[0])
+            out = [s("lo didbut", B=B, d=d)]
+            return [(out, q("lo did", A=B, d=d, e=e), a("no did_", A=B, e=e)), (out, q("lo did", A=A, d=d, e=e), a("yes did_", A=A, d=d))]
+        if turn == 11:
+            y, A = self.countable(), self.who("", 0.15)
+            return self.both_of([([s("lo onlylikes", A=A, x=x)], q("op likes", A=A, x=y), a("no onlylikes", A=A, x=x)), ([s("op likes", A=A, x=x)], q("op likes", A=A, x=y), a("? likes", A=A, x=x)), ([s("lo onlylikes", A=A, x=y)], q("op likes", A=A, x=y), a("yes likes", A=A, x=y))])
+        k, m = (N(self.one(self.w["people"]), "people") for _ in range(2))      # only bakers are rich: no driver is, and that somebody bakes is not enough
+        return [(known, q("op is", A=A, j=j), b, known) for c, b in ((m, a("no isnot", A=A, j=j)), (k, a("? isa", A=A, k=k))) for known in [self.mixed([s("lo onlyk", k=k, j=j), s("op isa", A=A, k=c)])]]
+
+    def supposed(self):
+        """If, or, may and can: what is said without being said to be so"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, turn, p, z = self.who("", 0.15), r.randrange(15), self.place(), self.place()
+        j = self.other_ways("who")
+        i = self.other_ways("who", j)
+        if turn < 4:
+            how, yes = ("su if", a("yes is", A=A, j=i)) if turn < 3 else ("su ifnot", a("no isnot", A=A, j=i))
+            rule, k = s(how, A=A, j=j, i=i), self.other_ways("who", j, i)
+            other = r.choice(([s("op not", A=A, j=j)], [], [s("op is", A=A, j=k)]))
+            return [(known, q("op is", A=A, j=i), b, known) for more, b in (([s("op is", A=A, j=j)], yes), (other, a("?"))) for known in [self.mixed([rule, *more])]]
+        if turn < 6:
+            return self.both_of([([s("su orin", A=A, p=p, q=z)], q("op in", A=A, p=p), a("? orin", A=A, p=p, q=z)), ([s("op in", A=A, p=p)], q("op in", A=A, p=p), a("yes in", A=A, p=p)), ([s("op in", A=A, p=z)], q("op in", A=A, p=p), a("no in", A=A, p=z))])
+        if turn < 8:
+            one = s("su orin", A=A, p=p, q=z)
+            two = [(known, q("su where", A=A), a("in", A=A, p=g), known) for c, g in ((z, p), (p, z)) for known in [[one, s("su notin", A=A, p=c)]]]
+            return two if turn == 6 else [two[0], ([one], q("su where", A=A), a("? orin", A=A, p=p, q=z))]
+        if turn == 8:
+            one = s("su orj", A=A, j=j, i=i)
+            return self.both_of([(known, q("op is", A=A, j=i), b, known) for more, b in (([s("op not", A=A, j=j)], a("yes is", A=A, j=i)), ([], a("? orj", A=A, j=j, i=i)), ([s("op not", A=A, j=i)], a("no isnot", A=A, j=i))) for known in [[one, *more]]])
+        if turn == 9:
+            x, y = self.countable(), self.countable()
+            return [(known, q("su whathas", A=A), a("hasa", A=A, x=g), known) for c, g in ((x, y), (y, x)) for known in [[s("su orhas", A=A, x=x, y=y), s("su nothas", A=A, x=c)]]]
+        if turn < 12:
+            return [([s("su mayin", A=A, p=p)], q("op in", A=A, p=p), a("? mayin", A=A, p=p)), ([s("op in", A=A, p=p)], q("op in", A=A, p=p), a("yes in", A=A, p=p))]
+        if turn == 12:
+            return [([s("su mayj", A=A, j=j)], q("op is", A=A, j=j), a("? mayj", A=A, j=j)), ([s("op is", A=A, j=j)], q("op is", A=A, j=j), a("yes is", A=A, j=j))]
+        (_d, e), (_g, h) = (self.one(self.of_ops("doing"), lambda t: t[0]) for _ in range(2))
+        return self.both_of([([s("su can", A=A, e=e)], q("su can", A=A, e=e), a("yes can", A=A, e=e)), ([s("su cannot", A=A, e=e)], q("su can", A=A, e=e), a("no cannot", A=A, e=e)), ([s("su can", A=A, e=h)], q("su can", A=A, e=e), a("? can", A=A, e=h))])
+
+    def timed(self):
+        """Was, is and will"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, turn, p, z = self.who("", 0.15), r.randrange(15), self.place(), self.place()
+        k, m = (N(self.one(self.w["people"]), "people") for _ in range(2))
+        if turn < 3:                            # a nurse once, a teacher now
+            told = [s("ti wask", A=A, k=k), s("ti isk", A=A, k=m)]
+            if turn < 2:
+                return [(told, q("ti whatis", A=A), a("job", A=A, k=m), told[1:]), (told, q("ti whatwas", A=A), a("wask", A=A, k=k), told[:1])]
+            return [(told, q("op isa", A=A, k=k), a("no isk", A=A, k=m), told), (told, q("ti wask", A=A, k=k), a("yes wask", A=A, k=k), told[:1])]
+        if turn < 5:
+            told = [s("ti wasin", A=A, p=p), s("ti nowin", A=A, p=z)]
+            if turn == 3:
+                return [(told, q("ti wherenow", A=A), a("in", A=A, p=z), told[1:]), (told, q("ti wherewas", A=A), a("wasin", A=A, p=p), told[:1])]
+            return [(told, q("op in", A=A, p=p), a("no in", A=A, p=z), told), (told, q("op in", A=A, p=z), a("yes in", A=A, p=z), told[1:])]
+        if turn < 7:                            # he will go: he is not there yet
+            return [([s("ti will", A=A, p=p)], q("op in", A=A, p=p), a("no willgo", A=A, p=p)), ([s("ti went", A=A, p=p)], q("op in", A=A, p=p), a("yes in", A=A, p=p))]
+        if turn == 7:
+            told = [s("ti went", A=A, p=p), s("ti will", A=A, p=z)]
+            return [(told, q("ti wherewill", A=A), a("willgo", A=A, p=z), told[1:]), (told, q("ti wheredid", A=A), a("went", A=A, p=p), told[:1])]
+        if turn < 10:
+            A, of = self.some()
+            j, i = self.two_of("opposite", of)
+            told = [s("ti wasj", A=A, j=j), s("ti nowj", A=A, j=i)]
+            return self.both_of([(told, q("op is", A=A, j=j), a("no isnow", A=A, j=i), told), (told, q("ti wasj", A=A, j=j), a("yes was", A=A, j=j), told[:1]), (told, q("op is", A=A, j=i), a("yes is", A=A, j=i), told[1:])])
+        if turn == 10:
+            told = [s("ti bef", A=A, p=p, q=z)]
+            return [(told, q("ti wherewas", A=A), a("wasin", A=A, p=p)), (told, q("ti wherenow", A=A), a("in", A=A, p=z))]
+        if turn == 11:
+            j, x = self.other_ways("who"), self.thing(0)
+            return [([s("ti until", A=A, j=j, x=x)], q("op is", A=A, j=j), a("no isnot", A=A, j=j)), ([s("ti since", A=A, j=j, x=x)], q("op is", A=A, j=j), a("yes is", A=A, j=j))]
+        if turn < 14:                           # that he was tells nothing of now
+            j = self.other_ways("who")
+            was, now = [s("ti justwas", A=A, j=j)], [s("op is", A=A, j=j)]
+            return [(was, q("op is", A=A, j=j), a("? was", A=A, j=j)), (now, q("op is", A=A, j=j), a("yes is", A=A, j=j)) if turn == 12 else (was, q("ti wasj", A=A, j=j), a("yes was", A=A, j=j))]
+        return [([s("ti willk", A=A, k=k)], q("op isa", A=A, k=k), a("no willk", A=A, k=k)), ([s("op isa", A=A, k=k)], q("op isa", A=A, k=k), a("yes isa", A=A, k=k))]
+
+    def counted(self):
+        """Two and three; one thing and another; he and she too"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B, turn = self.who("", 0), self.who("", 0), r.randrange(14)
+        x, y, z, (n, m) = self.countable(), self.countable(), self.countable(), r.sample(self.d["ops"]["numbers"], 2)
+        if turn < 3:
+            return [([s("co has", A=A, n=c, x=x)], q("co howmany", A=A, x=x), a("n has", A=A, n=c, x=x)) for c in (n, m)]
+        if turn == 3:
+            return [([s("co has", A=A, n=c, x=x)], q("co has", A=A, n=n, x=x), a("yes n has" if c == n else "no n has", A=A, n=c, x=x)) for c in (n, m)]
+        if turn == 4:
+            told = [s("co ncount", A=A, n=n, x=x, m=m, y=y)]
+            return [(told, q("co howmany", A=A, x=c), a("n has", A=A, n=g, x=c)) for c, g in ((x, n), (y, m))]
+        if turn == 5:                           # of two people
+            told = [s("co has", A=A, n=n, x=x), S(self.d["said"]["co has"][0], tuple(sorted(dict(A=B, n=m, x=x).items())), "co has")]
+            return [(told, q("co howmany", A=c, x=x), a("n has", A=c, n=g, x=x), [it]) for c, g, it in ((A, n, told[0]), (B, m, told[1]))]
+        if turn < 8:
+            one = s("op hasa", A=A, x=x)
+            if turn == 6:
+                return [(known, q("su whathas", A=A), a("hastwo", A=A, x=x, y=c), known) for c in (y, z) for known in [[one, s("co also", A=A, x=c)]]]
+            return [([one, it], q("su whathas", A=A), a("hastwo", A=A, x=x, y=y), [one, it]) if c is A else ([one, it], q("su whathas", A=A), a("hasa", A=A, x=x), [one]) for c in (A, B) for it in [S(self.d["said"]["op hasa"][0], tuple(sorted(dict(A=c, x=y).items())), "op hasa")]]
+        one = s("op likes", A=A, x=x)
+        if turn < 11:
+            two, no = s("co toolikes", B=B, x=x), s("co notlikes", B=B, x=x)
+            other = S(self.d["said"]["op likes"][0], tuple(sorted(dict(A=B, x=y).items())), "op likes")
+            if turn < 10:
+                return [([one, two], q("co who", x=x), a("twolike", A=A, B=B, x=x), [one, two]), ([one, c], q("co who", x=x), a("nlikes", A=A, x=x), [one]) if (c := r.choice((no, other))) else None]
+            return self.both_of([([one, two], q("op likes", A=B, x=x), a("yes likes", A=B, x=x), [one, two]), ([one, no], q("op likes", A=B, x=x), a("no notlikes", A=B, x=x), [one, no]), ([one], q("op likes", A=B, x=x), a("? nlikes", A=A, x=x))])
+        if turn == 11:
+            c = r.choice((A, B))
+            return [([s("co both", A=A, B=B, x=x)], q("op likes", A=c, x=x), a("yes likes", A=c, x=x)), ([s("co neither", A=A, B=B, x=x)], q("op likes", A=c, x=x), a("no notlikes", A=c, x=x))]
+        return [(known, q("su whathas", A=B), a("hasa", A=B, x=c), known) for c in (x, y) for known in [[s("op hasa", A=A, x=c), s("co samehas", B=B)]]]
+
+    def persons(self):
+        """I, you, he, she and a name: what is told of me is said back of you"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        turn, A, B = r.randrange(10), self.who("", 0.1), None
+        k = r.choice(("likes", "has", "needs", "in", "live", "isa", "poss"))
+        x = N(self.countable().word, "thing")
+        what = {"likes": ("x", self.countable), "has": ("x", self.countable), "needs": ("x", self.countable), "in": ("p", self.place), "live": ("p", self.place), "isa": ("k", lambda: N(self.one(self.w["people"]), "people")), "poss": ("c", lambda: N(self.one(self.w["color"]), "adj"))}[k]
+        u, v = ({what[0]: what[1](), **({"x": x} if k == "poss" else {})} for _ in range(2))
+        back = (1, 0, 2)
+        i, o = r.sample(range(3), 2)
+        of = lambda n, A=A: {"A": A} if n == 2 else {}
+        if turn < 3:                            # something is told of each of two
+            told = [s(f"pe {k} {i}", **u, **of(i)), s(f"pe {k} {o}", **v, **of(o))]
+            r.shuffle(told)
+            mine = lambda n: [x for x in told if x.key == f"pe {k} {n}"]
+            if turn < 2:
+                return [(told, q(f"pe {k} {n}", **({"x": x} if k == "poss" else {}), **of(n)), a(f"pe {k} {back[n]}", **w, **of(n)), mine(n)) for n, w in ((i, u), (o, v))]
+            other = [s(f"pe {k} {n}", **w, **of(n)) for n, w in ((i, v), (o, u))]           # the same said the other way about
+            return [(t, q(f"pe {k} {i}", **({"x": x} if k == "poss" else {}), **of(i)), a(f"pe {k} {back[i]}", **w, **of(i)), [next(y for y in t if y.key == f"pe {k} {i}")]) for t, w in ((told, u), (other, v))]
+        if turn < 5:
+            return [([s(f"pe {k} {i}", **w, **of(i))], q(f"pe {k} {i}", **({"x": x} if k == "poss" else {}), **of(i)), a(f"pe {k} {back[i]}", **w, **of(i))) for w in (u, v)]
+        j = self.other_ways("who")
+        if turn < 8:
+            yes = ([s(f"pe is {i}", j=j, **of(i))], q(f"pe is {i}", j=j, **of(i)), a(f"pe is {back[i]}", j=j, **of(i)))
+            no = ([s(f"pe isnot {i}", j=j, **of(i))], yes[1], a(f"pe isnot {back[i]}", j=j, **of(i)))
+            return [yes, no if turn == 5 else ([s(f"pe is {o}", j=j, **of(o))], yes[1], a(f"pe onlyis {back[o]}", j=j, **of(o)))]
+        k, B = r.choice(("in", "has", "live", "likes", "needs", "isa")), self.who("he" if A.sex == "she" else "she", 0.1)      # she is the one of them who is a she
+        get = {"in": ("p", self.place), "live": ("p", self.place), "isa": ("k", lambda: N(self.one(self.w["people"]), "people"))}.get(k, ("x", self.countable))
+        u, v = {get[0]: get[1]()}, {get[0]: get[1]()}
+        told = [s(f"pe {k} 2", A=A, **u), s(f"pe {k} 2", A=B, **v)]
+        ask = lambda C: (lambda t: S(t.frame.replace("{A}", "{A.s}"), t.fill, t.key))(q(f"pe {k} 2", A=C))
+        return [(told, ask(C), a(f"pe {k} 2", A=C, **w), [it]) for C, w, it in ((A, u, told[0]), (B, v, told[1]))]
+
+    def asked_before(self):
+        """Somebody asked before, and that says nothing: only what was told does"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, B, j, p, x = self.who("", 0.15), self.who("", 0), self.other_ways("who"), self.place(), self.countable()
+        i, z, y = self.other_ways("who", j), self.place(), self.countable()
+        T, c, e = P(self.one(self.w["things"]), "thing", "it"), *(N(w, "adj") for w in r.sample(self.w["color"], 2))
+        m = N(self.one(self.part(self.d["deep"]["stuff"])), "thing")
+        # (how it is told, the questions that can be asked before, what is asked, the reply), and of something else of the same sort
+        told, before, ask, say, other = r.choice((
+            (("op is", dict(A=A, j=j)), [("op is", dict(A=A, j=j))], ("op is", dict(A=A, j=j)), ("yes is", dict(A=A, j=j)), dict(A=B, j=j)),
+            (("op in", dict(A=A, p=p)), [("op in", dict(A=A, p=p)), ("op in", dict(A=A, p=p)), ("su where", dict(A=A))], ("su where", dict(A=A)), ("in", dict(A=A, p=p)), dict(A=B, p=p)),
+            (("op in", dict(A=A, p=p)), [("op in", dict(A=A, p=p)), ("su where", dict(A=A))], ("op in", dict(A=A, p=p)), ("yes in", dict(A=A, p=p)), dict(A=B, p=p)),
+            (("op hasa", dict(A=A, x=x)), [("op hasa", dict(A=A, x=x)), ("su whathas", dict(A=A))], ("op hasa", dict(A=A, x=x)), ("yes hasa", dict(A=A, x=x)), dict(A=B, x=x)),
+            (("op hasa", dict(A=A, x=x)), [("op hasa", dict(A=A, x=x)), ("op hasa", dict(A=A, x=x)), ("su whathas", dict(A=A))], ("su whathas", dict(A=A)), ("hasa", dict(A=A, x=x)), dict(A=B, x=x)),
+            (("op likes", dict(A=A, x=x)), [("op likes", dict(A=A, x=x))], ("op likes", dict(A=A, x=x)), ("yes likes", dict(A=A, x=x)), dict(A=B, x=x)),
+            (("op is", dict(A=T, j=c)), [("op is", dict(A=T, j=c)), ("op is", dict(A=T, j=e)), ("ab color", dict(A=T))], ("ab color", dict(A=T)), ("yes is", dict(A=T, j=c)), None),
+            (("op isa", dict(A=A, k=(k := N(self.one(self.w["people"]), "people")))), [("op isa", dict(A=A, k=k))], ("op isa", dict(A=A, k=k)), ("yes isa", dict(A=A, k=k)), dict(A=B, k=k)),
+            ("should",) * 5))
+        if told == "should":                    # where to go is known from who has it
+            it, need = s("placehas", p=p, m=m), s("needsm", A=A, m=m)
+            first = self.again("asked", "ab should", A=A)
+            return [([first, *known], q("ab should", A=A), b, known) for known, b in ((self.mixed([it, need]), a("should", A=A, p=p)), (r.choice(([], [need])), a("?")))]
+        first, it = self.again("asked", before_[0], **before_[1]) if (before_ := r.choice(before)) else None, s(told[0], **told[1])
+        if ask[0] == "ab color":
+            say = ("o is", say[1])
+        beside = [s("op is", A=B, j=i)] if r.random() < 0.3 else []
+        late, more = r.random() < 0.3, [s(told[0], **other)] if other and r.random() < 0.35 else []
+        both = lambda xs: [*beside, *xs, first] if late else [first, *beside, *xs]
+        return [(both([it]), q(ask[0], **ask[1]), a(say[0], **say[1]), [it]), (both(more), q(ask[0], **ask[1]), a("?"), [])]
+
+    def again(self, where, key, **f) -> S:
+        """The same asked before in some way, the same in both of a pair"""
+        kept = self.chosen.pop((where, key), None)
+        out = self._say(where, key, f)
+        self.chosen["before"] = self.chosen.pop((where, key))
+        if kept is not None:
+            self.chosen[where, key] = kept
+        return out
+
+    def meant(self):
+        """It is asked in another word: for the same, for what it is a kind of, or of the same family; or in a word that has nothing to do with it"""
+        s, q, a, r = self.s, self.q, self.a, self.r
+        A, turn = self.who("", 0.15), r.randrange(12)
+        if turn < 3:
+            j, g = self.two_of("same", of := r.choice(("who", "what")))
+            A = A if of == "who" else P(self.one(self.w["things"]), "thing", "it")
+            k = self.other_ways(of, j, g)
+            return [([s("op is", A=A, j=c)], q("op is", A=A, j=j), b) for c, b in ((g, a("yes is", A=A, j=g)), (k, a("? is", A=A, j=k)))]
+        if turn < 5:
+            i, j = (N(c, "kind") for c in r.sample(self.one(self.of_ops("nouns"), lambda t: t[0]), 2))
+            o = N(self.one(self.w["things"]), "kind")
+            return [([s("op hasa", A=A, x=c)], q("op hasa", A=A, x=j), a("yes hasa", A=A, x=c) if c is i else a("? hasa", A=A, y=c)) for c in (i, o)]
+        if turn < 8:                            # a horse is an animal, a pear is none; and that it is an animal does not say which
+            k, m = self.kind()
+            _l, o = self.kind()
+            if turn < 7:
+                return [([s("op hasa", A=A, x=c)], q("op hasa", A=A, x=k), a("yes hasa", A=A, x=c) if c is m else a("? hasa", A=A, y=c)) for c in (m, o)]
+            return [([s("op hasa", A=A, x=c)], q("op hasa", A=A, x=m), a("yes hasa", A=A, x=c) if c is m else a("? hasa", A=A, y=c)) for c in (m, k)]
+        if turn < 10:
+            x = self.thing(0)
+            one, two = r.sample(self.one(self.of_ops("verbs"), str), 2)
+            o = r.choice(self.one(self.of_ops("verbs"), str))
+            return [([s("me act", A=A, x=x, v=c[0])], q("me did", A=A, x=x, v=two[0], u=two[1]), a("yes did" if c is one else "? sdid", A=A, x=x, v=c[0])) for c in (one, o)]
+        if turn == 10:
+            (f, j), (g, _i) = (self.one(self.of_ops("feelings"), str) for _ in range(2))
+            return [([s("me full", A=A, f=N(c, "feeling"))], q("op is", A=A, j=N(j, "state")), a("yes full" if c == f else "? full", A=A, f=N(c, "feeling"))) for c in (f, g)]
+        (k, e), (m, _e) = (self.one(self.of_ops("agents"), str) for _ in range(2))
+        return [([s("op isa", A=A, k=N(c, "people"))], q("me does", A=A, e=e), a("yes isa" if c == k else "? isa", A=A, k=N(c, "people"))) for c in (k, m)]
+
     def mixed(self, xs):
         """Either may be told first; the same way in both of a pair."""
         return xs[::-1] if self.chosen.setdefault("turned", self.r.random() < 0.4) else xs
@@ -1035,7 +1366,9 @@ class Worlds:
             try:
                 two = g()
                 beside = []
-                for _ in range(rng.choice((0, 0, 0, 1, 1, 2)) if g.__name__ not in ("known", "talk", "story") else 0):
+                if g.__name__ in self.OPS:      # short talks, and hardly anything beside the point
+                    beside = [S(self.d["said"][k][0], tuple(sorted(f.items())), k) for k, f in rng.choice(([], [], [], [("yin", dict(y=self.thing(0), p=self.place()))], [("xat", dict(x=self.thing(0), r="on", y=self.thing(0)))]))]
+                for _ in range(rng.choice((0, 0, 0, 1, 1, 2)) if g.__name__ not in ("known", "talk", "story", *self.OPS) else 0):
                     x, y = self.thing(0.2), self.thing(0)
                     beside.append(rng.choice((self.s("xat", x=x, r=rng.choice(self.d["where"]), y=y), self.s("yin", y=x, p=self.place()), self.s("xis", x=y, j=self.opposite()[0]))))
             except RuntimeError:

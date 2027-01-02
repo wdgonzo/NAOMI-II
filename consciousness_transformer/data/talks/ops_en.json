@@ -1,0 +1,2056 @@
+{
+ "_doc": "Practice in the small words and turns that do something (scripts/worlds.py, OPS): not and opposites, only and except, if, or, may and can, was and will, two and three, I and you, a question that was asked before, and another word for the same. Opposites, words that are like each other and words of one family are links of the wordnet (tests/test_ops.py looks); every fourth word and every fourth way of saying is kept back for the exams. (a/b/c) is how it stands of me, of you and of somebody else.",
+ "pronouns": {
+  "it": [
+   "it",
+   "it"
+  ]
+ },
+ "stand": {
+  "feeling": [
+   "sadness",
+   "hunger",
+   "anger"
+  ]
+ },
+ "opposite": {
+  "who": [
+   [
+    "tall",
+    "short"
+   ],
+   [
+    "old",
+    "young"
+   ],
+   [
+    "strong",
+    "weak"
+   ],
+   [
+    "rich",
+    "poor"
+   ],
+   [
+    "glad",
+    "sad"
+   ],
+   [
+    "brave",
+    "cowardly"
+   ],
+   [
+    "honest",
+    "dishonest"
+   ],
+   [
+    "happy",
+    "unhappy"
+   ],
+   [
+    "polite",
+    "impolite"
+   ],
+   [
+    "smart",
+    "stupid"
+   ],
+   [
+    "kind",
+    "unkind"
+   ],
+   [
+    "careful",
+    "careless"
+   ],
+   [
+    "fat",
+    "thin"
+   ],
+   [
+    "asleep",
+    "awake"
+   ],
+   [
+    "guilty",
+    "innocent"
+   ],
+   [
+    "patient",
+    "impatient"
+   ],
+   [
+    "generous",
+    "stingy"
+   ],
+   [
+    "loyal",
+    "disloyal"
+   ],
+   [
+    "optimistic",
+    "pessimistic"
+   ],
+   [
+    "alive",
+    "dead"
+   ],
+   [
+    "popular",
+    "unpopular"
+   ],
+   [
+    "lucky",
+    "unlucky"
+   ],
+   [
+    "busy",
+    "idle"
+   ],
+   [
+    "proud",
+    "humble"
+   ],
+   [
+    "wise",
+    "foolish"
+   ],
+   [
+    "friendly",
+    "unfriendly"
+   ],
+   [
+    "grateful",
+    "ungrateful"
+   ],
+   [
+    "beautiful",
+    "ugly"
+   ],
+   [
+    "nice",
+    "nasty"
+   ]
+  ],
+  "what": [
+   [
+    "big",
+    "little"
+   ],
+   [
+    "large",
+    "small"
+   ],
+   [
+    "long",
+    "short"
+   ],
+   [
+    "heavy",
+    "light"
+   ],
+   [
+    "hot",
+    "cold"
+   ],
+   [
+    "full",
+    "empty"
+   ],
+   [
+    "warm",
+    "cool"
+   ],
+   [
+    "clean",
+    "dirty"
+   ],
+   [
+    "safe",
+    "dangerous"
+   ],
+   [
+    "open",
+    "closed"
+   ],
+   [
+    "open",
+    "shut"
+   ],
+   [
+    "expensive",
+    "cheap"
+   ],
+   [
+    "thick",
+    "thin"
+   ],
+   [
+    "smooth",
+    "rough"
+   ],
+   [
+    "useful",
+    "useless"
+   ],
+   [
+    "hard",
+    "soft"
+   ],
+   [
+    "strong",
+    "weak"
+   ],
+   [
+    "deep",
+    "shallow"
+   ],
+   [
+    "sharp",
+    "dull"
+   ],
+   [
+    "wet",
+    "dry"
+   ],
+   [
+    "tight",
+    "loose"
+   ],
+   [
+    "straight",
+    "crooked"
+   ],
+   [
+    "sweet",
+    "sour"
+   ],
+   [
+    "high",
+    "low"
+   ],
+   [
+    "cooked",
+    "raw"
+   ],
+   [
+    "difficult",
+    "easy"
+   ],
+   [
+    "simple",
+    "complex"
+   ],
+   [
+    "wide",
+    "narrow"
+   ],
+   [
+    "colorful",
+    "colorless"
+   ],
+   [
+    "visible",
+    "invisible"
+   ]
+  ]
+ },
+ "same": {
+  "who": [
+   [
+    "clever",
+    "smart"
+   ],
+   [
+    "sick",
+    "ill"
+   ],
+   [
+    "brave",
+    "courageous"
+   ],
+   [
+    "happy",
+    "glad"
+   ],
+   [
+    "angry",
+    "furious"
+   ],
+   [
+    "afraid",
+    "frightened"
+   ],
+   [
+    "rich",
+    "wealthy"
+   ],
+   [
+    "lonely",
+    "lonesome"
+   ],
+   [
+    "tired",
+    "weary"
+   ],
+   [
+    "thin",
+    "slim"
+   ],
+   [
+    "calm",
+    "serene"
+   ],
+   [
+    "cruel",
+    "vicious"
+   ],
+   [
+    "shy",
+    "timid"
+   ],
+   [
+    "silly",
+    "foolish"
+   ],
+   [
+    "intelligent",
+    "bright"
+   ],
+   [
+    "stubborn",
+    "obstinate"
+   ],
+   [
+    "famous",
+    "renowned"
+   ],
+   [
+    "humble",
+    "modest"
+   ],
+   [
+    "drunk",
+    "intoxicated"
+   ],
+   [
+    "beautiful",
+    "pretty"
+   ],
+   [
+    "tired",
+    "exhausted"
+   ],
+   [
+    "loyal",
+    "faithful"
+   ],
+   [
+    "fat",
+    "obese"
+   ],
+   [
+    "poor",
+    "needy"
+   ],
+   [
+    "old",
+    "elderly"
+   ],
+   [
+    "courageous",
+    "fearless"
+   ]
+  ],
+  "what": [
+   [
+    "big",
+    "large"
+   ],
+   [
+    "little",
+    "small"
+   ],
+   [
+    "closed",
+    "shut"
+   ],
+   [
+    "wet",
+    "damp"
+   ],
+   [
+    "cold",
+    "chilly"
+   ],
+   [
+    "old",
+    "ancient"
+   ],
+   [
+    "expensive",
+    "costly"
+   ],
+   [
+    "dirty",
+    "filthy"
+   ],
+   [
+    "dangerous",
+    "perilous"
+   ],
+   [
+    "empty",
+    "vacant"
+   ],
+   [
+    "shiny",
+    "glossy"
+   ],
+   [
+    "fast",
+    "rapid"
+   ],
+   [
+    "round",
+    "circular"
+   ],
+   [
+    "simple",
+    "easy"
+   ],
+   [
+    "hot",
+    "baking"
+   ],
+   [
+    "soft",
+    "squashy"
+   ]
+  ]
+ },
+ "plain": {
+  "who": [
+   "hungry",
+   "thirsty",
+   "jealous",
+   "lonely",
+   "famous",
+   "bald",
+   "surprised",
+   "curious",
+   "injured",
+   "excited",
+   "talkative",
+   "bored",
+   "grateful",
+   "tall",
+   "rich",
+   "greedy",
+   "strong",
+   "brave",
+   "homeless",
+   "stubborn",
+   "pregnant",
+   "clumsy",
+   "blond",
+   "proud"
+  ],
+  "what": [
+   "red",
+   "green",
+   "round",
+   "wooden",
+   "black",
+   "brown",
+   "golden",
+   "dirty",
+   "blue",
+   "heavy",
+   "plastic",
+   "yellow",
+   "broken",
+   "empty",
+   "expensive",
+   "wet",
+   "magnetic",
+   "transparent",
+   "foreign",
+   "grey"
+  ]
+ },
+ "two_valued": [
+  "asleep",
+  "awake",
+  "alive",
+  "dead",
+  "guilty",
+  "innocent",
+  "married",
+  "unmarried",
+  "open",
+  "closed",
+  "shut",
+  "cooked",
+  "raw",
+  "full",
+  "empty",
+  "visible",
+  "invisible",
+  "well",
+  "sick",
+  "honest",
+  "dishonest",
+  "drunk",
+  "sober"
+ ],
+ "never_both": {
+  "who": [
+   [
+    "excited",
+    "calm",
+    "bored"
+   ],
+   [
+    "curious",
+    "bored"
+   ],
+   [
+    "injured",
+    "well",
+    "sick"
+   ],
+   [
+    "famous",
+    "popular"
+   ],
+   [
+    "talkative",
+    "quiet",
+    "shy"
+   ],
+   [
+    "greedy",
+    "generous",
+    "stingy"
+   ],
+   [
+    "jealous",
+    "envious"
+   ]
+  ],
+  "what": [
+   [
+    "red",
+    "green",
+    "yellow",
+    "black",
+    "brown",
+    "grey",
+    "blue",
+    "golden",
+    "colorful",
+    "transparent"
+   ],
+   [
+    "wooden",
+    "plastic",
+    "golden",
+    "hard",
+    "soft"
+   ],
+   [
+    "new",
+    "old",
+    "ancient"
+   ]
+  ]
+ },
+ "feelings": [
+  [
+   "anger",
+   "angry"
+  ],
+  [
+   "sadness",
+   "sad"
+  ],
+  [
+   "hunger",
+   "hungry"
+  ],
+  [
+   "happiness",
+   "happy"
+  ],
+  [
+   "thirst",
+   "thirsty"
+  ],
+  [
+   "guilt",
+   "guilty"
+  ],
+  [
+   "envy",
+   "envious"
+  ],
+  [
+   "loneliness",
+   "lonely"
+  ],
+  [
+   "fear",
+   "fearful"
+  ],
+  [
+   "joy",
+   "joyful"
+  ],
+  [
+   "fury",
+   "furious"
+  ],
+  [
+   "curiosity",
+   "curious"
+  ],
+  [
+   "wisdom",
+   "wise"
+  ],
+  [
+   "courage",
+   "courageous"
+  ]
+ ],
+ "agents": [
+  [
+   "singer",
+   "sing"
+  ],
+  [
+   "teacher",
+   "teach"
+  ],
+  [
+   "painter",
+   "paint"
+  ],
+  [
+   "driver",
+   "drive"
+  ],
+  [
+   "hunter",
+   "hunt"
+  ],
+  [
+   "farmer",
+   "farm"
+  ],
+  [
+   "baker",
+   "bake"
+  ],
+  [
+   "writer",
+   "write"
+  ],
+  [
+   "swimmer",
+   "swim"
+  ],
+  [
+   "skater",
+   "skate"
+  ],
+  [
+   "gambler",
+   "gamble"
+  ],
+  [
+   "dancer",
+   "dance"
+  ]
+ ],
+ "verbs": [
+  [
+   [
+    "bought",
+    "buy"
+   ],
+   [
+    "purchased",
+    "purchase"
+   ]
+  ],
+  [
+   [
+    "fixed",
+    "fix"
+   ],
+   [
+    "repaired",
+    "repair"
+   ]
+  ],
+  [
+   [
+    "hid",
+    "hide"
+   ],
+   [
+    "concealed",
+    "conceal"
+   ]
+  ],
+  [
+   [
+    "picked",
+    "pick"
+   ],
+   [
+    "chose",
+    "choose"
+   ]
+  ],
+  [
+   [
+    "closed",
+    "close"
+   ],
+   [
+    "shut",
+    "shut"
+   ]
+  ],
+  [
+   [
+    "built",
+    "build"
+   ],
+   [
+    "constructed",
+    "construct"
+   ]
+  ],
+  [
+   [
+    "ruined",
+    "ruin"
+   ],
+   [
+    "destroyed",
+    "destroy"
+   ]
+  ],
+  [
+   [
+    "collected",
+    "collect"
+   ],
+   [
+    "gathered",
+    "gather"
+   ]
+  ],
+  [
+   [
+    "lifted",
+    "lift"
+   ],
+   [
+    "raised",
+    "raise"
+   ]
+  ],
+  [
+   [
+    "threw",
+    "throw"
+   ],
+   [
+    "tossed",
+    "toss"
+   ]
+  ],
+  [
+   [
+    "wanted",
+    "want"
+   ],
+   [
+    "desired",
+    "desire"
+   ]
+  ],
+  [
+   [
+    "started",
+    "start"
+   ],
+   [
+    "began",
+    "begin"
+   ]
+  ],
+  [
+   [
+    "copied",
+    "copy"
+   ],
+   [
+    "duplicated",
+    "duplicate"
+   ]
+  ],
+  [
+   [
+    "grabbed",
+    "grab"
+   ],
+   [
+    "seized",
+    "seize"
+   ]
+  ]
+ ],
+ "doing": [
+  [
+   "swam",
+   "swim"
+  ],
+  [
+   "sang",
+   "sing"
+  ],
+  [
+   "danced",
+   "dance"
+  ],
+  [
+   "skated",
+   "skate"
+  ],
+  [
+   "cooked",
+   "cook"
+  ],
+  [
+   "jumped",
+   "jump"
+  ],
+  [
+   "whistled",
+   "whistle"
+  ],
+  [
+   "juggled",
+   "juggle"
+  ],
+  [
+   "ran",
+   "run"
+  ],
+  [
+   "laughed",
+   "laugh"
+  ],
+  [
+   "cried",
+   "cry"
+  ],
+  [
+   "skied",
+   "ski"
+  ]
+ ],
+ "apart": [
+  "horse",
+  "cow",
+  "dog",
+  "mouse",
+  "cat",
+  "lion",
+  "goat",
+  "snake",
+  "wolf",
+  "duck",
+  "rabbit",
+  "elephant",
+  "pig",
+  "tiger",
+  "sheep",
+  "fox",
+  "bear",
+  "monkey",
+  "deer",
+  "frog",
+  "owl",
+  "donkey"
+ ],
+ "nouns": [
+  [
+   "city",
+   "metropolis"
+  ],
+  [
+   "car",
+   "automobile"
+  ],
+  [
+   "building",
+   "edifice"
+  ],
+  [
+   "animal",
+   "creature"
+  ],
+  [
+   "store",
+   "shop"
+  ],
+  [
+   "telephone",
+   "phone"
+  ],
+  [
+   "basement",
+   "cellar"
+  ],
+  [
+   "district",
+   "territory"
+  ],
+  [
+   "hospital",
+   "infirmary"
+  ],
+  [
+   "leaf",
+   "foliage"
+  ],
+  [
+   "creek",
+   "brook"
+  ],
+  [
+   "snake",
+   "serpent"
+  ],
+  [
+   "sofa",
+   "couch"
+  ],
+  [
+   "tub",
+   "bathtub"
+  ],
+  [
+   "pail",
+   "bucket"
+  ],
+  [
+   "laboratory",
+   "lab"
+  ],
+  [
+   "restaurant",
+   "eatery"
+  ],
+  [
+   "rug",
+   "carpet"
+  ],
+  [
+   "cafe",
+   "coffeehouse"
+  ],
+  [
+   "pistol",
+   "handgun"
+  ]
+ ],
+ "numbers": [
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "ten"
+ ],
+ "said": {
+  "op is": [
+   "{A} is {j}.",
+   "{A} is really {j}.",
+   "I think that {A} is {j}.",
+   "I hear that {A} is {j}.",
+   "{A} is certainly {j}.",
+   "Everyone knows that {A} is {j}.",
+   "{A} is {j} today.",
+   "You can see that {A} is {j}.",
+   "They say that {A} is {j}.",
+   "{A} has always been {j}.",
+   "It is true that {A} is {j}."
+  ],
+  "op not": [
+   "{A} is not {j}.",
+   "{A} isn't {j}.",
+   "{A} is not {j} at all.",
+   "I hear that {A} is not {j}.",
+   "{A} is certainly not {j}.",
+   "It is not true that {A} is {j}.",
+   "Everyone knows that {A} is not {j}.",
+   "Nobody would call {A} {j}.",
+   "{A} is not really {j}.",
+   "{A} has never been {j}.",
+   "I think that {A} is not {j}."
+  ],
+  "op rule": [
+   "{j} people are not {i}.",
+   "If someone is {j}, they are not {i}.",
+   "Nobody who is {j} is {i}.",
+   "People who are {j} are not {i}.",
+   "Anyone who is {j} is not {i}.",
+   "No {j} person is {i}.",
+   "No one who is {j} is {i}.",
+   "{j} people are never {i}.",
+   "Whoever is {j} is not {i}.",
+   "If a person is {j}, that person is not {i}.",
+   "Someone who is {j} cannot be {i}."
+  ],
+  "op thrule": [
+   "{j} things are not {i}.",
+   "If something is {j}, it is not {i}.",
+   "Nothing that is {j} is {i}.",
+   "No {j} thing is {i}.",
+   "Anything that is {j} is not {i}.",
+   "{j} things are never {i}.",
+   "Something that is {j} is never {i}.",
+   "Things that are {j} are not {i}.",
+   "If a thing is {j}, it cannot be {i}."
+  ],
+  "op yrule": [
+   "{j} people are {i}.",
+   "If someone is {j}, they are {i}.",
+   "Everybody who is {j} is {i}.",
+   "Every {j} person is {i}.",
+   "People who are {j} are {i}.",
+   "{j} people are always {i}.",
+   "Whoever is {j} is {i}.",
+   "Anyone who is {j} is {i}."
+  ],
+  "op thyrule": [
+   "{j} things are {i}.",
+   "If something is {j}, it is {i}.",
+   "Everything that is {j} is {i}.",
+   "Anything that is {j} is {i}.",
+   "Every {j} thing is {i}.",
+   "Things that are {j} are {i}.",
+   "{j} things are always {i}."
+  ],
+  "op isa": [
+   "{A} is {k.a}.",
+   "{A} is really {k.a}.",
+   "I think that {A} is {k.a}.",
+   "Everyone knows that {A} is {k.a}.",
+   "{A} is certainly {k.a}.",
+   "{A} is just {k.a}.",
+   "You know that {A} is {k.a}."
+  ],
+  "op in": [
+   "{A} is in the {p}.",
+   "{A} is in the {p} now.",
+   "I think that {A} is in the {p}.",
+   "{A} is sitting in the {p}.",
+   "{A} is waiting in the {p}.",
+   "I saw that {A} is in the {p}.",
+   "{A} is somewhere in the {p}.",
+   "You will find {A} in the {p}."
+  ],
+  "op hasa": [
+   "{A} has {x.a}.",
+   "{A} owns {x.a}.",
+   "{A} has got {x.a}.",
+   "I know that {A} has {x.a}.",
+   "{A} really has {x.a}.",
+   "{A} has {x.a} at home.",
+   "I hear that {A} has {x.a}."
+  ],
+  "op likes": [
+   "{A} likes {x.s}.",
+   "{A} loves {x.s}.",
+   "{A} really likes {x.s}.",
+   "{A} is fond of {x.s}.",
+   "{A} likes {x.s} a lot.",
+   "I know that {A} likes {x.s}.",
+   "{A} enjoys {x.s}."
+  ],
+  "lo onlyhas": [
+   "Only {A} has {x.a}.",
+   "Nobody but {A} has {x.a}.",
+   "{A} is the only one who has {x.a}.",
+   "No one except {A} has {x.a}.",
+   "No one but {A} has {x.a}.",
+   "{A} has {x.a}, but nobody else does.",
+   "The only one who has {x.a} is {A}.",
+   "Nobody except {A} has {x.a}.",
+   "{A} alone has {x.a}.",
+   "{A} has {x.a}, and no one else has one."
+  ],
+  "lo onlyis": [
+   "Only {A} is {j}.",
+   "Nobody but {A} is {j}.",
+   "{A} is the only one who is {j}.",
+   "No one except {A} is {j}.",
+   "No one but {A} is {j}.",
+   "{A} is {j}, but nobody else is.",
+   "The only one who is {j} is {A}.",
+   "Nobody except {A} is {j}.",
+   "{A} alone is {j}.",
+   "{A} is {j}, and no one else is."
+  ],
+  "lo allbut": [
+   "Everyone except {B} is {j}.",
+   "Everybody but {B} is {j}.",
+   "Everyone is {j} except {B}.",
+   "Everyone is {j}, but {B} is not.",
+   "Everybody except {B} is {j}.",
+   "Everybody is {j}, but not {B}.",
+   "All of them except {B} are {j}.",
+   "All of them are {j} except {B}.",
+   "Everyone but {B} is {j}.",
+   "Except for {B}, everyone is {j}.",
+   "{B} is the only one who is not {j}."
+  ],
+  "lo all": [
+   "Everyone is {j}.",
+   "Everybody is {j}.",
+   "All of them are {j}.",
+   "Every one of them is {j}.",
+   "Everyone here is {j}.",
+   "They are all {j}.",
+   "Each of them is {j}."
+  ],
+  "lo likesbut": [
+   "{A} likes all animals except {x.s}.",
+   "{A} likes every animal except {x.s}.",
+   "{A} likes all animals but {x.s}.",
+   "{A} likes all animals, but not {x.s}.",
+   "Except for {x.s}, {A} likes all animals.",
+   "{A} likes animals, but {A.s} does not like {x.s}.",
+   "The only animals that {A} does not like are {x.s}.",
+   "{A} loves all animals except {x.s}."
+  ],
+  "lo likesall": [
+   "{A} likes all animals.",
+   "{A} likes every animal.",
+   "{A} loves all animals.",
+   "All animals are liked by {A}.",
+   "There is no animal that {A} does not like.",
+   "{A} is fond of all animals."
+  ],
+  "lo thbut": [
+   "Everything is {j} except {A}.",
+   "Everything except {A} is {j}.",
+   "Everything but {A} is {j}.",
+   "Everything here is {j}, but not {A}.",
+   "Everything is {j}, but {A} is not.",
+   "Except for {A}, everything is {j}.",
+   "{A} is the only thing that is not {j}.",
+   "All things are {j} except {A}."
+  ],
+  "lo thall": [
+   "Everything is {j}.",
+   "Everything here is {j}.",
+   "Every thing here is {j}.",
+   "All things here are {j}.",
+   "All of it is {j}."
+  ],
+  "lo else": [
+   "Everyone else is {i}.",
+   "Everybody else is {i}.",
+   "All the others are {i}.",
+   "The others are all {i}.",
+   "The rest of them are {i}.",
+   "All the rest are {i}.",
+   "Anyone else is {i}."
+  ],
+  "lo didbut": [
+   "Everyone except {B} {d}.",
+   "Everybody but {B} {d}.",
+   "Everyone {d} except {B}.",
+   "Everybody {d}, but not {B}.",
+   "Everyone but {B} {d}.",
+   "All of them {d} except {B}.",
+   "Except for {B}, everyone {d}.",
+   "Everybody except {B} {d}."
+  ],
+  "lo onlylikes": [
+   "{A} only likes {x.s}.",
+   "{A} likes nothing but {x.s}.",
+   "The only thing that {A} likes is {x.s}.",
+   "{A} likes {x.s} and nothing else.",
+   "Nothing but {x.s} is liked by {A}.",
+   "{A} does not like anything except {x.s}.",
+   "{A} likes nothing except {x.s}.",
+   "{A} likes only {x.s}."
+  ],
+  "lo onlyk": [
+   "Only {k.s} are {j}.",
+   "Nobody but {k.s} is {j}.",
+   "Nobody is {j} except {k.s}.",
+   "If someone is {j}, they are {k.a}.",
+   "The only people who are {j} are {k.s}.",
+   "No one is {j} except {k.s}.",
+   "Nobody except {k.s} is {j}.",
+   "No one but {k.s} is {j}."
+  ],
+  "su if": [
+   "If {A} is {j}, {A.s} is {i}.",
+   "{A} is {i} if {A.s} is {j}.",
+   "When {A} is {j}, {A.s} is {i}.",
+   "Whenever {A} is {j}, {A.s} is {i}.",
+   "If {A} is {j}, then {A.s} is {i}.",
+   "{A} is {i} when {A.s} is {j}.",
+   "{A} is {i} whenever {A.s} is {j}.",
+   "{A} is always {i} if {A.s} is {j}.",
+   "As long as {A} is {j}, {A.s} is {i}."
+  ],
+  "su ifnot": [
+   "If {A} is {j}, {A.s} is not {i}.",
+   "{A} is not {i} if {A.s} is {j}.",
+   "When {A} is {j}, {A.s} is not {i}.",
+   "Whenever {A} is {j}, {A.s} is not {i}.",
+   "{A} is not {i} when {A.s} is {j}.",
+   "{A} is never {i} if {A.s} is {j}.",
+   "{A} is not {i} whenever {A.s} is {j}.",
+   "If {A} is {j}, then {A.s} is not {i}."
+  ],
+  "su orin": [
+   "{A} is in the {p} or in the {q}.",
+   "{A} is in the {p} or the {q}.",
+   "{A} is either in the {p} or in the {q}.",
+   "{A} is in the {p}, or {A.s} is in the {q}.",
+   "{A} must be in the {p} or in the {q}.",
+   "I think that {A} is in the {p} or in the {q}.",
+   "{A} has to be in the {p} or in the {q}.",
+   "Either {A} is in the {p} or {A.s} is in the {q}."
+  ],
+  "su notin": [
+   "{A} is not in the {p}.",
+   "{A} isn't in the {p}.",
+   "{A} is certainly not in the {p}.",
+   "{A} is not in the {p} now.",
+   "I know that {A} is not in the {p}.",
+   "I looked, and {A} is not in the {p}.",
+   "{A} cannot be in the {p}.",
+   "You will not find {A} in the {p}."
+  ],
+  "su orj": [
+   "{A} is {j} or {i}.",
+   "{A} is either {j} or {i}.",
+   "{A} must be {j} or {i}.",
+   "{A} is {j}, or {A.s} is {i}.",
+   "I think that {A} is {j} or {i}.",
+   "{A} looks {j} or {i}.",
+   "{A} has to be {j} or {i}.",
+   "Either {A} is {j} or {A.s} is {i}."
+  ],
+  "su orhas": [
+   "{A} has {x.a} or {y.a}.",
+   "{A} has either {x.a} or {y.a}.",
+   "{A} owns {x.a} or {y.a}.",
+   "Either {A} has {x.a} or {A.s} has {y.a}.",
+   "{A} must have {x.a} or {y.a}.",
+   "I think that {A} has {x.a} or {y.a}.",
+   "{A} has {x.a}, or {A.s} has {y.a}."
+  ],
+  "su nothas": [
+   "{A} does not have {x.a}.",
+   "{A} doesn't have {x.a}.",
+   "{A} has no {x}.",
+   "{A} does not own {x.a}.",
+   "I know that {A} does not have {x.a}.",
+   "{A} certainly does not have {x.a}.",
+   "{A} has never had {x.a}."
+  ],
+  "su mayin": [
+   "{A} may be in the {p}.",
+   "{A} might be in the {p}.",
+   "Maybe {A} is in the {p}.",
+   "{A} could be in the {p}.",
+   "Perhaps {A} is in the {p}.",
+   "{A} is maybe in the {p}.",
+   "It is possible that {A} is in the {p}.",
+   "Maybe {A} went to the {p}.",
+   "I am not sure, but {A} may be in the {p}."
+  ],
+  "su mayj": [
+   "{A} may be {j}.",
+   "{A} might be {j}.",
+   "Maybe {A} is {j}.",
+   "{A} could be {j}.",
+   "It may be that {A} is {j}.",
+   "I am not sure, but {A} may be {j}.",
+   "It is possible that {A} is {j}.",
+   "Perhaps {A} is {j}."
+  ],
+  "su can": [
+   "{A} can {e}.",
+   "{A} can {e} very well.",
+   "{A} knows how to {e}.",
+   "{A} is able to {e}.",
+   "{A} has learned to {e}.",
+   "I know that {A} can {e}.",
+   "Everyone knows that {A} can {e}."
+  ],
+  "su cannot": [
+   "{A} cannot {e}.",
+   "{A} can't {e}.",
+   "{A} does not know how to {e}.",
+   "{A} is not able to {e}.",
+   "{A} can not {e} at all.",
+   "{A} never learned to {e}.",
+   "I know that {A} cannot {e}."
+  ],
+  "ti wask": [
+   "{A} was {k.a}.",
+   "{A} used to be {k.a}.",
+   "At first {A} was {k.a}.",
+   "Years ago {A} was {k.a}.",
+   "Last year {A} was {k.a}.",
+   "{A} was {k.a} for a long time.",
+   "In the past {A} was {k.a}.",
+   "{A} was {k.a} before."
+  ],
+  "ti isk": [
+   "{A.s} is {k.a} now.",
+   "Now {A.s} is {k.a}.",
+   "Today {A.s} is {k.a}.",
+   "These days {A.s} is {k.a}.",
+   "{A.s} is {k.a} today.",
+   "Since last year {A.s} is {k.a}."
+  ],
+  "ti wasin": [
+   "{A} was in the {p}.",
+   "{A} was in the {p} before.",
+   "At first {A} was in the {p}.",
+   "Yesterday {A} was in the {p}.",
+   "{A} was in the {p} yesterday.",
+   "This morning {A} was in the {p}.",
+   "{A} was in the {p} this morning.",
+   "Earlier {A} was in the {p}."
+  ],
+  "ti nowin": [
+   "{A.s} is in the {p} now.",
+   "Now {A.s} is in the {p}.",
+   "Today {A.s} is in the {p}.",
+   "At the moment {A.s} is in the {p}.",
+   "{A.s} is in the {p} today.",
+   "Right now {A.s} is in the {p}."
+  ],
+  "ti wasj": [
+   "{A} was {j}.",
+   "{A} was {j} before.",
+   "At first {A} was {j}.",
+   "Earlier {A} was {j}.",
+   "Yesterday {A} was {j}.",
+   "{A} was {j} yesterday.",
+   "{A} used to be {j}.",
+   "This morning {A} was {j}."
+  ],
+  "ti justwas": [
+   "{A} was {j} yesterday.",
+   "Yesterday {A} was {j}.",
+   "Last night {A} was {j}.",
+   "This morning {A} was {j}.",
+   "{A} was {j} last week.",
+   "{A} was {j} when I saw {A.o}."
+  ],
+  "ti nowj": [
+   "{A.s} is {j} now.",
+   "Now {A.s} is {j}.",
+   "Today {A.s} is {j}.",
+   "Right now {A.s} is {j}.",
+   "At the moment {A.s} is {j}.",
+   "{A.s} is {j} today."
+  ],
+  "ti will": [
+   "{A} will go to the {p}.",
+   "{A} will go to the {p} tomorrow.",
+   "{A} is going to go to the {p}.",
+   "Soon {A} will go to the {p}.",
+   "Tomorrow {A} will go to the {p}.",
+   "{A} will walk to the {p}.",
+   "Later {A} will go to the {p}.",
+   "{A} will go to the {p} soon.",
+   "Next week {A} will go to the {p}."
+  ],
+  "ti went": [
+   "{A} went to the {p}.",
+   "{A} went to the {p} yesterday.",
+   "{A} walked to the {p}.",
+   "This morning {A} went to the {p}.",
+   "{A} has gone to the {p}.",
+   "{A} just went to the {p}.",
+   "{A} ran to the {p}.",
+   "Yesterday {A} went to the {p}."
+  ],
+  "ti bef": [
+   "{A} was in the {p} before {A.s} went to the {q}.",
+   "Before {A} went to the {q}, {A.s} was in the {p}.",
+   "After {A} was in the {p}, {A.s} went to the {q}.",
+   "{A} was in the {p}, and then {A.s} went to the {q}.",
+   "First {A} was in the {p}, then {A.s} went to the {q}.",
+   "{A} left the {p} and went to the {q}.",
+   "{A} was in the {p} until {A.s} went to the {q}.",
+   "{A} went to the {q} after {A.s} was in the {p}."
+  ],
+  "ti until": [
+   "{A} was {j} until {A.s} found the {x}.",
+   "Until {A} found the {x}, {A.s} was {j}.",
+   "{A} was {j} before {A.s} found the {x}.",
+   "Before {A} found the {x}, {A.s} was {j}.",
+   "{A} was {j}, but then {A.s} found the {x}.",
+   "{A} stopped being {j} when {A.s} found the {x}."
+  ],
+  "ti since": [
+   "{A} has been {j} since {A.s} found the {x}.",
+   "Since {A} found the {x}, {A.s} has been {j}.",
+   "{A} is {j} because {A.s} found the {x}.",
+   "Since {A} found the {x}, {A.s} is {j}.",
+   "{A} is {j} since {A.s} found the {x}.",
+   "{A} found the {x}, and now {A.s} is {j}."
+  ],
+  "ti willk": [
+   "{A} will be {k.a}.",
+   "{A} will become {k.a}.",
+   "{A} is going to be {k.a}.",
+   "Soon {A} will be {k.a}.",
+   "{A} will be {k.a} next year.",
+   "One day {A} will be {k.a}.",
+   "{A} wants to become {k.a}."
+  ],
+  "co has": [
+   "{A} has {n} {x.s}.",
+   "{A} owns {n} {x.s}.",
+   "{A} has got {n} {x.s}.",
+   "I know that {A} has {n} {x.s}.",
+   "{A} has {n} {x.s} at home.",
+   "There are {n} {x.s} that belong to {A}.",
+   "The {n} {x.s} belong to {A}.",
+   "{A} has exactly {n} {x.s}."
+  ],
+  "co also": [
+   "{A.s} has {x.a}.",
+   "{A.s} also has {x.a}.",
+   "{A.s} has {x.a} too.",
+   "And {A.s} has {x.a}.",
+   "{A} also has {x.a}.",
+   "{A} has {x.a} too.",
+   "{A.s} owns {x.a} as well.",
+   "{A.s} has {x.a} as well."
+  ],
+  "co toolikes": [
+   "{B} likes {x.s} too.",
+   "{B} also likes {x.s}.",
+   "{B} likes them too.",
+   "So does {B}.",
+   "{B} does too.",
+   "{B} likes the same.",
+   "{B} likes them as well.",
+   "{B} likes {x.s} as well."
+  ],
+  "co notlikes": [
+   "{B} does not like {x.s}.",
+   "{B} does not.",
+   "{B} doesn't like them.",
+   "But {B} does not like them.",
+   "{B} does not like them.",
+   "{B} doesn't.",
+   "But {B} doesn't like {x.s}."
+  ],
+  "co both": [
+   "{A} and {B} love {x.s}.",
+   "Both {A} and {B} love {x.s}.",
+   "{A} and {B} enjoy {x.s}.",
+   "{A} likes {x.s}, and so does {B}.",
+   "{A} likes {x.s}, and {B} does too.",
+   "{A} and {B} both love {x.s}.",
+   "{A} and {B} both enjoy {x.s}.",
+   "{A} and {B} are fond of {x.s}."
+  ],
+  "co neither": [
+   "Neither {A} nor {B} likes {x.s}.",
+   "{A} and {B} do not like {x.s}.",
+   "{A} does not like {x.s}, and neither does {B}.",
+   "{A} doesn't like {x.s}, and {B} doesn't either.",
+   "{A} and {B} don't like {x.s}.",
+   "Neither {A} nor {B} likes any {x.s}."
+  ],
+  "co samehas": [
+   "{B} has the same.",
+   "{B} has one too.",
+   "{B} has one as well.",
+   "So does {B}.",
+   "{B} also has one.",
+   "{B} has the same thing."
+  ],
+  "co ncount": [
+   "{A} has {n} {x.s} and {m} {y.s}.",
+   "{A} owns {n} {x.s} and {m} {y.s}.",
+   "{A} has {m} {y.s} and {n} {x.s}.",
+   "{A} has got {n} {x.s} and {m} {y.s}.",
+   "{A} has {n} {x.s}, and {A.s} also has {m} {y.s}.",
+   "{A} has {m} {y.s}, but only {n} {x.s}."
+  ],
+  "me full": [
+   "{A} is full of {f}.",
+   "{A} feels {f}.",
+   "There is a lot of {f} in {A}.",
+   "{A} is filled with {f}.",
+   "{A} has a lot of {f}.",
+   "I can see the {f} of {A}.",
+   "{A} feels a lot of {f}."
+  ],
+  "me act": [
+   "{A} {v} the {x}.",
+   "{A} {v} the {x} yesterday.",
+   "Yesterday {A} {v} the {x}.",
+   "{A} {v} the {x} this morning.",
+   "{A} {v} the {x} last night.",
+   "It was {A} who {v} the {x}.",
+   "I know that {A} {v} the {x}."
+  ]
+ },
+ "asked": {
+  "op is": [
+   "Is {A} {j}?",
+   "Is it true that {A} is {j}?",
+   "Do you know if {A} is {j}?",
+   "Please say if {A} is {j}.",
+   "Would you say that {A} is {j}?",
+   "Can you tell me if {A} is {j}?",
+   "Is {A} really {j}?",
+   "Are you sure that {A} is {j}?",
+   "Tell me if {A} is {j}.",
+   "Do you think that {A} is {j}?",
+   "Would you call {A} {j}?",
+   "Could you say if {A} is {j}?",
+   "I want to know if {A} is {j}.",
+   "Can it be that {A} is {j}?"
+  ],
+  "op which": [
+   "Is {A} {j} or {i}?",
+   "Is {A} {j}, or is {A.s} {i}?",
+   "Would you call {A} {j} or {i}?",
+   "Is {A} more {j} or more {i}?",
+   "Do you know if {A} is {j} or {i}?",
+   "Tell me if {A} is {j} or {i}."
+  ],
+  "op isa": [
+   "Is {A} {k.a}?",
+   "Do you know if {A} is {k.a}?",
+   "Would you say that {A} is {k.a}?",
+   "Is it true that {A} is {k.a}?",
+   "Is {A} really {k.a}?",
+   "Tell me if {A} is {k.a}."
+  ],
+  "op in": [
+   "Is {A} in the {p}?",
+   "Is it true that {A} is in the {p}?",
+   "Do you know if {A} is in the {p}?",
+   "Will I find {A} in the {p}?",
+   "Would you say that {A} is in the {p}?",
+   "Can you tell me if {A} is in the {p}?",
+   "Tell me if {A} is in the {p}."
+  ],
+  "op hasa": [
+   "Does {A} have {x.a}?",
+   "Is it true that {A} has {x.a}?",
+   "Do you know if {A} has {x.a}?",
+   "Does {A} own {x.a}?",
+   "Would you say that {A} has {x.a}?",
+   "Has {A} got {x.a}?",
+   "Tell me if {A} has {x.a}.",
+   "Can you tell me if {A} has {x.a}?"
+  ],
+  "op likes": [
+   "Does {A} like {x.s}?",
+   "Is it true that {A} likes {x.s}?",
+   "Do you know if {A} likes {x.s}?",
+   "Is {A} fond of {x.s}?",
+   "Would you say that {A} likes {x.s}?",
+   "Can you tell me if {A} likes {x.s}?",
+   "Tell me if {A} likes {x.s}."
+  ],
+  "lo whohas": [
+   "Who has {x.a}?",
+   "Do you know who has {x.a}?",
+   "Tell me who has {x.a}.",
+   "Who is it that has {x.a}?",
+   "Who owns {x.a}?",
+   "Can you tell me who has {x.a}?"
+  ],
+  "lo did": [
+   "Did {A} {e}?",
+   "Is it true that {A} {d}?",
+   "Do you know if {A} {d}?",
+   "Can you tell me if {A} {d}?",
+   "Would you say that {A} {d}?",
+   "Tell me if {A} {d}."
+  ],
+  "su where": [
+   "Where is {A}?",
+   "Do you know where {A} is?",
+   "Tell me where {A} is.",
+   "Can you tell me where {A} is?",
+   "Where is {A} then?",
+   "Where can I find {A}?",
+   "So where is {A}?"
+  ],
+  "su whathas": [
+   "What does {A} have?",
+   "Tell me what {A} has.",
+   "What is it that {A} has?",
+   "Do you know what {A} has?",
+   "Can you tell me what {A} has?"
+  ],
+  "su can": [
+   "Can {A} {e}?",
+   "Is it true that {A} can {e}?",
+   "Do you know if {A} can {e}?",
+   "Is {A} able to {e}?",
+   "Can you tell me if {A} can {e}?",
+   "Does {A} know how to {e}?",
+   "Tell me if {A} can {e}."
+  ],
+  "ti whatis": [
+   "What is {A} now?",
+   "Do you know what {A} is now?",
+   "Tell me what {A} is now.",
+   "What is {A} today?",
+   "Can you tell me what {A} is now?",
+   "What does {A} work as now?"
+  ],
+  "ti whatwas": [
+   "What was {A} before?",
+   "Do you know what {A} was before?",
+   "Tell me what {A} was before.",
+   "What was {A} at first?",
+   "Can you tell me what {A} was before?",
+   "What did {A} use to be?"
+  ],
+  "ti wask": [
+   "Was {A} {k.a}?",
+   "Is it true that {A} was {k.a}?",
+   "Do you know if {A} was {k.a}?",
+   "Would you say that {A} was {k.a}?",
+   "Can you tell me if {A} was {k.a}?",
+   "Was {A} ever {k.a}?"
+  ],
+  "ti wherenow": [
+   "Where is {A} now?",
+   "Do you know where {A} is now?",
+   "Tell me where {A} is now.",
+   "Can you tell me where {A} is now?",
+   "Where is {A} at the moment?",
+   "Where can I find {A} now?"
+  ],
+  "ti wherewas": [
+   "Where was {A} before?",
+   "Do you know where {A} was before?",
+   "Tell me where {A} was before.",
+   "Where was {A} at first?",
+   "Can you tell me where {A} was before?",
+   "Where was {A}?"
+  ],
+  "ti wherewill": [
+   "Where will {A} go?",
+   "Do you know where {A} will go?",
+   "Where is {A} going to go?",
+   "Tell me where {A} will go.",
+   "Can you tell me where {A} will go?"
+  ],
+  "ti wheredid": [
+   "Where did {A} go?",
+   "Do you know where {A} went?",
+   "Tell me where {A} went.",
+   "To which place did {A} go?",
+   "Can you tell me where {A} went?"
+  ],
+  "ti wasj": [
+   "Was {A} {j}?",
+   "Is it true that {A} was {j}?",
+   "Do you know if {A} was {j}?",
+   "Can you tell me if {A} was {j}?",
+   "Would you say that {A} was {j}?",
+   "Was {A} ever {j}?",
+   "Tell me if {A} was {j}."
+  ],
+  "co howmany": [
+   "How many {x.s} does {A} have?",
+   "Do you know how many {x.s} {A} has?",
+   "Tell me how many {x.s} {A} has.",
+   "How many {x.s} are there that belong to {A}?",
+   "Can you tell me how many {x.s} {A} has?",
+   "How many {x.s} does {A} own?",
+   "How many {x.s} has {A} got?"
+  ],
+  "co has": [
+   "Does {A} have {n} {x.s}?",
+   "Is it true that {A} has {n} {x.s}?",
+   "Do you know if {A} has {n} {x.s}?",
+   "Would you say that {A} has {n} {x.s}?",
+   "Can you tell me if {A} has {n} {x.s}?",
+   "Has {A} got {n} {x.s}?"
+  ],
+  "co who": [
+   "Who likes {x.s}?",
+   "Do you know who likes {x.s}?",
+   "Who is it that likes {x.s}?",
+   "Tell me who likes {x.s}.",
+   "Can you tell me who likes {x.s}?",
+   "Who is fond of {x.s}?"
+  ],
+  "ab should": [
+   "Where should {A} go?",
+   "What location should {A} go to?",
+   "To what place should {A} go?",
+   "Which place should {A} go to?",
+   "Tell me where {A} should go.",
+   "Where does {A} have to go?"
+  ],
+  "ab color": [
+   "What color is {A}?",
+   "Do you know what color {A} is?",
+   "Tell me what color {A} is.",
+   "Which color does {A} have?",
+   "What is the color of {A}?",
+   "Can you tell me what color {A} is?"
+  ],
+  "me does": [
+   "Does {A} {e}?",
+   "Is it true that {A} can {e}?",
+   "Would you think that {A} can {e}?",
+   "Would you say that {A} can {e}?",
+   "Do you know if {A} can {e}?",
+   "Can {A} {e}?"
+  ],
+  "me did": [
+   "Did {A} {u} the {x}?",
+   "Do you know if {A} {v} the {x}?",
+   "Would you say that {A} {v} the {x}?",
+   "Is it true that {A} {v} the {x}?",
+   "Can you tell me if {A} {v} the {x}?",
+   "Tell me if {A} {v} the {x}."
+  ]
+ },
+ "reply": {
+  "o is": [
+   "{A.s} is {j}."
+  ],
+  "? is": [
+   "I don't know. You only said that {A.s} is {j}."
+  ],
+  "? isnot": [
+   "I don't know. You only said that {A.s} is not {j}."
+  ],
+  "? isa": [
+   "I don't know. You only said that {A.s} is {k.a}."
+  ],
+  "? nis": [
+   "I don't know. You only said that {A} is {j}."
+  ],
+  "no onlyhas": [
+   "No, only {A} has {x.a}."
+  ],
+  "? nhasa": [
+   "I don't know. You only said that {A} has {x.a}."
+  ],
+  "onlyhas": [
+   "Only {A} has {x.a}."
+  ],
+  "nhasa": [
+   "{A} has {x.a}."
+  ],
+  "no did_": [
+   "No, {A.s} did not {e}."
+  ],
+  "yes did_": [
+   "Yes, {A.s} {d}."
+  ],
+  "no onlylikes": [
+   "No, {A.s} only likes {x.s}."
+  ],
+  "? orin": [
+   "I don't know. {A.s} is in the {p} or the {q}."
+  ],
+  "? orj": [
+   "I don't know. {A.s} is {j} or {i}."
+  ],
+  "? mayj": [
+   "I don't know. {A.s} may be {j}."
+  ],
+  "? mayin": [
+   "I don't know. {A.s} may be in the {p}."
+  ],
+  "yes can": [
+   "Yes, {A.s} can {e}."
+  ],
+  "no cannot": [
+   "No, {A.s} cannot {e}."
+  ],
+  "? can": [
+   "I don't know. You only said that {A.s} can {e}."
+  ],
+  "wask": [
+   "{A.s} was {k.a}."
+  ],
+  "yes wask": [
+   "Yes, {A.s} was {k.a}."
+  ],
+  "no isk": [
+   "No, {A.s} is {k.a} now."
+  ],
+  "wasin": [
+   "{A.s} was in the {p}."
+  ],
+  "no willgo": [
+   "No, {A.s} will go to the {p}."
+  ],
+  "willgo": [
+   "{A.s} will go to the {p}."
+  ],
+  "no isnow": [
+   "No, {A.s} is {j} now."
+  ],
+  "? was": [
+   "I don't know. You only said that {A.s} was {j}."
+  ],
+  "? wask": [
+   "I don't know. You only said that {A.s} was {k.a}."
+  ],
+  "no willk": [
+   "No, {A.s} will become {k.a}."
+  ],
+  "n has": [
+   "{A.s} has {n} {x.s}."
+  ],
+  "yes n has": [
+   "Yes, {A.s} has {n} {x.s}."
+  ],
+  "no n has": [
+   "No, {A.s} has {n} {x.s}."
+  ],
+  "twolike": [
+   "{A} likes {x.s} and {B} likes {x.s}."
+  ],
+  "? nlikes": [
+   "I don't know. You only said that {A} likes {x.s}."
+  ],
+  "? sdid": [
+   "I don't know. You only said that {A.s} {v} the {x}."
+  ],
+  "yes full": [
+   "Yes, {A.s} is full of {f}."
+  ],
+  "? full": [
+   "I don't know. You only said that {A.s} is full of {f}."
+  ]
+ },
+ "persons": {
+  "likes": {
+   "said": [
+    "(I/You/{A}) (love/love/loves) {x.s}.",
+    "(I/You/{A}) (like/like/likes) {x.s}.",
+    "(I/You/{A}) really (like/like/likes) {x.s}.",
+    "(I/You/{A}) (am/are/is) fond of {x.s}.",
+    "(I/You/{A}) (like/like/likes) {x.s} a lot.",
+    "(I/You/{A}) (have/have/has) always liked {x.s}.",
+    "(I/You/{A}) (enjoy/enjoy/enjoys) {x.s}.",
+    "(I/You/{A}) (love/love/loves) {x.s} very much."
+   ],
+   "asked": [
+    "What (do/do/does) (I/you/{A}) like?",
+    "What (do/do/does) (I/you/{A}) love?",
+    "Do you know what (I/you/{A}) (like/like/likes)?",
+    "Tell me what (I/you/{A}) (like/like/likes).",
+    "What is it that (I/you/{A}) (like/like/likes)?",
+    "Can you tell me what (I/you/{A}) (love/love/loves)?"
+   ],
+   "reply": [
+    "(I/You/{A.s}) (like/like/likes) {x.s}."
+   ]
+  },
+  "has": {
+   "said": [
+    "(I/You/{A}) (have/have/has) {x.a}.",
+    "(I/You/{A}) (own/own/owns) {x.a}.",
+    "(I/You/{A}) (have/have/has) got {x.a}.",
+    "(I/You/{A}) already (have/have/has) {x.a}.",
+    "(I/You/{A}) really (have/have/has) {x.a}.",
+    "(I/You/{A}) (have/have/has) {x.a} at home.",
+    "(I/You/{A}) (have/have/has) {x.a} now.",
+    "(I/You/{A}) still (have/have/has) {x.a}."
+   ],
+   "asked": [
+    "What (do/do/does) (I/you/{A}) have?",
+    "What is it that (I/you/{A}) (have/have/has)?",
+    "Tell me what (I/you/{A}) (have/have/has).",
+    "What (do/do/does) (I/you/{A}) own?",
+    "Can you tell me what (I/you/{A}) (have/have/has)?"
+   ],
+   "reply": [
+    "(I/You/{A.s}) (have/have/has) {x.a}."
+   ]
+  },
+  "needs": {
+   "said": [
+    "(I/You/{A}) (need/need/needs) {x.a}.",
+    "(I/You/{A}) really (need/need/needs) {x.a}.",
+    "(I/You/{A}) (need/need/needs) {x.a} today.",
+    "(I/You/{A}) (need/need/needs) {x.a} now.",
+    "(I/You/{A}) still (need/need/needs) {x.a}.",
+    "(I/You/{A}) (am/are/is) in need of {x.a}.",
+    "(I/You/{A}) badly (need/need/needs) {x.a}."
+   ],
+   "asked": [
+    "What (do/do/does) (I/you/{A}) need?",
+    "Do you know what (I/you/{A}) (need/need/needs)?",
+    "Tell me what (I/you/{A}) (need/need/needs).",
+    "What is it that (I/you/{A}) (need/need/needs)?",
+    "Can you tell me what (I/you/{A}) (need/need/needs)?"
+   ],
+   "reply": [
+    "(I/You/{A.s}) (need/need/needs) {x.a}."
+   ]
+  },
+  "in": {
+   "said": [
+    "(I/You/{A}) (am/are/is) in the {p}.",
+    "(I/You/{A}) (am/are/is) in the {p} now.",
+    "(I/You/{A}) (am/are/is) waiting in the {p}.",
+    "(I/You/{A}) (am/are/is) sitting in the {p}.",
+    "(I/You/{A}) (am/are/is) still in the {p}.",
+    "At the moment (I/you/{A}) (am/are/is) in the {p}.",
+    "(I/You/{A}) (am/are/is) standing in the {p}."
+   ],
+   "asked": [
+    "Where (am/are/is) (I/you/{A})?",
+    "Where (am/are/is) (I/you/{A}) now?",
+    "Do you know where (I/you/{A}) (am/are/is)?",
+    "Can you tell me where (I/you/{A}) (am/are/is)?",
+    "Where (am/are/is) (I/you/{A}) at the moment?",
+    "Tell me where (I/you/{A}) (am/are/is)."
+   ],
+   "reply": [
+    "(I/You/{A.s}) (am/are/is) in the {p}."
+   ]
+  },
+  "live": {
+   "said": [
+    "(I/You/{A}) (live/live/lives) in the {p}.",
+    "(I/You/{A}) (have/have/has) a home in the {p}.",
+    "(I/You/{A}) still (live/live/lives) in the {p}.",
+    "(I/You/{A}) (live/live/lives) in the {p} now.",
+    "(I/You/{A}) (am/are/is) living in the {p}.",
+    "(I/You/{A}) (have/have/has) always lived in the {p}."
+   ],
+   "asked": [
+    "Where (do/do/does) (I/you/{A}) live?",
+    "Do you know where (I/you/{A}) (live/live/lives)?",
+    "Tell me where (I/you/{A}) (live/live/lives).",
+    "Where is it that (I/you/{A}) (live/live/lives)?",
+    "Where (am/are/is) (I/you/{A}) living?",
+    "Can you tell me where (I/you/{A}) (live/live/lives)?",
+    "In what place (do/do/does) (I/you/{A}) live?"
+   ],
+   "reply": [
+    "(I/You/{A.s}) (live/live/lives) in the {p}."
+   ]
+  },
+  "isa": {
+   "said": [
+    "(I/You/{A}) (am/are/is) {k.a}.",
+    "(I/You/{A}) (work/work/works) as {k.a}.",
+    "(I/You/{A}) (am/are/is) really {k.a}.",
+    "(I/You/{A}) (am/are/is) still {k.a}.",
+    "(I/You/{A}) (have/have/has) always been {k.a}.",
+    "(I/You/{A}) (am/are/is) {k.a} now."
+   ],
+   "asked": [
+    "What (am/are/is) (I/you/{A})?",
+    "Do you know what (I/you/{A}) (am/are/is)?",
+    "Tell me what (I/you/{A}) (am/are/is).",
+    "What (do/do/does) (I/you/{A}) work as?"
+   ],
+   "reply": [
+    "(I/You/{A.s}) (am/are/is) {k.a}."
+   ]
+  },
+  "poss": {
+   "said": [
+    "(My/Your/{A}'s) {x} is {c}.",
+    "(My/Your/{A}'s) {x} is all {c}.",
+    "The color of (my/your/{A}'s) {x} is {c}.",
+    "(My/Your/{A}'s) {x} is completely {c}.",
+    "(My/Your/{A}'s) {x} is {c} now.",
+    "(My/Your/{A}'s) new {x} is {c}."
+   ],
+   "asked": [
+    "What color is (my/your/{A}'s) {x}?",
+    "What is the color of (my/your/{A}'s) {x}?",
+    "Which color does (my/your/{A}'s) {x} have?",
+    "Do you know what color (my/your/{A}'s) {x} is?",
+    "Tell me what color (my/your/{A}'s) {x} is."
+   ],
+   "reply": [
+    "(My/Your/{A}'s) {x} is {c}."
+   ]
+  },
+  "is": {
+   "said": [
+    "(I/You/{A}) (am/are/is) {j}.",
+    "(I/You/{A}) (am/are/is) really {j}.",
+    "(I/You/{A}) (am/are/is) {j} today.",
+    "(I/You/{A}) (am/are/is) {j} now.",
+    "(I/You/{A}) (am/are/is) still {j}.",
+    "Today (I/you/{A}) (am/are/is) {j}.",
+    "(I/You/{A}) (feel/feel/feels) {j}."
+   ],
+   "asked": [
+    "(Am/Are/Is) (I/you/{A}) {j}?",
+    "(Am/Are/Is) (I/you/{A}) really {j}?",
+    "Do you know if (I/you/{A}) (am/are/is) {j}?",
+    "Please say if (I/you/{A}) (am/are/is) {j}.",
+    "Is it so that (I/you/{A}) (am/are/is) {j}?",
+    "Is it true that (I/you/{A}) (am/are/is) {j}?",
+    "Tell me if (I/you/{A}) (am/are/is) {j}."
+   ],
+   "reply": [
+    "Yes, (I/you/{A.s}) (am/are/is) {j}."
+   ]
+  },
+  "isnot": {
+   "said": [
+    "(I/You/{A}) (am/are/is) not {j}.",
+    "(I/You/{A}) (am/are/is) not {j} at all.",
+    "(I/You/{A}) (am/are/is) not {j} now.",
+    "(I/You/{A}) (am/are/is) not {j} today.",
+    "(I/You/{A}) (am/are/is) really not {j}.",
+    "(I/You/{A}) (am/are/is) no longer {j}."
+   ],
+   "reply": [
+    "No, (I/you/{A.s}) (am/are/is) not {j}."
+   ]
+  },
+  "onlyis": {
+   "reply": [
+    "I don't know. You only said that (I/you/{A}) (am/are/is) {j}."
+   ]
+  }
+ }
+}

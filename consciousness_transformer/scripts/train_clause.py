@@ -105,6 +105,7 @@ def ready(d, dev) -> list:
     return out
 
 
+ENOUGH = 30000                                                    # talks of one kind: with more of them the kind is not practised more often
 SAYS = "yes.n.01", "no.a.01", "know.v.01"                      # meanings by which a right reply shows which tag was right
 THINKS = "well.n.01"                                              # and the one by which a sentence is a thought: read, and not spoken
 
@@ -284,7 +285,7 @@ def wonders(net, D, ids, mix, w, take):
     """It has been to the sentences ``take`` [B, M] and looks at all that it read once more -> (the objects, what speaks for doubting each, and for doubting none)"""
     s = read(net, *chosen(w, take), turns=1)
     o = trees(D, ids, mix, w, take)
-    nodes = net.walk.look(o, s.asked[:, :, 0])[0]
+    nodes = net.walk.look(o, s.asked[:, :, 0], net.turned(o.at), net.turned(s.asked))[0]
     return (o, *net.doubt(o, nodes, s.mind, (o.source == TOLD) | (o.source == ASKED)))
 
 
@@ -708,6 +709,20 @@ def score(net, D, talks, most=0, size=128, turns=2, hide=False, know=None, find=
             **({"by kind": {k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}} if len(by) > 1 else {})}, r
 
 
+def clashing(state: dict, now: dict) -> dict:
+    """The weights of a net that did not see how things clash: that comes last in all that it is given, and at first weighs nothing; nothing turns anything over (ClauseNet.turned)"""
+    out = {k: now[k].float() for k in ("turns_over.weight", "turns_over.bias") if k not in state}
+    for k, v in state.items():
+        more = len(now[k]) - len(v) if k in ("form.weight", "form.bias", "build.which.weight", "build.which.bias", "build.told.weight", "forms") and k in now else 0
+        if more > 0:                                            # small words that it did not know: behind the others, each at first as any of them is; for these two, "none of them" stays the last
+            last = 1 if k.startswith(("form.", "build.which.")) else 0
+            old = v.float()[:len(v) - last]
+            v = torch.cat([old, old[-100:].mean(0, keepdim=True).expand(more, *old.shape[1:]), v.float()[len(v) - last:]])
+        more = now[k].shape[1] - v.shape[1] if k in now and v.dim() == 2 and v.shape[0] == now[k].shape[0] else 0
+        out[k] = torch.nn.functional.pad(v.float(), (0, more)) if more > 0 else v
+    return out
+
+
 def grown(state: dict, old: dict, now: dict) -> dict:
     """The weights of a net that knew fewer slots (it could not order what stands beside a thing), each where it belongs in the net of today ``now``; what is new is as it is there"""
     S0, S = len(state["there.bias"]), len(now["there.bias"])
@@ -806,7 +821,7 @@ def begun(near, says, space, path="", wide=384, kinds=0, chooses=False, doubts=F
         if wonders:
             net.doubt = Doubt(net.wide, space.at.shape[1])
     if d["state"]:
-        d["state"] = grown(d["state"], net.config, net.state_dict())
+        d["state"] = clashing(grown(d["state"], net.config, net.state_dict()), net.state_dict())
         if walks and not d["config"].get("walks"):              # one more place to take things from; at first it goes there as little as anywhere
             d["state"] |= {k: fetches(d["state"][k].float(), net) for k in ("choose.weight", "choose.bias")}
             d["state"] = {k: v for k, v in d["state"].items() if not k.startswith("link.")}
@@ -830,7 +845,7 @@ def load(path, dev="cpu"):
         net.seek = Seek(**d["seek"])
     if "doubt" in d:
         net.doubt = Doubt(**d["doubt"])
-    lacks = net.load_state_dict({k: v.float() for k, v in grown(d["state"], net.config, net.state_dict()).items()}, strict=False)
+    lacks = net.load_state_dict({k: v.float() for k, v in clashing(grown(d["state"], net.config, net.state_dict()), net.state_dict()).items()}, strict=False)
     assert not lacks.unexpected_keys and set(lacks.missing_keys) <= {"thinks", "reach"}, lacks          # those before could not think
     net = net.to(dev)
     return net.eval()
@@ -844,6 +859,8 @@ def main():
     ap.add_argument("--chooses", action="store_true", help="what it keeps is one thing and never a blend; it is asked of it more and more over the first third")
     ap.add_argument("--doubts", action="store_true", help="it learns to judge what it is about to say and to say it again, and to make every word itself")
     ap.add_argument("--walks", action="store_true", help="while it speaks it goes back into the trees of what it read, and builds on them")
+    ap.add_argument("--fresh", type=int, default=0, help="so many kinds, the last before the puzzles, are new to it")
+    ap.add_argument("--fresh-share", type=float, default=2.5, help="and come so much oftener than their number of talks says")
     ap.add_argument("--wonders", action="store_true", help="it learns to doubt a word of what it read, and to ask for the other ways to take it")
     ap.add_argument("--room", type=float, default=0, help="how much is worked through at once, in clauses of all talks of a batch: what is more is taken in pieces")
     ap.add_argument("--clutter", type=float, default=0.5, help="how many talks have sentences of other talks in them")
@@ -890,7 +907,8 @@ def main():
         D = T.train
         if hasattr(D, "slip"):
             D.slips = len(torch.cat([r[x == 1, 0] for r, x in zip(D.rows, D.slip)]).unique()) / len(T.order)
-    talks_of = torch.tensor([len(T.order) * (1 + 10 * getattr(T.train, "slips", 0.0)) for T in courses[:-1]])
+    often = [min(len(T.order), ENOUGH) * (1 + 10 * getattr(T.train, "slips", 0.0)) for T in courses[:-1]]             # of a kind that has more talks than this each comes more seldom, and not the kind oftener
+    talks_of = torch.tensor([x * (a.fresh_share if k >= len(often) - a.fresh else 1.0) for k, x in enumerate(often)])
     print("one in so many of its talks is taken wrongly somewhere, and how often it comes:", [(round(getattr(T.train, "slips", 0.0), 2), round(float(x), 3)) for T, x in zip(courses, talks_of / talks_of.sum())], flush=True)
     near, big = courses[0].c.space.near, courses[0].c.space.near.big
     net = begun(near, says, courses[0].c.space, a.begin, a.wide, know.kinds if know else 0, a.chooses, a.doubts, a.walks, a.wonders).to(dev)
@@ -905,7 +923,7 @@ def main():
             D.asking = torch.nonzero((D.pairs >= 0).any(1) | (D.told >= 0))[:, 0]
             D.way = F.pad(D.way, (0, 0, 0, LONG - D.way.shape[1]), value=-1)
         print("asked whether one is a kind of the other:", [int((T.train.pairs >= 0).any(1).sum()) for T in courses[:-1]], "and of what was told:", [int((T.train.told >= 0).sum()) for T in courses[:-1]], flush=True)
-    young = [p for k, p in net.named_parameters() if a.begin and a.walks and k.startswith(("walk.", "build.", "start_from", "doubt."))]
+    young = [p for k, p in net.named_parameters() if a.begin and a.walks and k.startswith(("walk.", "build.", "start_from", "doubt.", "turns_over"))]
     was = {id(p) for p in young}
     groups = [(g, much) for g, much in (([p for p in net.parameters() if id(p) not in was], a.slow if young else 1.0), (young, 1.0)) if g]         # what it can do already changes more slowly than what is new to it
     opt = torch.optim.AdamW([{"params": g, "much": much} for g, much in groups], lr=a.lr, betas=(0.9, 0.98), weight_decay=0.02)

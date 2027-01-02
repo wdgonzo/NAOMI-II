@@ -148,9 +148,14 @@ class Numbers:
         """What the wordnet has stored of a meaning, as statements like any other: [[(point, relation, what it hangs on)]]. "A bee is an insect, an animal, ...";
         "the opposite of hot is cold". Only what people have a usual word for."""
         from nltk.corpus import wordnet as wn
+        from nltk.corpus.reader.wordnet import WordNetError
         from naomi.blend import sayable
         if sense not in self.known:
-            said, s, one = sayable("en").called, wn.synset(sense), (lambda x: self.row((x, ()), lambda: {int(a): float(v) for a, v in zip(*(self.usvs.sparse(x) or ((), ())))}))
+            try:
+                s = wn.synset(sense)
+            except WordNetError:                                # the wordnets of two machines count the meanings of some words otherwise: of this one nothing is stored here
+                return self.known.setdefault(sense, [])
+            said, one = sayable("en").called, (lambda x: self.row((x, ()), lambda: {int(a): float(v) for a, v in zip(*(self.usvs.sparse(x) or ((), ())))}))
             seen, out = self.often, []
             usual = (lambda x: x in said and max(seen.get(w, 0) for w, _t, _n in said[x]) > 0)
             up = [x.name() for x in s.closure(lambda y: y.hypernyms()) if usual(x.name())]

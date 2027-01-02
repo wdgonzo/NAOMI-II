@@ -58,11 +58,11 @@ def nothing(K, like) -> Objects:
     return Objects(torch.zeros(0, PARTS, K, device=like.device), z, z, z, z, z)
 
 
-def alike(a, b) -> torch.Tensor:
-    """[..., K], [..., K] -> [..., 2] how near, and whether the same"""
-    a2, b2, dot = (a ** 2).sum(-1), (b ** 2).sum(-1), (a * b).sum(-1)
+def alike(a, b, turned=1.0) -> torch.Tensor:
+    """[..., K], [..., K] -> [..., 3] how near, whether the same, and how much they clash (naomi.clause.alike)"""
+    a2, b2, dot, both = (a ** 2).sum(-1), (b ** 2).sum(-1), (a * b).sum(-1) * turned, (a.abs() * b.abs()).sum(-1)
     some = (a2 > 1e-6) & (b2 > 1e-6)
-    return torch.stack([dot / (a2 * b2).clamp(min=1e-6).sqrt() * some, torch.exp(-8 * (a2 + b2 - 2 * dot).clamp(min=0)) * some], -1)
+    return torch.stack([dot / (a2 * b2).clamp(min=1e-6).sqrt() * some, torch.exp(-8 * (a2 + b2 - 2 * dot).clamp(min=0)) * some, (both - dot) / 2 / (a2 * b2).clamp(min=1e-6).sqrt() * some], -1)
 
 
 def total(x, group, n) -> torch.Tensor:
@@ -78,28 +78,28 @@ class Walk(nn.Module):
         self.slots = slots
         self.seen, self.hangs = nn.Linear(dims, 48, bias=False), nn.Linear(dims, 48, bias=False)
         self.rel, self.source = nn.Embedding(ROLES, 16), nn.Embedding(sources, 16)
-        self.node = nn.Sequential(nn.Linear(2 * 48 + 32 + 2 + 4 * slots, 192), nn.GELU(), nn.LayerNorm(192), nn.Linear(192, 128))
+        self.node = nn.Sequential(nn.Linear(2 * 48 + 32 + 2 + 6 * slots, 192), nn.GELU(), nn.LayerNorm(192), nn.Linear(192, 128))
         self.wants = nn.Linear(wide, 128)
         self.place = nn.Embedding(slots * PARTS, 128)
         self.worth = nn.Sequential(nn.Linear(3 * 128, 128), nn.GELU(), nn.LayerNorm(128), nn.Linear(128, 2))         # to go there; to stay there
         self.took = nn.GRUCell(128, wide)                       # what it has of this thing by now
         self.more = nn.Sequential(nn.Linear(wide + 128, 128), nn.GELU(), nn.Linear(128, 1))                         # whether that is not all of it yet
 
-    def look(self, o: Objects, asked) -> tuple:
-        """What each object looks like to it; once for all that is said from the same reading. ``asked`` [B, SLOTS, K] the things of the question"""
+    def look(self, o: Objects, asked, turned=None, turned_asked=None) -> tuple:
+        """What each object looks like to it; once for all that is said from the same reading. ``asked`` [B, SLOTS, K] the things of the question; ``turned`` [N] and [B, SLOTS] what is turned over"""
         N, s = len(o), self.slots
-        same = alike(o.at[:, None, 0].float(), asked[o.of].float()).flatten(1) if N else o.at.new_zeros(0, 2 * s)
+        same = alike(o.at[:, None, 0].float(), asked[o.of].float(), 1.0 if turned is None else turned[:, None] * turned_asked[o.of]).flatten(1) if N else o.at.new_zeros(0, 3 * s)
         below, up = same[:, :].clone(), o.up
         deep = torch.zeros(N, dtype=torch.long, device=up.device)
         k = up
         while N and bool((k >= 0).any()):                       # what is known of the question anywhere below it is seen from above
             i = torch.nonzero(k >= 0)[:, 0]
-            below = below.scatter_reduce(0, k[i][:, None].expand(-1, 2 * s), same[i], "amax")
+            below = below.scatter_reduce(0, k[i][:, None].expand(-1, 3 * s), same[i], "amax")
             deep[i] += 1
             k = torch.where(k >= 0, up[k.clamp(min=0)], -1)
         last = torch.full((len(asked),), -1, dtype=torch.long, device=up.device).scatter_reduce(0, o.of, o.when, "amax")
         since = 1 / (1 + (last[o.of] - o.when).float())         # the newest counts for 1
-        x = torch.cat([self.seen(o.at[:, 0].float()), self.hangs(o.at[:, 1].float()), self.rel(o.rel), self.source(o.source), since[:, None], (up < 0).float()[:, None], same, below], 1)
+        x = torch.cat([self.seen(o.at[:, 0].float()), self.hangs(o.at[:, 1].float()), self.rel(o.rel), self.source(o.source), since[:, None], (up < 0).float()[:, None], *(x.view(N, s, 3)[..., k].flatten(1) for k in (slice(0, 2), 2) for x in (same, below))], 1)
         return self.node(x), deep
 
     def pairs(self, o: Objects, of, B):

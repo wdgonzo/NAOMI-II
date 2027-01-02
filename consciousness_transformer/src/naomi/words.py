@@ -447,7 +447,10 @@ class Words:
 
     def held(self, option, word, lang: str) -> List[str]:
         """The meanings that a tree gets for a word read as one part of speech: those it has, or for a word that nobody knows one that is open:
-        a point as words of its class have it, to be moved by what is told of it."""
+        a point as words of its class have it, to be moved by what is told of it. A number is a name, and has besides what the language file
+        says of how many it is."""
+        if option.tag == NUMBER and not option.senses:
+            return list(self.of(lang).entry(word.token).get("f", {}).get(NUMBER, ()))
         if option.senses or option.kind == KIND_NAME or word.known:
             return list(option.senses)
         return [_placed(f"{NEW}{lang}.{word.token}.{option.tag}", self.of(lang).about["open"].get(option.tag, {}), 0.0)]

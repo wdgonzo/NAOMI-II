@@ -19,7 +19,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from .tree import ROOT_TOKEN, attach_graph, reading_confidence, tree_from_dict, tree_to_dict
+from .tree import ROOT_TOKEN, attach_graph, reading_confidence, tree_from_dict, tree_to_dict, walk
 from .words import GIVEN, Words
 from .types import (KIND_NAME, KIND_WORD, REL_ROOT, REL_UNATTACHED, SOURCE_NONE,
                     SOURCE_PARSER, Node, ReadResult, Tree)
@@ -114,8 +114,9 @@ def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optiona
     token = (token or "").lower()
     subs = list(subtypes or [])
     if pos in _NAME_POS:                    # "seven", "siete" and "7" are one name, by the language file
-        return Node(rel=rel, token=token, token_index=idx, lemma=(book or GIVEN).lemmas(token, pos, lang)[0], pos=pos, kind=KIND_NAME,
-                    label=label, subtypes=subs)
+        many = list((book or GIVEN).of(lang).entry(token).get("f", {}).get(pos, ()))              # how many it is, if the language file says so: then it is a small word as any other
+        return Node(rel=rel, token=token, token_index=idx, lemma=(book or GIVEN).lemmas(token, pos, lang)[0], pos=pos, kind=KIND_WORD if many else KIND_NAME,
+                    label=label, subtypes=subs, senses=many)
     lemma, senses = (book or GIVEN).meanings(token, pos, lang, subs, strict=strict_pos)
     return Node(rel=rel, token=token, token_index=idx, lemma=lemma, pos=pos, kind=KIND_WORD, senses=senses,
                 label=label, subtypes=subs, form=form_of(token, pos, senses, lang))
@@ -123,6 +124,66 @@ def make_node(rel: str, token: str, idx: Optional[int], pos: str, label: Optiona
 
 def synthetic_root() -> Node:
     return Node(rel=REL_ROOT, token=ROOT_TOKEN, token_index=None, lemma=ROOT_TOKEN, pos=ROOT_TOKEN)
+
+
+# --------------------------------------------------------------------------- what the language file says of how a small word stands in a tree
+@lru_cache(maxsize=None)
+def _readings(lang: str) -> Dict[str, list]:
+    """word -> the readings that the language file gives of it."""
+    from nsm_ct.ground.usvs import load_lexicon
+    out, stack = {}, [load_lexicon(lang)]
+    while stack:
+        for w, e in stack.pop().items():
+            if isinstance(e, dict):
+                if "readings" in e:
+                    out[w] = e["readings"]
+                else:
+                    stack.append(e)
+    return out
+
+
+def _reading(sense: str) -> dict:
+    """The reading of a language file that a meaning of its own stands for; nothing for any other meaning."""
+    if not sense.startswith(FN_PREFIX):
+        return {}
+    lang, rest = sense[len(FN_PREFIX):].split(".", 1)
+    word, k = rest.rsplit(".", 1)
+    return _readings(lang)[word][int(k) - 1]
+
+
+def _may_only_be(words, lang) -> list:
+    """A word that the language file keeps to its own classes ("fixed") is not offered as any other."""
+    names = languages(lang)
+    for w in words:
+        def fits(o):
+            own = _readings(names[o.of]).get(w.token, ())
+            return not any(r.get("fixed") for r in own) or any(o.tag in r["pos"] for r in own)
+        w.options = [o for o in w.options if fits(o)] or w.options
+    return words
+
+
+def _stand(tree: Tree) -> Tree:
+    """What the language file says of single small words, done to a tree that was read:
+    a helper that says more than a form of its verb can ("stands") stays a word of its own under the verb, and of two meanings of a word
+    that the file tells apart by what the word hangs on ("heads": the classes of that word), the one that fits stays."""
+    for n, _d, parent in list(walk(tree.root)):
+        if n.kind == KIND_NAME and n.senses:                    # a number: how many it is says the language file
+            n.kind = KIND_WORD
+        own = [s for s in n.senses if s.startswith(FN_PREFIX)]
+        if parent is not None and any("heads" in _reading(s) for s in own):
+            fit = [s for s in own if parent.pos in _reading(s).get("heads", ())] or [s for s in own if "heads" not in _reading(s)]
+            n.senses = [s for s in n.senses if s in fit or s not in own]
+        for c in [c for c in n.folded if any(_reading(s).get("stands") for s in c.senses[:1])]:
+            n.folded.remove(c)
+            n.helpers.remove(c.token)
+            kept = {d for x in n.folded for s in x.senses[:1] for d in _sense_space().sense_signature(s)}
+            for d in set(_sense_space().sense_signature(c.senses[0])) - kept:
+                for form in (n.form, *(f for _p, _l, _s, f in n.also)):
+                    form.pop(d, None)
+            at = sum(x.token_index is not None and x.token_index < c.token_index for x in n.children)
+            n.children.insert(at, c)
+            tree.open.append((c.token_index, n.token_index, c.rel, 1.0))
+    return tree
 
 
 class Reader:
@@ -305,8 +366,11 @@ class Reader:
         t0 = time.perf_counter()
         key = f"te10{self.words.changed or str()}{self._which_encoder()}{self.surface}{self.lang}{self._names_key()}|{sentence}"
         if key not in self._cache:
-            got = self._get_encoder().readings(sentence, self.lang, self._names, surface=self.surface, book=self.words)
-            self._cache_put(key, {"trees": [[tree_to_dict(r.tree), r.prob] for r in got]})
+            from .trees import words_of
+            enc = self._get_encoder()
+            words = _may_only_be(words_of(sentence, self.lang, self._names, self.words), self.lang)
+            got = enc.readings(sentence, self.lang, self._names, words=words, surface=self.surface, book=self.words)
+            self._cache_put(key, {"trees": [[tree_to_dict(_stand(r.tree)), r.prob] for r in got]})
         trees = [(tree_from_dict(t), p) for t, p in self._cache[key]["trees"]]
         spent = time.perf_counter() - t0
         if not trees:
@@ -341,7 +405,7 @@ class Reader:
             return []
         out = self._get_encoder().otherwise(sentence, at, self.lang, self._names, book=self.words, but=first.tree)
         for t in out:
-            t.second = True
+            _stand(t).second = True
         return out
 
     def read_question(self, question: str) -> ReadResult:

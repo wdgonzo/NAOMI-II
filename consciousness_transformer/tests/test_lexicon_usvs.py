@@ -139,9 +139,10 @@ def test_formerly_indistinguishable_pairs_are_distinguishable(ext):
     assert np.linalg.norm(n) > 0 and (n[ext.axes.index("NOT")] == 1.0)
 
 
-def test_numerals_stay_names(ext):
-    for w in ("one", "two", "three", "twenty"):
-        assert "fn.en." not in "".join(ext.senses_of_surface(w)[0])
+def test_numerals_say_how_many_as_far_as_the_language_file_counts(ext):
+    for w in ("one", "two", "three"):
+        assert "fn.en." in "".join(ext.senses_of_surface(w)[0])
+    assert "fn.en." not in "".join(ext.senses_of_surface("twenty")[0])
 
 
 _GOLD = json.loads((Path(__file__).parent / "data" / "pos_tagging_before.json").read_text())

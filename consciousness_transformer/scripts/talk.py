@@ -38,16 +38,21 @@ TAGS = "it is so", "it is not so", "it cannot be known", "that was not a yes-or-
 
 
 def places() -> Path:
-    for d in (ROOT.parent, ROOT, Path.cwd(), Path.home() / "Downloads"):
-        for n in PLACES:
-            if (d / n).exists():
-                return d / n
+    """The file with the meanings: the mended points (scripts/build_points.py) if they are there, in any of these folders, else as they came"""
+    for n in (("naomi_points.npz",), PLACES):
+        for d in (ROOT.parent, ROOT, Path.cwd(), Path.home() / "Downloads"):
+            for x in n:
+                if (d / x).exists():
+                    return d / x
     raise SystemExit(f"The file with the meanings is missing. Put {' or '.join(PLACES)} into {ROOT.parent} and start again.")
 
 
 def quiet(f, *a):
     with contextlib.redirect_stdout(io.StringIO()):
         return f(*a)
+
+
+ONE_IDEA = 0.8                  # meanings that lie as near as this are one idea in another form: blue and the color blue .84; what is only alike lies farther (large and huge .78)
 
 
 class Talk:
@@ -69,6 +74,7 @@ class Talk:
         self.near, self.basic = Near(big, torch.from_numpy(w["forms"]).float(), torch.from_numpy(w["small"]).float()), w["small"].shape[1]
         self.C, self.net, self.decoder, self.num = C, C.load(Path(net) / "clause_best.pt"), Decoder.load(str(SAYS)), Numbers()
         self.num.opposites = False
+        self.size = self.near.big.norm(dim=1)
         self.axes = [a for a in self.num.usvs.axes if ":" not in a]
         links = np.load(ROOT / "runs" / "facts" / "wordnet.npz")["links"]
         self.know = C.Known({"links": links, "senses": self.senses, "is": w["is_"]}, self.near, self.basic, "cpu")
@@ -373,6 +379,12 @@ class Talk:
                         if k >= 0 and k not in out:
                             out.append(k)
                             meant[k] = m
+        for m in asked:                                         # and whatever lies right beside it: what is known of the one is known of the other
+            if m >= 0:
+                for k in torch.nonzero(self.near.big @ self.near.big[m] > ONE_IDEA * self.size[m] * self.size)[:, 0].tolist():
+                    if k not in out:
+                        out.append(k)
+                        meant[k] = m
         return torch.tensor([out]), meant
 
     def tree_of(self, y, s, whose, lemmas):
