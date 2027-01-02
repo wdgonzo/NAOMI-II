@@ -7305,3 +7305,16 @@ Of before (both, new words / new wording), lower by more than the .04 allowed: n
 
 Also set right: that the chat took its own answers for facts was partly the doing of the script that replayed the owner's talks; the chat itself forgets a question once it is answered. Two questions in one line still go wrong.
 Each net now names the file of points that it was trained with (`words.npz`, "points"), so old and new never mix.
+
+## 2027-01-02 - Answer from memory: the practice no longer contradicts itself, and three courses at a time (built; the run comes next)
+
+The owner: "lets just clean up and retrain". What the audit of last night's run found:
+- **Four things were answered in two ways** (all shapes of telling and asking of all courses set side by side; now `tests/test_ops.py::test_all_talks_answer_alike`): a thing by its name or by "it"; "You did not tell me" or "You only said that ..." where something else of the same sort was told; the same in another word, with the word of the question or with the one told; "Maybe she is" or "She may be". The new courses follow the old ones now; of the "I don't know", one old course (sensed) was the odd one and was built again.
+- **It was less than said this morning**: by its name or "it" touched four of the eight courses, a quarter of one at most. More of the "wrong" answers were right in other words. The exam tells that too now ("both, by meaning": where it is asked whether, yes, no or unknown counts).
+- **"Is" was wrong in every training file since the 1st**: a known fact was practised as "nurse OBJECT worker", since the first thing found in a slot was taken for the word. It comes from the language file now (`ways.joins`), with a test. Put to the test in the chat it is worth about one question either way, so it is not what was lost.
+- **Leave out cannot be learned yet**: the reader hangs "only" in "Only Ann is sad" on sad, and reads "all animals but cats" as "and cats". May, or and except are read rightly: suppose is the mind's own matter.
+- I am glad, am I sad? was practised in its two halves only; it is in persons now.
+
+**The run**: on from 02a, the old practice and three courses: opposed, persons, asked_before (and sensed anew). At the start, by meaning (60 each), new words / new wording: opposed .57 / .53, persons .60 / .47, asked_before .50 / .07.
+**Marks, set before it**: by meaning opposed .80 / .65, persons .80 / .65, asked_before .80 / .50; plain questions 35 of 45 (30), the owner's 18 of 24 (15), play 67 of 78 (63; 01f 68), typed 46 of 54; of before, nothing more than .04 below 02a, and new wording .60 (.53).
+**It is stopped** if after 36 minutes the three together (new words, by meaning) are not at .62 (.56 at the start). This time that is kept.

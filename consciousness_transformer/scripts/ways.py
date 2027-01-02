@@ -15,6 +15,17 @@ UNKNOWN_WAY = -2                # what it needs from there cannot be told: nothi
 UP, OPPOSITE = (KINDS.index(x) + 1 for x in ("is a kind of", "is the opposite of"))
 
 
+def joins(basic: int) -> np.ndarray:
+    """[basic + meaning] the point of the word that says that one thing is another, as the chat has it: from the language file, and never looked for among the sentences"""
+    from naomi.reader import _sense_space
+    u = _sense_space()
+    first = {i: n for n, i in enumerate(i for i, a in enumerate(u.axes) if ":" not in a)}
+    out = np.zeros(basic, np.float32)
+    for a, x in zip(*u.sparse("fn.en.is.1")):
+        out[first[int(a)]] = x
+    return out
+
+
 def statements(near, basic, senses, is_) -> dict:
     """How each kind of link is told (naomi.follow.told): "the one is the other", "the opposite of the one is the other", and of the rest that they go together"""
     one, other = REL_ID["SUBJECT"], REL_ID["OBJECT"]

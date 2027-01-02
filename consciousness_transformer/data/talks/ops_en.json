@@ -990,7 +990,7 @@
    "Everyone knows that {A} is {j}.",
    "{A} is {j} today.",
    "You can see that {A} is {j}.",
-   "They say that {A} is {j}.",
+   "{A} is indeed {j}.",
    "{A} has always been {j}.",
    "It is true that {A} is {j}."
   ],
@@ -1792,10 +1792,10 @@
    "I don't know. {A.s} is {j} or {i}."
   ],
   "? mayj": [
-   "I don't know. {A.s} may be {j}."
+   "I don't know. Maybe {A.s} is {j}."
   ],
   "? mayin": [
-   "I don't know. {A.s} may be in the {p}."
+   "I don't know. Maybe {A.s} is in the {p}."
   ],
   "yes can": [
    "Yes, {A.s} can {e}."
@@ -2047,7 +2047,8 @@
     "No, (I/you/{A.s}) (am/are/is) not {j}."
    ]
   },
-  "onlyis": {
+  "isother": {"reply": ["No, (I/you/{A.s}) (am/are/is) {j}."]},
+    "onlyis": {
    "reply": [
     "I don't know. You only said that (I/you/{A}) (am/are/is) {j}."
    ]

@@ -34,7 +34,7 @@ from naomi.words_near import Near
 from train_maker import SHARP
 from train_rethink import Lessons
 from shared import ASTRAY, LONG, MEANINGS, Kinds, drills, kinds_asked, shares, words_free
-from ways import statements, ways, word_of
+from ways import joins, statements, ways, word_of
 
 NEAR = 0.02                     # so near to what is right, nothing else can be read out of it
 THERE = 1e-6
@@ -79,8 +79,8 @@ def prepared(courses, path, says, senses, facts=None):
                 D.stand, D.way = ways(D, Facts(facts["links"], len(senses)), tag, plain, word)
         for T in courses:
             words_free(T.train, word_of(T.train), kinds, list(senses))
-        x = courses[0].train.rows[1]
-        is_ = n(courses[0].c.space.at[x[(x[:, 8] == STORED) & (x[:, 2] == 0)][0, 4]])
+        K = courses[0].c.space.basic
+        is_ = np.concatenate([joins(K), np.zeros(near.big.shape[1], np.float32)])
     out = {"facts": None if facts is None else {"links": facts["links"], "is": is_, "senses": senses}, "says": says, "words": [n(near.big.half()), n(near.forms), n(near.small)], "courses": []}
     for T in courses:
         c = T.c
@@ -637,6 +637,7 @@ def score(net, D, talks, most=0, size=128, turns=2, hide=False, know=None, find=
     """``chosen_on``: by so many of the first talks it was chosen which net is best; how it does on the others is told too. -> ({share right, both of a pair, how many slots were right ...}, right [n])"""
     net.eval()
     talks, near, rights, count = talks[:most] if most else talks, D.c.space.near, [], defaultdict(list)
+    meant_ = []
     all_ = near.big.float(), near.forms.float(), near.small.float()
     for lo in range(0, len(talks), size):
         ids = torch.arange(lo, min(lo + size, len(talks)), device=D.start.device)
@@ -700,12 +701,16 @@ def score(net, D, talks, most=0, size=128, turns=2, hide=False, know=None, find=
             count["content with it when right"].append(content[here & ok]), count["not content when wrong"].append(~content[here & ~ok])
             count["said it again"].append(again[here]), count["right after saying it again"].append(ok[here & again])
         rights.append(ok)
+        if note and getattr(D, "says", None) is not None:       # the same may be said in other words: where it is asked whether, yes, no or "nobody told me" is what counts; where it is asked who or what, all of it
+            sense = torch.where((tag == SO) | (tag == NOT_SO) | (tag == UNKNOWN), note[0] == tag, ok) & D.fine[ids]
+            meant_.append(sense)
     net.train()
     r = torch.cat(rights).cpu().numpy()
     both, by = r[::2] & r[1::2], defaultdict(list)
     for x, i in zip(both, range(0, len(r), 2)):
         by[talks[i][0]].append(x)
-    return {"right": round(float(r.mean()), 3), "both": round(float(both.mean()), 3), **({"both, of those it was not chosen by": round(float(both[chosen_on // 2:].mean()), 3)} if 0 < chosen_on < len(r) else {}), **{k: round(float(torch.cat(v).float().mean()), 3) for k, v in count.items() if sum(map(len, v))},
+    m = torch.cat(meant_).cpu().numpy() if meant_ else r
+    return {"right": round(float(r.mean()), 3), "both": round(float(both.mean()), 3), "both, by meaning": round(float((m[::2] & m[1::2]).mean()), 3), **({"both, of those it was not chosen by": round(float(both[chosen_on // 2:].mean()), 3)} if 0 < chosen_on < len(r) else {}), **{k: round(float(torch.cat(v).float().mean()), 3) for k, v in count.items() if sum(map(len, v))},
             **({"by kind": {k: round(float(np.mean(v)), 2) for k, v in sorted(by.items())}} if len(by) > 1 else {})}, r
 
 

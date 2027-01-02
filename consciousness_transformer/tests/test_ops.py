@@ -113,3 +113,36 @@ def test_they_cost_little_to_read():
         w, r = Worlds(only=(k,), wide=True), random.Random(1)
         some |= {text_of(Read.shape(s)[0]) for _ in range(5000) for t in w.pair(r) for s in (*t.said, t.asked, t.reply)}
     assert len(some) < MOST
+
+
+YES_OR_NO = [k for k in ("told elsewhere time change two_facts plainly everyday concluded library crowded owned sensed swapped newest nobody_said meaning").split()]
+
+
+def test_all_talks_answer_alike():
+    """Of the same thing told and asked no two kinds of talks may want another answer: a net could not learn both"""
+    from worlds import N, P
+    words = (lambda s: {k: v.word if isinstance(v, (P, N)) else str(v) for k, v in s.fill})
+    unknown, maybe = {}, set()
+    for k in (*YES_OR_NO, *KINDS):
+        for t in (t for p in pairs(k, 250, wide=True) for t in p):
+            a, who = text_of(t.reply), dict(t.asked.fill).get("A")
+            if isinstance(who, P) and who.sex == "it":          # a thing is called by its name
+                assert not a.startswith(("Yes, it ", "No, it ")) and "said that it " not in a, (k, a)
+            if not isinstance(who, P):
+                continue
+            mine = [s for s in t.said if who.word in words(s).values()]
+            if "aybe" in a or "may be" in a:
+                maybe.add("may be" in a)
+            if len(mine) == 1 and a.startswith("I don't know") and set(words(mine[0])) == set(words(t.asked)) == {"A", "j"} and all(who.word in words(s).values() or len(s.fill) > 1 and any(isinstance(v, P) for _n, v in s.fill) or "y" in words(s) for s in t.said):
+                unknown.setdefault("did not tell" in a and words(mine[0])["j"] != words(t.asked)["j"], (k, a))
+    assert set(unknown) == {False}, unknown
+    assert maybe == {False}
+
+
+def test_known_facts_are_told_with_the_word_the_chat_has():
+    import numpy as np
+    from pathlib import Path
+    from ways import joins
+    w = np.load(Path(__file__).resolve().parents[1] / "runs" / "clause_2027-01-01f" / "words.npz")["is_"]
+    x = joins(len(w) - 677)
+    assert np.allclose(w[:len(x)], x) and not w[len(x):].any() and x.any()

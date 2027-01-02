@@ -237,7 +237,8 @@ class Worlds:
         return self._say("asked", key, f)
 
     def a(self, key, **f):
-        return self._say("reply", key, f)
+        out = self._say("reply", key, f)
+        return replace(out, frame=out.frame.replace("{A.s}", "{A}")) if isinstance(f.get("A"), P) and f["A"].sex == "it" else out      # a thing is called by its name, in all talks alike
 
     # ---- the ten kinds; each gives two (said, asked, reply)
     def told(self):
@@ -838,7 +839,7 @@ class Worlds:
         C, D = self.who(), self.who()
         j, g = (N(self.one(self.part(deep["also"])), "state") for _ in range(2))
         if turn < 7:
-            return [([s("isj", A=C, j=c)], replace(q("isj", A=C, j=j), real=True), a("yes is", A=C, j=j) if c is j else a("?")) for c in (j, g)]
+            return [([s("isj", A=C, j=c)], replace(q("isj", A=C, j=j), real=True), a("yes is", A=C, j=j) if c is j else a("? is", A=C, j=c)) for c in (j, g)]
         one, two = s("isj", A=C, j=j), s("isj", A=D, j=g)
         return [([one, two], replace(q("whoisj", j=w), real=True), a("nisj", A=c, j=w), [it]) for c, w, it in ((C, j, one), (D, g, two))]
 
@@ -945,7 +946,7 @@ class Worlds:
             k = self.other_ways(of, j, g)
             against = [p[p.index(w) ^ 1] for w in (j.word, g.word) for p in self.of_ops("opposite", of) if w in p]
             no = [(N(against[0], "state"), a("no is", A=A, j=N(against[0], "state")))] if against else []
-            return [([s("op is", A=A, j=c)], q("op is", A=A, j=j), b) for c, b in ((g, a("yes is", A=A, j=g)), r.choice([*no, (k, a("? is", A=A, j=k))]))]
+            return [([s("op is", A=A, j=c)], q("op is", A=A, j=j), b) for c, b in ((g, a("yes is", A=A, j=j)), r.choice([*no, (k, a("? is", A=A, j=k))]))]
         if turn == 5:
             j, _i = self.two_of("opposite", of)
             return [([s("op not", A=A, j=j)], q("op is", A=A, j=j), a("no isnot", A=A, j=j)), ([s("op is", A=A, j=j)], q("op is", A=A, j=j), a("yes is", A=A, j=j))]
@@ -1016,7 +1017,7 @@ class Worlds:
             y, A = self.countable(), self.who("", 0.15)
             return self.both_of([([s("lo onlylikes", A=A, x=x)], q("op likes", A=A, x=y), a("no onlylikes", A=A, x=x)), ([s("op likes", A=A, x=x)], q("op likes", A=A, x=y), a("? likes", A=A, x=x)), ([s("lo onlylikes", A=A, x=y)], q("op likes", A=A, x=y), a("yes likes", A=A, x=y))])
         k, m = (N(self.one(self.w["people"]), "people") for _ in range(2))      # only bakers are rich: no driver is, and that somebody bakes is not enough
-        return [(known, q("op is", A=A, j=j), b, known) for c, b in ((m, a("no isnot", A=A, j=j)), (k, a("? isa", A=A, k=k))) for known in [self.mixed([s("lo onlyk", k=k, j=j), s("op isa", A=A, k=c)])]]
+        return [(known, q("op is", A=A, j=j), b, known) for c, b in ((m, a("no isnot", A=A, j=j)), (k, a("?"))) for known in [self.mixed([s("lo onlyk", k=k, j=j), s("op isa", A=A, k=c)])]]
 
     def supposed(self):
         """If, or, may and can: what is said without being said to be so"""
@@ -1120,7 +1121,7 @@ class Worlds:
     def persons(self):
         """I, you, he, she and a name: what is told of me is said back of you"""
         s, q, a, r = self.s, self.q, self.a, self.r
-        turn, A, B = r.randrange(10), self.who("", 0.1), None
+        turn, A, B = r.randrange(12), self.who("", 0.1), None
         k = r.choice(("likes", "has", "needs", "in", "live", "isa", "poss"))
         x = N(self.countable().word, "thing")
         what = {"likes": ("x", self.countable), "has": ("x", self.countable), "needs": ("x", self.countable), "in": ("p", self.place), "live": ("p", self.place), "isa": ("k", lambda: N(self.one(self.w["people"]), "people")), "poss": ("c", lambda: N(self.one(self.w["color"]), "adj"))}[k]
@@ -1138,6 +1139,9 @@ class Worlds:
             return [(t, q(f"pe {k} {i}", **({"x": x} if k == "poss" else {}), **of(i)), a(f"pe {k} {back[i]}", **w, **of(i)), [next(y for y in t if y.key == f"pe {k} {i}")]) for t, w in ((told, u), (other, v))]
         if turn < 5:
             return [([s(f"pe {k} {i}", **w, **of(i))], q(f"pe {k} {i}", **({"x": x} if k == "poss" else {}), **of(i)), a(f"pe {k} {back[i]}", **w, **of(i))) for w in (u, v)]
+        if turn > 9:                            # I am glad: am I sad?
+            j, g = self.two_of("opposite", "who")
+            return [([s(f"pe is {i}", j=c, **of(i))], q(f"pe is {i}", j=j, **of(i)), a(f"pe {b} {back[i]}", j=c, **of(i))) for c, b in ((j, "is"), (g, "isother"))]
         j = self.other_ways("who")
         if turn < 8:
             yes = ([s(f"pe is {i}", j=j, **of(i))], q(f"pe is {i}", j=j, **of(i)), a(f"pe is {back[i]}", j=j, **of(i)))
@@ -1178,7 +1182,11 @@ class Worlds:
         beside = [s("op is", A=B, j=i)] if r.random() < 0.3 else []
         late, more = r.random() < 0.3, [s(told[0], **other)] if other and r.random() < 0.35 else []
         both = lambda xs: [*beside, *xs, first] if late else [first, *beside, *xs]
-        return [(both([it]), q(ask[0], **ask[1]), a(say[0], **say[1]), [it]), (both(more), q(ask[0], **ask[1]), a("?"), [])]
+        # of somebody else it was said: that is told if it was asked whether (nobody_said), not if it was asked where or what (crowded)
+        only = {"op is": "? nis", "op hasa": "? nhasa", "op likes": "? nlikes"}.get(ask[0])
+        if more and not only and say[0][:3] == "yes":
+            more = []
+        return [(both([it]), q(ask[0], **ask[1]), a(say[0], **say[1]), [it]), (both(more), q(ask[0], **ask[1]), *((a(only, **other), more) if more and only else (a("?"), [])))]
 
     def again(self, where, key, **f) -> S:
         """The same asked before in some way, the same in both of a pair"""
@@ -1197,11 +1205,11 @@ class Worlds:
             j, g = self.two_of("same", of := r.choice(("who", "what")))
             A = A if of == "who" else P(self.one(self.w["things"]), "thing", "it")
             k = self.other_ways(of, j, g)
-            return [([s("op is", A=A, j=c)], q("op is", A=A, j=j), b) for c, b in ((g, a("yes is", A=A, j=g)), (k, a("? is", A=A, j=k)))]
+            return [([s("op is", A=A, j=c)], q("op is", A=A, j=j), b) for c, b in ((g, a("yes is", A=A, j=j)), (k, a("? is", A=A, j=k)))]
         if turn < 5:
             i, j = (N(c, "kind") for c in r.sample(self.one(self.of_ops("nouns"), lambda t: t[0]), 2))
             o = N(self.one(self.w["things"]), "kind")
-            return [([s("op hasa", A=A, x=c)], q("op hasa", A=A, x=j), a("yes hasa", A=A, x=c) if c is i else a("? hasa", A=A, y=c)) for c in (i, o)]
+            return [([s("op hasa", A=A, x=c)], q("op hasa", A=A, x=j), a("yes hasa", A=A, x=j) if c is i else a("? hasa", A=A, y=c)) for c in (i, o)]
         if turn < 8:                            # a horse is an animal, a pear is none; and that it is an animal does not say which
             k, m = self.kind()
             _l, o = self.kind()
@@ -1212,7 +1220,7 @@ class Worlds:
             x = self.thing(0)
             one, two = r.sample(self.one(self.of_ops("verbs"), str), 2)
             o = r.choice(self.one(self.of_ops("verbs"), str))
-            return [([s("me act", A=A, x=x, v=c[0])], q("me did", A=A, x=x, v=two[0], u=two[1]), a("yes did" if c is one else "? sdid", A=A, x=x, v=c[0])) for c in (one, o)]
+            return [([s("me act", A=A, x=x, v=c[0])], q("me did", A=A, x=x, v=two[0], u=two[1]), a("yes did", A=A, x=x, v=two[0]) if c is one else a("? sdid", A=A, x=x, v=c[0])) for c in (one, o)]
         if turn == 10:
             (f, j), (g, _i) = (self.one(self.of_ops("feelings"), str) for _ in range(2))
             return [([s("me full", A=A, f=N(c, "feeling"))], q("op is", A=A, j=N(j, "state")), a("yes full" if c == f else "? full", A=A, f=N(c, "feeling"))) for c in (f, g)]
