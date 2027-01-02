@@ -7201,3 +7201,9 @@ The owner's design, in place of the next likeliest tree that stood beside every 
 
 The marks of the entry before stay, for the same kinds of talks. Two more: where a word was taken wrongly it points at the right one in .70 of the talks, and where none was it has no doubt in .95. `sensed` has changed (half of it is now any kind of talk with its words as they stand), and its marks stay as they were: .80 / .65.
 
+
+**Ready** (`/tmp/ready21r.gz`, 543 MB, not in the repo): conversations of before thinned to 12,000 to 14,000 each, and 26,116 long, 8,170 sensed, 16,860 swapped and 15,160 newest; the reader's practice at names that are words goes with it. Rehearsed on the CPU from net 01e, 150 updates of 16 talks: sensed .80 / .43, long .47 / .30, swapped .10 / .30, newest .23 / .23 (60 talks each, so give or take .10), what it could before still there. **It did not yet point at a wrong word (.04 of the time)**: whether that can be learned this way is what the run has to show.
+
+As sensed is at .80 before it has learned to doubt at all, its mark is raised before the run: **.90 / .70**. If after 24 minutes of the run it points at the right word in less than .30, that part has failed as it is built, and that is to be said plainly.
+
+The run: 95 minutes of the mind, 15 of the reader, one T4 or L4, about 3 units.
