@@ -804,7 +804,7 @@ def begun(near, says, space, path="", wide=384, kinds=0, chooses=False, doubts=F
         net.follow = Follow(space.at.shape[1], space.basic, kinds, net.wide)
         net.seek = Seek(net.wide, net.config["narrow"], net.places)
         if wonders:
-            net.doubt = Doubt(net.wide)
+            net.doubt = Doubt(net.wide, space.at.shape[1])
     if d["state"]:
         d["state"] = grown(d["state"], net.config, net.state_dict())
         if walks and not d["config"].get("walks"):              # one more place to take things from; at first it goes there as little as anywhere
@@ -886,7 +886,12 @@ def main():
     for T in courses:                                           # how many clauses the longest way through each talk has
         D = T.train
         D.much = D.start[:, 0].float() + torch.stack([torch.bincount(r[:, 0].long(), minlength=len(D.start)).float() for r in D.rows[1:3]]).sum(0) / 3
-    talks_of = torch.tensor([float(len(T.order)) for T in courses[:-1]])
+    for T in courses[:-1]:                                      # how many talks have a word that was taken wrongly: those come more often, as there are few
+        D = T.train
+        if hasattr(D, "slip"):
+            D.slips = len(torch.cat([r[x == 1, 0] for r, x in zip(D.rows, D.slip)]).unique()) / len(T.order)
+    talks_of = torch.tensor([len(T.order) * (1 + 10 * getattr(T.train, "slips", 0.0)) for T in courses[:-1]])
+    print("one in so many of its talks is taken wrongly somewhere, and how often it comes:", [(round(getattr(T.train, "slips", 0.0), 2), round(float(x), 3)) for T, x in zip(courses, talks_of / talks_of.sum())], flush=True)
     near, big = courses[0].c.space.near, courses[0].c.space.near.big
     net = begun(near, says, courses[0].c.space, a.begin, a.wide, know.kinds if know else 0, a.chooses, a.doubts, a.walks, a.wonders).to(dev)
     print(f"clause net: {sum(p.numel() for p in net.parameters())} weights; {[len(c.order) for c in courses]} talks and puzzles; ready after {time.time() - t0:.0f}s", flush=True)
@@ -943,9 +948,10 @@ def main():
             if len(k):
                 led["seek"], hit = seeking(net, w, k)
                 tot["(right sentence)"], met["(right sentence)"] = tot["(right sentence)"] + hit, met["(right sentence)"] + 1
-            if hasattr(net, "doubt"):
+            slips = D.slips > 0 if hasattr(D, "slips") else False
+            if hasattr(net, "doubt") and (slips or float(torch.rand(())) < 0.1):                # where nothing was ever taken wrongly there is little to learn but never to doubt
                 l, hit, some = wondering(net, D, ids, mix, w)
-                led["doubt"] = l.mean() + (l[some].mean() if some.any() else 0.0)               # few sentences are taken wrongly
+                led["doubt"] = (l[some].mean() if some.any() else 0.0) + (l[~some].mean() if (~some).any() else 0.0)            # few sentences are taken wrongly: both count alike
                 for name, x in (("(doubts rightly)", hit[some]), ("(has no doubt)", hit[~some])):
                     if len(x):
                         tot[name], met[name] = tot[name] + x.float().mean(), met[name] + 1

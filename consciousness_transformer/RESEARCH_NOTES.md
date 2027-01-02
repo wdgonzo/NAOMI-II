@@ -7207,3 +7207,8 @@ The marks of the entry before stay, for the same kinds of talks. Two more: where
 As sensed is at .80 before it has learned to doubt at all, its mark is raised before the run: **.90 / .70**. If after 24 minutes of the run it points at the right word in less than .30, that part has failed as it is built, and that is to be said plainly.
 
 The run: 95 minutes of the mind, 15 of the reader, one T4 or L4, about 3 units.
+
+## 2027-01-01 - Answer from memory: run `clause_2027-01-01f` (T4): begun twice
+
+The first try was stopped after 20 minutes: at 12 minutes it pointed at the right word in .006. The part by itself, on what net 01e sees, learns it in some hundred steps (1,440 talks that it practised, 360 others: the right word in .84 to .88, no doubt where there was none in .90 to .95). So it was how it was practised: in 15 of 16 courses nothing is ever taken wrongly, and never to doubt was right nearly always. Now the courses with slips come oftener, those without teach doubt one time in ten, both cases count alike, and it sees each object whole and not only as one walks by it.
+Begun anew on the same machine, 80 minutes, puzzles a fifth. After 24 minutes: .30 in practice (.07 in the first 12), .19 in the exam, which asks a running mean of the net and lags. **The mark was .30 and it is missed by that**; as it rises and the part by itself can learn it, the run goes on.

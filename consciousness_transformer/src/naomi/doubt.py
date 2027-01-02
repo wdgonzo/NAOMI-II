@@ -7,20 +7,21 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
-from .walk import Objects, total
+from .walk import PARTS, Objects, total
 
 
 class Doubt(nn.Module):
-    def __init__(self, wide: int, look: int = 128, size: int = 128):
+    def __init__(self, wide: int, dims: int, look: int = 128, size: int = 128):
         super().__init__()
-        self.config = dict(wide=wide, look=look, size=size)
+        self.config = dict(wide=wide, dims=dims, look=look, size=size)
         self.mind, self.seen = nn.Linear(wide, size), nn.Linear(look, size)
+        self.eyes = nn.Linear(PARTS * dims, size, bias=False)   # the thing and what hangs on it, as they are: what a wrong word looks like is not what one walks by
         self.worth = nn.Sequential(nn.Linear(3 * size, size), nn.GELU(), nn.LayerNorm(size), nn.Linear(size, 1))
         self.none = nn.Sequential(nn.Linear(2 * size, size), nn.GELU(), nn.Linear(size, 1))
 
     def forward(self, o: Objects, nodes, mind, may) -> tuple:
         """``nodes`` [N, look] what each object looks like to it (Walk.look), ``mind`` [B, wide], ``may`` [N] which it may point at -> ([N], [B]) how much speaks for each of them, and for none"""
-        m, x = self.mind(mind), self.seen(nodes.to(mind.dtype))
+        m, x = self.mind(mind), self.seen(nodes.to(mind.dtype)) + self.eyes(o.at.flatten(1).to(mind.dtype))
         z = self.worth(torch.cat([x, m[o.of], x * m[o.of]], 1))[:, 0].float().masked_fill(~may, -1e4)
         most = torch.full((len(mind), x.shape[1]), -8.0, device=x.device, dtype=x.dtype).scatter_reduce(0, o.of[may][:, None].expand(-1, x.shape[1]), x[may], "amax")
         return z, self.none(torch.cat([m, most], 1))[:, 0].float()

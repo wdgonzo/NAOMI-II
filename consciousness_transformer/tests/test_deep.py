@@ -81,8 +81,9 @@ def test_it_learns_what_to_doubt():
     from naomi.doubt import Doubt
     from naomi.walk import nothing
     torch.manual_seed(0)
-    net, o = Doubt(16, look=8, size=32), nothing(4, torch.zeros(1))
+    net, o = Doubt(16, 4, look=8, size=32), nothing(4, torch.zeros(1))
     opt = torch.optim.Adam(net.parameters(), 3e-3)
+    o.at = torch.randn(60, 2, 4)
     o.of = torch.arange(12).repeat_interleave(5)
 
     def some():
