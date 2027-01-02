@@ -81,7 +81,8 @@ def alike(a, b, turned=None) -> tuple:
     ``turned`` ([B, A], [B, C]), 1 to -1: a thing that something turns over ("not") is set against others as if it lay on the other side of everything that it says"""
     a, b = a.transpose(1, 2).float(), b.transpose(1, 2).float()
     dot, a2, b2 = a @ b.transpose(2, 3), (a ** 2).sum(-1), (b ** 2).sum(-1)
-    both = a.abs() @ b.abs().transpose(2, 3)
+    with torch.no_grad():                                       # how much both say at all: nothing is learned by that, and it would have to be kept
+        both = a.abs() @ b.abs().transpose(2, 3)
     if turned is not None:
         s = turned[0][:, :, None] * turned[1][:, None]
         dot = dot * torch.stack([s, torch.ones_like(s)], 1)
