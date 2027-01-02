@@ -1,0 +1,26 @@
+OP and | Bob and Ann are in the garden. | Is Ann in the garden? -> Yes, she is in the garden. | should: yes
+OP if | If it rains, Bob is sad. It rains. | Is Bob sad? -> Yes, he is sad. | should: yes
+OP all | All birds are loud. Rio is a bird. | Is Rio loud? -> Yes, she is loud. | should: yes
+OP no | No birds are loud. Rio is a bird. | Is Rio loud? -> No, she is not loud. | should: no
+OP because | Bob is sad because he lost his dog. | Why is Bob sad? -> He had his dog. | should: lost dog
+OP more than (turned) | Bob is taller than Ann. | Is Ann taller than Bob? -> No, Bob is taller than Ann. | should: no
+OP was | Bob was a nurse. Bob is a teacher now. | What is Bob? -> He is a teacher. | should: teacher
+OP will | Bob will go to the store tomorrow. | Is Bob in the store? -> No, he will want to the store. | should: not yes
+OP cannot | Bob cannot swim. | Can Bob swim? -> No, he swims before Bob. | should: no
+OP same | Ann's car is the same color as Bob's car. Bob's car is red. | What color is Ann's car? -> Ann's car is car. | should: red
+OP gave | Bob had a key. Bob gave the key to Ann. | Who has the key? -> Ann has the key. | should: Ann
+OP want | Bob wants a dog. | Does Bob have a dog? -> No, he likes a dog. | should: not yes
+OP except | Everyone except Bob is happy. Ann is here. | Is Bob happy? -> No, he is not happy. | should: no
+OP or | Bob is in the garden or in the kitchen. | Is Bob in the garden? -> Yes, he is in the garden. | should: maybe
+OP if (not so) | If it rains, Bob is sad. It does not rain. | Is Bob sad? -> Yes, he is sad. | should: not yes
+OP some | Some birds are loud. Rio is a bird. | Is Rio loud? -> Yes, he is loud. | should: maybe
+OP only | Only Ann has a key. | Does Bob have a key? -> Yes, she has a key. | should: no
+OP more than | Bob is taller than Ann. | Who is taller? -> Bob is tall. | should: Bob
+OP before | Bob ate before Ann slept. | Who ate first? -> Bob first ate. | should: Bob
+OP was (asked) | Bob was a nurse. Bob is a teacher now. | What was Bob? -> He was now a teacher. | should: nurse
+OP can | Bob can swim. | Can Bob swim? -> Yes, he swimed before Bob. | should: yes
+OP too | Bob likes cats. Ann likes cats too. | Who likes cats? -> Call Bob likes cats he likes cats. | should: both
+OP lost | Bob had a key. Bob lost the key. | Does Bob have the key? -> No, he lost the key. | should: no
+OP need | Bob needs a key. | Does Bob have a key? -> No, he needs a key. | should: no
+OP two | Bob has two dogs. | How many dogs does Bob have? -> He has two dogs. | should: two
+OP except2 | Bob likes all animals but cats. | Does Bob like cats? -> Yes, he likes cats. | should: no

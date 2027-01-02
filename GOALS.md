@@ -246,6 +246,8 @@ on synthetic curricula, not yet on real text at scale.
 
 **Status: active (`USVS-3 MindLoopNet` beats word-overlap cheat; see `In-flight` & `Proposed next` below).**
 
+- 2027-01-02: new points on which opposites lie apart and one idea lies together, and eight small courses. Plain questions 25 -> 30 of 45, the owner's 15 of 24 as before, play 68 -> 63 of 78: both goals missed, the chat stays with `clause_2027-01-01f`. The new courses word their answers otherwise than the old; that comes first.
+
 #### Current implementation (`v6` & `v7`, `2026-12-12/13`)
 Tree-first `MindLoopNet` (`consciousness_transformer/src/naomi/mind.py`) over syntactic (`EDGE_UP`, `EDGE_DOWN`) and cross-episode (`EDGE_REF_BRIDGE`, `EDGE_CONCEPT_BRIDGE`, `EDGE_COREF_BRIDGE`, `EDGE_NEXT_EP`, `EDGE_PREV_EP`) edges, realized deterministically via `NaomiDecoder` + `NaomiOrderer` (`src/naomi/decoder.py`, `src/naomi/orderer.py`). Zero English word literals anywhere in `src/naomi/*.py` (`tests/test_naomi_no_literals.py`).
 

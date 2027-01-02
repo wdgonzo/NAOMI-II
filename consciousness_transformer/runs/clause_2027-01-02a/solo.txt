@@ -1,0 +1,16 @@
+Traceback (most recent call last):
+  File "/tmp/solo.py", line 10, in <module>
+    w,r=Worlds("new",wide=True,only=(k,)),random.Random(3); n=g=e=0; by={}; bad=[]
+        ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/naomi-ii/consciousness_transformer/scripts/worlds.py", line 182, in __init__
+    assert part == "train"
+           ^^^^^^^^^^^^^^^
+AssertionError
+Traceback (most recent call last):
+  File "/tmp/solo.py", line 10, in <module>
+    w,r=Worlds("new",wide=True,only=(k,)),random.Random(3); n=g=e=0; by={}; bad=[]
+        ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/naomi-ii/consciousness_transformer/scripts/worlds.py", line 182, in __init__
+    assert part == "train"
+           ^^^^^^^^^^^^^^^
+AssertionError

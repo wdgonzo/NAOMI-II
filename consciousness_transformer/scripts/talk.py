@@ -37,14 +37,15 @@ PLACES = "naomi_words.npz", "mind_space.npz"            # where the meanings lie
 TAGS = "it is so", "it is not so", "it cannot be known", "that was not a yes-or-no question"
 
 
-def places() -> Path:
-    """The file with the meanings: the mended points (scripts/build_points.py) if they are there, in any of these folders, else as they came"""
-    for n in (("naomi_points.npz",), PLACES):
-        for d in (ROOT.parent, ROOT, Path.cwd(), Path.home() / "Downloads"):
-            for x in n:
-                if (d / x).exists():
-                    return d / x
-    raise SystemExit(f"The file with the meanings is missing. Put {' or '.join(PLACES)} into {ROOT.parent} and start again.")
+def places(net=NET) -> Path:
+    """The file with the meanings that ``net`` was trained with (its words.npz names it; the older nets know the points as they came), in any of these folders"""
+    with np.load(Path(net) / "words.npz") as w:
+        names = (str(w["points"]),) if "points" in w.files else PLACES
+    for d in (ROOT.parent, ROOT, Path.cwd(), Path.home() / "Downloads"):
+        for x in names:
+            if (d / x).exists():
+                return d / x
+    raise SystemExit(f"The file with the meanings is missing. Put {' or '.join(names)} into {ROOT.parent} and start again.")
 
 
 def quiet(f, *a):
@@ -65,7 +66,7 @@ class Talk:
         from naomi.words_near import EVEN, Near
         from shared import Kinds
         from train_thinker import Numbers
-        w, z = np.load(Path(net) / "words.npz"), np.load(path or places())
+        w, z = np.load(Path(net) / "words.npz"), np.load(path or places(net))
         place, names = z["place"], z["meanings"]
         self.space = {"place": place, "near": np.broadcast_to(np.float16(1.0), place.shape), "names": [""] * place.shape[1], "qualities": int(z["qualities"]), "at": {str(s): i for i, s in enumerate(names)}}
         self.senses = [str(s) for s in w["senses"]]

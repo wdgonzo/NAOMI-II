@@ -1,0 +1,32 @@
+SOLO opposed 30/40 {'no': [11, 14], 'yes': [13, 16], 'idk': [6, 10]}
+    | Proud people are not stubborn. Vincent is certainly proud. | Do you think that Vincent is stubborn? | I do not know. You said only that he is proud. | No, he is not stubborn.
+    | Everybody who is proud is stubborn. Vincent is certainly proud. | Do you think that Vincent is stubborn? | I do not know. You did not tell me. | Yes, he is stubborn.
+    | Wet things are never wooden. The hat is certainly dirty. The rope is on the pillow. | Do you know if the hat is wet? | No, it is wooden. | I don't know. You did not tell me.
+SOLO left_out 20/40 {'no': [8, 19], 'yes': [9, 15], 'idk': [3, 6]}
+    | The glove is on the parrot. Dora likes all animals but foxes. | Would you say that Dora likes foxes? | Yes, she likes foxes. | No, she does not like foxes.
+    | The glove is on the parrot. Dora is fond of all animals. | Would you say that Dora likes foxes? | I do not know. You only said that she likes animals. | Yes, she likes foxes.
+    | All of them except Patrick are stubborn. | Do you know if Patrick is stubborn? | Yes, he is stubborn. | No, he is not stubborn.
+SOLO supposed 25/40 {'idk': [10, 19], 'yes': [13, 15], 'no': [2, 5], 'word': [0, 1]}
+    | Victoria is maybe in the mine. | Is it true that Victoria is in the mine? | No, she is in maybe the my. | I don't know. She may be in the mine.
+    | Laura cannot ski. | Do you know if Laura can ski? | Yes, she skis before Laura. | No, she cannot ski.
+    | The oven is in the house. Perhaps Thomas is in the pantry. | Tell me if Thomas is in the pantry. | Yes, he is in the pantry. | I don't know. He may be in the pantry.
+SOLO timed 25/40 {'word': [8, 12], 'idk': [0, 6], 'yes': [12, 14], 'no': [5, 8]}
+    | Victoria left the mine and went to the house. | Do you know where Victoria was before? | She is in the house. | She was in the mine.
+    | The sponge is on the bicycle. Last night Laura was curious. | Is Laura curious? | Yes, she is curious. | I don't know. You only said that she was curious.
+    | Karl was stubborn when I saw him. | Can it be that Karl is stubborn? | Yes, he is stubborn. | I don't know. You only said that he was stubborn.
+SOLO counted 33/40 {'word': [27, 32], 'yes': [3, 4], 'no': [3, 4]}
+    | Gloria really has a frog. Gloria has a puppet. | Tell me what Gloria has. | She has a frog. | She has a frog and a puppet.
+    | I hear that Kurt has a book. Kurt has an oven too. | Can you tell me what Kurt has? | He has a book. | He has a book and an oven.
+    | I hear that Kurt has a book. Kurt has a dolphin too. | Can you tell me what Kurt has? | He has a book. | He has a book and a dolphin.
+SOLO persons 35/40 {'word': [20, 22], 'yes': [9, 9], 'idk': [3, 6], 'no': [3, 3]}
+    | Today you are curious. | Tell me if I am curious. | Yes, you're curious. | I don't know. You only said that I am curious.
+    | The parrot is on the lizard. Victor is bored today. | Are you bored? | Yes, he is bored. | I don't know. You only said that Victor is bored.
+    | At the moment I am in the mine. | Tell me where I am. | You're in the my in the moment. | You are in the mine.
+SOLO asked_before 25/40 {'word': [12, 13], 'idk': [7, 20], 'yes': [6, 7]}
+    | Can you tell me if Victoria is in the gym? The anchor is in the mine. | Where is Victoria then? | She is in the gym. | I don't know. You did not tell me.
+    | The magnet is in the gym. Would you say that Victor likes elephants? | Can you tell me if Victor likes elephants? | Yes, he likes elephants. | I don't know. You did not tell me.
+    | The oven is on the box. Tell me if Zoe has a kettle. Carol has a kettle. | What is it that Zoe has? | She has a kettle. | I don't know. You did not tell me.
+SOLO meant 23/40 {'yes': [17, 20], 'idk': [6, 20]}
+    | I can see the curiosity of Victoria. | Is Victoria curious? | I do not know. You did not tell me. | Yes, she is full of curiosity.
+    | I can see the happiness of Victoria. | Is Victoria curious? | Yes, she is curious. | I don't know. You only said that she is full of happiness.
+    | It was Kurt who chose the flute. | Tell me if Kurt began the flute. | Yes, he chose the flute. | I don't know. You only said that he chose the flute.

@@ -1,0 +1,25 @@
+WRONG | Bob has a car. Bob needs gas. The gas station is down the road. | Where should Bob go? -> He goes to a car.
+WRONG | The gas station is down the road. | Where is the gas station? -> The gas station is under the road.
+right | Bob has a car. Bob needs gas. | Does Bob have gas? -> No, he goes gas.
+right | Bob has a car. Bob needs gas. | What does Bob have? -> He has a car.
+right | Bob ran to the gas station. | Where is Bob? -> He is in the gas station.
+WRONG |  | What is blue? -> I do not know. You did not tell me.
+WRONG |  | What is red? -> I do not know. You did not tell me.
+right |  | Is blue a color? -> Yes, blue is a color.
+right | I love blue. | What is my favorite color? -> Your favorite color is Blue. [doubted 'blue']
+WRONG | I love blue. I like green more than blue. | What is my favorite color? -> Your favorite color is blue.
+right | I love blue. My favorite color is red now. | What is my favorite color? -> Your favorite color is red.
+WRONG | Only light things can be lifted with a finger. Bob lifted the ball with a finger. | Is the ball light? -> I do not know. You did not tell me.
+right | My name is Will. | What is my name? -> Your name is Will.
+right | Bob's car needs gas. | What does Bob's car need? -> Bob's car needs gas.
+right | Sam has a dog. The dog is brown and very loud. | Which dog does Sam have? -> Sam has the loud brown dog.
+WRONG | To break the ice means to talk. Anna broke the ice. | What did Anna do? -> She talks.
+right | Every nurse is kind. Rita is a nurse. | Is Rita kind? -> Yes, she is kind.
+WRONG | May is my sister. | Who is my sister? -> Sister is. [doubted 'may']
+right | Kim lives in the old town with her brother and she has a small red boat because she loves the water. | What does Kim have? -> She has a small red boat.
+right | Leo, who has a green truck, went to the market and bought some bread. | Where did Leo go? -> He went to the market.
+right | Nina broke the lamp while Omar was in the garden. | Who broke the lamp? -> Nina broke the lamp.
+right | Nina broke the lamp while Omar was in the garden. | Where is Omar? -> He is in the garden.
+right | Somebody who is under the weather is sick. Paul is under the weather. | Is Paul sick? -> Yes, he is sick.
+WRONG | Eve is tired because she has worked all night, but she is happy. | Is Eve happy? -> No, she is happy.
+15 of 24

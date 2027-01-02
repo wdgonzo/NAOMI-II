@@ -1,0 +1,46 @@
+SW now + told | What does Bob have? -> He has a car.
+SW now + told | Where are the keys? -> The keys are in the kitchen.
+SW now + told | What color is my hair? -> Your hair is brown.
+SW now - told | Am I tall? -> Yes, is tall.
+SW now - told | What do I love? -> I like cats.
+SW now + told | What does Bob need? -> He needs gas.
+SW now - told | Where is the gas station? -> The gas station is under the road.
+SW now - told | Who gave Bob a book? -> She gave a book.
+SW now + told | What did Ann give Bob? -> She gave a book.
+SW now + he | What does Bob need? -> He needs gas.
+SW now + he | What is Bob's favorite color? -> Bob's favorite color is green.
+SW now + he | Where is Ann? -> She is in the kitchen.
+SW now + he | Where is Bob? -> He is in the garden.
+SW now - he | What color is Ann's dog? -> Ann's dog is.
+SW now - he | Who is a nurse? -> Nurse is a nurse.
+SW now - opposite | Am I short? -> I do not know. You did not tell me.
+SW now + opposite | Is Bob short? -> No, he is tall.
+SW now + opposite | Is Bob sad? -> No, he is happy.
+SW now + opposite | Is the ball light? -> No, the ball is whether light.
+SW now + opposite | Is the room hot? -> No, the room is whether hot.
+SW now + opposite | Is the store closed? -> No, the store is whether closed.
+SW now + opposite | Is Ann old? -> No, she is young.
+SW now + fact | Is brown a color? -> Yes, brown is a color.
+SW now - fact | What is brown? -> I do not know. You did not tell me.
+SW now + fact | What is a dog? -> A dog is an animal.
+SW now + fact | Is a dog an animal? -> Yes, a dog is an animal.
+SW now + fact | Is a dog a plant? -> No, a dog is an animal.
+SW now + fact | Is bread a food? -> Yes, bread is a food.
+SW now + fact | What is the opposite of tall? -> The opposite of tall what is short.
+SW now + fact | Is Paris a city? -> Yes, is a city.
+SW now + fact | Does a car have wheels? -> Yes, a car is a wheels.
+SW now + fact+ | Does Ann have a dog? -> Yes, she has a dog.
+SW now + fact+ | What color is Bob's car? -> Bob's car is red.
+SW now + fact+ | Did Bob eat a fruit? -> Yes, he ate an apple.
+SW now - fact+ | Does Ann like flowers? -> I do not know. You only said she like roses that.
+SW now - fact+ | Where should Bob go? -> I do not know. You did not tell me.
+SW now - fact+ | Where should Bob go? -> He goes in gas.
+SW now - fact+ | Is the ball heavy? -> I do not know. You did not tell me.
+SW now + newest | What is Bob's favorite color? -> Bob's favorite color is green.
+SW now - newest | What is my favorite color? -> Your favorite color is blue.
+SW now + newest | Where is Bob? -> He is in the kitchen.
+SW now - newest | Is the store open? -> Yes, the store is open.
+SW now - needs | Does Bob have gas? -> No, he goes gas.
+SW now + needs | Does Ann have a dog? -> No, she wants a dog.
+SW now + needs | Does Bob have his keys? -> No, he lost his keys.
+SW now TOTAL 30 45
