@@ -344,3 +344,6 @@ Report: `dev/reports/MIND_LOOP_V3.md`. Code: `src/naomi/mind_loop_v3.py`, `scrip
 - `clause_2027-01-01c/`: the first net that walks (`clause_best.pt`, minute 100 or so; `clause_last.pt` the end). Walks through what it read, adds up, concludes. `typed.txt`, `play.txt`, `village.txt`: what it says.
 - `clause_2027-01-01d/`: as 01c, and on from what it read into what is known; everyday talk.
 - `clause_2027-01-01e/`: **the net in the chat** since 2027-01-01: as 01d, with twice as many ways of saying things.
+
+- `clause_2027-01-01f/` (the chat's net from 2027-01-01 on): `clause_best.pt`, `clause_last.pt`, `clause_score.json`, logs, `words.npz`, `said.json`, and what it said in each check (`owner*.txt`, `play*.txt`, `typed*.txt`, `kinds*.txt`; `_reader` with the reader below). Load: `train_clause.load`; doubts words (`naomi.doubt`).
+- `trees_2027-01-01/best.pt` (the reader from 2027-01-01 on): `reader_best.pt` of the same run with the net that sees the form only put back (`scripts/join_encoder.py`).

@@ -7212,3 +7212,36 @@ The run: 95 minutes of the mind, 15 of the reader, one T4 or L4, about 3 units.
 
 The first try was stopped after 20 minutes: at 12 minutes it pointed at the right word in .006. The part by itself, on what net 01e sees, learns it in some hundred steps (1,440 talks that it practised, 360 others: the right word in .84 to .88, no doubt where there was none in .90 to .95). So it was how it was practised: in 15 of 16 courses nothing is ever taken wrongly, and never to doubt was right nearly always. Now the courses with slips come oftener, those without teach doubt one time in ten, both cases count alike, and it sees each object whole and not only as one walks by it.
 Begun anew on the same machine, 80 minutes, puzzles a fifth. After 24 minutes: .30 in practice (.07 in the first 12), .19 in the exam, which asks a running mean of the net and lags. **The mark was .30 and it is missed by that**; as it rises and the part by itself can learn it, the run goes on.
+
+**What came of it** (80 minutes of the mind, 15 of the reader; 2 h 12 min of a T4). Both of a pair right, nothing given, up to 200 talks of each (new words / new wording):
+
+| | 01e | 01f | mark |
+|---|---|---|---|
+| long | - | .72 / .66 | .70 / .45 **met** |
+| sensed | - | .71 / .51 | .90 / .70 missed |
+| swapped | - | .67 / .28 | .75 / .60 missed |
+| newest | - | .64 / .26 | .80 / .60 missed |
+| points at the word that was taken wrongly | - | .48 / .48 | .70 missed |
+| no doubt where there was none | - | .99 / .99 | .95 **met** |
+| new words, new wording | .90 / .73 | .88 / .70 | |
+| plainly | .91 / .40 | .92 / .31 | new wording fell by .09 |
+| everyday | .83 / .47 | .84 / .55 | |
+| concluded | .78 / .75 | .77 / .81 | |
+| owned | .81 / .43 | .77 / .48 | |
+| why | .96 / .59 | .95 / .69 | |
+| library | .39 / .30 | .46 / .29 | |
+| chains | .33 / .12 | .27 / .15 | fell by .06 |
+| crowded | .97 / .61 | .94 / .50 | new wording fell by .11 |
+| puzzles 1 to 3 / 4 to 6 steps | .89 / .55 | .86 / .58 | |
+| the owner's 24 | 10 | **15** (16 by the check) | 17 missed |
+| playing, of 78 | 58 | **68** | 58 met |
+| typed talks, of 54 | 47 | 47 | 46 met |
+| everyday kinds, of 24 | 19 | 19 | 21 missed |
+
+The check takes "No, he goes gas" for right, as it only looks for "no"; it is not, so 15. "Nothing lower by more than .04" is missed in three places (plainly, chains, crowded), most likely for the conversations of before that were left out to make room.
+
+**It doubts.** "My name is Will. What is my name?" - it doubts "is" and "will", and says "Your name is Will". "Every nurse is kind. Rita is a nurse. Is Rita kind?" - it doubts "kind": yes. That it points at the right word half the time and hardly ever at one that was right is worth having; it was still rising in practice when the run ended (.60), and the part by itself gets to .84, so more talks with slips are what it lacks.
+
+**Still wrong:** "What is blue?" (nothing sensible), "I like green more than blue", "down the road", lifted with a finger, "Where should Bob go?" ("He goes to."; of "The store has gas" it does say the store), "She talks" for "she talked", "May is my sister. Who is my sister?". New wording of sayings (.28) and of what is newest (.26) is the worst there is: these kinds have five to seven ways of saying each, and the older ones twenty and more.
+
+**The reader:** 306 of the 338 sentences with words that are other words right at once (292 before), everything else as it was (English links with their relation .842 before and after). Both are in the chat from now on.

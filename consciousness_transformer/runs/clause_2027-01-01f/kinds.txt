@@ -1,0 +1,25 @@
+right | cat animal -> Yes, a cat is an animal. | cat.n.01 > feline.n.01 > carnivore.n.01 > placental.n.01 > mammal.n.01 > vertebrate.n.01 > chordate.n.01 > animal.n.01
+right | dog animal -> Yes, a dog is an animal. | dog.n.01 > animal.n.01
+WRONG | horse animal -> No, a horse is an animal. | horse.n.01 > chessman.n.01 > man.n.10 > equipment.n.01 > instrumentality.n.03 > artifact.n.01 > whole.n.02 > object.n.01
+right | cow animal -> Yes, a cow is an animal. | cow.n.01 > placental.n.01 > mammal.n.01 > vertebrate.n.01 > chordate.n.01 > animal.n.01
+WRONG | bird animal -> No, a bird is a girl. | bird.n.01 > girl.n.01 > woman.n.01 > adult.n.01 > person.n.01 > organism.n.01 > whole.n.02 > object.n.01
+WRONG | snake animal -> No, a snake is an animal. | snake.n.01 > person.n.01 > organism.n.01 > whole.n.02 > object.n.01
+right | mouse animal -> Yes, a mouse is an animal. | mouse.n.01 > rodent.n.01 > placental.n.01 > mammal.n.01 > vertebrate.n.01 > chordate.n.01 > animal.n.01
+right | apple fruit -> Yes, an apple is a fruit. | apple.n.01 > fruit.n.01
+right | car vehicle -> Yes, a car is a vehicle. | car.n.01 > vehicle.n.01
+right | gold metal -> Yes, gold is a metal. | gold.n.01 > metallic_element.n.01
+right | doctor person -> Yes, a doctor is a person. | doctor.n.01 > scholar.n.01 > intellectual.n.01 > person.n.01
+right | hammer tool -> Yes, a hammer is a tool. | hammer.n.01 > tool.n.01
+right | chair furniture -> Yes, a chair is a furniture. | chair.n.01 > seat.n.03 > furniture.n.01
+right | red color -> Yes, red is a color. | red.n.01 > color.n.01
+WRONG | rose plant -> No, a rose is a being. | rose.n.01 > shrub.n.01 > vascular_plant.n.01 > plant.n.01 > organism.n.01 > whole.n.02 > object.n.01
+right | oak tree -> Yes, an oak is a tree. | oak.n.01 > tree.n.01
+WRONG | piano instrument -> No, a piano is an instrument. | piano.n.01 > instrument.n.01 > device.n.01 > instrumentality.n.03 > artifact.n.01 > whole.n.02 > object.n.01
+right | spider animal -> Yes, a spider is an animal. | spider.n.01 > arachnid.n.01 > arthropod.n.01 > invertebrate.n.01 > animal.n.01
+right | car animal -> No, a car is an animal. | car.n.01 > vehicle.n.01
+right | apple metal -> No, an apple is a fruit. | apple.n.01 > fruit.n.01
+right | dog plant -> No, a dog is an animal. | dog.n.01 > animal.n.01 > organism.n.01 > whole.n.02 > object.n.01
+right | hammer fruit -> No, a hammer is a fruit. | hammer.n.01 > tool.n.01
+right | gold animal -> No, gold is an animal. | gold.n.01 > yellow.n.01 > color.n.01 > property.n.02
+right | chair person -> No, a chair is an instrument. | chair.n.01 > instrument.n.01 > device.n.01 > instrumentality.n.03 > artifact.n.01 > whole.n.02 > object.n.01
+19 of 24
