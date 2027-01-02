@@ -1,0 +1,10 @@
+from rep import *
+Nr=m['near'].astype(np.float32); C=centre(B)
+print({k:len(v) for k,v in T.items()})
+ev('current',B); ev('current, mean of each part of speech out',C); ev('near (in mind_space.npz)',Nr)
+for l in (.5,1.): ev(f'current centred + share {l}',share(C,l))
+for l in (.5,1.): ev(f'near + share {l}',share(Nr,l))
+ev('near + share 1, 2 passes',share(Nr,1.,2))
+ev('near + share 1, no gate',share(Nr,1.,1,g=1.))
+Y=share(Nr,1.); ev('near+share+push .5',push(Y,.5,ant))
+nn(B,W12); print(); nn(Y,W12)

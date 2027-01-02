@@ -7245,3 +7245,21 @@ The check takes "No, he goes gas" for right, as it only looks for "no"; it is no
 **Still wrong:** "What is blue?" (nothing sensible), "I like green more than blue", "down the road", lifted with a finger, "Where should Bob go?" ("He goes to."; of "The store has gas" it does say the store), "She talks" for "she talked", "May is my sister. Who is my sister?". New wording of sayings (.28) and of what is newest (.26) is the worst there is: these kinds have five to seven ways of saying each, and the older ones twenty and more.
 
 **The reader:** 306 of the 338 sentences with words that are other words right at once (292 before), everything else as it was (English links with their relation .842 before and after). Both are in the chat from now on.
+
+## 2027-01-01 (night) - Where we are: why it is brittle (nothing built, nothing trained)
+
+Asked for by the owner after he tried net 01f. His two talks were replayed step by step, 43 plain questions were asked (`scripts/check_steps.py`), and three auditors looked at the points, the mind and the operators, each by itself (their scripts: `dev/audits/2027-01-01/`).
+
+**Reading is not it**: every sentence of his was read rightly.
+
+**The points.** `dev/usvs5/scripts/save_readable.py` sets every quality of an adjective or adverb to nothing unless a source states it: adjectives have .6 qualities on average, nouns 230; 53 % of the adjectives have none, "sad" among them. What is left is what broad kind a thing is, which opposites share. So blue (adjective) and blue (noun) .16, 6,135 adjectives and their nouns .12 on average, any two .04; opposites .37, happy and sad .49. Adjectives are also half as long as nouns, and the nearest word is looked for by distance.
+Tried as a repair after the fact: one length, and each meaning gets the mean of its family (derived forms and the like). Of family links that were kept out of it, the partner's median rank goes from 5,488 to 91; blue .92; lamp and not heavy stay apart (.13); opposites only fall to .29. Put into net 01f without any training: 24 of the 43 right instead of 21, none lost ("He needs gas" for "He needed gas"; "No, she is young").
+
+**The mind.** It squeezes each point to 32 to 48 numbers to choose where to go; whole points are carried past that. The squeeze is not the main fault (the best possible 32 would keep .87 of the order of distances, these keep .62). It decides mostly from how alike two points are, and of that it gets two numbers, nearness and sameness: happy and sad .49 / .152, happy and glad .50 / .160. An opposite cannot be told from a synonym there. With those scores hidden 8 of 16 verdicts stay, with all meaning hidden from its glance 14 of 16. "Bob" for "he" in the question moves its state far more than another word does.
+
+**Facts.** Nearly all are "is a kind of"; what things have, do and are for is not there (a gas station has no fact at all). They are looked up by the sense, so the opposite of "short" in another sense is not found.
+
+**Operators.** 16 of 26 right. "Except" is read as the verb "demur", "only" lies on no basic dimension, "two" is a name without a quantity. Practice has "except" once, "same" once, "too" and "two" never. It can use "not" (3 of 3) and a rule, and not a rule with "not" in it (1 of 7); "is the opposite of" it cannot use (0 of 3).
+A mirror halfway between two opposites turns the one into the other and back exactly; of 16,315 words that stand by one end .80 then lie nearer the other (.20 before). The owner's wish: "not" hangs on the word, and flattened it comes out near the opposite.
+
+**In use.** Questions that were asked are taken for what was told: nothing in practice ever has an earlier question in it. "I love cats. What do I love?" - "She loves cats": about 16 of 403 ways of saying in `deep_en.json` begin with I, my or you.
