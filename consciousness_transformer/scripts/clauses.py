@@ -3,6 +3,7 @@
 A clause is a top, or whatever has somebody or something that does it or that it is done to. A phrase is read as one too, before what it stands in, if anything with a meaning of its own hangs in it ("in the hill", and not "the hill"): what is inside it lies in a slot once, and can be held against what was asked. A slot is the relation in which a thing hangs directly at what the clause says; what the clause says itself is slot 0."""
 from __future__ import annotations
 
+from functools import lru_cache
 from collections import defaultdict
 
 import numpy as np
@@ -90,6 +91,12 @@ def heard(t, turn, up, rel, who, row, source, needed, meant, into, paths: dict, 
     return first, n
 
 
+@lru_cache(maxsize=None)
+def turns_on(size, dev):
+    """The same for every course: one copy on the machine serves them all."""
+    return turns(size).to(dev)
+
+
 class Clauses:
     """All talks of a course as clauses. ``lessons``: ``train_rethink.Lessons``"""
 
@@ -151,7 +158,7 @@ class Clauses:
                 met[m[m >= 0]] = True
             self.free = self.free & met
         s = self.c.space
-        self.turn = turns(s.at.shape[1]).to(dev)
+        self.turn = turns_on(s.at.shape[1], dev)
         gen = torch.Generator().manual_seed(7)
         code = torch.randn(CODES, s.at.shape[1], generator=gen)
         code[:, :s.basic] = 0
@@ -177,6 +184,7 @@ class Clauses:
             if k in d:
                 setattr(self, k, t(d[k]))
         self.ready(dev)
+        self.rows, self.place = [x.int() for x in self.rows], [x.int() for x in self.place]       # half as wide as what is reckoned with: there are many, and few are looked up at a time
         return self
 
     @torch.no_grad()
@@ -268,7 +276,7 @@ class Clauses:
         lo, hi = self.at[1][ids], self.at[1][ids + 1]
         n = hi - lo
         b = torch.repeat_interleave(torch.arange(len(ids), device=r.device), n)
-        x = r[torch.arange(int(n.sum()), device=r.device) - torch.repeat_interleave(n.cumsum(0) - n, n) + lo[b]]
+        x = r[torch.arange(int(n.sum()), device=r.device) - torch.repeat_interleave(n.cumsum(0) - n, n) + lo[b]].long()
         m = self.word[x[:, 4]]
         on = (x[:, 5] < 0) & (x[:, 8] != STORED) & (m >= 0) & (x[:, 6] < here.shape[1]) & here[b, x[:, 6].clamp(max=here.shape[1] - 1)]
         if not on.any():
@@ -287,10 +295,10 @@ class Clauses:
         k = torch.arange(int(n.sum()), device=r.device) - torch.repeat_interleave(n.cumsum(0) - n, n) + lo[b]
         on = keep(r[k], b)
         b, k = b[on], k[on]
-        x = r[k]
+        x = r[k].long()
         if not len(x):
             return nothing(self.turn.shape[-1], self.turn)
-        place, some, whose = self.place[part][k], (x[:, 5] >= 0)[:, None], mix[x[:, 5].clamp(min=0) % CODES]
+        place, some, whose = self.place[part][k].long(), (x[:, 5] >= 0)[:, None], mix[x[:, 5].clamp(min=0) % CODES]
         in_whole = self.in_whole[x[:, 2] * P + x[:, 3]]
         v, w = (self.bound[place[:, i]].float() + self.codes[self.code_at[ways], whose] * some for i, ways in ((0, x[:, 3]), (1, in_whole)))
         if self.trade is not None:
@@ -349,8 +357,8 @@ class Clauses:
         n = hi - lo
         b = torch.repeat_interleave(torch.arange(len(ids), device=r.device), n)
         k = torch.arange(int(n.sum()), device=r.device) - torch.repeat_interleave(n.cumsum(0) - n, n) + lo[b]
-        x = r[k]
-        place, some, whose = self.place[part][k], (x[:, 5] >= 0)[:, None], mix[x[:, 5].clamp(min=0) % CODES]
+        x = r[k].long()
+        place, some, whose = self.place[part][k].long(), (x[:, 5] >= 0)[:, None], mix[x[:, 5].clamp(min=0) % CODES]
         v = self.bound[place[:, 0]].float() + self.codes[self.code_at[x[:, 3]], whose] * some
         if self.trade is not None and len(x):
             changed, by = self.difference(part, x, b, ids[b])
